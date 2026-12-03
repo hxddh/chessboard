@@ -366,4 +366,78 @@ export async function run() {
     assert(scriptsIn(pkg.scripts["test:engine:sample"]).length === scriptsIn(pkg.scripts["test:engine"]).length,
       "抽样档少的是搜索量，不是脚本数 —— 抽样不等于少跑几个套件");
   }
+
+  // --- 26.0 (已定第 5 条): no release without this version's checklist walked ---
+  {
+    const { gate } = await import("../release-gate.mjs");
+    const releaseWf = fs.readFileSync(path.join(root, ".github/workflows/release.yml"), "utf8").replace(/\r\n/g, "\n");
+    const code = releaseWf.split("\n").filter((l) => !l.trim().startsWith("#")).join("\n");
+    assert(/\n      manual_checked:\n        description: [^\n]+\n        required: true\n/.test(code),
+      "release.yml 的 workflow_dispatch 有必填输入 manual_checked");
+    const pre = code.slice(code.indexOf("\n  preflight:"), code.indexOf("\n  reuse:"));
+    assert(/if: \$\{\{ !inputs\.rehearse \}\}[\s\S]*MANUAL_CHECKED: \$\{\{ inputs\.manual_checked \}\}[\s\S]*run: node scripts\/release-gate\.mjs --tag "\$TAG" --checked "\$MANUAL_CHECKED"/.test(pre) &&
+      /needs: \[preflight,/.test(code),
+      "preflight 跑 release-gate.mjs（tag 与 manual_checked），publish needs preflight —— 不走清单不发");
+    const doc = (rec) => "# x\n\n## 26.0 真机核对（20 分钟）\n\n" + rec + "\n\n1. 一条\n\n## 25.4 真机核对\n\n- 记录 v26.0.1：2026-12-20 · macOS 13.7 · Windows 11 · 某人 · 全部通过\n";
+    const filled = "- 记录 v26.0.0：2026-12-20 · macOS 13.7 (M1) · Windows 11 24H2 · 某人 · 全部通过";
+    const cases = [
+      [gate(doc(filled), "v26.0.0", "v26.0.0").ok, "填好的一行、输入等于 tag：放行"],
+      [!gate(doc(filled), "v26.0.0", "yes").ok, "manual_checked 不是 tag：拦下"],
+      [!gate(doc("- 记录 v26.0.0：（未填）"), "v26.0.0", "v26.0.0").ok, "模板原样「（未填）」：拦下"],
+      [!gate(doc("- 记录 v26.0.0：______ · ______"), "v26.0.0", "v26.0.0").ok, "空格线：拦下"],
+      [!gate(doc(filled), "v26.0.1", "v26.0.1").ok, "补丁版没有自己那一行（别的节里的同名行不算）：拦下"],
+      [!gate(doc(filled), "v27.0.0", "v27.0.0").ok, "没有这一版的一节：拦下"],
+      [!gate(doc(filled), "26.0.0", "26.0.0").ok, "tag 不是 vX.Y.Z：拦下"],
+      [gate("", "v25.4.1", "v25.4.1").ok && !gate("", "v25.4.1", "").ok, "26.0 以前的补丁版只查 manual_checked"],
+    ];
+    for (const [ok, what] of cases) assert(ok, "release-gate.mjs：" + what);
+    const manual = fs.readFileSync(path.join(root, "docs/manual-check.md"), "utf8");
+    assert(/^## 26\.0 真机核对/m.test(manual) && /^- 记录 v26\.0\.0：/m.test(manual) && /manual_checked/.test(manual),
+      "docs/manual-check.md 有 26.0 一节、它的记录行，和闸门的说明");
+  }
+
+  // --- 26.0 B / M: the SDK is vendored; zig comes from vercel-labs/setup-zig ------
+  {
+    const wfDir = path.join(root, ".github/workflows");
+    const wfs = fs.readdirSync(wfDir).filter((f) => /\.ya?ml$/.test(f)).map((f) => [f, fs.readFileSync(path.join(wfDir, f), "utf8").replace(/\r\n/g, "\n").split("\n").filter((l) => !l.trim().startsWith("#")).join("\n")]);
+    const npmSdk = wfs.filter(([, t]) => /@native-sdk\/cli|npm install -g|sdk_version|SDK_PATH|-Dnative-sdk-path/.test(t)).map(([f]) => f);
+    assert(npmSdk.length === 0, "没有 workflow 再从 npm 装 SDK、传 SDK 路径（26.0 B：编的是 third_party/native-sdk）" + (npmSdk.length ? "：" + npmSdk.join("、") : ""));
+    const packagers = wfs.filter(([, t]) => /native package/.test(t));
+    assert(packagers.length === 2 && packagers.every(([, t]) => (t.match(/run: node scripts\/fetch-native-cli\.mjs/g) || []).length === (t.match(/native package --target/g) || []).length),
+      "打包的两个 workflow 每个打包作业都先取钉住的 native 二进制（fetch-native-cli.mjs）");
+    const zig = wfs.filter(([, t]) => /setup-zig/.test(t));
+    assert(zig.length === 3 && zig.every(([, t]) => !/mlugg\/setup-zig/.test(t) && /uses: vercel-labs\/setup-zig@v1\n\s+with:\n\s+version: 0\.16\.0/.test(t)),
+      "Zig 由 vercel-labs/setup-zig@v1（node24）装，钉 0.16.0；不再用声明 node20 的 mlugg/setup-zig");
+    // the packager pin: both runners' platforms, by exact URL, checked by integrity
+    {
+      const zlib = await import("zlib");
+      const cli = await import("../fetch-native-cli.mjs");
+      const vendored = JSON.parse(fs.readFileSync(path.join(root, "third_party/native-sdk/package.json"), "utf8")).version;
+      assert(cli.NATIVE_CLI_VERSION === vendored && ["darwin-arm64", "win32-x64"].every((k) => /^sha512-[A-Za-z0-9+/]{86}==$/.test(cli.NATIVE_CLI_INTEGRITY[k] || "")) &&
+        cli.platformKey("darwin", "arm64") === "darwin-arm64" && cli.platformKey("win32", "x64") === "win32-x64" &&
+        cli.tarballUrl("win32-x64") === "https://registry.npmjs.org/@native-sdk/cli-win32-x64/-/cli-win32-x64-" + vendored + ".tgz",
+        "fetch-native-cli.mjs pins the packager at the vendored SDK's version (" + vendored + "), for both runners, by integrity");
+      // a tarball the way npm packs one: the binary comes out byte for byte, a missing one is null
+      const entry = (name, body) => {
+        const h = Buffer.alloc(512);
+        h.write(name, 0, "utf8");
+        h.write("0000755\0", 100);
+        h.write(body.length.toString(8).padStart(11, "0") + "\0", 124);
+        h.write("0", 156);
+        h.write("ustar\0", 257);
+        return Buffer.concat([h, body, Buffer.alloc((512 - (body.length % 512)) % 512)]);
+      };
+      const bin = Buffer.from("\x7fELF not really a binary " + "x".repeat(700));
+      const tgz = zlib.gzipSync(Buffer.concat([entry("package/package.json", Buffer.from("{}")), entry("package/bin/native", bin), Buffer.alloc(1024)]));
+      const out = cli.fileFromTgz(tgz, "package/bin/native");
+      assert(out && out.equals(bin) && cli.fileFromTgz(tgz, "package/bin/native.exe") === null && cli.integrityOf(tgz) !== cli.integrityOf(Buffer.concat([tgz, Buffer.from([0])])),
+        "fetch-native-cli.mjs takes exactly the binary out of the tarball, and its integrity is the tarball's");
+    }
+    const auto = wfs.filter(([, t]) => /-Dautomation=true/.test(t));
+    // 26.0 D: Windows answered (isolated, but the relaunch scenario then hung), so
+    // only the macOS automation build still carries the experiment
+    assert(auto.filter(([, t]) => /-Dautomation=true -Dcross-origin-isolation=true/.test(t)).length === 1 &&
+      wfs.every(([, t]) => !/-Dcross-origin-isolation/.test(t.replace(/[^\n]*-Dautomation=true[^\n]*/g, ""))),
+      "26.0 D：跨源隔离实验只留在 macOS 的 automation 构建里，发布件不带");
+  }
 }

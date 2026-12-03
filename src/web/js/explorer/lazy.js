@@ -8,12 +8,13 @@
  * 19.0 S1), whether the panel is open (kept in the settings, so a restart keeps
  * it), and a render that shows or hides the section. The first render with
  * the panel open fetches the chunk; from then on every render is the chunk's.
- * The book is handed over from here — openings.js is in the bundle already,
- * and importing it into the chunk would ship it twice.
+ * The book is handed over from here — importing openings.js into the chunk
+ * would ship it twice. 26.0 E: it is no longer in the bundle but in
+ * chunk-mined.js, so the first render asks for both.
  * @module explorer/lazy
  */
 import { loadChunk } from "../chunk.js";
-import { CHESS_OPENINGS } from "../openings.js";
+import { ChessLazy } from "../lazy-content.js";
 
 /**
  * @param {object} d from app.js: store, t, tf, viewGame, movePath, library (LibraryUI),
@@ -33,7 +34,8 @@ export function createExplorerLazy(d) {
     if (!shown || ui) return ui && shown && ui.render();
     if (asked) return;
     asked = true;
-    loadChunk("chunk-explorer.js", "createExplorerUI").then((create) => { ui = create(d, CHESS_OPENINGS); ui.render(); }, () => (asked = false));
+    Promise.all([loadChunk("chunk-explorer.js", "createExplorerUI"), ChessLazy.ensureBook()])
+      .then(([create, book]) => { ui = create(d, book.rows); ui.render(); }, () => (asked = false));
   }
   /** Open or close the panel (`open`: open it), and remember that. */
   function toggle(open) {

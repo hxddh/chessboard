@@ -407,27 +407,27 @@
          drawn toward the card's own fill. Every card, separator and field
          outline read this at full strength, so a panel was a lattice of
          lines; the surfaces already say where a card is. */
-      --card-border: var(--card-line);
+      --card-border: color-mix(in srgb, var(--card-line) 55%, var(--card-fill));
       /* 10.1 S1: a card's own outline — the fill says where it is now, so
          the edge is only there to keep a light card off a light page;
          separators, fields and tables keep --card-border */
-      --card-edge: var(--card-line);
+      --card-edge: color-mix(in srgb, var(--card-line) 30%, var(--card-fill));
       --chrome-bg: var(--veil);
       /* 10.1 C: controls. A secondary button is lifted a step off whatever it
          sits on (white mixed in: lighter on the dark themes, whiter on the
          light ones), edged by a hairline of the ink, and given a one-pixel
          shadow — the system's push button, not an outlined box. A segment
          row is a recessed tray with the chosen segment raised out of it. */
-      --btn-lift: var(--btn);
-      --btn-lift-hover: var(--btn-hover);
-      --btn-edge: var(--line-strong);
+      --btn-lift: color-mix(in srgb, var(--btn) 90%, white 10%);
+      --btn-lift-hover: color-mix(in srgb, var(--btn-hover) 86%, white 14%);
+      --btn-edge: color-mix(in srgb, var(--ink) 11%, transparent);
       /* 16.0 K: three levels and no others. Flat is no shadow (an edge or a
          fill says where it is); --elev-1 lifts a control or the chosen
          segment a pixel; --elev-2 is everything that floats (below). A ring
          (spread only, no blur) is an edge, not a level. */
       --elev-1: 0 1px 2px rgba(0,0,0,.14);
-      --seg-tray: var(--control-ghost);
-      --seg-on: var(--control-hover);
+      --seg-tray: color-mix(in srgb, var(--ink) 6%, transparent);
+      --seg-on: color-mix(in srgb, var(--surface-raised) 86%, white 14%);
       /* 10.1 S2: one shadow for everything that floats — a dialog, a menu,
          the toast — a contact edge, a near shadow and a far one */
       --elev-2: 0 0 0 1px rgba(0,0,0,.08), 0 6px 16px rgba(0,0,0,.16), 0 22px 56px rgba(0,0,0,.24);
@@ -439,13 +439,14 @@
          current move, the selected state. Status — a win, a gain — is
          --win, never the accent. */
       --faint: var(--ink-faint);
-      /* 21.0 G5: plain values first, like the 10.1 tokens below them — the
-         mixed tint and line replace them under @supports. Until 21.0 these
-         two were color-mix() outright, so on a WebKit without it (macOS 11's
-         Safari 14 and 15) every selected state that reads them — the rail's
-         current page, 设置's category, a chosen chip — had no fill at all. */
-      --accent-soft: var(--control-hover);
-      --accent-line: var(--accent);
+      /* 26.0: mixed outright again. 10.1–25.x gave these and the control
+         tokens above a plain value first and the mix under @supports, for
+         macOS 11's Safari 14/15 (no color-mix()); the floor is macOS 13.3's
+         Safari 16.4 now (scripts/test/real-gate.mjs G5), and Chromium and
+         WebKit both took the @supports branch already, so nothing on screen
+         moved. */
+      --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+      --accent-line: color-mix(in srgb, var(--accent) 55%, transparent);
       --data: var(--muted);
       /* 12.0 C: the charts' dress (charts.js) — the data line, how faint the
          area under it, a reference hairline, the one "now" point, the words */
@@ -454,26 +455,6 @@
       --chart-grid: var(--line);
       --chart-now: var(--accent);
       --chart-label: var(--muted);
-    }
-    /* 10.1 (Codex on #115): the macOS floor is 11.0, whose WKWebView may be
-       Safari 14 or 15 — no color-mix(). A custom property holding one is
-       invalid there at computed time, and a button reading it would lose
-       its fill and its edge altogether. So the tokens above are plain
-       palette values, the 10.0 look, and the mixed ones replace them only
-       where the engine can compute them. */
-    @supports (color: color-mix(in srgb, red 50%, blue)) {
-      :root {
-        --card-border: color-mix(in srgb, var(--card-line) 55%, var(--card-fill));
-        --card-edge: color-mix(in srgb, var(--card-line) 30%, var(--card-fill));
-        --btn-lift: color-mix(in srgb, var(--btn) 90%, white 10%);
-        --btn-lift-hover: color-mix(in srgb, var(--btn-hover) 86%, white 14%);
-        --btn-edge: color-mix(in srgb, var(--ink) 11%, transparent);
-        --seg-tray: color-mix(in srgb, var(--ink) 6%, transparent);
-        --seg-on: color-mix(in srgb, var(--surface-raised) 86%, white 14%);
-        --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
-        --accent-line: color-mix(in srgb, var(--accent) 55%, transparent);
-      }
-      .today-ring { --ring-track: color-mix(in srgb, var(--ink) 18%, var(--card)); }
     }
 
     /* ------------------------------------------------------------------
@@ -3932,8 +3913,10 @@ span[data-icon] { display: inline-grid; place-items: center; }
    beside five labelled cells it left each of them 24px in Japanese.
    What the labels ask is the panel's width, not the window's (a column, a
    sheet, or --side-w by the window's shape), so fit-row.js measures #side
-   and sets .side-wide — not a container query: the bundle targets Safari 15
-   and those arrived in 16 (Codex, #84). */
+   and sets .side-wide — not a container query: the bundle targeted Safari 15
+   and those arrived in 16 (Codex, #84). 26.0's floor (Safari 16.4) has them;
+   the class stays until a change of its own replaces it
+   (docs/design-constraints.md §0). */
 .tool-lbl { display: none; }
 .side-wide .tool-row { column-gap: 2px; row-gap: 4px; }
 /* 10.0 M0: five places that stay put — a tool not available now (复制 and
@@ -4422,6 +4405,21 @@ span[data-icon] { display: inline-grid; place-items: center; }
 .rail-btn:focus-visible { outline-offset: -2px; }
 /* 偏好 is not a view: it stands apart at the foot of the column */
 .rail-end { margin-top: auto; }
+
+/* 26.0 C: where the page moves the window. WebView2 with
+   IsNonClientRegionSupportEnabled (src/native/webview2_host.cpp) answers a
+   press on `app-region: drag` as the title bar's: it moves the window, a
+   double-click maximizes it. Only the narrow layout has a bar of its own,
+   the rail's row along the top; its buttons, and whatever can lie over that
+   row (the panel, a page, the toast, the storage notice, a dialog, the move
+   menu), are no-drag — a no-drag box later in the document is cut out of the
+   drag box, and an overlay without one would lose its clicks there.
+   WKWebView ignores the property: the Mac's drag strip is native
+   (src/native/mac_chrome.m). */
+@media (max-width: 820px) {
+  .rail { -webkit-app-region: drag; app-region: drag; }
+  .rail-btn, .side, .page, .toast, .storage-fault, .modal-bg, .move-menu { -webkit-app-region: no-drag; app-region: no-drag; }
+}
 
 @media (max-width: 820px) {
   /* the bar's row, left of the ☰. Over the scrim — the way out of the

@@ -147,8 +147,38 @@ export async function run() {
       assert(r.status === 1 && /^REFUSED: .*--real-profile-ok/m.test(r.stderr), s + " live mode refuses off CI without --real-profile-ok (exit " + r.status + ": " + (r.stderr || "").trim().slice(0, 120) + ")");
     }
   }
+  // 26.0 H (v25-1-plan §5 item 3): the screenshot gate is a handshake. The
+  // page reports shot:<name> and holds still until the driver, having taken
+  // the picture, says so over the bridge (chess.selftestAck); a shot nobody
+  // acknowledges fails as ack:<name> after SHOT_ACK_MS. No fixed dwell is
+  // left to race, and the seam is shut outside an automation self-test.
+  {
+    const page = fs.readFileSync(path.join(root, "src/web/js/selftest-scenarios.js"), "utf8");
+    const driver = fs.readFileSync(path.join(scriptsDir, "automation-scenarios.mjs"), "utf8");
+    const host = fs.readFileSync(path.join(root, "src/web/js/host.js"), "utf8");
+    const bridge = fs.readFileSync(path.join(root, "src/bridge.zig"), "utf8");
+    const walk = page.slice(page.indexOf("async pages("), page.indexOf("const WRITES"));
+    const afterShot = walk.slice(walk.indexOf('await report("shot:" + step.name);'), walk.indexOf('await report("left:" + step.name);'));
+    assert(!/SHOT_DWELL_MS/.test(page) && /await c\("ack:" \+ step\.name,/.test(afterShot) && /d\.Host\.selftestAck\(\)\) === step\.name, SHOT_ACK_MS/.test(afterShot) && !/sleep\(/.test(afterShot),
+      "26.0 H: after shot:<name> the page waits for the driver's acknowledgement of that name (ack:<name>, SHOT_ACK_MS), not a fixed dwell");
+    const loop = driver.slice(driver.indexOf('await scenario("pages"'), driver.indexOf("if (reports.pages)"));
+    assert(loop.indexOf("captureWindow(app.child.pid, file)") >= 0 && loop.indexOf('command: "chess.selftestAck", payload: { shot: name }') > loop.indexOf("captureWindow(app.child.pid, file)") &&
+      /const acked = !!s && \(s\.acked \|\| !!\(pageAck && pageAck\.pass\)\);/.test(driver) && /check\("G1:shot:" \+ name, [^\n]*&& acked &&/.test(driver),
+      "26.0 H: the driver acknowledges each shot over the bridge after capturing it, and a shot whose acknowledgement did not land — by the page's own ack:<name> or the bridge's reply — fails");
+    assert(/global\.zero\.invoke\("chess\.selftestAck", \{\}\)/.test(host) && /\.name = "chess\.selftestAck", \.invoke_fn = selftestAck/.test(bridge) &&
+      /fn selftestAck\([^)]*\)[^{]*\{\s*const self[^\n]*\n\s*if \(!seamsOpen\(self\)\) return error\.InvalidRequest;/.test(bridge),
+      "26.0 H: chess.selftestAck is the page's (host.js) and main.zig's, and answers only while the automation seams are open");
+  }
+  // 26.0 D: the isolation experiment is reported, never judged
+  {
+    const page = fs.readFileSync(path.join(root, "src/web/js/selftest-scenarios.js"), "utf8");
+    const driver = fs.readFileSync(path.join(scriptsDir, "automation-scenarios.mjs"), "utf8");
+    assert(/await c\("isolation", async \(\) => \(\{\s*crossOriginIsolated:[^\n]*\n\s*sharedArrayBuffer: typeof SharedArrayBuffer,/.test(page) &&
+      /checks\.isolation;/.test(driver) && /console\.log\("note: " \+ line\)/.test(driver),
+      "26.0 D: rep-seed reports crossOriginIsolated and typeof SharedArrayBuffer, and the driver prints them as a note");
+  }
   // 25.1: the first capture's cold start is paid before the page's first
-  // shot, not inside its SHOT_DWELL_MS (v25.1.0's release run: 01-home 8.4 s)
+  // shot, not inside its wait (v25.1.0's release run: 01-home 8.4 s)
   {
     const src = fs.readFileSync(path.join(scriptsDir, "automation-scenarios.mjs"), "utf8");
     const at = src.indexOf('await scenario("pages"');

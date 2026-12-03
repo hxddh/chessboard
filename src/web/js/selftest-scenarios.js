@@ -193,8 +193,14 @@ export const PAGE_STEPS = [
   { name: "dark-play", view: "play", board: true },
   { name: "dark-settings", view: "settings" },
 ];
-/** How long each page stays put after its "shot:<name>" report — the driver's window to capture it. */
-export const SHOT_DWELL_MS = 5000;
+/**
+ * 26.0 H: how long a page waits, after its "shot:<name>" report, for the
+ * driver to say it has the picture (chess.selftestAck) before that shot
+ * counts as failed. Until 25.4 the page held a fixed 5 s and the driver
+ * raced to fit a capture inside it (v25-1-plan §5 item 3); a capture's cold
+ * start alone was 8.4 s once.
+ */
+export const SHOT_ACK_MS = 60000;
 /** The short game the review step pastes (Fool's mate: four plies, a fast pass with the real engine). */
 const REVIEW_PGN = "[Event \"selftest\"]\n[White \"a\"]\n[Black \"b\"]\n[Result \"0-1\"]\n\n1. f3 e5 2. g4 Qh4# 0-1";
 
@@ -362,6 +368,15 @@ const SCENARIOS = {
       await d.Persist.flushMirror();
       return { lines: SEED_BOOK.w.length + SEED_BOOK.b.length };
     });
+    // 26.0 D: the cross-origin isolation experiment. What this page says,
+    // written down and never judged — the driver prints it into the CI log
+    // (automation-scenarios.mjs); nothing in the app depends on it.
+    await c("isolation", async () => ({
+      crossOriginIsolated: typeof self.crossOriginIsolated === "boolean" ? self.crossOriginIsolated : null,
+      sharedArrayBuffer: typeof SharedArrayBuffer,
+      secureContext: typeof self.isSecureContext === "boolean" ? self.isSecureContext : null,
+      origin: String(location.origin),
+    }));
   },
   async "rep-index"(d, c) {
     await c("indexed", async () => {
@@ -503,8 +518,10 @@ const SCENARIOS = {
   },
   /**
    * 21.0 G1: every main page, each judged as drawn (judgePage) and then held
-   * for SHOT_DWELL_MS after a "shot:<name>" report, while the driver takes a
-   * screenshot of the real window (automation-scenarios.mjs --shots). Ends
+   * after a "shot:<name>" report until the driver, having taken a screenshot
+   * of the real window (automation-scenarios.mjs --shots), acknowledges that
+   * name (26.0 H: chess.selftestAck; no answer within SHOT_ACK_MS fails the
+   * shot as ack:<name>, and the walk goes on). Ends
    * with the page's uncaught errors: those seen meanwhile, and the errlog
    * appdata key (errlog.js), which holds the boot's too.
    */
@@ -581,7 +598,13 @@ const SCENARIOS = {
         return facts;
       });
       await report("shot:" + step.name);
-      await sleep(SHOT_DWELL_MS);
+      await c("ack:" + step.name, async () => {
+        const t0 = performance.now();
+        if (!await until(async () => (await d.Host.selftestAck()) === step.name, SHOT_ACK_MS, 100)) {
+          throw new Error("the driver did not acknowledge shot:" + step.name + " in " + SHOT_ACK_MS / 1000 + " s");
+        }
+        return { ms: Math.round(performance.now() - t0) };
+      });
       // the page is about to change: a shot finished after this is of the wrong page
       await report("left:" + step.name);
     }

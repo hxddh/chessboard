@@ -34,6 +34,7 @@ import { THEME_IDS, themesOf, themeRecord, attemptsIn, filterThemes } from "./th
 import { ChessRuns as Runs } from "./runs.js";
 import { VIS_KINDS } from "./visual.js";
 import { tdot } from "../tdot.js";
+import { ChessTally as Tally } from "../tally.js";
 
 /** A theme's category id in the puzzle state: "theme:fork". */
 export const THEME_CAT = "theme:";
@@ -680,13 +681,13 @@ export function createPuzzleModes(d) {
       return h;
     };
     // the kind: how far through it, and the first answers in it
-    const solved = kind.filter((q) => st.solved[q.id]).length;
+    const [solved] = Tally.progressIn(st, kind); // 26.0 F: the one ledger's counts (tally.js)
     const kindRow = row(t("pz.cat." + p.cat), solved + "/" + kind.length);
     const bar = doc.createElement("span");
     bar.className = "today-bar pz-about-bar";
     bar.style.setProperty("--p", String(Math.round((solved / kind.length) * 100)));
     bar.append(doc.createElement("i"));
-    const tl = (st.tally || {})[p.cat] || {};
+    const tl = Tally.first(st, p.cat);
     // the kind is a theme too (themes.js GATED), with its own rating
     const gated = themesOf(p, null).includes(p.cat);
     const kr = gated && themeRating(p.cat);

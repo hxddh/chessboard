@@ -349,7 +349,7 @@
       "msg.mined": "失着 {0} 件をドリルに収録",
       "msg.minesRevised": "{0} 問の答えを訂正", "msg.minesWithdrawn": "{0} 問を撤回 —— この深さでは大悪手ではありません",
       "daily.of": "今日の {1} 件中 {0} 件目",
-      "daily.review": "まず復習を {0} 問",
+      "daily.review": "まず復習を {0} 問", "daily.reviewMore": "期限の来た復習があと {0} 問", "daily.extra": "今日の目標は達成済み —— ここからは追加",
       "daily.mine": "マイ失着を {0} 問",
       "daily.weak": "弱点「{0}」を 2 問",
       "daily.motif": "テーマ「{0}」を 2 問", "daily.motifDone": "このテーマの問題はすべて解きました —— 別の練習へ",

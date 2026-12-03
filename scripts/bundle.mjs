@@ -91,7 +91,7 @@ export const CHUNKS = [
   { entry: "src/web/js/eco.js", out: "src/web/js/chunk-eco.js", global: "ECO_BY_KEY", min: 400000 },
   { entry: "src/web/js/lang-en.js", out: "src/web/js/chunk-lang-en.js", global: "CHESS_I18N_EN", min: 150000 },
   { entry: "src/web/js/lang-ja.js", out: "src/web/js/chunk-lang-ja.js", global: "CHESS_I18N_JA", min: 200000 },
-  // the mined puzzles, and the Lichess index with them (mined-chunk.js)
+  // the mined puzzles, and the Lichess index with them (mined-chunk.js); 26.0 E: and the opening book (openings.js)
   { entry: "src/web/js/mined-chunk.js", out: "src/web/js/chunk-mined.js", global: "MINED_PUZZLES", min: 150000 },
   { entry: "src/web/js/pieces-merida.js", out: "src/web/js/chunk-merida.js", global: "MERIDA_PIECE_SVGS", min: 30000 },
   // v8-0-plan A3: the further piece sets, one chunk each (lazy-content.js PIECE_CHUNKS)
@@ -211,17 +211,22 @@ async function loadEsbuild() {
  * keeps a future syntax feature from silently becoming a runtime error on
  * the older of the two.
  *
- * Why the WebKit floor stays safari15 (v8-1-plan §5). WKWebView is the
- * system's WebKit, so the floor is set by the oldest macOS the app runs on,
- * and SDK 0.10.1 says 11.0: its Info.plist template writes
- * LSMinimumSystemVersion 11.0 (src/tooling/package.zig) and build/app.zig
- * links with -mmacosx-version-min=11.0, as build.zig here does. Big Sur
- * shipped Safari 14 and was offered 15 and 16 as updates, none of them
- * guaranteed — so nothing promises Safari 16's WebKit, and C1's gap stays
- * (no BroadcastChannel before Safari 15.4: another window learns of a
- * library commit at its next launch, library-page.js). safari15 is already
- * a step above what the plist allows; raising it waits for the SDK's
- * minimum to rise.
+ * Why the WebKit floor is safari16.4 (26.0; review-25.4-and-v26-plan.md
+ * §3.6, owner's 已定 1). WKWebView is the system's WebKit, so the floor is
+ * the WebKit the oldest supported macOS is guaranteed to carry — an update
+ * it was merely offered does not count (v8-1-plan §5 held 19.0's safari15
+ * to that rule, and 11.0's Big Sur shipped Safari 14). 26.0 declares macOS
+ * 13: build.zig links for 13.0 (Zig 0.16's own std floor) and the packaged
+ * Info.plist says LSMinimumSystemVersion 13.3 (scripts/add-pgn-doctype.sh),
+ * the Ventura point release that ships Safari 16.4 — 13.0 shipped 16.1 and
+ * 13.1 16.2, so 13.3 is what makes the target a guarantee rather than a hope.
+ * 16.4 is also the line for wasm SIMD and, below it, color-mix() (16.2) and
+ * :has() (15.4), which styles.css now uses without @supports guards.
+ * The Chromium side is WebView2's Evergreen runtime, which updates itself on
+ * Windows 10/11; chrome111 is the Chromium of the same ES level as Safari
+ * 16.4 (class static blocks, ES2022), so neither engine is the one that
+ * lowers the other's syntax. scripts/test/real-gate.mjs (G5) keeps the three
+ * targets here, build.zig's minimum and the plist's line in step.
  */
 /** The app's version, from package.json — the About panel reads it (6.0). */
 function versionDefine() {
@@ -270,7 +275,7 @@ export async function build({ write = true, minify = true } = {}) {
     plugins: [lessonsIndexPlugin()],
     format: "iife",
     define: versionDefine(),
-    target: ["chrome100", "safari15"],
+    target: ["chrome111", "safari16.4"],
     charset: "utf8",
     legalComments: "inline",
     ...min,
@@ -286,7 +291,7 @@ export async function build({ write = true, minify = true } = {}) {
       format: "iife",
       globalName: "__chunk",
       define: versionDefine(),
-      target: ["chrome100", "safari15"],
+      target: ["chrome111", "safari16.4"],
       charset: "utf8",
       legalComments: "inline",
       ...min,
@@ -351,7 +356,7 @@ export function compileModuleSync(abs) {
     format: "iife",
     globalName: "__mod",
     define: versionDefine(),
-    target: ["chrome100", "safari15"],
+    target: ["chrome111", "safari16.4"],
     charset: "utf8",
     write: false,
     logLevel: "silent",

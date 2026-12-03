@@ -16,7 +16,6 @@ import { Chess } from "../chess.js";
 import { ChessLazy } from "../lazy-content.js";
 import { loadChunk } from "../chunk.js";
 import { motifOf, puzzleMotifKey } from "../motif.js";
-import { CHESS_OPENING_NAMES } from "../openings.js";
 import { CHESS_PUZZLES, HAND_MOTIF_KEY } from "../puzzles.js";
 import { tdot } from "../tdot.js";
 
@@ -198,7 +197,9 @@ export function createTrainerContent(d) {
    */
   function openingName(id) {
     for (const tbl of contentTables("openings")) if (tbl[id]) return tbl[id];
-    return CHESS_OPENING_NAMES[id] || id;
+    // 26.0 E: the Chinese names ride in chunk-mined.js with the book; a drill
+    // that can be named exists only once that chunk has joined
+    return ChessLazy.openingNameZh(id) || id;
   }
   /** …and the sentence explaining what the line is trying to do. */
   function openingIdea(id) {

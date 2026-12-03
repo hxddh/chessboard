@@ -14,6 +14,7 @@
 import { tdot } from "../tdot.js";
 import { paintMini, measureMinis } from "../mini-board.js";
 import { ChessFocus as Focus } from "../focus.js";
+import { ChessTally as Tally } from "../tally.js";
 
 /**
  * @param {object} d everything this module borrows from app.js
@@ -31,17 +32,14 @@ export function createTodayUI(d) {
   /** The counters the planner judges completion on (planner.js snap/stepDone). */
   function dailySnapSrc() {
     const st = store.session.puzzleState;
-    const byCat = {};
-    for (const [c, tl] of Object.entries(st.tally || {})) byCat[c] = (tl.miss || 0) + (tl.solve || 0);
-    const byMotif = {};
-    for (const [m, tl] of Object.entries(st.mtally || {})) byMotif[m] = (tl.miss || 0) + (tl.solve || 0);
     return {
       owed: owedNow(),
-      byCat, byMotif,
+      // 26.0 F: the first answers and the solves are the one ledger's (tally.js)
+      byCat: Tally.attempts(st.tally), byMotif: Tally.attempts(st.mtally),
       lessonsDone: Object.keys(store.session.learnState.done || {}).length,
       repDue: rep.due(),
       focus: Object.fromEntries(focusNow().items.map((it) => [Planner.focusKey(it), it.at])),
-      opSolved: ALL_PUZZLES.filter((p) => p.cat === "op" && st.solved[p.id]).length,
+      opSolved: Tally.solvedIn(st, ALL_PUZZLES.filter((p) => p.cat === "op")),
       // stats parse deferred: only the game step reads it, and snap() copies
       games: loadStats().games.length,
       libAnalysed: store.session.library.filter((g) => g.an).length,
@@ -107,11 +105,9 @@ export function createTodayUI(d) {
   /** The counters a focus item is measured on. */
   function focusCounters() {
     const st = store.session.puzzleState;
-    const byMotif = {};
-    for (const [m, tl] of Object.entries(st.mtally || {})) byMotif[m] = (tl.miss || 0) + (tl.solve || 0);
     const eg = store.session.learnState.eg;
-    return { byMotif, egDone: Object.keys((eg && eg.done) || {}).length,
-      opSolved: (f) => ALL_PUZZLES.filter((p) => inFamily(p, f) && st.solved[p.id]).length };
+    return { byMotif: Tally.attempts(st.mtally), egDone: Object.keys((eg && eg.done) || {}).length,
+      opSolved: (f) => Tally.solvedIn(st, ALL_PUZZLES.filter((p) => inFamily(p, f))) };
   }
   /** This week's focus — composed once a week from the diagnosis, then kept with the puzzle state. */
   function weekFocus() {
@@ -121,7 +117,9 @@ export function createTodayUI(d) {
     const have = diagCount();
     const r = Focus.weekOf(st.focus, Progress.weekKey(Date.now()), () => Library.diagnose(diagAll(), LIB_MIN_GAMES),
       { opDrills: (f) => ALL_PUZZLES.filter((p) => inFamily(p, f)).length }, focusCounters(), have);
-    if (r.fresh) { st.focus = r.focus; savePuzzleState(); }
+    // 26.0 E: kept only once the opening drills have joined (chunk-mined.js) —
+    // a week composed before that has no drill to offer for a weak opening
+    if (r.fresh && ALL_PUZZLES.some((p) => p.cat === "op")) { st.focus = r.focus; savePuzzleState(); }
     return r.focus;
   }
   /** The week's items, each with how far into it the counters are (`at`). */
@@ -231,7 +229,7 @@ export function createTodayUI(d) {
       // only — two first tries made 「弱项 · 战绩最弱的题型」 of a kind
       weakCat: w && w.attempts >= 6 ? w.cat : null,
       weakMotif: (Picker.weakestMotif(st, Object.keys(st.mtally || {})) || {}).motif || null,
-      lessonNext: Planner.lessonFrom(LESSONS, store.session.learnState.done || {}, st.placed ? st.placed.r : null),
+      lessonNext: Planner.nextLesson(LESSONS, store.session.learnState, st.placed ? st.placed.r : null), // 26.0 F: the course page's lesson too
       opUnsolved: ALL_PUZZLES.some((p) => p.cat === "op" && !st.solved[p.id]),
       // 7.1: a game played on another site today is still a game played
       // today. Until now this read `stats` alone, so someone who imported
@@ -243,8 +241,15 @@ export function createTodayUI(d) {
     };
   }
 
-  function dailyStepLabel(step) {
-    if (step.kind === "review") return tf("daily.review", [step.n]);
+  /**
+   * 26.0 F (review-24.0 L5 / N16): one rule for 今天 — once the day's goals
+   * are met (tally.js today, the rings' own count), the day is done and the
+   * plan is what more there is: no step says 「先」 and the hero says it is
+   * extra, instead of 「先清复习」 beside 「今天的目标完成了」.
+   */
+  const goalsMet = () => Tally.today(store.session.puzzleState, store.session.learnState, loadStats().games, Date.now()).done;
+  function dailyStepLabel(step, met) {
+    if (step.kind === "review") return tf(met ? "daily.reviewMore" : "daily.review", [step.n]);
     if (step.kind === "mine") return tf("daily.mine", [step.n]);
     if (step.kind === "weak") return tf("daily.weak", [t("pz.cat." + step.cat)]);
     if (step.kind === "motif") return tf("daily.motif", [t("motif." + step.motif)]);
@@ -290,7 +295,7 @@ export function createTodayUI(d) {
   /** The plan as a list under the button: each step, and why it is there.
       planner.js has always chosen in a fixed, explainable order; until 5.1
       nothing on screen explained it (audit, work package C). */
-  function renderDailyPlan(steps, current) {
+  function renderDailyPlan(steps, current, met) {
     const ol = document.getElementById("daily-plan");
     if (!ol) return;
     // T5: one thing is the card's title already — a list of one repeats it
@@ -302,7 +307,7 @@ export function createTodayUI(d) {
     // on WebKit (7.6).
     const go = current < 0 ? 0 : current;
     // the label and the why both feed the signature: the why names a game
-    const labels = steps.map((s) => JSON.stringify([dailyStepLabel(s), dailyStepWhy(s)]));
+    const labels = steps.map((s) => JSON.stringify([dailyStepLabel(s, met), dailyStepWhy(s)]));
     const sig = current + "|" + labels.join("\u0001") + "|" + store.ui.langId;
     if (ol.dataset.sig === sig) return;
     ol.dataset.sig = sig;
@@ -330,7 +335,7 @@ export function createTodayUI(d) {
       txt.className = "daily-txt";
       const what = document.createElement("span");
       what.className = "daily-what";
-      what.textContent = dailyStepLabel(step);
+      what.textContent = dailyStepLabel(step, met);
       what.title = what.textContent;
       const why = document.createElement("span");
       why.className = "daily-why";
@@ -432,11 +437,13 @@ export function createTodayUI(d) {
       paint(START);
       renderDailyPlan([], -1);
     } else {
-      setText(title, dailyStepLabel(steps[at]));
-      setText(meta, tdot(dailyStepWhy(steps[at]), steps.length > 1 && tf("daily.of", [at + 1, steps.length])));
+      const met = goalsMet();
+      setText(title, dailyStepLabel(steps[at], met));
+      // a sitting under way keeps its 第 N 项; one not begun after the goals is extra
+      setText(meta, tdot(dailyStepWhy(steps[at]), met && !run ? t("daily.extra") : steps.length > 1 && tf("daily.of", [at + 1, steps.length])));
       setText(go, t(run ? "today.goOn" : "today.go"));
       paint(stepFen(steps[at]));
-      renderDailyPlan(steps, run ? at : -1);
+      renderDailyPlan(steps, run ? at : -1, met);
     }
     avail(el("today-skip"), !!live || steps.length > 1);
   }
@@ -480,6 +487,8 @@ export function createTodayUI(d) {
       saveLearnState();
       if (store.session.mode !== "learn") switchMode("learn");
       else { startLesson(step.i); setSideTab("play", { top: true }); sync(); }
+      // the one asked for (the palette's, finished or not) — entering 学习 opens the course's next (26.0 F)
+      if (store.session.learn && store.session.learn.li !== step.i) startLesson(step.i);
       return true;
     }
     if (step.kind === "repdue") { rep.start(); return true; }

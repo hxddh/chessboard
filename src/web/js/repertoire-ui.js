@@ -26,11 +26,11 @@
  */
 import { loadChunk } from "./chunk.js";
 import { ChessEco } from "./eco-lookup.js";
+import { ChessLazy } from "./lazy-content.js";
 import { ChessOpeningTree } from "./opening-tree.js";
 import { ChessPgnParser } from "./pgn-parser.js";
 import { ChessRepertoire } from "./repertoire.js";
 import { ChessRepSeed } from "./rep-seed.js";
-import { CHESS_OPENINGS } from "./openings.js";
 import { tdot } from "./tdot.js";
 
 /**
@@ -189,7 +189,11 @@ export function createRepertoireUI(d) {
    */
   async function seed() {
     if (importing) return;
-    const systems = ChessRepSeed.SYSTEMS.map((s) => Object.assign({ lines: ChessRepSeed.linesFor(s, CHESS_OPENINGS) }, s));
+    // 26.0 E: the built-in book rides in chunk-mined.js (fetched right after
+    // the first paint); a press quicker than that waits for it
+    const book = ChessLazy.book() || await ChessLazy.ensureBook().catch(() => null);
+    if (!book) { toast(t("theme.loadFailed"), "fix"); return; }
+    const systems = ChessRepSeed.SYSTEMS.map((s) => Object.assign({ lines: ChessRepSeed.linesFor(s, book.rows) }, s));
     const pick = await d.pickFromList(t("rep.seedTitle"), systems.map((s) => ({
       label: t("rep.sys." + s.id), sub: tf("rep.seedSub", [t(s.side === "b" ? "color.black" : "color.white"), s.lines.length]) })));
     const s = systems[pick];

@@ -1,4 +1,4 @@
-import { CHESS_ACHIEVEMENTS } from "./achievements.js";
+import { createTurn } from "./turn.js";
 import { ChessSound as ChessAudio } from "./audio-lazy.js";
 import { ChessBoardView } from "./board.js";
 import { Chess } from "./chess.js";
@@ -1040,152 +1040,17 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     doc: document, store, t, tf, setText, afterPress, acceptDraw: () => acceptDraw(), diffName: (id) => diffName(id),
     repaint: () => syncSettingsUI(), saveSettings, saveGame, announce: (m) => announce(m),
     // game-controller.js is created further down (v8-1-plan F3): late bindings go in as forwarders
-    invalidateEngine, forgetFileResult: () => forgetFileResult(), playEnding, recordOutcome: (result, ending) => recordOutcome(result, ending),
+    invalidateEngine: () => invalidateEngine(), forgetFileResult: () => forgetFileResult(), playEnding, recordOutcome: (result, ending) => recordOutcome(result, ending),
     plies: () => sanHistory().length, fen: () => game.fen(), verboseHistory: () => game.history({ verbose: true }), setUp: () => !!startFen(),
     openingName: () => (openingFor(Infinity) || [])[1] || "",
   });
 
-  /** Drop any in-flight engine search; call before every game mutation. */
-  function invalidateEngine() {
-    store.game.engineToken++;
-    store.session.engineThinking = false;
-    store.session.hintMove = store.session.hintPiece = null; // 21.0 T3: a first press's ring goes with any mutation (Codex on #133)
-    store.session.premove = null;
-    if (ChessEngine) ChessEngine.cancel();
-  }
-
-  /**
-   * 7.4: every boot the app asks for goes through here, so a failed one is
-   * said exactly once (the notice) and then stays failed: `engineDown` stops
-   * the game from booting again on every move. Only an explicit 重试 — the
-   * notice's, or the one the hint button offers — clears it. Before this the
-   * app booted three workers in a row per failure and said nothing.
-   * Resolves true / false; never rejects.
-   */
-  function bootEngine() {
-    if (!ChessEngine) return Promise.resolve(false);
-    if (store.session.engineBoot) return store.session.engineBoot;
-    const mine = store.session.engineBoot = ChessEngine.init().then(() => {
-      store.session.engineDown = false;
-      const el = document.getElementById("engine-fault");
-      if (el) el.hidden = true;
-      return true;
-    }, () => false); // the failure is reported once, by engineBootFailed()
-    mine.then(() => { if (store.session.engineBoot === mine) store.session.engineBoot = null; });
-    return mine;
-  }
-  /**
-   * Whoever booted the engine — bootEngine(), or a hint / analysis / library
-   * pass that called ChessEngine directly and so booted it lazily — a failed
-   * boot lands here, once (engine.js makes it sticky until retry()).
-   */
-  function engineBootFailed(err) {
-    store.session.engineDown = true;
-    showEngineFault(err);
-    sync();
-  }
-  function retryEngine() {
-    if (ChessEngine && ChessEngine.retry) ChessEngine.retry();
-    store.session.engineDown = false;
-    const el = document.getElementById("engine-fault");
-    if (el) el.hidden = true;
-    if (store.session.mode === "ai" && !appGameOver() && game.turn() !== store.session.humanColor) maybeEngineTurn();
-    else if (learnReplyOwed()) {
-      // a lesson drill whose sparring reply was the call that failed: the
-      // student's move is on the board and only White may move, so a retry
-      // that only boots would leave the drill stuck (Codex review on #77)
-      const token = store.session.learn.token;
-      bootEngine().then((up) => {
-        if (up && learnReplyOwed() && store.session.learn.token === token) learnEngineReply();
-        else sync();
-      });
-    } else bootEngine().then(() => sync());
-  }
-  /** A lesson drill is waiting on the engine's move and nothing is fetching it. */
-  function learnReplyOwed() {
-    const l = store.session.learn;
-    return store.session.mode === "learn" && !!l && !l.done && !l.engineBusy && !l.demoing &&
-      curTask().type === "drill" && l.g.turn() !== "w" && !l.g.game_over();
-  }
-  /** Down, and still down: a worker that did come up since (a later boot
-      elsewhere) outranks the flag. */
-  function engineOut() {
-    return !!store.session.engineDown && !(ChessEngine && ChessEngine.isReady());
-  }
-  /** What a button that needs the engine says while it is down. */
-  function engineDownToast() {
-    toast(t("msg.engine.bootFailed"), "fault", { label: t("act.retry"), onClick: retryEngine });
-  }
-
-  /** If it's the engine's turn in AI mode, think and play its reply. */
-  async function maybeEngineTurn() {
-    // v10-0-plan A1: on the analysis board nobody is playing the engine — nor
-    // in a file opened mid-game (25.1, review-25.0 §3: ownSide, app-state.js)
-    if (!ownSide(store) || !ChessEngine) return;
-    if (appGameOver() || game.turn() === store.session.humanColor) return;
-    if (GameCtl.coachHolds()) return; // 21.0 T2: the coach is holding the reply for a take-back
-    // a failed boot is not retried by moving: the pill says so instead
-    if (engineOut()) { sync(); return; }
-    const token = ++store.game.engineToken;
-    store.session.engineThinking = true;
-    // one worker: a running infinite search must let go before the game move
-    await stopLiveAnalysis();
-    if (token !== store.game.engineToken) return;
-    store.commit("session", "sync");
-    const up = ChessEngine.isReady() || await bootEngine();
-    if (token !== store.game.engineToken) return;
-    if (!up) {
-      store.session.engineThinking = false;
-      store.commit("session", "sync");
-      return;
-    }
-    // clocked AI games: the engine budgets its think time from its clock
-    const engineSide = store.session.humanColor === "w" ? "b" : "w";
-    const budget = OppUI.plan(engineSide); // v8-0-plan B4: scales with the clock, capped at the rung's own
-    let mv = null;
-    // Twice, because an engine that fails once has usually just lost its
-    // worker, and the second ask is free. Measured on the shipped 2.1.5: one
-    // failure left the game stopped on the engine's turn forever — the human
-    // could not move, nothing retried, and the three exits the panel offered
-    // were take back your move, start a new game, and resign. The toast named
-    // the problem and stopped there.
-    for (let attempt = 0; attempt < 2 && !mv; attempt++) {
-      if (attempt) await new Promise((r) => setTimeout(r, 250));
-      // the personality only ever colours a real game against the engine; the
-      // lesson drills need the engine defending honestly or the drill is a lie
-      try { mv = await ChessEngine.bestMove(game.fen(), store.session.difficulty, budget, { id: store.session.personaId, Chess, style: OppUI.style(), fens: gameFens() }); }
-      catch (_) { mv = null; }
-      if (token !== store.game.engineToken) return; // game changed while thinking
-    }
-    store.session.engineThinking = false;
-    if (!mv) {
-      store.commit("session", "sync");
-      // maybeEngineTurn() is its own guard: if the player has since taken the
-      // move back, started a new game or the game has ended, it returns without
-      // doing anything, so this stays safe however long the toast sits there.
-      toast(t("msg.engine.noMove"), "fault",
-        { label: t("act.retry"), onClick: () => maybeEngineTurn() });
-      return;
-    }
-    if (OppUI.resigns(mv)) return; // v8-0-plan B4: lost for three moves running
-    const played = gameMove({ from: mv.from, to: mv.to, promotion: mv.promotion || "q" });
-    if (played) {
-      store.game.viewIndex = sanHistory().length;
-      store.game.selection = null;
-      store.session.hintMove = null;
-      applyIncrement(played.color);
-      animateReply(played);
-      moveSound(played, game);
-      if (game.in_checkmate()) playEnding(game.turn() === "w" ? "b" : "w");
-      else if (naturalGameOver()) playEnding(null);
-      saveGame();
-      recordGameIfOver();
-      if (!appGameOver()) OppUI.maybeOffer();
-      coachAfterEngineReply();
-      runPremove();
-    }
-    sync();
-  }
+  // 26.0 G: whose turn it is — the engine's search, the coach's hold and the trigger (turn.js)
+  const Turn = createTurn({ store, game, Chess, t, toast, sync: () => sync(), showEngineFault, ownSide, appGameOver: () => appGameOver(),
+    naturalGameOver: () => naturalGameOver(), stopLiveAnalysis: () => stopLiveAnalysis(), learnEngineReply: () => learnEngineReply(), curTask: () => curTask(),
+    OppUI, gameFens, gameMove, sanHistory, applyIncrement, animateReply, moveSound, playEnding, saveGame, recordGameIfOver,
+    coachAfterEngineReply: () => coachAfterEngineReply(), runPremove: () => runPremove() });
+  const { invalidateEngine, bootEngine, engineBootFailed, retryEngine, engineOut, engineDownToast, maybeEngineTurn } = Turn;
 
   // --- engine hint: full-strength best move drawn as an arrow ---
 
@@ -1511,7 +1376,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   const { renderMistakeList, renderWhyLine, retryModel, retryClick, renderRetry } = Retry;
   // v8-0-plan A4: the key moments and 从错误中学 live in review/moments.js, a chunk
   const Moments = createMomentsLazy({ doc: document, store, youSide, t, tf, tdot, sideName, analysisFor, sanHistory, startFen, boardMoveNo,
-    setViewIndex, writeSan, inModal, Retry, Review: ChessReview, result: () => gameResultToken(), LESSONS, lessonText, openLesson: (i) => { store.session.learnState.last = i; Shell.openTrain("course"); }, // 9.0 M2: the summary speaks as the game's opponent
+    setViewIndex, writeSan, inModal, Retry, Review: ChessReview, result: () => gameResultToken(), LESSONS, lessonText, openLesson: (i) => { store.session.learnState.last = i; Shell.openTrain("course"); if (store.session.learn && store.session.learn.li !== i) startLesson(i); }, // 9.0 M2: the summary speaks as the game's opponent
     oppName: () => { const o = store.game.opp; return OppUI.strip(o ? o.diff : store.session.difficulty, o ? o.style : store.session.personaId).name; } });
 
   // v8-0-plan F4: the eval gauge, the curve and the marks' colours live in
@@ -1950,67 +1815,24 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   }
 
   // --- achievements: pure derivations of stats + lesson/puzzle progress ---
-  const ACH = CHESS_ACHIEVEMENTS || [];
   function loadAchSeen() {
     const s = Persist.read("achievements").value;
     return new Set(s ? s.seen : []);
   }
   store.session.achSeen = loadAchSeen();
 
-  function achSummary() {
-    const st = loadStats();
-    let wins = 0, losses = 0, draws = 0, extremeWins = 0;
-    for (const g of st.games) {
-      if (g.result === "win") { wins++; if (g.diff === "extreme") extremeWins++; }
-      else if (g.result === "loss") losses++;
-      else draws++;
-    }
-    const solved = store.session.puzzleState.solved || {};
-    const solvedIn = (cat) => ALL_PUZZLES.filter((p) => p.cat === cat && solved[p.id]).length;
-    const countIn = (cat) => ALL_PUZZLES.filter((p) => p.cat === cat).length;
-    const mateCats = ["m1", "m2", "m3"];
-    return {
-      lessonsDone: LESSONS.filter((l) => store.session.learnState.done[l.id]).length,
-      lessonsTotal: LESSONS.length,
-      puzzleSolvedCount: ALL_PUZZLES.filter((p) => solved[p.id]).length,
-      matesSolved: mateCats.reduce((n, c) => n + solvedIn(c), 0),
-      matesTotal: mateCats.reduce((n, c) => n + countIn(c), 0),
-      tacSolved: solvedIn("tac"), tacTotal: countIn("tac"),
-      realSolved: solvedIn("real"), realTotal: countIn("real"),
-      // White-side only, on purpose: the badge predates the Black-side drills
-      // and its meaning must not silently double for everyone who earned it
-      opSolved: ALL_PUZZLES.filter((p) => p.cat === "op" && p.side !== "b" && store.session.puzzleState.solved[p.id]).length,
-      opTotal: ALL_PUZZLES.filter((p) => p.cat === "op" && p.side !== "b").length,
-      wins, losses, draws, games: st.games.length, extremeWins,
-    };
-  }
-
-  /**
-   * [{ach, unlocked}] with the meta "completionist" resolved in a 2nd pass.
-   * Once earned, a badge stays earned (achSeen): otherwise adding lessons or
-   * puzzles in an update would silently revoke a veteran's 全部完成 badges.
-   */
-  function evalAch() {
-    const s = achSummary();
-    const base = ACH.filter((a) => a.id !== "completionist");
-    const baseRes = base.map((a) => ({ ach: a, unlocked: !!a.test(s) || store.session.achSeen.has(a.id) }));
-    s.otherUnlocked = baseRes.filter((r) => r.unlocked).length;
-    s.otherTotal = base.length;
-    const out = ACH.map((a) =>
-      a.id === "completionist" ? { ach: a, unlocked: !!a.test(s) || store.session.achSeen.has(a.id) }
-        : baseRes.find((r) => r.ach.id === a.id));
-    // the badges' progress() reads the same summary the tests ran against
-    out.summary = s;
-    return out;
-  }
+  /** The badges, from the one ledger's counters — 26.0 F: me-page.js evalBadges, in the 我的 chunk. */
+  function evalAch() { return window.evalBadges(store.session.puzzleState, store.session.learnState, loadStats().games, ALL_PUZZLES, LESSONS, store.session.achSeen); }
 
   /** Toast any achievement newly unlocked since last check; persist seen set. */
   function checkNewAchievements() {
     // v8-0-plan F5: never judged without the mined puzzles — a total short by
     // a thousand would award a "solved them all" badge, and achSeen keeps a
-    // badge for good. The check waits for the chunk instead.
-    if (!MINED_ORDINAL.size) {
-      ChessLazy.ensureMined().then(() => { onMinedArrived(); checkNewAchievements(); }, () => {});
+    // badge for good. The check waits for the chunk instead — and 26.0 F for
+    // the badges' own (chunk-me.js, warmed two seconds after launch)
+    if (!MINED_ORDINAL.size || !window.evalBadges) {
+      Promise.all([MINED_ORDINAL.size || ChessLazy.ensureMined().then(onMinedArrived), loadChunk("chunk-me.js", "evalBadges")])
+        .then(() => { checkNewAchievements(); sync(); }, () => {});
       return;
     }
     const res = evalAch();
@@ -3151,7 +2973,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
       store.game.selection = null;
       // 23.0: while the coach holds the reply, its 「悔棋」 toast is the one that matters — the yellow arrow says the rest
       const said = tf("msg.premove.set", [store.session.premove.from + "→" + sq]); // 24.0: said to a screen reader either way (§2.1 P6)
-      if (!GameCtl.coachBusy()) toast(said); else { const live = document.getElementById("board-live"); if (live) live.textContent = said; }
+      if (!Turn.busy()) toast(said); else { const live = document.getElementById("board-live"); if (live) live.textContent = said; }
       draw();
       return;
     }
@@ -3195,7 +3017,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     }
     // engine's move: a click now is a premove, played the instant the reply
     // lands if it is still legal then (v6-plan Q2.8)
-    const play = movePath(() => { if (store.session.engineThinking || GameCtl.coachBusy()) premoveClick(sq); });
+    const play = movePath(() => { if (store.session.engineThinking || Turn.busy()) premoveClick(sq); });
     if (!play) return;
     const g = isLive() ? game : viewGame();
     const piece = g.get(sq);
@@ -3241,7 +3063,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     engineOut, engineDownToast, maybeEngineTurn, tcTag, resetClocks, learnUndo, evalScalar, newRecordId,
     saveStats, loadStats, renderStats, checkNewAchievements, timeoutIsDraw, ruleTerminated,
     claimableDrawReason, naturalGameOver, appGameOver, el, playEnding, sync, syncSettingsUI, syncAutoFlip,
-    goLive, stopEditor, refusePgnEdit, Shell: { toBoard: () => Shell.toBoard() }, switchMode,
+    goLive, stopEditor, refusePgnEdit, Shell: { toBoard: () => Shell.toBoard() }, switchMode, Turn,
   });
   const {
     canTakeBack, undo, requestNewGame, openNewGame, closeNewGame, startFromDialog, retryFromHere, doResign,

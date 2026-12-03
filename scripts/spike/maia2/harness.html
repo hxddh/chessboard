@@ -1,0 +1,42 @@
+<!doctype html>
+<!-- Maia-2 spike: ORT-web in a page with no cross-origin isolation (no COOP/COEP),
+     the way the app's zero:// pages are. bench-browser.mjs drives it. -->
+<meta charset="utf-8">
+<title>Maia-2 spike</title>
+<script type="module">
+import * as ort from "./ort.wasm.bundle.min.mjs";
+
+window.bench = async ({ variant, positions, elos, warm }) => {
+  const out = { crossOriginIsolated: self.crossOriginIsolated, sab: typeof SharedArrayBuffer };
+  // the bytes the app would hand over from zero:// — fetched here only because this harness is on http
+  const wasm = new Uint8Array(await (await fetch("ort-wasm-simd-threaded.wasm")).arrayBuffer());
+  const model = new Uint8Array(await (await fetch("model-" + variant + ".onnx")).arrayBuffer());
+  ort.env.wasm.numThreads = 1;
+  ort.env.wasm.wasmBinary = wasm;
+  ort.env.wasm.proxy = false;
+  let t = performance.now();
+  const session = await ort.InferenceSession.create(model, { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
+  out.loadMs = performance.now() - t;
+  out.numThreads = ort.env.wasm.numThreads;
+  const bucket = (e) => (e < 1100 ? 0 : e >= 2000 ? 10 : 1 + Math.floor((e - 1100) / 100));
+  const run = async (p, elo) => {
+    const feeds = {
+      board: new ort.Tensor("float32", Float32Array.from(p.board), [1, 18, 8, 8]),
+      elo_self: new ort.Tensor("int64", BigInt64Array.from([BigInt(bucket(elo))]), [1]),
+      elo_oppo: new ort.Tensor("int64", BigInt64Array.from([BigInt(bucket(elo))]), [1]),
+    };
+    const t0 = performance.now();
+    const r = await session.run(feeds);
+    const ms = performance.now() - t0;
+    let best = -1, bv = -Infinity;
+    for (const i of p.idx) if (r.policy.data[i] > bv) { bv = r.policy.data[i]; best = i; }
+    return { ms, best };
+  };
+  for (let k = 0; k < warm; k++) await run(positions[k % positions.length], 1500);
+  out.ms = [];
+  out.best = [];
+  for (const elo of elos) for (const p of positions) { const r = await run(p, elo); out.ms.push(r.ms); out.best.push(r.best); }
+  return out;
+};
+window.ready = true;
+</script>

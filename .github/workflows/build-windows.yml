@@ -1,9 +1,11 @@
 name: build-windows
 
 # Builds chessboard.exe (x64) on a Windows runner using the system web engine
-# (Microsoft Edge WebView2, preinstalled on windows-latest). Native SDK comes
-# from npm (@native-sdk/cli), zig from ziglang.org. Optionally uploads the zip
-# to an existing release when release_tag is set. Exploratory: this is the
+# (Microsoft Edge WebView2, preinstalled on windows-latest). The Native SDK is
+# the vendored copy in third_party/native-sdk (26.0 B), the `native` packager
+# a pinned binary (scripts/fetch-native-cli.mjs), zig from ziglang.org
+# (vercel-labs/setup-zig). Optionally uploads the zip to an existing release
+# when release_tag is set. Exploratory: this is the
 # first non-macOS target — CI is the source of truth for whether it builds.
 on:
   workflow_dispatch:
@@ -12,15 +14,6 @@ on:
         description: "Existing release tag to upload the zip to (optional)"
         required: false
         default: ""
-      sdk_version:
-        # Pinned, like release.yml's input of the same name (see the comment
-        # there). D7: this used to default to "latest", and the `|| '0.11.1'`
-        # below only catches an EMPTY string — so every hand-dispatched build
-        # got whatever npm had that day, while the step's comment claimed the
-        # opposite. The fallback stays for a caller that passes "".
-        description: "@native-sdk/cli version (npm dist-tag or exact version)"
-        required: false
-        default: "0.11.1"
   # 22.0 G6′: a pull request that changes the shell, the packaging or the
   # real-WebView scenarios runs this workflow — both jobs, the automation one
   # with its 17 pages in a real WebView. Through 21.0 the first real WebView a
@@ -29,6 +22,9 @@ on:
     paths:
       - "src/**/*.zig"
       - "src/native/**"
+      # 26.0 B: the shell's own SDK and the packager pin
+      - "third_party/native-sdk/**"
+      - "scripts/fetch-native-cli.mjs"
       - "build.zig"
       - "build.zig.zon"
       - "app.zon"
@@ -53,14 +49,10 @@ on:
         type: string
         required: false
         default: ""
-      sdk_version:
-        type: string
-        required: false
-        default: "0.11.1"
 
 # 22.0 D1: read by default. Only `build` may write — it is the one job that
 # uploads to a release (and only when release_tag is set); `automation` runs a
-# third-party setup action and a global npm install and needs no token that
+# third-party setup action and fetches the packager and needs no token that
 # can write.
 permissions:
   contents: read
@@ -75,7 +67,7 @@ concurrency:
 jobs:
   build:
     # 23.0 (review-22.0 §3.1-4): read-only. On a pull request this job runs the
-    # PR's own code and a global npm install; it held a token that could write
+    # PR's own code and fetches the packager binary; it held a token that could write
     # to the repository. Uploading to a release is the `publish` job below.
     permissions:
       contents: read
@@ -92,21 +84,21 @@ jobs:
         run: npm ci
       - name: unit tests
         run: node scripts/test-chess.mjs
-      # The SDK version is an input rather than a bare `npm install -g`, so a
-      # release can pin it and get the same toolchain twice. Whatever it
-      # resolves to is echoed into the log: an unrecorded dependency is one
-      # that cannot be blamed later.
-      - name: install Native SDK CLI
+      # 26.0 B: the SDK the app compiles is vendored (third_party/native-sdk)
+      # and `zig build` needs nothing else. What packaging needs is the CLI's
+      # prebuilt binary — `native package` — and only that is fetched: one
+      # tarball, checked against the integrity scripts/fetch-native-cli.mjs
+      # pins, the binary taken out of it, nothing run. It puts the binary on
+      # PATH and points NATIVE_SDK_PATH at the vendored SDK for the files the
+      # packager copies (WebView2Loader.dll on Windows). Until 25.4 this was
+      # `npm install -g @native-sdk/cli`, 3–4 minutes on Windows.
+      - name: native packager (pinned binary; the SDK is vendored)
         shell: bash
-        env:
-          # see release.yml's sdk_version input for why this is not 'latest'
-          SDK_VERSION: ${{ inputs.sdk_version || '0.11.1' }}
-        run: |
-          npm install -g "@native-sdk/cli@${SDK_VERSION}"
-          native --version || true
-          echo "resolved: $(npm ls -g --depth=0 @native-sdk/cli || true)"
-          echo "SDK_PATH=$(npm root -g)/@native-sdk/cli" >> "$GITHUB_ENV"
-      - uses: mlugg/setup-zig@v2
+        run: node scripts/fetch-native-cli.mjs
+      - name: native packager version
+        shell: bash
+        run: native --version || true
+      - uses: vercel-labs/setup-zig@v1
         with:
           version: 0.16.0
       - name: sync frontend dist
@@ -123,7 +115,7 @@ jobs:
         # complain when it lags: an unread key silently takes the SDK
         # default. That is how close_policy = "hide" shipped dead in 1.18.
         shell: bash
-        run: node scripts/manifest-check.mjs --sdk "$SDK_PATH"
+        run: node scripts/manifest-check.mjs
       # src/main.zig has carried `test` blocks since 1.21.2 and nothing has ever
       # run them — `zig build test` exists in build.zig and no workflow, and no
       # script, called it. That includes the guard written for the JSON
@@ -133,14 +125,14 @@ jobs:
       # building tests, so one that does not even compile leaves `zig build`
       # perfectly green. This step is the first time these are known to work.
       #
-      # It lives here rather than in checks.yml because the test module imports
-      # the Native SDK, which only the platform runners have.
+      # checks.yml's zig job runs it on every PR too; here it is the release's
+      # own commit on the release's runner.
       - name: zig build test
         shell: bash
-        run: zig build test -Dplatform=windows -Dnative-sdk-path="$SDK_PATH"
+        run: zig build test -Dplatform=windows
       - name: zig build
         shell: bash
-        run: zig build -Doptimize=ReleaseFast -Dplatform=windows -Dnative-sdk-path="$SDK_PATH"
+        run: zig build -Doptimize=ReleaseFast -Dplatform=windows
       - name: package + zip
         shell: bash
         run: |
@@ -284,20 +276,20 @@ jobs:
           node-version: 26
       - name: install build deps
         run: npm ci
-      - name: install Native SDK CLI
-        env:
-          SDK_VERSION: ${{ inputs.sdk_version || '0.11.1' }}
-        run: |
-          npm install -g "@native-sdk/cli@${SDK_VERSION}"
-          echo "resolved: $(npm ls -g --depth=0 @native-sdk/cli || true)"
-          echo "SDK_PATH=$(npm root -g)/@native-sdk/cli" >> "$GITHUB_ENV"
-      - uses: mlugg/setup-zig@v2
+      - name: native packager (pinned binary; the SDK is vendored)
+        run: node scripts/fetch-native-cli.mjs
+      - uses: vercel-labs/setup-zig@v1
         with:
           version: 0.16.0
       - name: sync frontend dist
         run: node scripts/sync-dist.mjs
+      # 26.0 D result (sdk-fork-notes B19): with COOP/COEP the WebView2 page IS
+      # cross-origin isolated (crossOriginIsolated=true, SharedArrayBuffer), but
+      # the relaunch scenario after it (rep-index) then reported nothing for
+      # 180 s, twice in a row (run 47064283805). Off here until that is
+      # understood; the macOS automation build keeps it (no effect there).
       - name: zig build (automation)
-        run: zig build -Doptimize=ReleaseFast -Dautomation=true -Dplatform=windows -Dnative-sdk-path="$SDK_PATH" --prefix zig-out-auto
+        run: zig build -Doptimize=ReleaseFast -Dautomation=true -Dplatform=windows --prefix zig-out-auto
       - name: package (automation build, never uploaded)
         run: |
           native package --target windows --output dist-auto/Chessboard --binary zig-out-auto/bin/chessboard.exe

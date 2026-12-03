@@ -42,10 +42,17 @@
  *                  one drawn (selftest-scenarios.js judgePage); at each
  *                  "shot:<name>" report this takes a screenshot of the real
  *                  window into --shots (screencapture on macOS, .NET
- *                  CopyFromScreen on Windows), and a shot that is missing,
- *                  empty or taken after the page moved on fails. The SDK's
- *                  own `screenshot` verb only reads gpu_surface views, never
- *                  a WebView (v8-2-plan §9 M1), so the picture is the OS's.
+ *                  CopyFromScreen on Windows), then acknowledges it over the
+ *                  bridge (26.0 H: chess.selftestAck {shot}); the page holds
+ *                  still until then. A shot that is missing, empty, taken
+ *                  after the page moved on, or never acknowledged (the
+ *                  page's ack:<name>) fails. The SDK's own `screenshot` verb
+ *                  only reads gpu_surface views, never a WebView (v8-2-plan
+ *                  §9 M1), so the picture is the OS's.
+ *
+ * 26.0 D: rep-seed's page also says whether it is cross-origin isolated
+ * (self.crossOriginIsolated, typeof SharedArrayBuffer); that is printed as a
+ * note and added to the job summary, never judged.
  *
  *   node scripts/automation-scenarios.mjs <exe> [--manifest build/app.macos.zon] [--out report.json] [--shots dir] [--only sync,menus] [--real-profile-ok]
  *   node scripts/automation-scenarios.mjs <null-platform exe> --null
@@ -86,7 +93,7 @@ export const THRESHOLDS = {
   prefetchMs: 7000,
   /** a launch, from spawn to its scenario's last report */
   launchMs: 180000,
-  /** 21.0 G1: the pages launch — the pages held 5 s each for their screenshot (22.0 G3′: seventeen, four of them in Chinese), and a review by the real engine */
+  /** 21.0 G1: the pages launch — seventeen pages (22.0 G3′: four of them in Chinese), each held until its screenshot is acknowledged (26.0 H), and a review by the real engine */
   pagesLaunchMs: 480000,
 };
 /** What sync.zig sends as its User-Agent (SYNC_USER_AGENT). */
@@ -354,6 +361,17 @@ async function runLive() {
     if (conn.skipped) console.log("note: R5 连接检查跳过：" + conn.skipped);
     else check("R5:connections", conn.lines.length === 0, conn.lines.length ? "进程有对外连接：" + conn.lines.join(" | ") : "应用进程没有任何对外连接（WebView 的网络进程不在此 pid 下）");
   });
+  // 26.0 D: the cross-origin isolation experiment — written down, not judged
+  {
+    const iso = reports["rep-seed"] && reports["rep-seed"].checks && reports["rep-seed"].checks.isolation;
+    if (iso) {
+      extra.isolation = { platform: process.platform, crossOriginIsolated: iso.crossOriginIsolated, sharedArrayBuffer: iso.sharedArrayBuffer, secureContext: iso.secureContext, origin: iso.origin };
+      const line = "26.0 D 跨源隔离（" + process.platform + "）：crossOriginIsolated=" + iso.crossOriginIsolated + "，typeof SharedArrayBuffer=" + iso.sharedArrayBuffer +
+        "，isSecureContext=" + iso.secureContext + "，origin=" + iso.origin;
+      console.log("note: " + line);
+      if (process.env.GITHUB_STEP_SUMMARY) { try { fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, "- " + line + "\n"); } catch { /* the summary is a courtesy */ } }
+    }
+  }
   // 22.0 F5 / G4′: a fresh profile's first launch. The page said which
   // language it came up in (and that the first-run question was on screen —
   // its own check, firstRun); the menu bar built before the page ran must be
@@ -460,6 +478,12 @@ async function runLive() {
         const after = reportNow();
         shots[name] = { file: path.basename(file), how: how.how, err: how.err, ms: Date.now() - t0,
           bytes: fs.existsSync(file) ? fs.statSync(file).size : 0, late: !after || after.stage !== r.stage };
+        // 26.0 H: the page holds this shot until it hears this, whether or
+        // not the capture worked — a failed one fails G1:shot below, not the
+        // rest of the walk
+        const ack = await app.bridge({ id: "shot-" + n, command: "chess.selftestAck", payload: { shot: name } });
+        shots[name].acked = !!(ack && ack.ok && ack.result && ack.result.shot === name);
+        if (!shots[name].acked) shots[name].ackReply = JSON.stringify(ack === undefined ? null : ack).slice(0, 160);
       }
       await sleep(100);
     }
@@ -468,9 +492,15 @@ async function runLive() {
     const steps = Object.keys(reports.pages.checks || {}).filter((k) => k.startsWith("page:")).map((k) => k.slice(5));
     for (const name of steps) {
       const s = shots[name];
+      // 26.0 H: the page's own ack:<name> passes only when the acknowledgement
+      // reached it — that is the delivery. The bridge's reply to the driver is a
+      // second signal; on Windows CI 2 of 17 came back unreadable while the page
+      // had the ack (run 47074808121), so it is recorded, not required.
+      const pageAck = (reports.pages.checks || {})["ack:" + name];
+      const acked = !!s && (s.acked || !!(pageAck && pageAck.pass));
       // 22.0 G2′: a picture of the whole screen is not a picture of the app
-      check("G1:shot:" + name, s && s.bytes > 1000 && !s.late && !/whole screen/.test(s.how),
-        s ? s.file + "（" + s.how + "，" + s.bytes + " 字节，" + s.ms + " ms" + (s.late ? "，截图时页面已经翻走了" : "") + (s.err ? "；" + s.err : "") + "）" : "没有截到图（页面没有报告 shot:" + name + "）");
+      check("G1:shot:" + name, s && s.bytes > 1000 && !s.late && acked && !/whole screen/.test(s.how),
+        s ? s.file + "（" + s.how + "，" + s.bytes + " 字节，" + s.ms + " ms" + (s.late ? "，截图时页面已经翻走了" : "") + (acked ? "" : "，确认没有送到") + (s.acked || !acked ? "" : "；驱动没读到桥的回答，页面收到了：" + (s.ackReply || "")) + (s.err ? "；" + s.err : "") + "）" : "没有截到图（页面没有报告 shot:" + name + "）");
     }
     fs.writeFileSync(path.join(shotsDir, "pages.json"), JSON.stringify({ platform: process.platform, shots, checks: reports.pages.checks }, null, 2));
     extra.shots = shots;

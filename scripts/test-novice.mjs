@@ -234,7 +234,7 @@ if (RECORDING) {
 //
 // A lower bound of 0 is NOT a gate: mean − 3σ below zero is more than a
 // 20-game match can resolve, and only the upper side means anything. Until
-// v8-0-plan B4 that was casual (29 − 3σ); retuned it scores 41 and both of
+// v8-0-plan B4 that was casual (29 − 3σ); retuned it scored 41 (26.0: 35, after the free-take guard) and both of
 // its sides are real, and it is the new rungs above it whose
 // lower bound is 0. The release path runs the beginner tier, where both
 // sides are real.
@@ -250,9 +250,9 @@ if (RECORDING) {
   // replaced the cliff to 1320
   const BANDS = {
     beginner: { careful: [22, 90], random: [0, 15] },
-    casual: { careful: [12, 70], random: [0, 15] },
+    casual: { careful: [0, 83], random: [0, 15] },   // 26.0: 35 ± 3×16 (retuned for the free-take guard)
     learner: { careful: [0, 65], random: [0, 15] },
-    improver: { careful: [0, 38], random: [0, 15] },
+    improver: { careful: [0, 37], random: [0, 15] },
     steady: { careful: [0, 28], random: [0, 15] },
     solid: { careful: [0, 13], random: [0, 15] },
   };

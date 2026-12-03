@@ -10,9 +10,9 @@
  */
 import { Chess } from "../chess.js";
 import { ChessDrills as Drills } from "../drills.js";
+import { ChessLazy } from "../lazy-content.js";
 import { ChessOpeningCoach } from "../opening-coach.js";
 import { ChessOpeningTree } from "../opening-tree.js";
-import { CHESS_OPENING_NAMES } from "../openings.js";
 import { tdot } from "../tdot.js";
 
 /**
@@ -62,7 +62,7 @@ export function createPuzzleOpenings(d) {
     const ln = leaf && !Object.keys(leaf.children).length && leaf.lines[0];
     if (!ln || p.cat !== "op") return p;
     return { id: p.id, cat: "op", side,
-      nameId: ln.id, eco: ln.eco, name: ln.eco + " " + (CHESS_OPENING_NAMES[ln.id] || ln.id),
+      nameId: ln.id, eco: ln.eco, name: ln.eco + " " + (ChessLazy.openingNameZh(ln.id) || ln.id),
       line: ln.sans.slice(), idea: ln.idea || "" };
   }
 

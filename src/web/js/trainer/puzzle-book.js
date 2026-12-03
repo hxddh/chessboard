@@ -21,7 +21,6 @@ import { ChessLazy } from "../lazy-content.js";
 import { ChessLibrary } from "../library.js";
 import { ChessMistakes } from "../mistakes.js";
 import { ChessOpeningTree } from "../opening-tree.js";
-import { CHESS_OPENINGS, CHESS_OPENING_NAMES } from "../openings.js";
 import { ChessPicker } from "../picker.js";
 import { ChessPlanner } from "../planner.js";
 import { ChessProgress } from "../progress.js";
@@ -53,13 +52,25 @@ export function createPuzzleBook(d) {
   // the same puzzle after it.
   const PUZZLES = CHESS_PUZZLES || [];
 
-  /** Join the mined set in, once. @returns {boolean} whether it joined now */
+  /**
+   * Join the mined set in, once — and (26.0 E) the opening drills with
+   * it: the curated book rides in the same chunk (mined-chunk.js), so the two
+   * join together or not at all, and `MINED_ORDINAL.size` stays the one
+   * "the lazy book is here" every guard below reads. The drills go at the
+   * end, so the book reads as it did when they were built at load: the
+   * hand-written set, the mined set, then both chairs of the drills.
+   * @returns {boolean} whether it joined now
+   */
   function joinMined() {
     const mined = ChessLazy.mined();
-    if (!mined || MINED_ORDINAL.size) return false;
+    const book = ChessLazy.book();
+    if (!mined || !book || MINED_ORDINAL.size) return false;
     const perCat = {};
     for (const p of mined) { perCat[p.cat] = (perCat[p.cat] || 0) + 1; MINED_ORDINAL.set(p.id, perCat[p.cat]); }
     ALL_PUZZLES.splice(PUZZLES.length, 0, ...mined);
+    const drills = openingDrills(book);
+    ALL_PUZZLES.push(...drills.w, ...drills.b);
+    OPENING.tree = ChessOpeningTree.buildTree(book.rows);
     return true;
   }
   /** The chunk is here: join it, and repaint whatever counts puzzles. */
@@ -76,47 +87,58 @@ export function createPuzzleBook(d) {
    * 6.0 (v6-plan Q3.4): the same 195 lines as one tree. The trainer's opponent
    * picks its reply among the book's children, weighted by how many lines run
    * through each, so the same drill does not always go the same way; a drill
-   * is complete at any leaf.
+   * is complete at any leaf. 26.0 E: built when the book joins (joinMined) —
+   * until then no built-in drill exists to be judged against it.
    */
-  const OPENING_TREE = ChessOpeningTree.buildTree(CHESS_OPENINGS || []);
+  const OPENING = { tree: ChessOpeningTree.buildTree([]) };
 
-  /** Opening trainer drills, generated from the vendored ECO book (≥6 plies). */
-  const Drills = ChessDrills;
-  const OPENING_DRILLS = Drills.orderDrills(Drills.drillLines(CHESS_OPENINGS || [])
-    // The id is derived from the ECO code and the moves, NOT from the row's
-    // position — see drills.js. With a positional id, adding a single deep
-    // line to the book moved 108 of the 109 ids onto a different drill and
-    // quietly wiped everyone's opening progress and review queue.
-    .map(([eco, nameId, seq, idea]) => ({
-      id: Drills.drillId(eco, seq),
-      cat: "op",
-      // `nameId` keys all three name tables; the displayed name is built at
-      // render time so a language switch relabels the whole drill list
-      nameId,
-      eco,
-      name: eco + " " + (CHESS_OPENING_NAMES[nameId] || nameId),
-      line: seq.split(" "),
-      idea: idea || "",
-    })),
-    // The common openings first (v8-0-plan §5 — the list used to open on A01),
-    // then ECO order, so the rest reads A→E: flank, then semi-open, then open,
-    // then queen's-pawn, then Indian. The book is authored in family order
-    // inside each letter, which put A57 next to A08 once 1.15 added the deep
-    // lines, and 109 rows in no order at all is a list nobody scrolls twice.
-    // Ties go by the Chinese name, not the displayed one: the list order must
-    // not shuffle when the interface language changes
-    CHESS_OPENING_NAMES);
   /**
-   * The same 119 lines, played from the other chair. Nearly half the book is
-   * a Black defence — Caro-Kann, French, the whole Sicilian family — and
-   * until 2.6 the trainer only let you stand on White's side of them, being
-   * shown Black's answers instead of giving them. A sibling puzzle per line,
-   * not a runtime mode: as plain puzzles they ride every existing rail —
-   * solved/missed keys, the review queue, the picker, tiers — with no special
-   * cases. `:b` ids are new keys, so nobody's White progress moves.
+   * Opening trainer drills, generated from the vendored ECO book (≥6 plies):
+   * `w` the line from White's chair, `b` the same line from Black's.
+   * 26.0 E: from the book as it arrives in chunk-mined.js, not at load.
+   * @param {{rows: Array, names: object}} book lazy-content.js book()
    */
-  const OPENING_DRILLS_B = OPENING_DRILLS.map((d) => Object.assign({}, d, { id: d.id + ":b", side: "b" }));
-  const ALL_PUZZLES = PUZZLES.concat(OPENING_DRILLS, OPENING_DRILLS_B);
+  function openingDrills(book) {
+    const Drills = ChessDrills;
+    const names = book.names;
+    const w = Drills.orderDrills(Drills.drillLines(book.rows)
+      // The id is derived from the ECO code and the moves, NOT from the row's
+      // position — see drills.js. With a positional id, adding a single deep
+      // line to the book moved 108 of the 109 ids onto a different drill and
+      // quietly wiped everyone's opening progress and review queue. (26.0 E:
+      // nor from when the book arrived — the same rows give the same ids.)
+      .map(([eco, nameId, seq, idea]) => ({
+        id: Drills.drillId(eco, seq),
+        cat: "op",
+        // `nameId` keys all three name tables; the displayed name is built at
+        // render time so a language switch relabels the whole drill list
+        nameId,
+        eco,
+        name: eco + " " + (names[nameId] || nameId),
+        line: seq.split(" "),
+        idea: idea || "",
+      })),
+      // The common openings first (v8-0-plan §5 — the list used to open on A01),
+      // then ECO order, so the rest reads A→E: flank, then semi-open, then open,
+      // then queen's-pawn, then Indian. The book is authored in family order
+      // inside each letter, which put A57 next to A08 once 1.15 added the deep
+      // lines, and 109 rows in no order at all is a list nobody scrolls twice.
+      // Ties go by the Chinese name, not the displayed one: the list order must
+      // not shuffle when the interface language changes
+      names);
+    /**
+     * The same 119 lines, played from the other chair. Nearly half the book is
+     * a Black defence — Caro-Kann, French, the whole Sicilian family — and
+     * until 2.6 the trainer only let you stand on White's side of them, being
+     * shown Black's answers instead of giving them. A sibling puzzle per line,
+     * not a runtime mode: as plain puzzles they ride every existing rail —
+     * solved/missed keys, the review queue, the picker, tiers — with no special
+     * cases. `:b` ids are new keys, so nobody's White progress moves.
+     */
+    const b = w.map((d) => Object.assign({}, d, { id: d.id + ":b", side: "b" }));
+    return { w, b };
+  }
+  const ALL_PUZZLES = PUZZLES.slice();
   joinMined();
   /**
    * 错题自炼 — the personal book, mined from this player's own analysed
@@ -183,7 +205,7 @@ export function createPuzzleBook(d) {
   function isRatedCat(cat) { return !isOpeningCat(cat); }
   /** The tree an opening drill is judged against. */
   function openingTreeFor(p) {
-    return p && p.cat === "rep" ? RepUI.treeFor(p.side === "b" ? "b" : "w") : OPENING_TREE;
+    return p && p.cat === "rep" ? RepUI.treeFor(p.side === "b" ? "b" : "w") : OPENING.tree;
   }
 
   /**
@@ -275,7 +297,10 @@ export function createPuzzleBook(d) {
    * Forget the puzzles the book has retired (Codex on #88) — once the mined
    * set has joined, since before that every mined id is merely not here yet.
    * Runs at load when the chunk came first, else when it arrives; written
-   * back at once so it does not have to run again.
+   * back at once so it does not have to run again. 26.0 E: the opening
+   * drills join in the same step (joinMined), so an `op-` id is never judged
+   * against a book without them — a chunk that is late or never comes
+   * deletes nothing (test-content-e2e, 26.0 E).
    */
   function forgetRetired() {
     if (!MINED_ORDINAL.size) return;
@@ -294,6 +319,8 @@ export function createPuzzleBook(d) {
     // only what the 复习 list can serve — it resolves ids against the book —
     // so every plan's review step can be worked off (Codex on #88). A mined
     // id counts before its chunk joins: it is not served yet, not retired.
+    // 26.0 E: so does an opening drill's (`op-…`, `op-…:b`): the book rides
+    // in the same chunk and joins with the mined set.
     // So does a bank id before its band is here (v8-1-plan T6): the review
     // waits for the band (reviewWaits), and bank-review.js prune() drops an
     // id no band holds.
@@ -303,7 +330,7 @@ export function createPuzzleBook(d) {
     const book = new Set(bookNow().map((p) => p.id));
     const servable = {};
     for (const id of Object.keys(missed)) {
-      if (book.has(id) || isBankId(id) || (!MINED_ORDINAL.size && id.startsWith("mn-"))) servable[id] = missed[id];
+      if (book.has(id) || isBankId(id) || (!MINED_ORDINAL.size && /^(mn|op)-/.test(id))) servable[id] = missed[id];
     }
     return Srs.dueCount(servable, Date.now());
   }
@@ -334,6 +361,21 @@ export function createPuzzleBook(d) {
     const was = store.session.puzzleState.cat;
     const still = () => store.session.mode === "puzzle" && !store.session.run && store.session.puzzleState.cat === was;
     return Bank.wait(store.session.puzzleState, Date.now(), () => { if (still()) then(); }, () => toast(t("theme.loadFailed"), "fix"));
+  }
+  /**
+   * 26.0 E: run `then` once the opening book has joined — true when it waits.
+   * A player who opens 开局 before chunk-mined.js is here (it is fetched right
+   * after the first paint) waits for it rather than being told there is
+   * nothing in the category; a chunk that does not come says so.
+   */
+  function bookWaits(then) {
+    if (MINED_ORDINAL.size) return false;
+    // the player may have gone elsewhere while it loaded (reviewWaits' rule)
+    const was = store.session.puzzleState.cat;
+    const still = () => store.session.mode === "puzzle" && !store.session.run && store.session.puzzleState.cat === was;
+    ChessLazy.ensureMined().then(() => { onMinedArrived(); if (MINED_ORDINAL.size && still()) then(); },
+      () => toast(t("theme.loadFailed"), "fix"));
+    return true;
   }
   /** The queued bank puzzles whose bands are here: what only the picker's review rung reads (M3 评审 P2-1). */
   function reviewBank() {
@@ -372,6 +414,6 @@ export function createPuzzleBook(d) {
     onMinedArrived, ALL_PUZZLES, Library, Mistakes, loadMines, saveMines, Progress, Planner,
     saveProgress, bookNow, isOpeningCat, isRatedCat, openingTreeFor, puzzleTier,
     loadPuzzleState, savePuzzleState, Srs, Bank, Picker, owedNow, practiceLeft, reviewWaits,
-    reviewBank, puzzlesInCat,
+    reviewBank, puzzlesInCat, bookWaits,
   };
 }

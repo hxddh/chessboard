@@ -843,6 +843,21 @@ const global = typeof window !== "undefined" ? window : globalThis;
     try { await global.zero.invoke("chess.selftestReport", report); } catch (_) {}
   }
 
+  /**
+   * 26.0 H — the screenshot handshake (selftest-scenarios.js pages): the name
+   * of the last shot the automation driver says it took, "" before the
+   * first. null where there is no such answer: a browser, or any build or
+   * launch that is not an automation self-test (main.zig refuses it there).
+   * @returns {Promise<string|null>}
+   */
+  async function selftestAck() {
+    if (!hasZero() || typeof global.zero.invoke !== "function") return null;
+    try {
+      const r = await global.zero.invoke("chess.selftestAck", {});
+      return r && typeof r.shot === "string" ? r.shot : null;
+    } catch (_) { return null; }
+  }
+
   function onAppLifecycle(handlers) {
     if (!hasZero() || typeof global.zero.on !== "function") return;
     try {
@@ -908,4 +923,5 @@ const global = typeof window !== "undefined" ? window : globalThis;
     fetchProgress,
     selftestMode,
     selftestReport,
+    selftestAck,
   };

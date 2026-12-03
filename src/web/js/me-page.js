@@ -24,6 +24,18 @@
  * @param {object} d everything this module borrows from app.js
  */
 import { ChessRating } from "./rating.js";
+import { CHESS_ACHIEVEMENTS } from "./achievements.js";
+import { ChessTally as Tally, achSummary, badges } from "./tally.js";
+
+/**
+ * 26.0 F: the badges, judged here — the 我的 chunk's, off the first paint
+ * (app.js checkNewAchievements waits for it as it waits for the mined
+ * puzzles) — from the one ledger's counters (tally.js achSummary).
+ * @returns {Array<{ach: object, unlocked: boolean}>} with `.summary`
+ */
+export function evalBadges(st, ls, games, book, lessons, seen) {
+  return badges(CHESS_ACHIEVEMENTS, achSummary(st, ls, games, book, lessons), seen);
+}
 
 export function createMePage(d) {
   const {
@@ -58,7 +70,7 @@ export function createMePage(d) {
     // 22.0 B2: the badge within reach follows the level. A player the
     // placement has sent past the rules lessons (planner.js lessonFrom: 1100
     // and up) was still told the next thing to earn was 「完成第 1 课」.
-    const placed = (store.session.puzzleState || {}).placed;
+    const placed = Tally.placement(store.session.puzzleState);
     const past = !!placed && placed.r >= 1100;
     const next = locked.find((r) => !(past && r.ach.id === "first-lesson")) || locked[0];
     if (next) {
@@ -142,7 +154,7 @@ export function createMePage(d) {
     const st = store.session.puzzleState || {};
     const prog = store.session.progress || {};
     return (store.session.library || []).length > 0 || loadStats().games.length > 0 ||
-      Object.values(st.tally || {}).some((r) => r && (r.miss || 0) + (r.solve || 0) > 0) ||
+      Tally.first(st).solve + Tally.first(st).miss > 0 ||
       (Array.isArray(st.rhist) && st.rhist.length > 0) ||
       Object.keys(prog.weeks || {}).length > 0 || Object.keys(prog.days || {}).length > 0 ||
       evalAch().some((r) => r.unlocked);

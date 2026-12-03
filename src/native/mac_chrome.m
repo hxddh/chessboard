@@ -241,6 +241,69 @@ void chess_mac_chrome_init(void) {
     [nc addObserverForName:NSWindowDidBecomeMainNotification object:nil queue:nil usingBlock:configure];
 }
 
+// 26.0 D — the COOP/COEP experiment (-Dcross-origin-isolation, off unless a
+// build asks; main.zig calls chess_mac_cross_origin_isolation before the
+// runner opens its window).
+//
+// The SDK's zero:// handler (NativeSdkAssetSchemeHandler in its
+// appkit_host.m) answers with a bare NSURLResponse, which carries no headers
+// at all. Rather than fork that 800 KB file for two headers, its
+// webView:startURLSchemeTask: is wrapped here: the SDK's method runs as it
+// is, handed a stand-in task that turns the response it is given into an
+// NSHTTPURLResponse (status 200, the same type and length) with
+// Cross-Origin-Opener-Policy: same-origin and Cross-Origin-Embedder-Policy:
+// require-corp, and passes everything else to WebKit's task unchanged.
+// Whether the page then reports crossOriginIsolated is what the CI
+// automation run writes down (scripts/automation-scenarios.mjs); nothing
+// depends on it.
+
+@interface ChessIsolatingTask : NSObject <WKURLSchemeTask>
+@property (nonatomic, strong) id<WKURLSchemeTask> inner;
+@end
+
+@implementation ChessIsolatingTask
+- (NSURLRequest *)request { return self.inner.request; }
+- (void)didReceiveResponse:(NSURLResponse *)response {
+    NSURLResponse *out = response;
+    if (response != nil && response.URL != nil && ![response isKindOfClass:[NSHTTPURLResponse class]]) {
+        NSMutableDictionary<NSString *, NSString *> *headers = [NSMutableDictionary dictionary];
+        NSString *type = response.MIMEType.length ? response.MIMEType : @"application/octet-stream";
+        if (response.textEncodingName.length) type = [type stringByAppendingFormat:@"; charset=%@", response.textEncodingName];
+        headers[@"Content-Type"] = type;
+        if (response.expectedContentLength >= 0) headers[@"Content-Length"] = [NSString stringWithFormat:@"%lld", (long long)response.expectedContentLength];
+        headers[@"Cross-Origin-Opener-Policy"] = @"same-origin";
+        headers[@"Cross-Origin-Embedder-Policy"] = @"require-corp";
+        NSHTTPURLResponse *http = [[NSHTTPURLResponse alloc] initWithURL:response.URL statusCode:200 HTTPVersion:@"HTTP/1.1" headerFields:headers];
+        if (http != nil) out = http;
+    }
+    [self.inner didReceiveResponse:out];
+}
+- (void)didReceiveData:(NSData *)data { [self.inner didReceiveData:data]; }
+- (void)didFinish { [self.inner didFinish]; }
+- (void)didFailWithError:(NSError *)error { [self.inner didFailWithError:error]; }
+@end
+
+typedef void (*ChessStartTaskFn)(id, SEL, WKWebView *, id<WKURLSchemeTask>);
+static ChessStartTaskFn ChessSdkStartTask = NULL;
+
+static void ChessStartTaskIsolated(id receiver, SEL cmd, WKWebView *webView, id<WKURLSchemeTask> task) {
+    ChessIsolatingTask *wrapped = [ChessIsolatingTask new];
+    wrapped.inner = task;
+    ChessSdkStartTask(receiver, cmd, webView, wrapped);
+}
+
+/// 1 when the SDK's handler was found and wrapped (or already was), 0 when
+/// this SDK has no such class or method — the page then loads as before.
+int chess_mac_cross_origin_isolation(void) {
+    if (ChessSdkStartTask != NULL) return 1;
+    Class handler = objc_getClass("NativeSdkAssetSchemeHandler");
+    if (handler == Nil) return 0;
+    Method start = class_getInstanceMethod(handler, @selector(webView:startURLSchemeTask:));
+    if (start == NULL) return 0;
+    ChessSdkStartTask = (ChessStartTaskFn)method_setImplementation(start, (IMP)ChessStartTaskIsolated);
+    return 1;
+}
+
 /// chess.setChrome: the window's appearance from the app's theme (dark or
 /// light), and whether the inset shell is on — the page leaves the strip's
 /// 28 pt empty only when it is. Runs on the main thread (bridge handlers do).

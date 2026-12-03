@@ -428,5 +428,31 @@ assert(ChessEco.size >= 3000, "the table has at least 3000 positions (" + ChessE
   assert(zh === eager, "…and it matches the preloaded context (" + zh + " / " + eager + ")");
 }
 
+// 26.0 E: the curated book (openings.js) left the first paint for
+// chunk-mined.js, which can land after the ECO table. A name drawn then would
+// be the family's (familyName) and turn into the book's a moment later, so
+// until the book is here the game has no name at all — empty first, filled
+// when the chunk arrives (v25-2-plan's second prerequisite) — and loaded()
+// says no, so whenReady() callers wait for it.
+{
+  const late = { console };
+  late.globalThis = late;
+  late.window = late;
+  vm.createContext(late);
+  for (const m of ["chess.js", "eco-lookup.js", "eco.js", "opnames-zh-chunk.js"]) {
+    vm.runInContext(compileModuleSync(path.join(root, "src/web/js", m)), late, { filename: m });
+  }
+  const E = late.ChessEco;
+  const italian = ["e4", "e5", "Nf3", "Nc6", "Bc4"];
+  assert(late.ECO_BY_KEY && late.OPENING_VARIATIONS_ZH && !late.CHESS_OPENINGS, "26.0 E: the table and its Chinese names are here, the book is not");
+  assert(!E.loaded(), "26.0 E: …so the lookup is not loaded (whenReady waits for the book too)");
+  assert(E.openingForGame(italian) === null, "26.0 E: …and a game has no name yet, not a provisional one");
+  // the book lands, as chunk-mined.js does (mined-chunk.js re-exports openings.js)
+  vm.runInContext(compileModuleSync(path.join(root, "src/web/js/openings.js")), late, { filename: "openings.js" });
+  const hit = E.openingForGame(italian);
+  assert(E.loaded() && hit && hit.eco === "C50" && E.localName(hit, "zh-CN") === late.CHESS_OPENING_NAMES["italian-game"],
+    "26.0 E: once the book is here the name is the book's, in Chinese (" + (hit && E.localName(hit, "zh-CN")) + ")");
+}
+
 if (failed) { console.error(failed + " test(s) failed"); process.exit(1); }
 console.log("all passed");

@@ -32,7 +32,11 @@ const PackageTarget = enum {
     linux,
 };
 
-const default_native_sdk_path ="/opt/homebrew/lib/node_modules/@native-sdk/cli";
+// 26.0 B (sdk-fork-notes B01): the SDK this app compiles is the copy of
+// @native-sdk/cli 0.11.1 vendored in third_party/native-sdk (its README says
+// what is there and why); relative to this build.zig, whatever the current
+// directory. -Dnative-sdk-path still points a build at another checkout.
+const default_native_sdk_path = "third_party/native-sdk";
 const app_exe_name = "chessboard";
 
 pub fn build(b: *std.Build) void {
@@ -56,12 +60,19 @@ pub fn build(b: *std.Build) void {
     // could be inspected and its page and saved data edited (review-22.0 §2.1).
     const webview_inspection = b.option(bool, "webview-inspect", "Enable macOS system WebView inspection (default: Debug builds only)");
     const js_bridge_enabled = b.option(bool, "js-bridge", "Enable optional JavaScript bridge stubs") orelse false;
+    // 26.0 D (sdk-fork-notes B19): an experiment, off by default. On, every
+    // answer the shell serves the page carries Cross-Origin-Opener-Policy:
+    // same-origin and Cross-Origin-Embedder-Policy: require-corp (Windows:
+    // src/native/webview2_host.cpp; macOS: src/native/mac_chrome.m), to see
+    // whether the page then reports crossOriginIsolated. Only the CI
+    // automation builds turn it on; nothing depends on the answer.
+    const cross_origin_isolation = b.option(bool, "cross-origin-isolation", "Serve the page with COOP/COEP headers (26.0 D experiment)") orelse false;
     const web_engine_override = b.option(WebEngineOption, "web-engine", "Override app.zon web engine: system, chromium");
     const web_layer_override = b.option(WebLayerOption, "web-layer", "Override app.zon webview_layer: auto, include, exclude");
     const cef_dir_override = b.option([]const u8, "cef-dir", "Override CEF root directory for Chromium builds");
     const cef_auto_install_override = b.option(bool, "cef-auto-install", "Override app.zon CEF auto-install setting");
     const package_target = b.option(PackageTarget, "package-target", "Package target: macos, windows, linux") orelse .macos;
-    const native_sdk_path = b.option([]const u8, "native-sdk-path", "Path to the Native SDK framework checkout") orelse default_native_sdk_path;
+    const native_sdk_path = sdkRoot(b, b.option([]const u8, "native-sdk-path", "Path to the Native SDK framework checkout (default: the vendored third_party/native-sdk)") orelse default_native_sdk_path);
     // Which manifest this build compiles against. app.zon is the truth for
     // everything portable; the one thing that cannot be portable is the
     // window close policy, because `close_policy = "hide"` is a comptime
@@ -116,6 +127,7 @@ pub fn build(b: *std.Build) void {
         .web_layer = web_layer,
         .dev_origins = dev_origins_request orelse (optimize == .Debug),
         .webview_inspection = webview_inspection,
+        .cross_origin_isolation = cross_origin_isolation,
     };
     const options_mod = buildOptionsModule(b, build_opts);
 
@@ -139,7 +151,7 @@ pub fn build(b: *std.Build) void {
     if (target.result.os.tag == .windows and optimize != .Debug) {
         exe.subsystem = .windows;
     }
-    linkPlatform(b, target, app_mod, exe, selected_platform, web_engine, web_layer, native_sdk_path, cef_dir, cef_auto_install, webview_inspection orelse (optimize == .Debug));
+    linkPlatform(b, target, app_mod, exe, selected_platform, web_engine, web_layer, native_sdk_path, cef_dir, cef_auto_install, webview_inspection orelse (optimize == .Debug), cross_origin_isolation);
     b.installArtifact(exe);
 
     // The web side has no npm project of its own (D12: `frontend/` never
@@ -196,7 +208,7 @@ pub fn build(b: *std.Build) void {
         if (target.result.os.tag == .windows and package_optimize != .Debug) {
             built.subsystem = .windows;
         }
-        linkPlatform(b, target, package_app_mod, built, selected_platform, web_engine, web_layer, native_sdk_path, cef_dir, cef_auto_install, webview_inspection orelse (package_optimize == .Debug));
+        linkPlatform(b, target, package_app_mod, built, selected_platform, web_engine, web_layer, native_sdk_path, cef_dir, cef_auto_install, webview_inspection orelse (package_optimize == .Debug), cross_origin_isolation);
         break :pkg built;
     };
 
@@ -222,7 +234,7 @@ pub fn build(b: *std.Build) void {
     // loader) from the framework root; a PATH-resolved `native` could
     // belong to a different checkout than the one this build compiled
     // against, so hand the same root over explicitly.
-    package.setEnvironmentVariable("NATIVE_SDK_PATH", b.pathFromRoot(native_sdk_path));
+    package.setEnvironmentVariable("NATIVE_SDK_PATH", native_sdk_path);
     package.addFileArg(package_exe.getEmittedBin());
     package.addArgs(&.{ "--web-engine", @tagName(web_engine), "--cef-dir", cef_dir });
     // Forward the RESOLVED web-layer decision, never the raw inputs:
@@ -260,6 +272,7 @@ const BuildOptionValues = struct {
     web_layer: bool,
     dev_origins: bool,
     webview_inspection: ?bool,
+    cross_origin_isolation: bool,
 };
 
 fn buildOptionsModule(b: *std.Build, values: BuildOptionValues) *std.Build.Module {
@@ -273,6 +286,7 @@ fn buildOptionsModule(b: *std.Build, values: BuildOptionValues) *std.Build.Modul
     options.addOption(bool, "js_bridge", values.js_bridge);
     options.addOption(bool, "web_layer", values.web_layer);
     options.addOption(bool, "dev_origins", values.dev_origins);
+    options.addOption(bool, "cross_origin_isolation", values.cross_origin_isolation);
     return options.createModule();
 }
 
@@ -335,6 +349,14 @@ fn nativeSdkPath(b: *std.Build, native_sdk_path: []const u8, sub_path: []const u
     return .{ .cwd_relative = b.pathJoin(&.{ native_sdk_path, sub_path }) };
 }
 
+/// 26.0 B: the SDK root as an absolute path. A relative one (the vendored
+/// default, or a relative -Dnative-sdk-path) is taken from this build.zig's
+/// directory, not from wherever `zig build` was started.
+fn sdkRoot(b: *std.Build, native_sdk_path: []const u8) []const u8 {
+    if (std.fs.path.isAbsolute(native_sdk_path)) return native_sdk_path;
+    return b.pathFromRoot(native_sdk_path);
+}
+
 fn nativeSdkModule(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.builtin.OptimizeMode, native_sdk_path: []const u8) *std.Build.Module {
     const geometry_mod = externalModule(b, target, optimize, native_sdk_path, "src/primitives/geometry/root.zig");
     const assets_mod = externalModule(b, target, optimize, native_sdk_path, "src/primitives/assets/root.zig");
@@ -372,12 +394,12 @@ fn externalModule(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std
     });
 }
 
-fn linkPlatform(b: *std.Build, target: std.Build.ResolvedTarget, app_mod: *std.Build.Module, exe: *std.Build.Step.Compile, platform: PlatformOption, web_engine: WebEngineOption, web_layer: bool, native_sdk_path: []const u8, cef_dir: []const u8, cef_auto_install: bool, inspect: bool) void {
+fn linkPlatform(b: *std.Build, target: std.Build.ResolvedTarget, app_mod: *std.Build.Module, exe: *std.Build.Step.Compile, platform: PlatformOption, web_engine: WebEngineOption, web_layer: bool, native_sdk_path: []const u8, cef_dir: []const u8, cef_auto_install: bool, inspect: bool, coi: bool) void {
     if (platform == .macos) {
         switch (web_engine) {
             .system => {
                 const sdk_include = if (b.sysroot) |sysroot| b.fmt("-I{s}/usr/include", .{sysroot}) else "";
-                const flags: []const []const u8 = if (b.sysroot) |sysroot| &.{ "-fobjc-arc", "-fno-sanitize=builtin", "-ObjC", "-mmacosx-version-min=11.0", "-isysroot", sysroot, sdk_include } else &.{ "-fobjc-arc", "-fno-sanitize=builtin", "-ObjC", "-mmacosx-version-min=11.0" };
+                const flags: []const []const u8 = if (b.sysroot) |sysroot| &.{ "-fobjc-arc", "-fno-sanitize=builtin", "-ObjC", "-mmacosx-version-min=13.0", "-isysroot", sysroot, sdk_include } else &.{ "-fobjc-arc", "-fno-sanitize=builtin", "-ObjC", "-mmacosx-version-min=13.0" };
                 app_mod.addCSourceFile(.{ .file = nativeSdkPath(b, native_sdk_path, "src/platform/macos/appkit_host.m"), .flags = flags });
                 app_mod.linkFramework("WebKit", .{});
             },
@@ -394,7 +416,7 @@ fn linkPlatform(b: *std.Build, target: std.Build.ResolvedTarget, app_mod: *std.B
                 // bundled libc++/libc headers). A plain -I shadows libc++'s <string.h>/<math.h>
                 // wrappers in ObjC++ and surfaces SDK nullability gaps as a diagnostic flood.
                 const sdk_include = if (b.sysroot) |sysroot| b.fmt("-isystem{s}/usr/include", .{sysroot}) else "";
-                const flags: []const []const u8 = if (b.sysroot) |sysroot| &.{ "-fobjc-arc", "-fno-sanitize=builtin", "-ObjC++", "-std=c++17", "-stdlib=libc++", "-mmacosx-version-min=11.0", "-isysroot", sysroot, sdk_include, include_arg, define_arg } else &.{ "-fobjc-arc", "-fno-sanitize=builtin", "-ObjC++", "-std=c++17", "-stdlib=libc++", "-mmacosx-version-min=11.0", include_arg, define_arg };
+                const flags: []const []const u8 = if (b.sysroot) |sysroot| &.{ "-fobjc-arc", "-fno-sanitize=builtin", "-ObjC++", "-std=c++17", "-stdlib=libc++", "-mmacosx-version-min=13.0", "-isysroot", sysroot, sdk_include, include_arg, define_arg } else &.{ "-fobjc-arc", "-fno-sanitize=builtin", "-ObjC++", "-std=c++17", "-stdlib=libc++", "-mmacosx-version-min=13.0", include_arg, define_arg };
                 app_mod.addCSourceFile(.{ .file = nativeSdkPath(b, native_sdk_path, "src/platform/macos/cef_host.mm"), .flags = flags });
                 app_mod.addObjectFile(b.path(b.fmt("{s}/libcef_dll_wrapper/libcef_dll_wrapper.a", .{cef_dir})));
                 app_mod.addFrameworkPath(b.path(b.fmt("{s}/Release", .{cef_dir})));
@@ -412,8 +434,9 @@ fn linkPlatform(b: *std.Build, target: std.Build.ResolvedTarget, app_mod: *std.B
         //   CoreMedia        CMSampleBuffer* / CMTimeMake（屏幕音频采集）
         //   ScreenCaptureKit SCStream / SCContentFilter / SCShareableContent
         //   CoreVideo        与上面两个同一条采集链路
-        // ScreenCaptureKit 跟着 SDK 弱链接：它是 12.3 才有的框架，而这个壳的
-        // 下限是 11.0，硬链接会让老系统直接起不来。
+        // ScreenCaptureKit 跟着 SDK 弱链接：它是 12.3 才有的框架。26.0 起这个壳的
+        // 下限是 13.0（Zig 0.16 std 的底线，review-25.4 §3.2），它总在了；
+        // 弱链接照旧留着，与 SDK 的写法一致，不在这里另起差异。
         app_mod.linkFramework("CoreMedia", .{});
         app_mod.linkFramework("ScreenCaptureKit", .{ .weak = true });
         app_mod.linkFramework("CoreVideo", .{});
@@ -425,7 +448,7 @@ fn linkPlatform(b: *std.Build, target: std.Build.ResolvedTarget, app_mod: *std.B
         // to tell the page about full screen and finds none under CEF.
         {
             const sdk_include = if (b.sysroot) |sysroot| b.fmt("-I{s}/usr/include", .{sysroot}) else "";
-            const chrome_flags: []const []const u8 = if (b.sysroot) |sysroot| &.{ "-fobjc-arc", "-fno-sanitize=builtin", "-ObjC", "-mmacosx-version-min=11.0", "-isysroot", sysroot, sdk_include } else &.{ "-fobjc-arc", "-fno-sanitize=builtin", "-ObjC", "-mmacosx-version-min=11.0" };
+            const chrome_flags: []const []const u8 = if (b.sysroot) |sysroot| &.{ "-fobjc-arc", "-fno-sanitize=builtin", "-ObjC", "-mmacosx-version-min=13.0", "-isysroot", sysroot, sdk_include } else &.{ "-fobjc-arc", "-fno-sanitize=builtin", "-ObjC", "-mmacosx-version-min=13.0" };
             app_mod.addCSourceFile(.{ .file = b.path("src/native/mac_chrome.m"), .flags = chrome_flags });
             app_mod.linkFramework("WebKit", .{});
         }
@@ -495,7 +518,17 @@ fn linkPlatform(b: *std.Build, target: std.Build.ResolvedTarget, app_mod: *std.B
                 // SDK's webview_inspection reaches only the macOS host. Its
                 // "gpu_surface_renderer.h" still comes from the SDK.
                 app_mod.addIncludePath(nativeSdkPath(b, native_sdk_path, "src/platform/windows"));
-                app_mod.addCSourceFile(.{ .file = b.path("src/native/webview2_host.cpp"), .flags = if (inspect) &.{ "-std=c++17", "-DCHESS_WEBVIEW_INSPECTION=1" } else &.{"-std=c++17"} });
+                // 26.0 D: CHESS_CROSS_ORIGIN_ISOLATION adds COOP/COEP to every
+                // answer the host serves the page (-Dcross-origin-isolation).
+                const host_flags: []const []const u8 = if (inspect and coi)
+                    &.{ "-std=c++17", "-DCHESS_WEBVIEW_INSPECTION=1", "-DCHESS_CROSS_ORIGIN_ISOLATION=1" }
+                else if (inspect)
+                    &.{ "-std=c++17", "-DCHESS_WEBVIEW_INSPECTION=1" }
+                else if (coi)
+                    &.{ "-std=c++17", "-DCHESS_CROSS_ORIGIN_ISOLATION=1" }
+                else
+                    &.{"-std=c++17"};
+                app_mod.addCSourceFile(.{ .file = b.path("src/native/webview2_host.cpp"), .flags = host_flags });
                 // The host calls createWindowsGpuRenderer() from 0.8.0 on, and
                 // that lives here. See the comment on windowsGpuSources below:
                 // this list is a hand-kept copy of the SDK's own build/app.zig,
@@ -589,7 +622,7 @@ fn addWebView2RuntimeRunFiles(b: *std.Build, target: std.Build.ResolvedTarget, r
     if (!web_layer) return;
     if (target.result.os.tag != .windows) return;
     const loader_dir = std.fs.path.dirname(webView2LoaderSubPath(target)).?;
-    run.addPathDir(b.pathFromRoot(b.pathJoin(&.{ native_sdk_path, loader_dir })));
+    run.addPathDir(b.pathJoin(&.{ native_sdk_path, loader_dir }));
 }
 
 fn addCefRuntimeRunFiles(b: *std.Build, target: std.Build.ResolvedTarget, run: *std.Build.Step.Run, exe: *std.Build.Step.Compile, web_engine: WebEngineOption, cef_dir: []const u8) void {

@@ -349,7 +349,7 @@
       "msg.mined": "{0:mistake|mistakes} banked as drills",
       "msg.minesRevised": "{0:drill answer|drill answers} corrected", "msg.minesWithdrawn": "{0:drill|drills} withdrawn — no longer blunders at this depth",
       "daily.of": "Item {0} of {1} today",
-      "daily.review": "Clear {0:review|reviews} first",
+      "daily.review": "Clear {0:review|reviews} first", "daily.reviewMore": "{0:review is|reviews are} still due", "daily.extra": "Today's goals are done — this is extra",
       "daily.mine": "{0} of your own mistakes",
       "daily.weak": "Two puzzles in your weak spot: {0}",
       "daily.motif": "Two puzzles on the motif: {0}", "daily.motifDone": "Every puzzle on that motif is solved — pick something else",

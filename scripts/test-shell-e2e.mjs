@@ -1011,6 +1011,8 @@ for (const lang of ["en", "ja"]) {
 // 9.0 S1: 下一步建议 is the hero's lesson step now — #today-go opens it — while 继续·课程 is the bookmark
 // (lesson 3), and goes back to that one. Both are checked: neither may borrow
 // the other's lesson.
+// 26.0 F (review-24.0 L5 / N16): one next lesson now (planner.js nextLesson) — the
+// bookmark not finished is the plan's lesson, the card's and the course page's: 第 3 课 all three.
 {
   const { ctx, page, errs } = await open();
   await page.evaluate(() => {
@@ -1022,7 +1024,7 @@ for (const lang of ["en", "ja"]) {
   await page.click('#rail button[data-view="home"]');
   await page.waitForTimeout(300);
   const hero = () => page.evaluate(() => ({ title: document.getElementById("today-hero-title").textContent.trim(),
-    sig: document.getElementById("today-hero-board").dataset.sig || "",
+    meta: document.getElementById("today-hero-meta").textContent.trim(), sig: document.getElementById("today-hero-board").dataset.sig || "",
     skip: !document.getElementById("today-skip").hidden }));
   // the plan's steps come in its own order; 换一件事 turns to the lesson step
   let h = await hero();
@@ -1038,8 +1040,8 @@ for (const lang of ["en", "ja"]) {
   await page.waitForTimeout(700);
   const last = await page.evaluate(() => JSON.parse(localStorage.getItem("chess.learn")).last);
   const st = await state(page);
-  assert(st.view === "train" && st.seg === "course" && last === 1,
-    "主卡「学一节新课」点开的正是第一节没学完的课(第 2 课;打开的是第 " + (last + 1) + " 课,视图 " + st.view + "/" + st.seg + ")");
+  assert(/第 3 课/.test(h.meta) && st.view === "train" && st.seg === "course" && last === 2,
+    "26.0 F:主卡「学一节新课」说的、点开的都是书签那一课(第 3 课;打开的是第 " + (last + 1) + " 课,视图 " + st.view + "/" + st.seg + " · " + h.meta + ")");
   // 继续·课程 is the bookmark: lesson 3 — the hero did not move it, it did not borrow the hero's
   await page.evaluate(() => { const s = JSON.parse(localStorage.getItem("chess.learn")); s.last = 2; localStorage.setItem("chess.learn", JSON.stringify(s)); });
   await page.reload();

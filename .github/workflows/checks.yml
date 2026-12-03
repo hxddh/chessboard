@@ -454,8 +454,9 @@ jobs:
   # spot those three versions came out of, half-closed. test-chess.mjs checks
   # windows-latest stays in this matrix.
   #
-  # Same toolchain as the platform builds: the SDK from npm (public registry,
-  # no token), zig 0.16.0 from mlugg/setup-zig. `zig build` alone installs the
+  # Same toolchain as the platform builds: the vendored SDK (third_party/
+  # native-sdk, 26.0 B — nothing fetched), zig 0.16.0 from
+  # vercel-labs/setup-zig. `zig build` alone installs the
   # exe and never packages; frontend/dist is not needed for either step. Each
   # OS builds the way its build-*.yml does — macOS against the derived
   # manifest, Windows on app.zon with -Dplatform=windows.
@@ -483,33 +484,24 @@ jobs:
           node-version: 26
       - name: install build deps
         run: npm ci
-      - name: install Native SDK CLI
-        env:
-          # the same pin the platform builds and release.yml carry
-          SDK_VERSION: "0.11.1"
-        run: |
-          npm install -g "@native-sdk/cli@${SDK_VERSION}"
-          native --version || true
-          echo "resolved: $(npm ls -g --depth=0 @native-sdk/cli || true)"
-          echo "SDK_PATH=$(npm root -g)/@native-sdk/cli" >> "$GITHUB_ENV"
-      - uses: mlugg/setup-zig@v2
+      - uses: vercel-labs/setup-zig@v1
         with:
           version: 0.16.0
       - name: derive the macOS manifest
         if: matrix.os == 'macos-latest'
         run: node scripts/gen-manifest.mjs macos
-      - name: manifest keys are actually read (with the SDK on disk)
-        run: node scripts/manifest-check.mjs --sdk "$SDK_PATH"
-      # v8-2-plan F2: every difference of src/runner.zig / build.zig from the
-      # pinned SDK's own files is registered (docs/sdk-fork.json) and explained
-      # (docs/sdk-fork-notes.md); silent when so, and the upgrade's to-do list
-      # when the pin moves
-      - name: runner.zig / build.zig differ from the SDK only where registered
-        run: node scripts/sdk-diff.mjs "$SDK_PATH"
+      - name: manifest keys are actually read (with the vendored SDK)
+        run: node scripts/manifest-check.mjs
+      # v8-2-plan F2: every difference of our forks (src/runner.zig, build.zig,
+      # src/native/webview2_host.cpp, …) from the vendored SDK's own files is
+      # registered (docs/sdk-fork.json) and explained (docs/sdk-fork-notes.md);
+      # silent when so, and the upgrade's to-do list when the vendored SDK moves
+      - name: our SDK forks differ from the vendored SDK only where registered
+        run: node scripts/sdk-diff.mjs
       - name: zig build test
-        run: zig build test ${{ matrix.flags }} -Dnative-sdk-path="$SDK_PATH"
+        run: zig build test ${{ matrix.flags }}
       - name: zig build
-        run: zig build ${{ matrix.flags }} -Dnative-sdk-path="$SDK_PATH"
+        run: zig build ${{ matrix.flags }}
       # v8-2-plan V1: the self-test seams bridge.zig / sync.zig read in self-test mode only
       # (CHESS_SELFTEST_SCENARIO, the report that does not exit), through the
       # automation server itself, on the null platform: one frame, one command.
@@ -517,6 +509,6 @@ jobs:
       - name: automation seams (null platform)
         if: matrix.os == 'macos-latest'
         run: |
-          zig build -Dplatform=null -Dautomation=true -Dnative-sdk-path="$SDK_PATH" --prefix zig-out-null
+          zig build -Dplatform=null -Dautomation=true --prefix zig-out-null
           node scripts/automation-smoke.mjs zig-out-null/bin/chessboard --null
           node scripts/automation-scenarios.mjs zig-out-null/bin/chessboard --null
