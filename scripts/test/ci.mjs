@@ -399,7 +399,7 @@ export async function run() {
   // --- 26.0 B / M: the SDK is vendored; zig comes from vercel-labs/setup-zig ------
   {
     const wfDir = path.join(root, ".github/workflows");
-    const wfs = fs.readdirSync(wfDir).filter((f) => /\.ya?ml$/.test(f)).map((f) => [f, fs.readFileSync(path.join(wfDir, f), "utf8").split("\n").filter((l) => !l.trim().startsWith("#")).join("\n")]);
+    const wfs = fs.readdirSync(wfDir).filter((f) => /\.ya?ml$/.test(f)).map((f) => [f, fs.readFileSync(path.join(wfDir, f), "utf8").replace(/\r\n/g, "\n").split("\n").filter((l) => !l.trim().startsWith("#")).join("\n")]);
     const npmSdk = wfs.filter(([, t]) => /@native-sdk\/cli|npm install -g|sdk_version|SDK_PATH|-Dnative-sdk-path/.test(t)).map(([f]) => f);
     assert(npmSdk.length === 0, "没有 workflow 再从 npm 装 SDK、传 SDK 路径（26.0 B：编的是 third_party/native-sdk）" + (npmSdk.length ? "：" + npmSdk.join("、") : ""));
     const packagers = wfs.filter(([, t]) => /native package/.test(t));
