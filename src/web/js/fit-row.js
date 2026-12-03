@@ -72,8 +72,9 @@ export function watchFitRows(root, { wide = true } = {}) {
   const rows = [...root.querySelectorAll(".fit-row")];
   const all = () => {
     // 7.9 §1d: the tool row's labels, once the panel has 360px for them.
-    // A class, not a container query: the bundle targets Safari 15 and those
-    // are 16 (Codex, #84). A panel that is not laid out keeps what it had.
+    // A class, not a container query: the bundle targeted Safari 15 and those
+    // are 16 (Codex, #84); 26.0's floor has them, the class stays for now
+    // (design-constraints §0). A panel that is not laid out keeps what it had.
     // (9.0 V1: the pages and 偏好设置 have action rows too, and no tool row.)
     const w = root.clientWidth;
     if (w && wide) root.classList.toggle("side-wide", w >= WIDE);

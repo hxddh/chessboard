@@ -64,7 +64,7 @@ const BAND_DIR = path.join(TMP, "lichess");
 const bandFiles = fs.readdirSync(BAND_DIR).filter((f) => /^band-\d{4}\.js$/.test(f)).sort();
 
 const esbuild = await import("esbuild");
-const OPTS = { bundle: true, format: "iife", target: ["chrome100", "safari15"], charset: "utf8", write: false, logLevel: "silent",
+const OPTS = { bundle: true, format: "iife", target: ["chrome111", "safari16.4"], charset: "utf8", write: false, logLevel: "silent",
   define: { __CHESS_VERSION__: JSON.stringify("0.0.0-test") },
   // the shipped form (v8-1-plan F2), so this page is the one the app loads
   ...MINIFY };

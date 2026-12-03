@@ -8,7 +8,7 @@
 
 | 平台 | 产物 | 说明 |
 |------|------|------|
-| macOS（Apple Silicon） | **Chessboard-macOS-arm64.zip** | 解压得到 `Chessboard.app`，把它拖进「应用程序」（或 `mv Chessboard.app ~/Applications/`）再打开。还没有签名公证，第一次打开会被拦下：到「系统设置 → 隐私与安全性」最下面点「仍要打开」（macOS 15 起右键「打开」已经绕不过去） |
+| macOS（Apple Silicon） | **Chessboard-macOS-arm64.zip** | 解压得到 `Chessboard.app`，把它拖进「应用程序」（或 `mv Chessboard.app ~/Applications/`）再打开。还没有签名公证，第一次打开会被拦下：到「系统设置 → 隐私与安全性」最下面点「仍要打开」（macOS 15 起右键「打开」已经绕不过去）。需 macOS 13.3 或更新（26.0 起；13.0–13.2 先在「系统设置 → 通用 → 软件更新」里升到 13.3 以上） |
 | Windows（x64） | **Chessboard-Windows-x64.zip** | 解压后双击 `Chessboard\bin\chessboard.exe`，从哪个目录启动都可以；解压到 `Program Files` 这类写不进去的文件夹也能打开。需 WebView2 运行时（Win10/11 一般预装） |
 
 ## 25.4.0 改了什么
