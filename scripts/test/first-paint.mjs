@@ -136,7 +136,7 @@ export async function run() {
       assert(decl.test(minedSrc) && minedSrc.includes("polish-sokolsky-opening") && minedSrc.includes("格林菲尔德防御"),
         "26.0 E: …it rides chunk-mined.js, rows and Chinese names (mined-chunk.js)");
       const importers = [];
-      const walk = (dir) => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const f = path.join(dir, e.name); if (e.isDirectory()) walk(f); else if (/\.js$/.test(e.name) && !/^(bundle|chunk-.*)\.js$/.test(e.name) && /from "\.{1,2}\/(?:\.\.\/)?openings\.js"/.test(fs.readFileSync(f, "utf8"))) importers.push(path.relative(root, f)); } };
+      const walk = (dir) => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const f = path.join(dir, e.name); if (e.isDirectory()) walk(f); else if (/\.js$/.test(e.name) && !/^(bundle|chunk-.*)\.js$/.test(e.name) && /from "\.{1,2}\/(?:\.\.\/)?openings\.js"/.test(fs.readFileSync(f, "utf8"))) importers.push(path.relative(root, f).split(path.sep).join("/")); } };
       walk(path.join(root, "src/web/js"));
       assert(importers.join() === "src/web/js/mined-chunk.js",
         "26.0 E: only mined-chunk.js imports openings.js — the six first-paint readers read the book through lazy-content.js (" + importers.join(", ") + ")");
