@@ -191,6 +191,8 @@ const ids = (q) => Q.query(all, q, pkOf).map((g) => g.event || g.id).join(",");
 {
   const { ECO_BY_KEY } = await import("../src/web/js/eco.js");
   globalThis.ECO_BY_KEY = ECO_BY_KEY;
+  // 26.0 E: the book rides chunk-mined.js; eco-lookup names nothing until it is here
+  globalThis.CHESS_OPENINGS = (await import("../src/web/js/openings.js")).CHESS_OPENINGS;
   const { ChessEco } = await import("../src/web/js/eco-lookup.js");
   const g = new Chess();
   let seed = 11, same = 0, n = 0, hits = 0;

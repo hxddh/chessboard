@@ -91,7 +91,7 @@ export const CHUNKS = [
   { entry: "src/web/js/eco.js", out: "src/web/js/chunk-eco.js", global: "ECO_BY_KEY", min: 400000 },
   { entry: "src/web/js/lang-en.js", out: "src/web/js/chunk-lang-en.js", global: "CHESS_I18N_EN", min: 150000 },
   { entry: "src/web/js/lang-ja.js", out: "src/web/js/chunk-lang-ja.js", global: "CHESS_I18N_JA", min: 200000 },
-  // the mined puzzles, and the Lichess index with them (mined-chunk.js)
+  // the mined puzzles, and the Lichess index with them (mined-chunk.js); 26.0 E: and the opening book (openings.js)
   { entry: "src/web/js/mined-chunk.js", out: "src/web/js/chunk-mined.js", global: "MINED_PUZZLES", min: 150000 },
   { entry: "src/web/js/pieces-merida.js", out: "src/web/js/chunk-merida.js", global: "MERIDA_PIECE_SVGS", min: 30000 },
   // v8-0-plan A3: the further piece sets, one chunk each (lazy-content.js PIECE_CHUNKS)

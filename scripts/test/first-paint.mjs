@@ -97,6 +97,50 @@ export async function run() {
     const BUNDLE_BYTES_252 = 808000;
     assert(bundleBytes <= BUNDLE_BYTES_252,
       "25.2: bundle.js stays within 808,000 bytes (" + bundleBytes + (bundleBytes <= BUNDLE_BYTES_252 ? " ≤ " : " > ") + BUNDLE_BYTES_252 + " bytes)");
+    // 26.0 E (review-25.4-and-v26-plan.md §2.1, 4.2 E): the debt paid in
+    // full, not borrowed back next version. openings.js (27 KB: the curated
+    // book's 195 lines and their Chinese names) rides chunk-mined.js with
+    // the mined set it always arrived beside (mined-chunk.js), after the
+    // three prerequisites v25-2-plan wrote down: forgetRetired()/owedNow()
+    // treat an `op-` id like an `mn-` one until that chunk joins, the game's
+    // opening name is empty until the book is here (eco-lookup.js), and the
+    // Chinese names went with the book. 785,263 bytes measured; the line is
+    // 788,000 — 20,000 under 25.2's 808,000, i.e. the 20 KB of headroom the
+    // plan asks for is what is left to the *old* line, and the new one is
+    // the measurement and 2,737 bytes of room.
+    const BUNDLE_BYTES_260 = 788000;
+    assert(bundleBytes <= BUNDLE_BYTES_260,
+      "26.0: bundle.js stays within 788,000 bytes (" + bundleBytes + (bundleBytes <= BUNDLE_BYTES_260 ? " ≤ " : " > ") + BUNDLE_BYTES_260 + " bytes)");
+    // …and the line is a ratchet (26.0, plan §5 M2): each release's line is at
+    // or under the one before it, and the newest is at least 20 KB under
+    // 25.2's. A version that needs room pays it back in the same version —
+    // it moves something out — rather than raising the line (24.0 and 25.0
+    // both borrowed and the next one had to repay). Append, never edit: the
+    // history is what the rule is checked against.
+    {
+      const LINES = [["15.0", BUNDLE_BYTES_150], ["17.0", BUNDLE_BYTES_170], ["19.0", BUNDLE_BYTES_190],
+        ["25.0", BUNDLE_BYTES_250], ["25.2", BUNDLE_BYTES_252], ["26.0", BUNDLE_BYTES_260]];
+      const up = LINES.filter((l, i) => i > 0 && l[1] > LINES[i - 1][1]).map((l) => l[0]);
+      assert(up.length === 0, "26.0: the first-paint line only comes down, release by release (" + LINES.map((l) => l[0] + " " + l[1]).join(" → ") + ")" + (up.length ? " — raised in " + up.join(", ") : ""));
+      assert(BUNDLE_BYTES_252 - BUNDLE_BYTES_260 >= 20000 && BUNDLE_BUDGET >= BUNDLE_BYTES_150,
+        "26.0: the newest line is at least 20 KB under 25.2's (" + (BUNDLE_BYTES_252 - BUNDLE_BYTES_260) + " bytes), and the backstop budget is above them all");
+    }
+    // …and the opening book is not in it: its rows, its names and its symbols
+    // are chunk-mined.js's (the probe above checks a slice of that chunk —
+    // which is the mined set's middle, so the book gets its own probes here)
+    {
+      const minedSrc = fs.readFileSync(path.join(root, "src/web/js/chunk-mined.js"), "utf8");
+      const decl = /(?<![.\w$])CHESS_OPENING(?:S|_NAMES)\d*\s*=(?!=)/;
+      assert(!decl.test(bundleSrc) && !bundleSrc.includes("polish-sokolsky-opening") && !bundleSrc.includes("格林菲尔德防御"),
+        "26.0 E: openings.js is not in bundle.js — no CHESS_OPENINGS / CHESS_OPENING_NAMES, no book row, no Chinese name");
+      assert(decl.test(minedSrc) && minedSrc.includes("polish-sokolsky-opening") && minedSrc.includes("格林菲尔德防御"),
+        "26.0 E: …it rides chunk-mined.js, rows and Chinese names (mined-chunk.js)");
+      const importers = [];
+      const walk = (dir) => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const f = path.join(dir, e.name); if (e.isDirectory()) walk(f); else if (/\.js$/.test(e.name) && !/^(bundle|chunk-.*)\.js$/.test(e.name) && /from "\.{1,2}\/(?:\.\.\/)?openings\.js"/.test(fs.readFileSync(f, "utf8"))) importers.push(path.relative(root, f)); } };
+      walk(path.join(root, "src/web/js"));
+      assert(importers.join() === "src/web/js/mined-chunk.js",
+        "26.0 E: only mined-chunk.js imports openings.js — the six first-paint readers read the book through lazy-content.js (" + importers.join(", ") + ")");
+    }
     // 25.2 (v25-1-plan §5 第 1 条): the ten classics ride chunk-classics-more.js
     // now; their games and Chinese notes were 22 KB of first-paint code
     assert(!bundleSrc.includes("anderssen-dufresne-1852") && !/from "\.\.\/classics\.js"/.test(fs.readFileSync(path.join(root, "src/web/js/trainer/lessons.js"), "utf8")),

@@ -77,7 +77,7 @@ export function createPuzzlesUI(d) {
   const Book = createPuzzleBook({ ...d, Modes: { themeList: (id) => Modes.themeList(id), groupList: (g) => Modes.groupList(g) } });
   const {
     saveProgress, bookNow, isOpeningCat, openingTreeFor, puzzleTier, savePuzzleState, owedNow,
-    reviewWaits, reviewBank, puzzlesInCat,
+    reviewWaits, reviewBank, puzzlesInCat, bookWaits,
   } = Book;
   const Rating = createPuzzleRating({ ...d, ...Book, Modes: { rateThemes: (p, score, r) => Modes.rateThemes(p, score, r) } });
   const { playerRating, puzzleRatingOf, ratePuzzleOnce, markMissed, clearMissed } = Rating;
@@ -121,7 +121,7 @@ export function createPuzzlesUI(d) {
   }
 
   function startPuzzleAt(cat, idx) {
-    if (cat === "review" && reviewWaits(() => startPuzzleAt(cat, idx))) return;
+    if ((cat === "review" && reviewWaits(() => startPuzzleAt(cat, idx))) || (cat === "op" && bookWaits(() => startPuzzleAt(cat, idx)))) return; // 26.0 E
     const list = puzzlesInCat(cat);
     if (!list.length) {
       // no puzzle survives the filter: clear the board and the counters too,
@@ -191,7 +191,7 @@ export function createPuzzlesUI(d) {
     // v8-1-plan T3: nothing due any more — the book's lines, as 「开始背」 does
     if (cat === "repdue" && !puzzlesInCat(cat).length) cat = "rep";
     if (cat === "rep") seatRepSide();
-    if (cat === "review" && reviewWaits(startPuzzles)) return;
+    if ((cat === "review" && reviewWaits(startPuzzles)) || (cat === "op" && bookWaits(startPuzzles))) return; // 26.0 E: the first unsolved drill, once the book is here
     // don't strand the user on an empty review tab — or an emptied personal
     // book, which retires drills on its own (mistakes.js cap)
     // …or an emptied repertoire, which is a file the player can delete
