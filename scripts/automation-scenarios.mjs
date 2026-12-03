@@ -483,6 +483,7 @@ async function runLive() {
         // rest of the walk
         const ack = await app.bridge({ id: "shot-" + n, command: "chess.selftestAck", payload: { shot: name } });
         shots[name].acked = !!(ack && ack.ok && ack.result && ack.result.shot === name);
+        if (!shots[name].acked) shots[name].ackReply = JSON.stringify(ack === undefined ? null : ack).slice(0, 160);
       }
       await sleep(100);
     }
@@ -491,9 +492,15 @@ async function runLive() {
     const steps = Object.keys(reports.pages.checks || {}).filter((k) => k.startsWith("page:")).map((k) => k.slice(5));
     for (const name of steps) {
       const s = shots[name];
+      // 26.0 H: the page's own ack:<name> passes only when the acknowledgement
+      // reached it — that is the delivery. The bridge's reply to the driver is a
+      // second signal; on Windows CI 2 of 17 came back unreadable while the page
+      // had the ack (run 47074808121), so it is recorded, not required.
+      const pageAck = (reports.pages.checks || {})["ack:" + name];
+      const acked = !!s && (s.acked || !!(pageAck && pageAck.pass));
       // 22.0 G2′: a picture of the whole screen is not a picture of the app
-      check("G1:shot:" + name, s && s.bytes > 1000 && !s.late && s.acked && !/whole screen/.test(s.how),
-        s ? s.file + "（" + s.how + "，" + s.bytes + " 字节，" + s.ms + " ms" + (s.late ? "，截图时页面已经翻走了" : "") + (s.acked ? "" : "，确认没有送到") + (s.err ? "；" + s.err : "") + "）" : "没有截到图（页面没有报告 shot:" + name + "）");
+      check("G1:shot:" + name, s && s.bytes > 1000 && !s.late && acked && !/whole screen/.test(s.how),
+        s ? s.file + "（" + s.how + "，" + s.bytes + " 字节，" + s.ms + " ms" + (s.late ? "，截图时页面已经翻走了" : "") + (acked ? "" : "，确认没有送到") + (s.acked || !acked ? "" : "；驱动没读到桥的回答，页面收到了：" + (s.ackReply || "")) + (s.err ? "；" + s.err : "") + "）" : "没有截到图（页面没有报告 shot:" + name + "）");
     }
     fs.writeFileSync(path.join(shotsDir, "pages.json"), JSON.stringify({ platform: process.platform, shots, checks: reports.pages.checks }, null, 2));
     extra.shots = shots;

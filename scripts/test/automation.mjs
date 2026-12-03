@@ -163,8 +163,8 @@ export async function run() {
       "26.0 H: after shot:<name> the page waits for the driver's acknowledgement of that name (ack:<name>, SHOT_ACK_MS), not a fixed dwell");
     const loop = driver.slice(driver.indexOf('await scenario("pages"'), driver.indexOf("if (reports.pages)"));
     assert(loop.indexOf("captureWindow(app.child.pid, file)") >= 0 && loop.indexOf('command: "chess.selftestAck", payload: { shot: name }') > loop.indexOf("captureWindow(app.child.pid, file)") &&
-      /check\("G1:shot:" \+ name, [^\n]*s\.acked/.test(driver),
-      "26.0 H: the driver acknowledges each shot over the bridge after capturing it, and a shot whose acknowledgement did not land fails");
+      /const acked = !!s && \(s\.acked \|\| !!\(pageAck && pageAck\.pass\)\);/.test(driver) && /check\("G1:shot:" \+ name, [^\n]*&& acked &&/.test(driver),
+      "26.0 H: the driver acknowledges each shot over the bridge after capturing it, and a shot whose acknowledgement did not land — by the page's own ack:<name> or the bridge's reply — fails");
     assert(/global\.zero\.invoke\("chess\.selftestAck", \{\}\)/.test(host) && /\.name = "chess\.selftestAck", \.invoke_fn = selftestAck/.test(bridge) &&
       /fn selftestAck\([^)]*\)[^{]*\{\s*const self[^\n]*\n\s*if \(!seamsOpen\(self\)\) return error\.InvalidRequest;/.test(bridge),
       "26.0 H: chess.selftestAck is the page's (host.js) and main.zig's, and answers only while the automation seams are open");
