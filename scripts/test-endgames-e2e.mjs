@@ -232,14 +232,16 @@ const occ = (page, sq) => page.evaluate((q) => {
   const old = JSON.stringify({ v: 1, done: { board: true, squares: true }, last: 1 });
   const { ctx, page, errs } = await openPage({ mode: "learn" }, { "chess.learn": old });
   // 9.0 S3: 学习 opens on 课程 — the camp's list is 残局's, so wait for the lesson card
-  await until(() => page.evaluate(() => /第 2 课/.test(document.getElementById("lesson-title").textContent)), 8000);
+  // 26.0 F (L5): the bookmark (第 2 课) is done, so 课程 goes on to the next unfinished
+  // one — the same lesson 今天 recommends (planner.js nextLesson); 8.0's progress still reads
+  await until(() => page.evaluate(() => /第 3 课/.test(document.getElementById("lesson-title").textContent)), 8000);
   const r = await page.evaluate(() => ({ prog: document.getElementById("learn-progress").textContent, title: document.getElementById("lesson-title").textContent }));
-  assert(/2\/\d+/.test(r.prog) && /第 2 课/.test(r.title), "8.0 的教学进度照读：做过 2 课，停在第 2 课", JSON.stringify(r));
+  assert(/2\/\d+/.test(r.prog) && /第 3 课/.test(r.title), "8.0 的教学进度照读：做过 2 课，接着第 3 课", JSON.stringify(r));
   await page.click('#rail button[data-view="me"]');
   const meta = await until(() => page.evaluate(() => document.getElementById("eg-meta").textContent), 6000);
   assert(meta === "0/90", "……训练营从 0/90 开始", meta);
   const lk = await learnKey(page);
-  assert(lk && lk.done.board && lk.done.squares && lk.last === 1, "……存回去的 learn 键没丢东西", JSON.stringify(lk));
+  assert(lk && lk.done.board && lk.done.squares && lk.last === 2, "……存回去的 learn 键没丢东西（书签跟着打开的第 3 课）", JSON.stringify(lk));
   assert(!errs.length, "旧存档：页面没有报错", errs.join(" / "));
   await ctx.close();
 }
@@ -339,10 +341,19 @@ const occ = (page, sq) => page.evaluate((q) => {
 }
 {
   const { ctx, page, errs } = await openPage({ mode: "learn", view: "train", trainSeg: "course" },
-    { "chess.learn": JSON.stringify({ v: 1, done: { "mg-trade": true }, last: 55 }) });
+    { "chess.learn": JSON.stringify({ v: 1, done: {}, last: 55 }) });   // 26.0 F: a bookmark on an unfinished lesson is where 课程 opens
   const title = await until(() => page.evaluate(() => { const t = document.getElementById("lesson-title").textContent; return /^第 56 课/.test(t) ? t : null; }), 10000);
   assert(!!title, "25.4：(打开第 56 课)", title);
   await page.waitForTimeout(800);
+  // an unfinished lesson plays its entry demo first; a click on the board skips it, as a player would
+  for (let i = 0; i < 20; i++) {
+    const busy = await page.evaluate(() => { const b = document.getElementById("lesson-demo"); return !!b && !b.hidden && b.disabled; });
+    if (!busy) break;
+    const r = await page.evaluate(() => { const q = document.getElementById("board").getBoundingClientRect(); return { x: q.left + q.width / 16, y: q.bottom - q.height / 16 }; });
+    await page.mouse.click(r.x, r.y);
+    await page.waitForTimeout(300);
+  }
+  await page.waitForTimeout(500);
   await clickMove(page, "d1", "d6");
   const fbText = () => page.evaluate(() => [(document.getElementById("lesson-fb") || {}).textContent || "", ...(window.__toasts || [])].join(" | "));
   const said = await until(async () => { const s = await fbText(); return /xd6，后没有保护住/.test(s) ? s : null; }, 20000);
