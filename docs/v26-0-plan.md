@@ -64,7 +64,11 @@
 ## 3 · 预算与测量
 
 - 首屏包 784,805 / 788,000 字节；`app.js` 4,406 / 4,450 行；`trainer/puzzles.js` 985 / 1,000 行。
-- 阶梯：见 `docs/measured.json` `ladder`（25.4.0 整轮 + 26.0 调整后受影响几对的重测）。
+- 阶梯：`docs/measured.json` `ladder`。25.4.0 整轮 3,198 盘之后调了三轮（CI 上只重测受影响的几对，其余沿用）：
+  - 第一轮 casual `temp` 4.75→4.4、`worstBias` 0.12→0.10，improver `winT` 24→20：casual 对 beginner 66%，但 learner 对 casual 75.5%、improver 对 learner 57.0%；
+  - 第二轮 learner `temp` 4.6→4.95：learner 对 casual 72.8%，improver 对 learner 仍 57.2%（`winT` 几乎不动它）；
+  - 第三轮 improver `temp` 4.7→4.3：**20 对相邻全在 60–75%**，低端 beginner 573 · casual 703 · learner 858 · improver 940 · steady 1030（casual 68.0%、learner 71.2%、improver 61.6%、steady 62.9%）。
+  - 全梯重新定标，`opponents.js` 的等级分与对手开场白里引用的数一并更新；「不一步送子」的机器人对 casual 35%、对 improver 16%（`noviceScore`，5×20），区间按 ±3σ 重定。
 
 ## 4 · 局限
 
