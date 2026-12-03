@@ -24,9 +24,9 @@ import { ChessProgressMetrics as Metrics } from "./progress-metrics.js";
 import { ChessProgress } from "./progress.js";
 import { ChessPlanner } from "./planner.js";
 import { ChessRating } from "./rating.js";
+import { ChessTally as Tally } from "./tally.js";
 
-/** Today's goals: one lesson, five puzzles, one game — a sitting, not a quota. */
-export const TODAY_GOALS = { lesson: 1, puzzle: 5, game: 1 };
+const TODAY_GOALS = Tally.TODAY_GOALS;
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const RECENT = 4;
 
@@ -43,25 +43,8 @@ export function createTodayPage(d) {
   const put = (node, s) => { if (node && node.textContent !== s) node.textContent = s; };
   const mini = (node, fen, last) => paintMini(node, fen || START, { last, pieceSrc, set: store.ui.pieceSet });
 
-  /** Midnight today, local time. */
-  function dayStart(now) {
-    const x = new Date(now);
-    return new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  }
-
-  /** What was done today: lessons and endgames finished, first answers, games. */
-  function counts(now) {
-    const from = dayStart(now);
-    const ls = store.session.learnState || {};
-    const at = (v) => typeof v === "number" && v >= from;
-    const lesson = Object.values(ls.done || {}).filter(at).length
-      + Object.values((ls.eg && ls.eg.done) || {}).filter(at).length;
-    const st = store.session.puzzleState || {};
-    const puzzle = (Array.isArray(st.rhist) ? st.rhist : []).filter((h) => Number(h.t) >= from)
-      .reduce((n, h) => n + (h.place ? Number(h.n) || 0 : 1), 0); // 24.0 W6: the placement's answers count
-    const game = loadStats().games.filter((g) => Number(g.t) >= from).length;
-    return { lesson, puzzle, game };
-  }
+  /** What was done today: lessons and endgames finished, first answers, games (26.0 F: the one ledger's, tally.js). */
+  const counts = (now) => Tally.today(store.session.puzzleState, store.session.learnState, loadStats().games, now);
 
   function renderHead(now) {
     const h = new Date(now).getHours();
@@ -74,8 +57,7 @@ export function createTodayPage(d) {
   }
 
   function renderProgress(now) {
-    const c = counts(now);
-    let done = true;
+    const c = counts(now), done = c.done;
     for (const ring of doc.querySelectorAll("#today-rings .today-ring")) {
       const k = ring.dataset.k;
       const goal = TODAY_GOALS[k];
@@ -84,10 +66,10 @@ export function createTodayPage(d) {
       put(ring.querySelector("b"), c[k] > goal ? String(c[k]) : c[k] + "/" + goal);
       ring.style.setProperty("--p", String(Math.round((n / goal) * 100)));
       ring.classList.toggle("done", c[k] >= goal);
-      if (c[k] < goal) done = false;
     }
     // v11-0-plan U1: the rings already say what is left (「题 2/5」); the line
-    // under them said it again in a sentence. It speaks only when the day is done.
+    // under them said it again in a sentence. It speaks only when the day is done
+    // — and then the plan's card calls itself extra (trainer/today.js goalsMet)
     const note = $("today-prog-note");
     if (note) { note.hidden = !done; if (done) put(note, t("today.allDone")); }
     const run = ChessProgress.streak(ChessProgress.coerce(store.session.progress), now);
@@ -116,39 +98,29 @@ export function createTodayPage(d) {
   }
 
   function card(seg) { return doc.querySelector('#today-cont .today-c[data-seg="' + seg + '"]'); }
-  function fillCard(node, fen, meta, title, done, total) {
+  /** `part`: how far into the one on the card, 0–1 (26.0 F: a lesson half done is begun, not 还没开始) */
+  function fillCard(node, fen, meta, title, done, total, part = 0) {
     if (!node) return;
     mini(node.querySelector(".mini-board"), fen);
     put(node.querySelector("small"), meta);
     put(node.querySelector("b"), title);
     const bar = node.querySelector(".today-bar");
     if (bar) {
-      bar.style.setProperty("--p", String(total ? Math.round((done / total) * 100) : 0));
+      bar.style.setProperty("--p", String(total ? Math.round(((done + part) / total) * 100) : 0));
       // v10-0-plan T5: not begun is an invitation, not an empty bar and 0/7
-      bar.classList.toggle("fresh", !done);
-      bar.dataset.n = done ? done + "/" + total : t("today.notStarted");
+      bar.classList.toggle("fresh", !done && !part);
+      bar.dataset.n = done || part ? done + "/" + total : t("today.notStarted");
     }
   }
 
   function renderContinue() {
     const ls = store.session.learnState || {};
-    // 课程: the lesson bookmarked, with its unit's progress
-    // 18.0 R6: …or, once that one is done, the next unfinished after it —
-    // finishing 第 1 课 left 第 1 课 on the card
+    // 课程: THE next lesson (planner.js nextLesson — the plan's and the course
+    // page's too: 18.0 R6, 19.1 F6 and 26.0 F), with its unit's progress
     const dn = ls.done || {};
-    let li = Math.max(0, Math.min(ls.last || 0, LESSONS.length - 1));
-    const nx = dn[(LESSONS[li] || {}).id] ? LESSONS.findIndex((x, i) => i > li && !dn[x.id]) : -1;
-    if (nx > 0) li = nx;
-    // 19.1 F6: a placed player who has finished no lesson yet starts where
-    // the plan starts them. 18.0 R3 taught 「接下来」 the placement, but this
-    // card still read the bookmark (0 on a fresh profile), so a player placed
-    // at 1675 was offered 「第 1 课 · 棋盘与坐标」 right under a plan that
-    // skipped it.
-    const ps = store.session.puzzleState || {};
-    if (ps.placed && !Object.keys(dn).some((k) => dn[k])) {
-      const from = ChessPlanner.lessonFrom(LESSONS, dn, ps.placed.r);
-      if (from > li) li = from;
-    }
+    const placed = Tally.placement(store.session.puzzleState);
+    const nx = ChessPlanner.nextLesson(LESSONS, ls, placed ? placed.r : null);
+    const li = nx >= 0 ? nx : Math.max(0, Math.min(ls.last || 0, LESSONS.length - 1));
     const L = LESSONS[li];
     if (L) {
       const lt = lessonText(L);
@@ -156,8 +128,10 @@ export function createTodayPage(d) {
       const done = unit.filter((x) => dn[x.id]).length;
       const cc = card("course");
       if (cc) cc.dataset.li = li;
+      // 26.0 F (N16): a step done in it is progress — 「还没开始」 under a lesson half done was not true
+      const at = ls.at && ls.at.id === L.id && !dn[L.id] && L.tasks ? Math.min(1, (ls.at.ti || 0) / L.tasks.length) : 0;
       fillCard(cc, L.fen0, tdot(t("train.course"), lt.part),
-        tf("today.lessonN", [li + 1, lt.title]), done, unit.length);
+        tf("today.lessonN", [li + 1, lt.title]), done, unit.length, at);
     }
     // 残局: the camp is a chunk — asked for here, drawn when it is in
     const eg = card("endgame");
@@ -257,7 +231,7 @@ export function createTodayPage(d) {
     const st = store.session.puzzleState || {};
     // 23.0 (§3.1-9): only the placement makes the puzzle rating a stand-in for
     // the player's level — puzzles solved without one are not "provisional by placement"
-    const placed = !series.length && !!st.placed && Array.isArray(st.rhist) && st.rhist.length > 0;
+    const placed = !series.length && !!(Tally.placement(st) || {}).rated;
     const ys = series.map((p) => p.r);
     // 24.0 (review-23.0 W3): the same words as the result card — 暂定 while the
     // game rating is provisional — and, after a resignation, that it was a loss

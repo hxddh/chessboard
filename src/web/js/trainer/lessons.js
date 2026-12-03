@@ -27,6 +27,7 @@ import { createAdvLessons } from "./lessons-adv.js";
 import { createLessonBodies } from "./lessons-body.js";
 import { createMoreClassics } from "./classics-more.js";
 import { tdot } from "../tdot.js";
+import { ChessPlanner } from "../planner.js";
 
 /**
  * @param {object} d everything this module borrows from app.js
@@ -63,7 +64,13 @@ export function createLessonsUI(d) {
   /** 25.4: `seg` is the segment to open (a relaunch into 学习 restores the saved one) */
   function startLearn(seg) {
     if (/^(endgame|classic)$/.test(seg)) return openSeg(seg);
-    startLesson(Math.max(0, Math.min(store.session.learnState.last || 0, LESSONS.length - 1)));
+    startLesson(courseLesson());
+  }
+  /** 26.0 F (review-24.0 L5): 课程 opens the lesson 今天 recommends — planner.js nextLesson, one rule for both */
+  function courseLesson() {
+    const ls = store.session.learnState, placed = store.session.puzzleState && store.session.puzzleState.placed;
+    const i = ChessPlanner.nextLesson(LESSONS, ls, placed ? placed.r : null);
+    return i >= 0 ? i : Math.max(0, Math.min(ls.last || 0, LESSONS.length - 1));
   }
   function stopLearn() { store.session.learnRuns++; if (store.session.learn) store.session.lastLearnToken = ++store.session.learn.token; store.session.learn = null; store.session.study = null; }
   /**
@@ -250,7 +257,7 @@ export function createLessonsUI(d) {
     // 25.4: back to what is on the board while a switch away is still loading —
     // the wait is called off, and the lesson stays where it was
     if (pendingSeg() && seg === boardSeg()) store.session.learnRuns++;
-    else if (seg === "course") startLesson(Math.max(0, Math.min(store.session.learnState.last || 0, LESSONS.length - 1)));
+    else if (seg === "course") startLesson(courseLesson());
     else if (seg === "endgame") {
       // review-25.2 §1: deferOpen's rule — a lesson picked while the
       // camp was loading was taken over by it on arrival
