@@ -144,9 +144,12 @@ const global = typeof window !== "undefined" ? window : globalThis;
     // condition for making the change ("若相关性强" — if the candidate count
     // really tracks the phase) is not met, so it is not made.
     beginner: { maia: 1100, temp: 5.5, floor: 0.002, skill: 0, depth: 2, multipv: 10, worstBias: 0.15, minMs: 350 },
-    casual: { maia: 1100, temp: 4.75, floor: 0.00275, skill: 0, depth: 2, multipv: 8, worstBias: 0.12, minMs: 350 },
+    // 26.0 M0: 25.4's free-take guard (human/pick.js freeTakes) lifted the hottest rungs
+    // unevenly — the ladder on 25.4.0 put learner 77% over casual and improver 58% over
+    // learner; casual and improver step up to bring both back inside 60–75%
+    casual: { maia: 1100, temp: 4.4, floor: 0.00275, skill: 0, depth: 2, multipv: 8, worstBias: 0.1, minMs: 350 },
     learner: { maia: 1100, temp: 4.6, floor: 0.003, skill: 1, depth: 2, multipv: 10, winT: 37, minMs: 350 },
-    improver: { maia: 1100, temp: 4.7, floor: 0.0033, skill: 2, depth: 2, multipv: 10, winT: 24, minMs: 350 },
+    improver: { maia: 1100, temp: 4.7, floor: 0.0033, skill: 2, depth: 2, multipv: 10, winT: 20, minMs: 350 },
     steady: { maia: 1100, temp: 2.35, skill: 3, depth: 3, multipv: 8, winT: 19, minMs: 350 },
     solid: { maia: 1100, temp: 1.7, skill: 4, depth: 4, multipv: 8, winT: 14, minMs: 350 },
     easy: { maia: 1300, temp: 1.35, elo: 1320, depth: 1, minMs: 500 },
