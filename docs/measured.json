@@ -1107,16 +1107,17 @@
   "ladder": {
     "what": "所有档位循环对下（node 里的 Stockfish 19 lite，engine.js 的档位设置与取子规则，opponents.js 的认输与提和），Bradley–Terry 极大似然拟合（相邻两档各加 2 盘虚拟和棋作先验）；13.0 起以设置没变的各档（anchor.kept）在上次记录里的分数做最小二乘定标，设置没变的档位之间，上一次记录的对局照算（carried）。区间是 95%：直接对局按每盘得分的样本方差，拟合按两档等级分之差的协方差",
     "script": "scripts/test-ladder.mjs play --shard=i/n … ; scripts/test-ladder.mjs fit --record",
-    "games": 3356,
-    "played": 800,
-    "carried": 2556,
-    "engineHours": 1.08,
+    "games": 3404,
+    "played": 520,
+    "carried": 2884,
+    "engineHours": 0.7,
     "nodesPerMove": {},
-    "scale": 0.988,
+    "scale": 0.995,
     "anchor": {
       "kept": [
         "beginner",
-        "learner",
+        "casual",
+        "improver",
         "steady",
         "solid",
         "easy",
@@ -1137,35 +1138,35 @@
       ]
     },
     "rating": {
-      "beginner": 568,
-      "casual": 682,
-      "learner": 876,
-      "improver": 924,
-      "steady": 1042,
-      "solid": 1175,
-      "easy": 1264,
-      "easyplus": 1377,
-      "normalminus": 1481,
-      "normal": 1571,
-      "normalplus": 1758,
-      "hardminus": 1885,
-      "hard": 2045,
-      "hardplus": 2131,
+      "beginner": 574,
+      "casual": 702,
+      "learner": 873,
+      "improver": 923,
+      "steady": 1038,
+      "solid": 1170,
+      "easy": 1258,
+      "easyplus": 1371,
+      "normalminus": 1476,
+      "normal": 1566,
+      "normalplus": 1754,
+      "hardminus": 1882,
+      "hard": 2043,
+      "hardplus": 2130,
       "expert": 2236,
-      "expertplus": 2356,
-      "master": 2440,
-      "masterplus": 2557,
-      "strong": 2668,
-      "strongplus": 2813,
-      "extreme": 2886
+      "expertplus": 2357,
+      "master": 2441,
+      "masterplus": 2560,
+      "strong": 2671,
+      "strongplus": 2817,
+      "extreme": 2891
     },
     "ratingSe": {
       "beginner": 0,
       "casual": 27,
-      "learner": 36,
-      "improver": 41,
-      "steady": 46,
-      "solid": 52,
+      "learner": 34,
+      "improver": 39,
+      "steady": 45,
+      "solid": 51,
       "easy": 57,
       "easyplus": 62,
       "normalminus": 67,
@@ -1173,9 +1174,9 @@
       "normalplus": 76,
       "hardminus": 80,
       "hard": 84,
-      "hardplus": 87,
-      "expert": 90,
-      "expertplus": 93,
+      "hardplus": 88,
+      "expert": 91,
+      "expertplus": 94,
       "master": 96,
       "masterplus": 99,
       "strong": 102,
@@ -1184,26 +1185,26 @@
     },
     "raw": {
       "beginner": 0,
-      "casual": 115,
-      "learner": 311,
-      "improver": 360,
-      "steady": 480,
-      "solid": 615,
-      "easy": 705,
-      "easyplus": 819,
-      "normalminus": 924,
-      "normal": 1015,
-      "normalplus": 1204,
-      "hardminus": 1333,
-      "hard": 1494,
-      "hardplus": 1582,
-      "expert": 1688,
-      "expertplus": 1810,
-      "master": 1894,
-      "masterplus": 2013,
-      "strong": 2126,
-      "strongplus": 2272,
-      "extreme": 2346
+      "casual": 129,
+      "learner": 300,
+      "improver": 351,
+      "steady": 467,
+      "solid": 599,
+      "easy": 688,
+      "easyplus": 801,
+      "normalminus": 906,
+      "normal": 997,
+      "normalplus": 1186,
+      "hardminus": 1314,
+      "hard": 1476,
+      "hardplus": 1563,
+      "expert": 1670,
+      "expertplus": 1791,
+      "master": 1876,
+      "masterplus": 1995,
+      "strong": 2108,
+      "strongplus": 2254,
+      "extreme": 2328
     },
     "adjacent": [
       {
@@ -1215,40 +1216,40 @@
           58.7,
           73.2
         ],
-        "fitPct": 66,
+        "fitPct": 67.8,
         "fitCi": [
-          58.9,
-          72.5
+          60.7,
+          74.1
         ]
       },
       {
         "lower": "casual",
         "upper": "learner",
-        "games": 160,
-        "h2hPct": 76.3,
+        "games": 200,
+        "h2hPct": 71.5,
         "h2hCi": [
-          69.8,
-          82.7
+          65.5,
+          77.5
         ],
-        "fitPct": 75.5,
+        "fitPct": 72.8,
         "fitCi": [
-          69.3,
-          80.8
+          67,
+          77.9
         ]
       },
       {
         "lower": "learner",
         "upper": "improver",
-        "games": 160,
-        "h2hPct": 55,
+        "games": 200,
+        "h2hPct": 55.8,
         "h2hCi": [
-          47.6,
-          62.4
+          49.2,
+          62.3
         ],
-        "fitPct": 57,
+        "fitPct": 57.2,
         "fitCi": [
-          50.2,
-          63.5
+          51.1,
+          63.2
         ]
       },
       {
@@ -1260,10 +1261,10 @@
           59.7,
           73.4
         ],
-        "fitPct": 66.6,
+        "fitPct": 66.1,
         "fitCi": [
-          60.1,
-          72.6
+          59.5,
+          72.1
         ]
       },
       {
@@ -1275,10 +1276,10 @@
           63.9,
           79.5
         ],
-        "fitPct": 68.5,
+        "fitPct": 68.2,
         "fitCi": [
-          61.1,
-          75.1
+          60.7,
+          74.8
         ]
       },
       {
@@ -1290,10 +1291,10 @@
           50.5,
           67.8
         ],
-        "fitPct": 62.7,
+        "fitPct": 62.5,
         "fitCi": [
-          54.9,
-          69.8
+          54.6,
+          69.7
         ]
       },
       {
@@ -1307,8 +1308,8 @@
         ],
         "fitPct": 65.8,
         "fitCi": [
-          58.2,
-          72.8
+          58.1,
+          72.7
         ]
       },
       {
@@ -1320,10 +1321,10 @@
           53.4,
           69.9
         ],
-        "fitPct": 64.8,
+        "fitPct": 64.7,
         "fitCi": [
-          57.1,
-          71.8
+          57,
+          71.7
         ]
       },
       {
@@ -1367,7 +1368,7 @@
         ],
         "fitPct": 67.7,
         "fitCi": [
-          59.9,
+          59.8,
           74.7
         ]
       },
@@ -1510,35 +1511,27 @@
     "monotone": true,
     "pairs": [
       {
-        "a": "beginner",
-        "b": "casual",
-        "games": 160,
-        "scoreA": 54.5,
-        "draws": 3,
-        "carried": 0
-      },
-      {
         "a": "casual",
         "b": "learner",
-        "games": 160,
-        "scoreA": 38,
-        "draws": 6,
+        "games": 200,
+        "scoreA": 57,
+        "draws": 12,
         "carried": 0
       },
       {
         "a": "learner",
         "b": "improver",
-        "games": 160,
-        "scoreA": 72,
-        "draws": 14,
+        "games": 200,
+        "scoreA": 88.5,
+        "draws": 19,
         "carried": 0
       },
       {
-        "a": "improver",
+        "a": "learner",
         "b": "steady",
-        "games": 160,
-        "scoreA": 53.5,
-        "draws": 17,
+        "games": 40,
+        "scoreA": 8,
+        "draws": 2,
         "carried": 0
       },
       {
@@ -1553,9 +1546,25 @@
         "a": "beginner",
         "b": "learner",
         "games": 40,
-        "scoreA": 5.5,
-        "draws": 1,
+        "scoreA": 3,
+        "draws": 0,
         "carried": 0
+      },
+      {
+        "a": "beginner",
+        "b": "casual",
+        "games": 160,
+        "scoreA": 54.5,
+        "draws": 3,
+        "carried": 160
+      },
+      {
+        "a": "improver",
+        "b": "steady",
+        "games": 160,
+        "scoreA": 53.5,
+        "draws": 17,
+        "carried": 160
       },
       {
         "a": "improver",
@@ -1563,23 +1572,7 @@
         "games": 40,
         "scoreA": 11.5,
         "draws": 3,
-        "carried": 0
-      },
-      {
-        "a": "learner",
-        "b": "steady",
-        "games": 40,
-        "scoreA": 7.5,
-        "draws": 1,
-        "carried": 0
-      },
-      {
-        "a": "learner",
-        "b": "normalplus",
-        "games": 2,
-        "scoreA": 0,
-        "draws": 0,
-        "carried": 2
+        "carried": 40
       },
       {
         "a": "steady",
@@ -1790,14 +1783,6 @@
         "carried": 120
       },
       {
-        "a": "learner",
-        "b": "expert",
-        "games": 2,
-        "scoreA": 0,
-        "draws": 0,
-        "carried": 2
-      },
-      {
         "a": "solid",
         "b": "hard",
         "games": 2,
@@ -1846,14 +1831,6 @@
         "carried": 24
       },
       {
-        "a": "learner",
-        "b": "expertplus",
-        "games": 2,
-        "scoreA": 0,
-        "draws": 0,
-        "carried": 2
-      },
-      {
         "a": "solid",
         "b": "hardplus",
         "games": 2,
@@ -1886,14 +1863,6 @@
         "carried": 2
       },
       {
-        "a": "learner",
-        "b": "master",
-        "games": 2,
-        "scoreA": 0,
-        "draws": 0,
-        "carried": 2
-      },
-      {
         "a": "solid",
         "b": "expert",
         "games": 2,
@@ -1918,14 +1887,6 @@
         "carried": 2
       },
       {
-        "a": "learner",
-        "b": "masterplus",
-        "games": 2,
-        "scoreA": 0,
-        "draws": 0,
-        "carried": 2
-      },
-      {
         "a": "solid",
         "b": "expertplus",
         "games": 2,
@@ -1942,14 +1903,6 @@
         "carried": 2
       },
       {
-        "a": "learner",
-        "b": "strong",
-        "games": 2,
-        "scoreA": 0,
-        "draws": 0,
-        "carried": 2
-      },
-      {
         "a": "solid",
         "b": "master",
         "games": 2,
@@ -1960,14 +1913,6 @@
       {
         "a": "beginner",
         "b": "steady",
-        "games": 2,
-        "scoreA": 0,
-        "draws": 0,
-        "carried": 2
-      },
-      {
-        "a": "learner",
-        "b": "strongplus",
         "games": 2,
         "scoreA": 0,
         "draws": 0,
@@ -2000,14 +1945,6 @@
       {
         "a": "beginner",
         "b": "solid",
-        "games": 2,
-        "scoreA": 0,
-        "draws": 0,
-        "carried": 2
-      },
-      {
-        "a": "learner",
-        "b": "extreme",
         "games": 2,
         "scoreA": 0,
         "draws": 0,
@@ -2196,14 +2133,6 @@
         "scoreA": 4.5,
         "draws": 3,
         "carried": 24
-      },
-      {
-        "a": "learner",
-        "b": "hardminus",
-        "games": 2,
-        "scoreA": 0,
-        "draws": 0,
-        "carried": 2
       },
       {
         "a": "solid",
@@ -2646,14 +2575,6 @@
         "carried": 2
       },
       {
-        "a": "learner",
-        "b": "hard",
-        "games": 2,
-        "scoreA": 0,
-        "draws": 0,
-        "carried": 2
-      },
-      {
         "a": "solid",
         "b": "normalplus",
         "games": 2,
@@ -2734,14 +2655,6 @@
         "carried": 2
       },
       {
-        "a": "learner",
-        "b": "solid",
-        "games": 2,
-        "scoreA": 0,
-        "draws": 0,
-        "carried": 2
-      },
-      {
         "a": "easy",
         "b": "expertplus",
         "games": 2,
@@ -2752,14 +2665,6 @@
       {
         "a": "expert",
         "b": "strongplus",
-        "games": 2,
-        "scoreA": 0,
-        "draws": 0,
-        "carried": 2
-      },
-      {
-        "a": "learner",
-        "b": "easy",
         "games": 2,
         "scoreA": 0,
         "draws": 0,
@@ -2790,14 +2695,6 @@
         "carried": 2
       },
       {
-        "a": "learner",
-        "b": "easyplus",
-        "games": 2,
-        "scoreA": 0,
-        "draws": 0,
-        "carried": 2
-      },
-      {
         "a": "easy",
         "b": "masterplus",
         "games": 2,
@@ -2808,14 +2705,6 @@
       {
         "a": "normalminus",
         "b": "hard",
-        "games": 2,
-        "scoreA": 0,
-        "draws": 0,
-        "carried": 2
-      },
-      {
-        "a": "learner",
-        "b": "normalminus",
         "games": 2,
         "scoreA": 0,
         "draws": 0,
@@ -2840,14 +2729,6 @@
       {
         "a": "hard",
         "b": "expertplus",
-        "games": 2,
-        "scoreA": 0,
-        "draws": 0,
-        "carried": 2
-      },
-      {
-        "a": "learner",
-        "b": "normal",
         "games": 2,
         "scoreA": 0,
         "draws": 0,
@@ -2880,14 +2761,6 @@
       {
         "a": "hard",
         "b": "master",
-        "games": 2,
-        "scoreA": 0,
-        "draws": 0,
-        "carried": 2
-      },
-      {
-        "a": "learner",
-        "b": "hardplus",
         "games": 2,
         "scoreA": 0,
         "draws": 0,
@@ -2951,7 +2824,7 @@
       },
       "learner": {
         "maia": 1100,
-        "temp": 4.6,
+        "temp": 4.95,
         "floor": 0.003,
         "skill": 1,
         "depth": 2,
