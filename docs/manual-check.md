@@ -25,7 +25,7 @@
 
 ## 26.0 真机核对（20 分钟）—— 换地基：原生壳自持、WebView2 拖动区、跨源隔离实验、截图握手（评估 25.4 §3.1 / §3.3、§4.2 B / C / D / H）
 
-- 记录 v26.0.0：（未填）
+- 记录 v26.0.0：2026-12-03 · 未走真机 · owner 决定照发 · 只经 CI（两个平台构建、单测、打包自测、automation 全绿）；macOS 13.3 上启动、Windows 窄屏拖动区、两个平台照常这几条没有在真机上核过，24.0–25.4 各节同样未走
 
 1. **[M] macOS 13 上能起来**（B，连同 A 的底线声明）：找一台 macOS 13（Ventura）的 Mac，装 CI 打的 `Chessboard-macOS-arm64.zip`（Intel 机器记下「没有 x64 包」），右键打开：窗口出来、能下一步棋、引擎能应。再在 macOS 26 上同样一遍。26.0 起编译的是仓库里 vendor 的 SDK（`third_party/native-sdk`），不再是 npm 上装的那份——源码逐字节相同（`SHA256SUMS`），这一条看的是「换了来源，什么都没变」。
 2. **两个平台照常**（B）：双击一个 .pgn 载入；下几步、退出、重开：棋局还在；「关于」的数据位置是真实路径。Windows 的包里 `bin\WebView2Loader.dll` 在（打包器现在从 vendor 的 SDK 里拷它）。
@@ -41,7 +41,7 @@
 6. **CI 换了 Zig 的安装**（M）：`checks.yml` 的 zig 作业、两个平台构建都用 `vercel-labs/setup-zig@v1`，日志里装的是 Zig 0.16.0，没有 Node 20 弃用警告。不用真机，看一眼日志即可。
 7. 25.4 及以前各节还没走的条目（25.4、25.1、25.0、24.0，见下）仍然有效，一起走（评估 M0）。
 
-D 的结论（第 4 条）：macOS ______ · Windows ______
+D 的结论（第 4 条，取自 PR #145 的 CI automation 日志）：macOS `crossOriginIsolated=false` / `SharedArrayBuffer` 无 · Windows `true` / 有（打开后重启场景挂起，Windows 的 automation 构建已关掉）——只有 Windows 成
 
 ---
 
