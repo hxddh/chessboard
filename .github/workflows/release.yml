@@ -20,29 +20,29 @@ name: release
 # The platform builds are this run's own jobs (build-*.yml via workflow_call),
 # built from the commit this run checked out — the same commit the tag will
 # name — and their packages travel as artifacts, not through the release.
+#
+# Everything this gate depends on is pinned (playwright 1.64.0, zig 0.16.0):
+# the Native SDK was the one dependency that could change under a release
+# with nobody changing anything, until 26.0 B vendored it
+# (third_party/native-sdk, 0.11.1) — the platform builds compile that copy,
+# and the only thing they still fetch is the packager binary, by exact
+# version and integrity (scripts/fetch-native-cli.mjs). Raise either
+# deliberately, with a run that proves both platforms still build.
 on:
   workflow_dispatch:
     inputs:
       tag:
         description: "Release tag (e.g. v1.18.0); notes file must exist"
         required: true
-      sdk_version:
-        # Pinned, not "latest" — but not for the reason this comment used to
-        # give. It said 0.8.0 shipped a Windows regression; it did not. 0.8.0
-        # added src/platform/windows/gpu_surface_renderer.cpp and had
-        # webview2_host.cpp call into it, and THIS repo's build.zig — a
-        # hand-kept copy of the SDK's build/app.zig — compiled only
-        # webview2_host.cpp. The undefined symbol was our source list lagging
-        # upstream, not upstream breaking. Fixed in build.zig (the file plus
-        # d2d1/dwrite, matching the SDK's own list), so the pin now moves to
-        # 0.10.1, and in 23.0 to 0.11.1. It stays a pin because everything else this gate depends on
-        # is pinned too (playwright 1.64.0, zig 0.16.0): the SDK was the one
-        # dependency that could change under a release with nobody changing
-        # anything. Raise it deliberately, with a run that proves both
-        # platforms still build.
-        description: "@native-sdk/cli version both platform builds install"
-        required: false
-        default: "0.11.1"
+      # 26.0 (review-25.4-and-v26-plan 已定第 5 条): no release without this
+      # version's real-machine checklist walked. Six sections (24.0–25.4) were
+      # owed at once, because walking them was left to memory. The person who
+      # walked it types the tag again here, and preflight also wants this
+      # version's 「记录 <tag>：…」 line in docs/manual-check.md filled in
+      # (scripts/release-gate.mjs; from 26.0 on). A rehearsal skips the gate.
+      manual_checked:
+        description: "真机清单已走：再输一遍 tag（须与 tag 相同；docs/manual-check.md 里「记录 <tag>：」那一行要已填好）"
+        required: true
       # v8-1-plan F1: a major bump of download-artifact changes how the
       # packages reach dist/, and the only way to see that is to run this
       # workflow. A rehearsal runs every gate and both builds, downloads and
@@ -79,6 +79,14 @@ jobs:
           published=$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
             --jq "[.[] | select(.tag_name==\"${TAG}\") | select(.draft==false)] | .[0].id // empty")
           [ -z "$published" ] || { echo "${TAG} is already published"; exit 1; }
+      # 26.0 (已定第 5 条): the real-machine checklist for this version was
+      # walked — the input says so, and docs/manual-check.md records it
+      - name: this version's real-machine checklist is walked and recorded
+        if: ${{ !inputs.rehearse }}
+        env:
+          TAG: ${{ inputs.tag }}
+          MANUAL_CHECKED: ${{ inputs.manual_checked }}
+        run: node scripts/release-gate.mjs --tag "$TAG" --checked "$MANUAL_CHECKED"
 
   # v10-0-plan E2 (§8 第 4 条): a release of a commit main has already
   # checked — checks.yml on its push, every browser group on both engines,
@@ -348,12 +356,8 @@ jobs:
   # (scripts/selftest-app.mjs) and uploads its package as an artifact.
   build-macos:
     uses: ./.github/workflows/build-macos.yml
-    with:
-      sdk_version: ${{ inputs.sdk_version }}
   build-windows:
     uses: ./.github/workflows/build-windows.yml
-    with:
-      sdk_version: ${{ inputs.sdk_version }}
 
   publish:
     needs: [preflight, reuse, static, engine, browser, build-macos, build-windows]

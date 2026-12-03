@@ -8,20 +8,19 @@
       "npm": "@native-sdk/cli",
       "current": "0.11.1",
       "pinnedIn": [
-        ".github/workflows/checks.yml (zig job SDK_VERSION)",
-        ".github/workflows/build-macos.yml (sdk_version 默认值)",
-        ".github/workflows/build-windows.yml (sdk_version 默认值)",
-        ".github/workflows/release.yml (sdk_version 默认值)",
+        "third_party/native-sdk/（26.0 B：0.11.1 里这个应用编译到的源码，原样 vendor；README 写 npm 包的 integrity，SHA256SUMS 逐个钉住，test-sdk-diff 核对）",
+        "scripts/fetch-native-cli.mjs（NATIVE_CLI_VERSION 与各平台 @native-sdk/cli-<os>-<arch> 的 integrity：打包用的 native 二进制，构建 workflow 只取这一个文件）",
         "src/runner.zig（SDK app_runner 的分叉，随 SDK 手动同步）",
-        "build.zig（SDK build/app.zig 的手抄本）",
-        "docs/sdk-fork.json（上面两份与这一版上游的已登记差异；scripts/sdk-diff.mjs 核对，checks.yml 的 zig 作业在跑）"
+        "build.zig（SDK build/app.zig 的手抄本；默认编 vendor 的副本）",
+        "src/native/webview2_host.cpp（SDK Windows 主机的副本，B16–B19）",
+        "docs/sdk-fork.json（这些分叉与 vendor 的上游的已登记差异；scripts/sdk-diff.mjs 不带参数就对照 vendor 的副本，test:static 与 checks.yml 的 zig 作业都在跑）"
       ],
-      "latest": "0.11.1（npm latest，2026-11-09；0.11.0 是 2026-10-13）",
+      "latest": "0.11.1（npm latest，2026-11-09）；next 0.20.0-next.5（2026-11-25，不再有 WebView 与 wasm，评估 25.4 §3.1）",
       "source": [
         "npm view @native-sdk/cli dist-tags/time",
         "git ls-remote + clone https://github.com/vercel-labs/native（CHANGELOG.md、docs、src）"
       ],
-      "checkedAt": "2026-11-26",
+      "checkedAt": "2026-12-03",
       "unusedCapabilitiesAlreadyIn0101": [
         "bridge.AsyncHandler + PlatformServices.wake_fn（异步桥应答，同步不再占住桥线程）",
         "PlatformServices.showOpenDialog/showSaveDialog（原生侧拿到对话框结果，可去掉对话框路径的 issuePath）",
@@ -30,12 +29,14 @@
         "automation server（build.zig -Dautomation，runner.zig 已接线，没有 workflow 用过；v8-2-plan V1）"
       ],
       "stillMissing": [
-        "WebView 页面声明可拖区域 / 开始拖窗（macOS 只接给画布控件；Windows 的 WM_NCHITTEST 拖动区按 view label 存，是否对 WebView2 主视图生效要实验）",
-        "zero:// 响应头（COOP/COEP）——多线程 wasm 引擎的前提",
         "Windows / Linux 的自动更新"
       ],
-      "recommendation": "done-23.0",
-      "note": "23.0 从 0.10.1 升到 0.11.1（review-22.0-and-v23-plan §2.1）。采纳的只有 webview_inspection（#690）：0.10.1 的 macOS 主机无条件让 WKWebView 可检查，22.0 及以前的发布件都能被打开 Web Inspector；0.11.1 默认关，build.zig 的 -Dwebview-inspect 不给时跟 exe 的构建模式（Debug 开、发布关）。0.11 其余大多是 TypeScript 视图与画布（sdk-fork-notes B03），平台 C/ObjC 源文件、框架、系统库与 0.10.1 相同。runner.zig / build.zig 与 0.11.1 的差异重新登记（31 组 180 块，sdk-diff 为空）。0.11.1 仍钉 Zig 0.16.0（src/tooling/toolchain.zig pinned_zig_version），没有网页拖动区、Windows 由应用指定的标题栏外观、LSHandlerRank、运行时改菜单的接口。最低 macOS 仍是 11.0。"
+      "recommendation": "vendored-26.0",
+      "note": "23.0 从 0.10.1 升到 0.11.1（review-22.0-and-v23-plan §2.1）。采纳的只有 webview_inspection（#690）：0.10.1 的 macOS 主机无条件让 WKWebView 可检查，22.0 及以前的发布件都能被打开 Web Inspector；0.11.1 默认关，build.zig 的 -Dwebview-inspect 不给时跟 exe 的构建模式（Debug 开、发布关）。0.11 其余大多是 TypeScript 视图与画布（sdk-fork-notes B03），平台 C/ObjC 源文件、框架、系统库与 0.10.1 相同。runner.zig / build.zig 与 0.11.1 的差异重新登记（31 组 180 块，sdk-diff 为空）。0.11.1 仍钉 Zig 0.16.0（src/tooling/toolchain.zig pinned_zig_version），没有网页拖动区、Windows 由应用指定的标题栏外观、LSHandlerRank、运行时改菜单的接口。最低 macOS 仍是 11.0。 26.0 B（评估 25.4 §3.1、已定第 2 条）：上游 0.11.x 自 11-09 无提交，0.20 换了不带 WebView 的路线，所以原生壳收归自持——0.11.1 里编译到的源码 vendor 进 third_party/native-sdk（482 个文件、23.5 MB，打包后约 4.6 MB），build.zig 默认编它，CI 不再 npm install -g @native-sdk/cli（Windows 上 3–4 分钟）；打包仍要 CLI 的预编译二进制，只按 integrity 取对应平台的那一个（scripts/fetch-native-cli.mjs）。每季度看一次上游。",
+      "doneIn26": [
+        "WebView 页面声明可拖区域：Windows 上由我们的 webview2_host.cpp 开 ICoreWebView2Settings9::IsNonClientRegionSupportEnabled，页面用 CSS app-region（26.0 C，sdk-fork-notes B18）；macOS 仍是原生拖动条（B14）",
+        "zero:// 响应头（COOP/COEP）：作为实验接上（-Dcross-origin-isolation，只有 CI 的 automation 构建打开；26.0 D，B19），结论记在 manual-check.md「26.0 真机核对」"
+      ]
     },
     {
       "name": "Zig",
@@ -43,7 +44,7 @@
       "current": "0.16.0",
       "pinnedIn": [
         "build.zig.zon (.minimum_zig_version)",
-        ".github/workflows/checks.yml / build-macos.yml / build-windows.yml (mlugg/setup-zig version)"
+        ".github/workflows/checks.yml / build-macos.yml / build-windows.yml (vercel-labs/setup-zig version)"
       ],
       "latest": "0.17.1（2026-11-05，PyPI ziglang）",
       "source": [
@@ -250,19 +251,20 @@
       "note": "v8-4-plan V2 新加：浏览器作业的系统依赖（.deb）按 Playwright 版本 + 引擎 + runner 镜像缓存（scripts/ci-browser-deps.mjs），不再每次 --with-deps 从 apt 镜像下。用 restore / save 分开写，是为了装完依赖就存、不等测试跑完，也只在缓存没命中且这次真从 apt 下了包时才存。24.0 之后：新镜像当天整次运行一起没命中、一起去慢镜像，于是恢复时加 restore-keys，取同一系统上一镜像的缓存；用它装成了、或从 apt 补了新版本，就按新键存一份。"
     },
     {
-      "name": "mlugg/setup-zig",
+      "name": "vercel-labs/setup-zig",
       "kind": "GitHub Action",
-      "current": "@v2（浮动主版本）",
+      "current": "@v1（浮动主版本；全部 5 处）",
       "pinnedIn": [
-        ".github/workflows/checks.yml / build-macos.yml / build-windows.yml"
+        ".github/workflows/checks.yml / build-macos.yml / build-windows.yml（with: version: 0.16.0）"
       ],
-      "latest": "v2.2.1",
+      "latest": "v1.0.2",
       "source": [
-        "git ls-remote --tags https://github.com/mlugg/setup-zig"
+        "git ls-remote --tags https://github.com/vercel-labs/setup-zig",
+        "action.yml @v1：runs.using node24，输入只有 version（默认 0.16.0）"
       ],
-      "checkedAt": "2026-09-29",
-      "recommendation": "not-needed",
-      "note": "@v2 已自动跟到 v2.2.1。SDK 0.7.2 起自己的 CI 改用 vercel-labs/setup-zig（校验签名与校验和），可作为以后的备选。 2026-11-13：v2 仍以 Node.js 20 为目标，GitHub 已强制跑在 Node 24 上（只是警告）；v2.2.1 仍是最新，等上游发版。"
+      "checkedAt": "2026-12-03",
+      "recommendation": "done-26.0",
+      "note": "26.0 M（评估 25.4 §3.7）：换掉仍声明 Node 20 的 mlugg/setup-zig@v2。SDK 自己的 CI 用的就是它；它从 ziglang.org（与社区镜像）下载并校验 minisign 签名。"
     },
     {
       "name": "Lichess 题库（lichess_db_puzzle.csv.zst）",

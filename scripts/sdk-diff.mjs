@@ -1,10 +1,18 @@
 #!/usr/bin/env node
 /**
- * sdk-diff.mjs — what differs between our two hand-kept SDK copies and the
+ * sdk-diff.mjs — what differs between our hand-kept SDK copies and the
  * SDK's own files that nobody has registered (v8-2-plan F2).
  *
- *   src/runner.zig  is a fork of the SDK's src/app_runner/root.zig
- *   build.zig       is a hand copy of the SDK's build/app.zig
+ *   src/runner.zig               is a fork of the SDK's src/app_runner/root.zig
+ *   build.zig                    is a hand copy of the SDK's build/app.zig
+ *   src/window_placement.zig     is its src/app_runner/window_placement.zig
+ *   src/native/webview2_host.cpp is its src/platform/windows/webview2_host.cpp
+ *
+ * 26.0 B: the SDK is ours now. Its 0.11.1 sources the app compiles are
+ * vendored, unmodified, in third_party/native-sdk (README there; its
+ * SHA256SUMS holds them to the npm package), and that pristine copy is what
+ * these forks are diffed against by default. A change to the shell goes
+ * into a fork registered here, never into third_party/native-sdk.
  *
  * Every SDK upgrade has to diff both against the new upstream, and 0.8.0
  * shipped a Windows build that could not link because the copy had missed a
@@ -24,14 +32,15 @@
  *
  *   sdk-dir     an SDK checkout or the npm package (@native-sdk/cli); default
  *               $NATIVE_SDK_PATH, then $SDK_PATH, then build.zig's
- *               default_native_sdk_path
+ *               default_native_sdk_path (the vendored third_party/native-sdk,
+ *               taken from the repository root)
  *   --suggest   also print each unregistered hunk as a registry entry
  *               (group "TODO") to paste into docs/sdk-fork.json once it has
  *               a group and a reason
  *
  * Prints nothing and exits 0 when everything is registered; prints what is
  * not and exits 1; exits 2 when the SDK files are not there. Offline: it reads
- * two files from disk. scripts/test-sdk-diff.mjs (test:static) holds it to
+ * files from disk. scripts/test-sdk-diff.mjs (test:static) holds it to
  * that without an SDK on disk.
  */
 import fs from "node:fs";
@@ -341,8 +350,8 @@ function unified(R, origin, O, ops, hunk, context = 3) {
 }
 
 /**
- * The SDK's version, from the npm package's package.json (@native-sdk/cli,
- * what CI and the platform builds install). A git checkout has no version
+ * The SDK's version, from the npm package's package.json (@native-sdk/cli;
+ * the vendored copy keeps it, 26.0 B). A git checkout has no version
  * file of its own (its build.zig.zon says 0.1.0), so there it is unknown and
  * not compared.
  */
@@ -367,7 +376,8 @@ export function run(argv, env = process.env) {
   const notesFile = opt("--notes") || path.join(ROOT, "docs", "sdk-fork-notes.md");
   const suggest = argv.includes("--suggest");
   const buildDefault = /const default_native_sdk_path\s*=\s*"([^"]+)"/.exec(fs.readFileSync(path.join(ROOT, "build.zig"), "utf8"));
-  const sdk = positional[0] || env.NATIVE_SDK_PATH || env.SDK_PATH || (buildDefault && buildDefault[1]);
+  // build.zig's default is relative to build.zig (26.0 B: the vendored copy)
+  const sdk = positional[0] || env.NATIVE_SDK_PATH || env.SDK_PATH || (buildDefault && path.resolve(ROOT, buildDefault[1]));
 
   const registry = JSON.parse(fs.readFileSync(registryFile, "utf8"));
   for (const f of registry.files) {

@@ -1,8 +1,10 @@
 name: build-macos
 
-# Builds Chessboard.app (arm64, adhoc-signed) on a macOS runner: Native SDK comes
-# from npm (@native-sdk/cli), zig from ziglang.org. Optionally uploads the
-# zip to an existing release when release_tag is set.
+# Builds Chessboard.app (arm64, adhoc-signed) on a macOS runner: the Native SDK
+# is the vendored copy in third_party/native-sdk (26.0 B), the `native`
+# packager a pinned binary (scripts/fetch-native-cli.mjs), zig from
+# ziglang.org (vercel-labs/setup-zig). Optionally uploads the zip to an
+# existing release when release_tag is set.
 on:
   workflow_dispatch:
     inputs:
@@ -10,15 +12,6 @@ on:
         description: "Existing release tag to upload the zip to (optional)"
         required: false
         default: ""
-      sdk_version:
-        # Pinned, like release.yml's input of the same name (see the comment
-        # there). D7: this used to default to "latest", and the `|| '0.11.1'`
-        # below only catches an EMPTY string — so every hand-dispatched build
-        # got whatever npm had that day, while the step's comment claimed the
-        # opposite. The fallback stays for a caller that passes "".
-        description: "@native-sdk/cli version (npm dist-tag or exact version)"
-        required: false
-        default: "0.11.1"
   # 22.0 G6′: a pull request that changes the shell, the packaging or the
   # real-WebView scenarios runs this workflow — both jobs, the automation one
   # with its 17 pages in a real WebView. Through 21.0 the first real WebView a
@@ -27,6 +20,9 @@ on:
     paths:
       - "src/**/*.zig"
       - "src/native/**"
+      # 26.0 B: the shell's own SDK and the packager pin
+      - "third_party/native-sdk/**"
+      - "scripts/fetch-native-cli.mjs"
       - "build.zig"
       - "build.zig.zon"
       - "app.zon"
@@ -53,14 +49,10 @@ on:
         type: string
         required: false
         default: ""
-      sdk_version:
-        type: string
-        required: false
-        default: "0.11.1"
 
 # 22.0 D1: read by default. Only `build` may write — it is the one job that
 # uploads to a release (and only when release_tag is set); `automation` runs a
-# third-party setup action and a global npm install and needs no token that
+# third-party setup action and fetches the packager and needs no token that
 # can write.
 permissions:
   contents: read
@@ -75,7 +67,7 @@ concurrency:
 jobs:
   build:
     # 23.0 (review-22.0 §3.1-4): read-only. On a pull request this job runs the
-    # PR's own code and a global npm install; it held a token that could write
+    # PR's own code and fetches the packager binary; it held a token that could write
     # to the repository. Uploading to a release is the `publish` job below.
     permissions:
       contents: read
@@ -97,20 +89,19 @@ jobs:
         run: npm ci
       - name: unit tests
         run: node scripts/test-chess.mjs
-      # The SDK version is an input rather than a bare `npm install -g`, so a
-      # release can pin it and get the same toolchain twice. Whatever it
-      # resolves to is echoed into the log: an unrecorded dependency is one
-      # that cannot be blamed later.
-      - name: install Native SDK CLI
-        env:
-          # see release.yml's sdk_version input for why this is not 'latest'
-          SDK_VERSION: ${{ inputs.sdk_version || '0.11.1' }}
-        run: |
-          npm install -g "@native-sdk/cli@${SDK_VERSION}"
-          native --version || true
-          echo "resolved: $(npm ls -g --depth=0 @native-sdk/cli || true)"
-          echo "SDK_PATH=$(npm root -g)/@native-sdk/cli" >> "$GITHUB_ENV"
-      - uses: mlugg/setup-zig@v2
+      # 26.0 B: the SDK the app compiles is vendored (third_party/native-sdk)
+      # and `zig build` needs nothing else. What packaging needs is the CLI's
+      # prebuilt binary — `native package` — and only that is fetched: one
+      # tarball, checked against the integrity scripts/fetch-native-cli.mjs
+      # pins, the binary taken out of it, nothing run. It puts the binary on
+      # PATH and points NATIVE_SDK_PATH at the vendored SDK for the files the
+      # packager copies (WebView2Loader.dll on Windows). Until 25.4 this was
+      # `npm install -g @native-sdk/cli`, 3–4 minutes on Windows.
+      - name: native packager (pinned binary; the SDK is vendored)
+        run: node scripts/fetch-native-cli.mjs
+      - name: native packager version
+        run: native --version || true
+      - uses: vercel-labs/setup-zig@v1
         with:
           version: 0.16.0
       - name: sync frontend dist
@@ -132,7 +123,7 @@ jobs:
         # src/runner.zig is a fork of the SDK's app_runner and does not
         # complain when it lags: an unread key silently takes the SDK
         # default. That is how close_policy = "hide" shipped dead in 1.18.
-        run: node scripts/manifest-check.mjs --sdk "$SDK_PATH"
+        run: node scripts/manifest-check.mjs
       # src/main.zig has carried `test` blocks since 1.21.2 and nothing has ever
       # run them — `zig build test` exists in build.zig and no workflow, and no
       # script, called it. That includes the guard written for the JSON
@@ -142,12 +133,12 @@ jobs:
       # building tests, so one that does not even compile leaves `zig build`
       # perfectly green. This step is the first time these are known to work.
       #
-      # It lives here rather than in checks.yml because the test module imports
-      # the Native SDK, which only the platform runners have.
+      # checks.yml's zig job runs it on every PR too; here it is the release's
+      # own commit on the release's runner.
       - name: zig build test
-        run: zig build test -Dmanifest=build/app.macos.zon -Dnative-sdk-path="$SDK_PATH"
+        run: zig build test -Dmanifest=build/app.macos.zon
       - name: zig build
-        run: zig build -Doptimize=ReleaseFast -Dmanifest=build/app.macos.zon -Dnative-sdk-path="$SDK_PATH"
+        run: zig build -Doptimize=ReleaseFast -Dmanifest=build/app.macos.zon
       - name: package .app + zip
         run: |
           mkdir -p dist
@@ -229,8 +220,13 @@ jobs:
   # driver screenshots the real window at each page into webview-shots/,
   # uploaded as webview-shots-<os> whatever the result, for a person (or
   # Claude) to look at before a release. Any judgement or missing shot is red.
-  # 25 minutes, not 20: the walk holds thirteen pages 5 s each and reviews a
-  # game with the real engine.
+  # 25 minutes, not 20: the walk holds each of its pages until the driver has
+  # its screenshot (26.0 H) and reviews a game with the real engine.
+  #
+  # 26.0 D: this build serves the page with COOP/COEP
+  # (-Dcross-origin-isolation, sdk-fork-notes B19), and the scenarios print
+  # whether the page then reports crossOriginIsolated. An experiment: if it
+  # ever breaks a page here, take the flag off this one line.
   automation:
     runs-on: macos-26
     timeout-minutes: 25
@@ -242,14 +238,9 @@ jobs:
           node-version: 26
       - name: install build deps
         run: npm ci
-      - name: install Native SDK CLI
-        env:
-          SDK_VERSION: ${{ inputs.sdk_version || '0.11.1' }}
-        run: |
-          npm install -g "@native-sdk/cli@${SDK_VERSION}"
-          echo "resolved: $(npm ls -g --depth=0 @native-sdk/cli || true)"
-          echo "SDK_PATH=$(npm root -g)/@native-sdk/cli" >> "$GITHUB_ENV"
-      - uses: mlugg/setup-zig@v2
+      - name: native packager (pinned binary; the SDK is vendored)
+        run: node scripts/fetch-native-cli.mjs
+      - uses: vercel-labs/setup-zig@v1
         with:
           version: 0.16.0
       - name: sync frontend dist
@@ -257,7 +248,7 @@ jobs:
       - name: derive the macOS manifest
         run: node scripts/gen-manifest.mjs macos
       - name: zig build (automation)
-        run: zig build -Doptimize=ReleaseFast -Dautomation=true -Dmanifest=build/app.macos.zon -Dnative-sdk-path="$SDK_PATH" --prefix zig-out-auto
+        run: zig build -Doptimize=ReleaseFast -Dautomation=true -Dcross-origin-isolation=true -Dmanifest=build/app.macos.zon --prefix zig-out-auto
       - name: package (automation build, never uploaded)
         run: |
           native package --target macos --signing adhoc --manifest build/app.macos.zon --output dist-auto/Chessboard.app --binary zig-out-auto/bin/chessboard
