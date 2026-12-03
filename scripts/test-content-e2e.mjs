@@ -1019,6 +1019,51 @@ if (hasTab && REAL.length) {
     assert(dots.length >= 1 && dots.join() === dots.map((_, i) => String(i + 2)).join(), "T5 / 22.0 A2:课表的圆点写序号(主卡标题是第 1 项,清单从 2 起),不像单选框", JSON.stringify(dots));
     await ctx.close();
   }
+  // N. 26.0 F (review-24.0 L5 / N16): one rule for 今天 — the goals met, the
+  // plan is extra and says no 「先」; and one next lesson — the plan's, the
+  // 继续 card's and the one 训练 · 课程 opens are the same. Red before: 「先清复习
+  // 1 题」 beside 「今天的目标完成了」, and 课程 reopened the finished 第 3 课.
+  const homeAndCourse = async (pg) => {
+    const h = await todayHero(pg);
+    const home = await pg.evaluate(() => ({
+      note: document.getElementById("today-prog-note").hidden ? "" : document.getElementById("today-prog-note").textContent,
+      text: document.getElementById("page-home").textContent,
+      card: document.querySelector('#today-cont .today-c[data-seg="course"] b').textContent.trim(),
+      plan: document.getElementById("daily-plan").textContent + " " + document.getElementById("today-hero-meta").textContent }));
+    await pg.click('#rail button[data-view="train"]');
+    await pg.waitForTimeout(500);
+    const last = await pg.evaluate(() => JSON.parse(localStorage.getItem("chess.learn") || "{}").last);
+    return { h, home, last };
+  };
+  {
+    const { ctx, pg } = await at(() => {
+      const now = Date.now(), old = now - 3 * 864e5;
+      localStorage.setItem("chess.settings", JSON.stringify({ mode: "pvp", langId: "zh-CN", soundOn: false }));
+      localStorage.setItem("chess.learn", JSON.stringify({ v: 1, done: { board: now, squares: old, setup: old }, last: 2 }));
+      localStorage.setItem("chess.stats", JSON.stringify({ v: 2, games: [{ id: "g1", t: now, diff: "normal", color: "w", result: "win", moves: 30, pgn: "1. e4 e5" }] }));
+      localStorage.setItem("chess.puzzles", JSON.stringify({ v: 1, idv: 2, solved: {}, missed: { "w-hangq": { s: 0, n: 1 } }, cat: "m1",
+        rhist: [1, 2, 3, 4, 5].map((i) => ({ t: now - i * 1000, r: 1500 })) }));
+    });
+    const { h, home, last } = await homeAndCourse(pg);
+    assert(home.note === "今天的目标完成了。" && h.title === "到期的复习还有 1 题" && /今天的目标已完成，这是加练/.test(h.meta) && !/先清复习/.test(home.text),
+      "26.0 F (L5):目标完成时,主卡不再同时说「先清复习」——到期的复习是加练", JSON.stringify({ h, note: home.note }));
+    assert(/第 4 课/.test(home.card) && /第 4 课/.test(home.plan) && last === 3,
+      "26.0 F (L5):今天推荐的课、继续卡上的课、课程页打开的课是同一课(第 4 课)", JSON.stringify({ card: home.card, plan: home.plan, last }));
+    await ctx.close();
+  }
+  {
+    // a placed player who has begun no lesson: the course opens where the plan starts them (planner.js lessonFrom)
+    const { ctx, pg } = await at(() => {
+      localStorage.setItem("chess.settings", JSON.stringify({ mode: "pvp", langId: "zh-CN", soundOn: false }));
+      localStorage.setItem("chess.puzzles", JSON.stringify({ v: 1, idv: 2, solved: {}, missed: {}, cat: "grp:tactic",
+        placed: { r: 1600, at: Date.now() - 864e5 }, rating: { r: 1600, rd: 150, vol: 0.06 }, rhist: [{ t: Date.now() - 864e5, r: 1600, place: true, n: 6 }] }));
+    });
+    const { home, last } = await homeAndCourse(pg);
+    const n = /第 (\d+) 课/.exec(home.card);
+    assert(!!n && Number(n[1]) > 1 && last === Number(n[1]) - 1,
+      "26.0 F (L5):定级后的继续卡与课程页打开同一课(不是第 1 课)", JSON.stringify({ card: home.card, last }));
+    await ctx.close();
+  }
 }
 
 // --- 今天的训练 + 进步:教练排课在真页面上走一步,进步区按数据显隐 ----------

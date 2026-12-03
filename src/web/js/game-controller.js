@@ -30,7 +30,7 @@ export function createGameController(d) {
     engineOut, engineDownToast, maybeEngineTurn, tcTag, resetClocks, learnUndo, evalScalar, newRecordId,
     saveStats, loadStats, renderStats, checkNewAchievements, timeoutIsDraw, ruleTerminated,
     claimableDrawReason, naturalGameOver, appGameOver, el, playEnding, sync, syncSettingsUI, syncAutoFlip,
-    goLive, stopEditor, refusePgnEdit, Shell, switchMode,
+    goLive, stopEditor, refusePgnEdit, Shell, switchMode, Turn,
   } = d;
   const Audio2 = ChessAudio;
   const Dlg = ChessDialog;
@@ -52,7 +52,7 @@ export function createGameController(d) {
     if (!isLive()) { goLive(); return; }
     if (refusePgnEdit()) return;
     invalidateEngine();
-    store.session.coachHold = null; // 21.0 T2: a held reply is not owed any more
+    Turn.hold(null); // 21.0 T2: a held reply is not owed any more
     gameUndo();
     // in AI mode take back the engine reply too, so it's the human's turn again
     if (store.session.mode === "ai") {
@@ -272,12 +272,12 @@ export function createGameController(d) {
 // {before, after, san, len}
 
   function coachRemember(mv) {
-    store.session.coachPending = null;
+    Turn.note(null);
     if (store.session.mode !== "ai" || !store.session.coachOn || !ChessEngine) return;
     const h = sanHistory();
     const g = baseGame();
     for (let i = 0; i < h.length - 1; i++) g.move(h[i]);
-    store.session.coachPending = { before: g.fen(), after: game.fen(), san: mv.san, len: h.length };
+    Turn.note({ before: g.fen(), after: game.fen(), san: mv.san, len: h.length });
   }
 
   const PIECE_VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
@@ -321,8 +321,7 @@ export function createGameController(d) {
   }
 
   async function coachAfterEngineReply() {
-    const p = store.session.coachPending;
-    store.session.coachPending = null;
+    const p = Turn.takeNote();
     if (!p || !store.session.coachOn || store.session.mode !== "ai" || appGameOver()) return;
     if (!coachWorthChecking(p.before, p.after)) return;
     const loss = await coachLoss(p);
@@ -333,14 +332,6 @@ export function createGameController(d) {
     // "fix", not the default "ok": it is a warning that asks for Z, and 2.2 s
     // of success-green was gone before it could be read (7.5)
     if (loss >= 300) toast(tf("mm.blunder", [p.san]), "fix");
-  }
-
-  /** 21.0 T2: is the reply being held for a take-back? A hold left behind by another position is dropped. */
-  function coachHolds() {
-    const hold = store.session.coachHold;
-    if (hold && hold.fen === game.fen()) return true;
-    store.session.coachHold = null;
-    return false;
   }
 
   /** 21.0 T2: how long the opponent waits after a warned move before it answers. */
@@ -359,15 +350,16 @@ export function createGameController(d) {
    */
   async function replyAfterCoach(mv) {
     coachRemember(mv);
-    const p = store.session.coachPending;
+    const p = Turn.pending;
+    // a timed game keeps the note for after the reply (coachAfterEngineReply)
     if (!p || store.game.clock || appGameOver()) { maybeEngineTurn(); return; }
-    store.session.coachPending = null;
+    Turn.takeNote();
     if (!coachWorthChecking(p.before, p.after)) { maybeEngineTurn(); return; }
     const hold = { fen: game.fen(), san: p.san };
-    store.session.coachHold = hold; // maybeEngineTurn() waits while this stands
+    Turn.hold(hold); // maybeEngineTurn() waits while this stands (turn.js: holding)
     const loss = await coachLoss(p);
     if (store.session.coachHold !== hold) return; // taken back, or a new game, meanwhile
-    if (loss == null || loss < 300 || game.fen() !== hold.fen) { store.session.coachHold = null; maybeEngineTurn(); return; }
+    if (loss == null || loss < 300 || game.fen() !== hold.fen) { Turn.hold(null); maybeEngineTurn(); return; }
     // 22.0 F1: the warning lives exactly as long as the wait. Through 21.0 the
     // toast kept its own clock (16.8 s) and nobody closed it, so 「对手先等一下」
     // and a dead 悔棋 button sat over moves the opponent had long since made —
@@ -380,13 +372,11 @@ export function createGameController(d) {
       if (stands && Date.now() - since < COACH_HOLD_MS) return;
       clearInterval(tick);
       close();
-      if (store.session.coachHold === hold) store.session.coachHold = null;
+      if (store.session.coachHold === hold) Turn.hold(null);
       if (stands) maybeEngineTurn();
     }, 100);
   }
 
-  /** 22.0 F4: is the reply owed but not started — the coach looking, or waiting for a take-back? A click then is a premove. */
-  const coachBusy = () => !!store.session.coachHold && store.session.coachHold.fen === game.fen();
 
   // --- draw offer: pvp = both agree on the spot; ai = engine judges the eval ---
   async function doOfferDraw() {
@@ -496,7 +486,7 @@ export function createGameController(d) {
 
   return {
     canTakeBack, undo, requestNewGame, playNext, openNewGame, closeNewGame, startFromDialog, retryFromHere, doResign,
-    recordOutcome, coachRemember, coachAfterEngineReply, replyAfterCoach, coachHolds, coachBusy, doOfferDraw, acceptDraw, doClaimDraw,
+    recordOutcome, coachRemember, coachAfterEngineReply, replyAfterCoach, doOfferDraw, acceptDraw, doClaimDraw,
     gameResultToken, resultFromFile, clearEndingFlags, forgetFileResult, adoptHeaderResult,
   };
 }

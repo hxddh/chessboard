@@ -185,4 +185,28 @@ function lessonFrom(lessons, done, placedR) {
   return i < 0 ? lessons.findIndex((L) => !done[L.id]) : i;
 }
 
-export const ChessPlanner = { DOSE, MAX_STEPS, plan, snap, stepDone, focusKey, lessonFrom };
+/**
+ * 26.0 F (review-24.0 L5 / N16): THE next lesson — 今天's plan, its 继续
+ * card and the course page all open this one. Through 25.4 they were three
+ * rules (the plan from the placement, the card from the bookmark, the
+ * course the bookmark as it was, finished or not): 今天 recommended 第 51 课
+ * while 课程 opened 第 1 课. In order:
+ *   1. a profile that has touched no lesson (the bookmark still its default,
+ *      nothing finished, no step done): where the placement starts the
+ *      course (lessonFrom), else the first;
+ *   2. the bookmark (`ls.last`, the lesson last opened), while unfinished;
+ *   3. the first unfinished after it; else the first unfinished.
+ * @param {Array<{id: string}>} lessons  @param {object} ls the learn state
+ * @param {number|null} placedR the placement's rating, or null
+ * @returns {number} an index, or -1 when every lesson is done
+ */
+function nextLesson(lessons, ls, placedR) {
+  const done = (ls && ls.done) || {}, n = lessons.length;
+  const b = Math.max(0, Math.min(Number(ls && ls.last) || 0, n - 1));
+  if (!b && !(ls && ls.at) && !Object.keys(done).some((k) => done[k])) return lessonFrom(lessons, done, placedR);
+  if (lessons[b] && !done[lessons[b].id]) return b;
+  const i = lessons.findIndex((L, j) => j > b && !done[L.id]);
+  return i < 0 ? lessons.findIndex((L) => !done[L.id]) : i;
+}
+
+export const ChessPlanner = { DOSE, MAX_STEPS, plan, snap, stepDone, focusKey, lessonFrom, nextLesson };

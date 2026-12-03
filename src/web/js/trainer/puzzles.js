@@ -48,6 +48,7 @@ import { ChessPicker as Picker } from "../picker.js";
 import { ChessProgress as Progress } from "../progress.js";
 import { ChessRating } from "../rating.js";
 import { ChessSrs as Srs } from "../srs.js";
+import { ChessTally as Tally } from "../tally.js";
 import { mateInOne, blackForcedLost, findRefutation, bestDefense } from "./puzzle-mate.js";
 import { createPuzzleBook } from "./puzzle-book.js";
 import { createPuzzleMine } from "./puzzle-mine.js";
@@ -772,14 +773,9 @@ export function createPuzzlesUI(d) {
    * beside a kind of 53k was two different "all" on one screen (10.0 M0).
    */
   function solvedOf() {
-    const solved = store.session.puzzleState.solved, cat = store.session.puzzleState.cat;
-    if (isGroupCat(cat)) {
-      const g = cat.slice(GROUP_CAT.length);
-      return [Modes.groupList(g).filter((p) => solved[p.id]).length, Modes.groupCount(g)];
-    }
-    // 14.0 A1: the category's own — the whole book moved with mines and repertoire
-    const list = puzzlesInCat(cat);
-    return [list.filter((p) => solved[p.id]).length, list.length];
+    const st = store.session.puzzleState, cat = st.cat, g = isGroupCat(cat) && cat.slice(GROUP_CAT.length);
+    // 14.0 A1: the category's own — the whole book moved with mines and repertoire (26.0 F: the one ledger's count)
+    return g ? [Tally.solvedIn(st, Modes.groupList(g)), Modes.groupCount(g)] : Tally.progressIn(st, puzzlesInCat(cat));
   }
   function syncPuzzleUI() {
     paintPuzzlePanel();

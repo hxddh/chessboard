@@ -379,7 +379,7 @@ import { LANG_IDS, LANG_NAMES, FALLBACK_LANG, detectLang as detectFrom } from ".
       "msg.mined": "收进 {0} 道错题",
       "msg.minesRevised": "更正 {0} 道错题的答案", "msg.minesWithdrawn": "撤销 {0} 道不再成立的错题",
       "daily.of": "今天第 {0} 项，共 {1} 项",
-      "daily.review": "先清复习 {0} 题",
+      "daily.review": "先清复习 {0} 题", "daily.reviewMore": "到期的复习还有 {0} 题", "daily.extra": "今天的目标已完成，这是加练",
       "daily.mine": "你的错题 {0} 道",
       "daily.weak": "弱项「{0}」两道",
       "daily.motif": "母题「{0}」两道", "daily.motifDone": "这个母题的题都做完了 —— 换别的练",

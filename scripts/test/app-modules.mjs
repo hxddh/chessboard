@@ -53,7 +53,7 @@ export async function run() {
   // 9.0 had put down its history (M1), and it may only go down — lower it in
   // the PR that moves code out.
   {
-    const APP_JS_LINE_CEILING = 4777; // 10.0: 5,744 → 5722; 13.0 E: → 5387 (app-state.js, about-ui.js); 14.0 E: → 5189 (save-slots.js, material-strip.js); 15.0: → 4849 (notices.js, toast-place.js, trainer/train-bar.js); 19.0: → 4777 (S1–S8 subtraction)
+    const APP_JS_LINE_CEILING = 4450; // 10.0: 5,744 → 5722; 13.0 E: → 5387 (app-state.js, about-ui.js); 14.0 E: → 5189 (save-slots.js, material-strip.js); 15.0: → 4849 (notices.js, toast-place.js, trainer/train-bar.js); 19.0: → 4777 (S1–S8 subtraction); 26.0 G: → 4450 (turn.js; review-25.4 §5 M2)
     const lines = (WEB_MODULES.get("app.js").match(/\n/g) || []).length;
     assert(lines <= APP_JS_LINE_CEILING,
       "app.js only shrinks: " + lines + " lines (ceiling " + APP_JS_LINE_CEILING + "; move code out rather than in)");
@@ -208,5 +208,49 @@ export async function run() {
     for (const [file, names] of Object.entries(homes)) {
       assert(APP_MODULES.includes(file), "F3: " + file + " follows app.js's house rules (APP_MODULES)");
     }
+  }
+
+  // --- 26.0 G (review-24.0 L6): whose turn it is, in one place ----------------
+  // turn.js owns the engine's search flag, the coach's hold and note, and the
+  // trigger; the store's fields are read-only getters onto it.
+  {
+    assert(APP_MODULES.includes("turn.js"), "26.0 G: turn.js follows app.js's house rules (APP_MODULES)");
+    for (const name of ["maybeEngineTurn", "invalidateEngine", "bootEngine", "retryEngine", "engineOut", "engineDownToast"]) {
+      const hit = findSymbol(WEB_MODULES, name);
+      assert(hit && hit.file === "turn.js", "26.0 G: " + name + " lives in turn.js (" + (hit ? hit.file : "nowhere") + ")");
+    }
+    const writes = [];
+    for (const [file, src] of WEB_MODULES) {
+      for (const m of src.matchAll(/(?:store\.session|session)\.(engineThinking|coachHold|coachPending)\s*=[^=]/g)) writes.push(file + ": " + m[1]);
+    }
+    assert(writes.length === 0, "26.0 G: nobody writes engineThinking / coachHold / coachPending — turn.js's doors do (" + (writes.join(", ") || "none") + ")");
+    const vm = await import("vm");
+    const { compileModuleSync } = await import("../bundle.mjs");
+    const c = { console, Date, setTimeout, clearTimeout, Promise };
+    c.globalThis = c; c.window = c;
+    vm.createContext(c);
+    vm.runInContext(compileModuleSync(new URL("../../src/web/js/turn.js", import.meta.url).pathname), c);
+    let fen = "F1", over = false, synced = 0;
+    const store = { game: { engineToken: 0 }, session: { mode: "ai", humanColor: "w", engineThinking: false, coachHold: null, coachPending: null } };
+    const game = { fen: () => fen, turn: () => "b" };
+    const T = c.createTurn({ store, game, t: (k) => k, toast: () => {}, sync: () => synced++, ownSide: () => true, appGameOver: () => over,
+      stopLiveAnalysis: () => new Promise(() => {}), OppUI: {} });
+    assert(T.state() === "idle" && store.session.engineThinking === false && store.session.coachHold === null, "26.0 G: a fresh turn is idle");
+    try { store.session.engineThinking = true; } catch (_) { /* strict code throws; the getter stands either way */ }
+    assert(store.session.engineThinking === false, "26.0 G: store.session.engineThinking is read-only — a write does not change the turn");
+    T.hold({ fen: "F1", san: "Qxh7??" });
+    assert(T.state() === "holding" && T.holds() && T.busy() && store.session.coachHold.san === "Qxh7??", "26.0 G: the coach's hold is the holding state");
+    T.maybeEngineTurn();
+    assert(T.state() === "holding" && !T.thinking, "26.0 G: maybeEngineTurn does nothing while the coach holds the reply");
+    fen = "F2";
+    assert(T.state() === "idle" && !T.holds() && store.session.coachHold === null, "26.0 G: a hold left behind by another position is dropped");
+    T.maybeEngineTurn();
+    assert(T.state() === "thinking" && store.session.engineThinking === true && store.game.engineToken === 1, "26.0 G: …and with none, the engine's reply is under way");
+    T.invalidateEngine();
+    assert(T.state() === "idle" && store.session.engineThinking === false && store.game.engineToken === 2, "26.0 G: any game mutation drops the search");
+    T.note({ san: "e4" });
+    assert(store.session.coachPending.san === "e4" && T.takeNote().san === "e4" && T.pending === null, "26.0 G: the coach's note is taken once");
+    over = true;
+    assert(T.state() === "over", "26.0 G: a finished game is over, whatever else stands");
   }
 }

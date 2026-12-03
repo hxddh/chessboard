@@ -329,7 +329,8 @@ export async function run() {
     // the object it reads, so the assertion passed for three versions while the
     // button threw on every press.
     // the badge kept its meaning: op achievements count the White set only
-    assert(/opSolved[\s\S]{0,120}p\.side !== "b"/.test(appSrc) || /side !== "b"[\s\S]{0,240}opSolved/.test(appSrc),
+    // (26.0 F: the counters are the one ledger's, tally.js achSummary)
+    assert(/const ops = of\(\(p\) => p\.cat === "op" && p\.side !== "b"\)[\s\S]*opSolved: solvedIn\(st, ops\), opTotal: ops\.length/.test(srcOf("achSummary")),
       "achievement totals still mean the White book — doubling them silently would cheapen earned badges");
     // 为你出一题 can serve a pick from the hidden chair
     assert(/isOpeningCat\(picked\.cat\)[\s\S]{0,120}opSide = picked\.side === "b" \? "b" : "w"/.test(appSrc),
@@ -687,8 +688,9 @@ export async function run() {
     assert(/function bookFinder\(\) \{\s*const m = new Map\(bookNow\(\)\.map[\s\S]*\? Bank\.reviewList\(store\.session\.puzzleState, Date\.now\(\), REVIEW_CAP, bookFinder\(\)\)/.test(appSrc),
       "the review queue reads the live book — a missed drill comes back due");
     // …and the achievements deliberately do not
-    const achBlock = /const solvedIn[\s\S]{0,1400}opTotal:[^\n]*\n/.exec(appSrc);
-    assert(achBlock && !achBlock[0].includes("bookNow") && achBlock[0].includes("ALL_PUZZLES"),
+    // (26.0 F: judged in the 我的 chunk from the ledger, handed the frozen book)
+    const achBlock = /window\.evalBadges\([^\n]*\)/.exec(srcOf("evalAch"));
+    assert(achBlock && !achBlock[0].includes("bookNow") && achBlock[0].includes("ALL_PUZZLES") && !/bookNow/.test(srcOf("achSummary")),
       "achievement totals stay on the frozen book — badges must not drift with a set that retires itself");
     // mining happens where the judgement is born, for the player's side only
     // (Codex on #113: an imported game has a "you" only when it is this app's own record)
@@ -938,6 +940,92 @@ export async function run() {
         "18.0 R3:定在 1100 以上从「杀型积木」起，1500 以上从「中局思路」起（不再给 1775 的人推第 1 课）");
       assert(PL.lessonFrom(C, { ladder: true }, 1300) === 3 && PL.lessonFrom(C, { "mg-plan": true, y: true }, 1775) === 0,
         "18.0 R3:从那里往后取第一节没学的；后面都学完了，回到前面没学的");
+      // 26.0 F (review-24.0 L5 / N16): THE next lesson — the plan's, the 继续 card's and the course page's
+      const NL = (ls, r = null) => PL.nextLesson(C, ls, r);
+      assert(NL({ done: {}, last: 0 }) === 0 && NL({ done: {}, last: 0 }, 1775) === 4 && NL({ done: {} }, 1300) === 2,
+        "26.0 F:一课都没碰过——没定级从第 1 课,定了级从定级的那课起");
+      assert(NL({ done: {}, last: 0, at: { id: "board", ti: 1 } }, 1775) === 0,
+        "26.0 F:第 1 课做了一步,就是这一课(不被定级跳过)");
+      assert(NL({ done: {}, last: 3 }, 1775) === 3 && NL({ done: { board: 1 }, last: 1 }) === 1,
+        "26.0 F:书签那课没学完,就是那课(课程页打开的、今天推荐的都是它)");
+      assert(NL({ done: { board: 1, squares: 1, ladder: 1 }, last: 2 }) === 3 && NL({ done: { y: 1 }, last: 5 }) === 0,
+        "26.0 F:书签那课学完了,取它后面第一节没学的;后面没有,回到前面没学的");
+      assert(NL({ done: Object.fromEntries(C.map((L) => [L.id, 1])), last: 5 }) === -1, "26.0 F:全学完是 -1(课程页回到书签)");
+      for (const [file, re] of [["trainer/today.js", /lessonNext: Planner\.nextLesson\(LESSONS, store\.session\.learnState/],
+        ["today-page.js", /ChessPlanner\.nextLesson\(LESSONS, ls,/], ["trainer/lessons.js", /function courseLesson\(\) \{[\s\S]*?ChessPlanner\.nextLesson\(LESSONS, ls,/]]) {
+        assert(re.test(fs.readFileSync(path.join(root, "src/web/js", file), "utf8")), "26.0 F:" + file + " 的「下一课」读 planner.js nextLesson,同一条规则");
+      }
+      assert(!/learnState\.last \|\| 0, LESSONS\.length - 1\)\)\)/.test(srcOf("startLearn") + srcOf("openSeg")),
+        "26.0 F:课程页不再直接打开书签(学完的那课),而是 courseLesson()");
+    }
+
+    // 26.0 F (review-24.0 L1): one ledger. One save — a placement half from
+    // the bank, a miss, a miss then the answer shown, mined drills, a
+    // repertoire drill — and every reader gets the same numbers back.
+    {
+      loadModule(ctx, "src/web/js/tally.js");
+      loadModule(ctx, "src/web/js/me-page.js");
+      const T = ctx.ChessTally;
+      const now = new Date(2026, 11, 3, 15, 0, 0).getTime(), DAY = 864e5;
+      const book = [{ id: "m1-1", cat: "m1" }, { id: "m1-2", cat: "m1" }, { id: "m2-1", cat: "m2" }, { id: "tac-1", cat: "tac" },
+        { id: "tac-2", cat: "tac" }, { id: "real-1", cat: "real" }, { id: "op-1", cat: "op" }, { id: "op-b1", cat: "op", side: "b" }];
+      const mines = [{ id: "mine:g1:12", cat: "mine" }, { id: "mine:g1:30", cat: "mine" }];
+      const st = {
+        // placement: two bank puzzles and m2-1 right (runSolved), its entry counts the six answers it took
+        solved: { "lc-AAA": true, "lc-BBB": true, "m2-1": true, "m1-1": true, "tac-1": true, "op-1": true, "op-b1": true, "mine:g1:12": true, "rep:w:1": true },
+        // tac-2 missed, then retried with the answer shown — one miss, no solve
+        missed: { "tac-2": { s: 0, n: 1 }, "mine:g1:30": { s: 0, n: 1 } },
+        tally: { m1: { solve: 1, miss: 0 }, tac: { solve: 1, miss: 1 }, mine: { solve: 1, miss: 1 }, op: { solve: 2 } },
+        mtally: { fork: { solve: 1, miss: 1 } },
+        placed: { r: 1450, at: now - 2 * 3600e3 },
+        rhist: [{ t: now - DAY, r: 1400 }, { t: now - 2 * 3600e3, r: 1450, place: true, n: 6 }, { t: now - 3600e3, r: 1460 }, { t: now - 60e3, r: 1445 }],
+      };
+      const ls = { done: { board: now - 600e3, squares: now - 2 * DAY }, eg: { done: { kq: now - 60e3 } } };
+      const games = [{ t: now - 30e3, result: "win", diff: "normal" }, { t: now - 3 * DAY, result: "loss", diff: "extreme" }];
+      const LESSONS = [{ id: "board" }, { id: "squares" }, { id: "setup" }];
+      // 已解
+      const total = T.solvedTotal(st, book);
+      const badges = ctx.evalBadges(st, ls, games, book, LESSONS, new Set());
+      const s = badges.summary;
+      assert(total === 7 && s.puzzleSolvedCount === total,
+        "26.0 F:已解 = 题库 5 + 定级里的 2 道 Lichess 题;成就读同一个数(" + total + " / " + s.puzzleSolvedCount + ")");
+      const perCat = ["m1", "m2", "tac", "real", "op"].map((c) => T.solvedIn(st, book.filter((p) => p.cat === c)));
+      assert(perCat.join() === "1,1,1,0,2" && s.matesSolved === perCat[0] + perCat[1] && s.tacSolved === perCat[2] && s.realSolved === perCat[3] && s.opSolved === 1,
+        "26.0 F:这一类已解与成就的分类计数相同(执黑的开局线不进成就:" + perCat.join() + ")");
+      assert(T.progressIn(st, mines).join() === "1,2" && !mines.some((m) => book.includes(m)) && total === T.solvedTotal(st, book.concat()),
+        "26.0 F:错题自炼是自己的一格(1/2),不进成就的总数(它会退役,成就不能跟着掉)");
+      // 首答
+      const all = T.first(st), byCat = T.attempts(st.tally);
+      const sum = Object.keys(st.tally).reduce((a, c) => ({ solve: a.solve + T.first(st, c).solve, miss: a.miss + T.first(st, c).miss }), { solve: 0, miss: 0 });
+      assert(all.solve === 5 && all.miss === 2 && sum.solve === all.solve && sum.miss === all.miss && T.first(st, "tac").miss === 1,
+        "26.0 F:首答按题去重——错一次再看答案是「错 1」;各类相加等于总数(" + JSON.stringify(all) + ")");
+      const snap = PL.snap({ owed: 2, byCat, byMotif: T.attempts(st.mtally), lessonsDone: 2, opSolved: 1, games: 2 });
+      assert(Object.values(snap.byCat).reduce((n, x) => n + x, 0) === all.solve + all.miss && snap.byMotif.fork === 2,
+        "26.0 F:今天的计划按同一本账判断一步做完没有(" + JSON.stringify(snap.byCat) + ")");
+      // 今天
+      const td = T.today(st, ls, games, now);
+      assert(td.lesson === 2 && td.puzzle === 8 && td.game === 1 && td.done === true,
+        "26.0 F:今天 = 课 1 + 残局 1、题 = 定级的 6 + 两次首答、局 1——目标齐了(" + JSON.stringify(td) + ")");
+      assert(T.today(st, ls, games, now + DAY).done === false && T.today(st, ls, games, now + DAY).puzzle === 0, "26.0 F:第二天从零数起");
+      // 定级
+      const pl = T.placement(st);
+      assert(pl && pl.r === 1450 && pl.rated && T.placement({ placed: { r: 1450 }, rhist: [] }).rated === false && T.placement({}) === null,
+        "26.0 F:定级是一处读的(今天的「暂定」、成就的下一枚、课程从哪课起)");
+      // every screen reads the ledger, none counts on its own
+      const SCREENS = ["app.js", "trainer/puzzles.js", "trainer/puzzle-modes.js", "trainer/puzzle-rating.js", "trainer/today.js", "today-page.js", "me-page.js"];
+      const own = [];
+      for (const f of SCREENS) {
+        const src = fs.readFileSync(path.join(root, "src/web/js", f), "utf8");
+        if (/\.filter\(\(\w+\) => [^)]*\bsolved\[\w+\.id\]\)\.length/.test(src)) own.push(f + ": filter(solved).length");
+        if (/\(st\.tally \|\| \{\}\)\[|Object\.(?:entries|values)\(st\.m?tally/.test(src)) own.push(f + ": st.tally");
+        if (/rhist\)?\s*:\s*\[\]\)\.filter\(/.test(src)) own.push(f + ": rhist.filter");
+      }
+      assert(own.length === 0, "26.0 F:已解、首答、今天的题各屏都读 tally.js,没有自己数的(" + (own.join(" / ") || "none") + ")");
+      // …and 今天's one rule: goals met, the plan is extra (no 「先」 beside 「目标完成了」)
+      const today = fs.readFileSync(path.join(root, "src/web/js/trainer/today.js"), "utf8");
+      assert(/const goalsMet = \(\) => Tally\.today\(/.test(today) && /tf\(met \? "daily\.reviewMore" : "daily\.review"/.test(today) &&
+        /met && !run \? t\("daily\.extra"\)/.test(today) && /counts = \(now\) => Tally\.today\(/.test(fs.readFileSync(path.join(root, "src/web/js/today-page.js"), "utf8")),
+        "26.0 F (L5):目标完成由同一本账判断,圈下的「完成了」和主卡的「加练」同时成立");
     }
     // T5: the repertoire's due moves come after the weakness, before the library
     const rp = PL.plan({ owed: 2, repDue: 9, libQueued: 4, lessonNext: 3, playedToday: false });

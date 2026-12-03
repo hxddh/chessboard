@@ -92,6 +92,7 @@ export function initialState() {
       /** v7-8-plan §4: the last new game was started with 执子「随机」, so the
        *  dialog offers that again; humanColor is still the side actually drawn */
       colorRandom: false,
+      /** 26.0 G: this and coachPending / coachHold below are read-only getters onto turn.js, which owns them */
       engineThinking: false,
       /** 6.0 (v6-plan Q2.8): the move queued while the engine thinks, {from,to} */
       premove: null,
