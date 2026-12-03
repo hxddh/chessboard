@@ -1649,6 +1649,118 @@ if (hasTab && REAL.length) {
   await ctx2.close();
 }
 
+// --- 26.0 E: the opening book left the first paint — progress survives it ---
+// openings.js rides chunk-mined.js now (mined-chunk.js). v25-2-plan's first
+// prerequisite: until that chunk joins, an opening drill's id is "not here
+// yet", never "retired" — forgetRetired() must not judge it, owedNow() still
+// counts its review. The second: the game's opening name is empty until the
+// book is here, then filled (no other name first). Two cold starts: the
+// chunk held back 3 s, and the chunk that never comes. Ids are the app's
+// own: drills.js drillId(eco, moves), from the same book.
+{
+  const rows = data.ChessDrills.orderDrills(data.ChessDrills.drillLines(data.CHESS_OPENINGS)
+    .map(([eco, nameId, seq]) => ({ eco, nameId, seq })), data.CHESS_OPENING_NAMES);
+  const idOf = (r) => data.ChessDrills.drillId(r.eco, r.seq);
+  const W = idOf(rows[0]), B = idOf(rows[1]) + ":b", M = idOf(rows[2]);
+  const GONE = "op-Z99-retired";   // an id no book line makes: retired once the book is here
+  const seed = (extra) => ({ v: 1, idv: 2, cat: "m1",
+    solved: { [W]: true, [B]: true, [GONE]: true, "m1-smother": true },
+    missed: { [M]: { s: 0, n: 1 } },
+    pr: {}, ...extra });
+  async function coldStart(how) {
+    const c = await browser.newContext({ viewport: { width: 1400, height: 900 }, locale: "zh-CN" });
+    await c.addInitScript((st) => {
+      if (sessionStorage.getItem("seeded")) return;
+      sessionStorage.setItem("seeded", "1");
+      localStorage.setItem("chess.settings", JSON.stringify({ mode: "pvp", langId: "zh-CN", sideTab: "play", soundOn: false, view: "play" }));
+      localStorage.setItem("chess.panelOpen", "1");
+      localStorage.setItem("chess.puzzles", JSON.stringify(st));
+    }, seed());
+    const pg = await c.newPage();
+    pg.on("pageerror", (e) => errs.push("26.0 E " + how + ": " + e.message));
+    let release = null;
+    const held = new Promise((r) => { release = r; });
+    await pg.route(/chunk-mined\.js/, async (route) => {
+      if (how === "fails") { await route.abort(); return; }
+      await held;
+      await route.continue();
+    });
+    // a held script holds the load event too: wait for the page, not for it
+    await pg.goto(`http://127.0.0.1:${PORT}/`, { waitUntil: "domcontentloaded" });
+    await pg.waitForTimeout(1000);
+    await pg.click("#pick-cancel", { timeout: 1500 }).catch(() => {});
+    return { c, pg, release };
+  }
+  const stored = (pg) => pg.evaluate(() => JSON.parse(localStorage.getItem("chess.puzzles")));
+  const kept = (st) => !!(st.solved[W] && st.solved[B] && st.missed[M]);
+  const tap = async (pg, s) => {
+    const p = await pg.evaluate((x) => {
+      const cv = document.getElementById("board"), r = cv.getBoundingClientRect();
+      const f = x.charCodeAt(0) - 97, rk = 8 - +x[1], z = r.width / 8;
+      return { x: r.left + (f + .5) * z, y: r.top + (rk + .5) * z };
+    }, s);
+    await pg.mouse.click(p.x, p.y);
+    await pg.waitForTimeout(200);
+  };
+  const line = (pg) => pg.evaluate(() => { const e = document.getElementById("opening-line"); return { hidden: e.hidden, text: e.textContent.trim() }; });
+
+  // (a) the chunk arrives late
+  {
+    const { c, pg, release } = await coldStart("late");
+    // the plan counts the opening drill's review before the book is here, as it does a mined id's
+    const h0 = await todayHero(pg);
+    assert(/^先清复习 1 题$/.test(h0.title), "26.0 E(a)：块没到时，开局题的复习照样记账", JSON.stringify(h0));
+    // a move or two while the book is not here: the ECO table may come, the name may not
+    await pg.click('#rail button[data-view="play"]');
+    await pg.waitForTimeout(500);
+    await tap(pg, "e2"); await tap(pg, "e4"); await tap(pg, "e7"); await tap(pg, "e5");
+    await pg.waitForTimeout(1500);
+    const before = await pg.evaluate(() => ({ book: !!window.CHESS_OPENINGS, mined: !!window.MINED_PUZZLES, eco: !!window.ECO_BY_KEY }));
+    const st0 = await stored(pg);
+    const n0 = await line(pg);
+    assert(!before.book && !before.mined, "26.0 E(a)：块压着时，开局书和挖掘题都还没到", JSON.stringify(before));
+    assert(kept(st0) && st0.solved[GONE], "26.0 E(a)：块没到时，开局题的已解、待复习一条不删（退役判定也不做）", JSON.stringify(st0));
+    assert(n0.text === "", "26.0 E(a)：块没到时，对局下方的开局名是空的（不先显示别的名字）", JSON.stringify(n0));
+    release();
+    await pg.waitForTimeout(1500);
+    const st1 = await stored(pg);
+    assert(kept(st1), "26.0 E(a)：块到了，开局进度还在（白、黑两把椅子与待复习）", JSON.stringify(st1));
+    assert(!st1.solved[GONE], "26.0 E(a)：…书里真没有的 op- 号这时才当退役题清掉", JSON.stringify(Object.keys(st1.solved)));
+    const n1 = await line(pg);
+    assert(!n1.hidden && /^C\d\d · \S/.test(n1.text), "26.0 E(a)：块到了，开局名补上", JSON.stringify(n1));
+    await c.close();
+  }
+
+  // (b) the chunk never comes; then a launch where it does
+  {
+    const { c, pg } = await coldStart("fails");
+    await pg.waitForTimeout(2500);
+    const st0 = await stored(pg);
+    assert(kept(st0) && st0.solved[GONE], "26.0 E(b)：块载入失败，开局进度一条不删", JSON.stringify(st0));
+    const h0 = await todayHero(pg);
+    assert(/^先清复习 1 题$/.test(h0.title), "26.0 E(b)：块载入失败，复习仍记着（不当退役题抹掉）", JSON.stringify(h0));
+    // the next launch has the chunk
+    await pg.unroute(/chunk-mined\.js/);
+    await pg.reload();
+    await pg.waitForTimeout(2000);
+    await pg.click("#pick-cancel", { timeout: 1500 }).catch(() => {});
+    const st1 = await stored(pg);
+    assert(kept(st1) && !st1.solved[GONE], "26.0 E(b)：下一次启动块到了，开局进度还在，退役号清掉", JSON.stringify(st1));
+    // the review the plan counted is one the 复习 list can serve now
+    await todayHero(pg);
+    await pg.click("#today-go");
+    await pg.waitForTimeout(700);
+    await openPuzzleList(pg);
+    const task = await pg.evaluate(() => ({
+      cat: JSON.parse(localStorage.getItem("chess.puzzles")).cat,
+      list: [...document.querySelectorAll("#puzzle-list .lesson-item")].map((li) => li.textContent.trim()),
+    }));
+    assert(task.cat === "review" && task.list.length === 1 && /^\d\. [A-E]\d\d /.test(task.list[0]),
+      "26.0 E(b)：复习端上来的就是那道开局题", JSON.stringify(task));
+    await c.close();
+  }
+}
+
 // --- 25.2 (Codex on #141): 名局 opened from another mode, its chunk slower than
 // the default lesson's body. switchMode("learn") starts that lesson; when its
 // body arrived first it replaced the lesson state and the classic request was

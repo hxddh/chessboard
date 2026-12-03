@@ -301,9 +301,11 @@ export async function run() {
     const appSrc = allAppSource;
     // the sibling set: same lines, `:b` ids (so nobody's White progress moves),
     // and both sets are in the one book every rail iterates
-    assert(/OPENING_DRILLS_B = OPENING_DRILLS\.map\(\(d\) => Object\.assign\(\{\}, d, \{ id: d\.id \+ ":b", side: "b" \}\)\)/.test(appSrc),
+    // 26.0 E: built when the book joins with the mined set (puzzle-book.js
+    // openingDrills / joinMined), no longer at load
+    assert(/const b = w\.map\(\(d\) => Object\.assign\(\{\}, d, \{ id: d\.id \+ ":b", side: "b" \}\)\)/.test(appSrc),
       "the Black set is the White set under `:b` ids, nothing re-transcribed");
-    assert(/ALL_PUZZLES = PUZZLES\.concat\(OPENING_DRILLS, OPENING_DRILLS_B\)/.test(appSrc),
+    assert(/const ALL_PUZZLES = PUZZLES\.slice\(\)/.test(appSrc) && /ALL_PUZZLES\.push\(\.\.\.drills\.w, \.\.\.drills\.b\)/.test(appSrc),
       "both chairs are in the book every rail iterates");
     // one chair shown at a time, picked by the side segment
     assert(/cat === "op" \? ALL_PUZZLES\.filter\(\(p\) => p\.cat === "op" && \(p\.side === "b"\) === \(store\.session\.puzzleState\.opSide === "b"\)\)/.test(appSrc),

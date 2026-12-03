@@ -219,12 +219,15 @@ export async function run() {
       assert(small.length === 0, "11px only for coordinates, marks and chart numbers" + (small.length ? " — also: " + small.join(" | ") : ""));
     }
 
-    // The bundle targets Safari 15 (scripts/bundle.mjs), and container queries
-    // arrived in Safari 16: a rule inside @container is simply not there on
-    // 15, so 7.9 §1d's tool labels never showed (Codex, #84). Width-dependent
-    // rules key on a class the page sets instead.
+    // Until 25.x the bundle targeted Safari 15 (scripts/bundle.mjs), and
+    // container queries arrived in Safari 16: a rule inside @container was
+    // simply not there on 15, so 7.9 §1d's tool labels never showed (Codex,
+    // #84). Width-dependent rules key on a class the page sets instead. 26.0's
+    // floor (macOS 13.3, Safari 16.4) has them, so that reason is gone; the
+    // rule stays until a change of its own moves fit-row.js's classes over
+    // (docs/design-constraints.md §0).
     assert(!/@container\b|\bcontainer(?:-type|-name)?\s*:/.test(stripped),
-      "styles.css uses no container queries — the bundle targets Safari 15");
+      "styles.css uses no container queries — fit-row.js's classes say the width (design-constraints §0)");
 
     // 9.0 V1 — 设计语言 v2 (docs/design-constraints.md §0, design/v9-m0/v9.css).
     // Measured on 8.4.0: nine button looks, six card looks, five heading
@@ -476,16 +479,16 @@ export async function run() {
       assert(act && /border:\s*1px solid var\(--btn-edge\)/.test(act[1]) && /background:\s*var\(--btn-lift\)/.test(act[1]) &&
         /box-shadow:\s*var\(--elev-1\)/.test(act[1]),
         "…and an action is the secondary button — lifted, an ink hairline, a one-pixel shadow (10.1 C)");
-      // 10.1 (Codex on #115): the macOS floor (11.0) may have no color-mix();
-      // a custom property holding one is invalid there and the control that
-      // reads it loses its fill and edge. Each such token is a plain value
-      // first and mixed only under @supports.
+      // 10.1 (Codex on #115) made each of these a plain value first and the
+      // mix only under @supports, for macOS 11's Safari 14/15. 26.0: the
+      // floor is Safari 16.4 (real-gate.mjs G5), so they are mixed outright,
+      // once, in :root — the values the @supports branch had, which is what
+      // Chromium and WebKit already drew
       {
-        const sup = /@supports \(color: color-mix\(in srgb, red 50%, blue\)\) \{([\s\S]*?)\r?\n    \}\r?\n/.exec(stripped);
-        const outside = sup ? stripped.replace(sup[0], "") : stripped;
-        const bad = ["--card-border", "--card-edge", "--btn-lift", "--btn-lift-hover", "--btn-edge", "--seg-tray", "--seg-on", "--ring-track"]
-          .filter((k) => new RegExp(k + ":\\s*color-mix").test(outside) || !(sup && new RegExp(k + ":\\s*color-mix").test(sup[1])));
-        assert(sup && bad.length === 0, "the 10.1 control tokens are plain values, mixed only under @supports" + (bad.length ? " — " + bad.join(", ") : ""));
+        const MIXED = ["--card-border", "--card-edge", "--btn-lift", "--btn-lift-hover", "--btn-edge", "--seg-tray", "--seg-on", "--accent-soft", "--accent-line"];
+        const bad = MIXED.filter((k) => (stripped.match(new RegExp("\\n\\s*" + k + ":", "g")) || []).length !== 1 || !new RegExp(k + ":\\s*color-mix\\(").test(stripped));
+        assert(bad.length === 0 && !/@supports \(color: color-mix/.test(stripped),
+          "26.0: the 10.1 control tokens are color-mix() once, with no @supports fallback" + (bad.length ? " — " + bad.join(", ") : ""));
       }
 
       // P3's acceptance criterion, at the level of the rule rather than the

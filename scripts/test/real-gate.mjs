@@ -3,11 +3,13 @@
  * machine gate (docs/review-19.0-and-v21-plan.md §4.3, §5 G).
  *
  *   G5  the bundle's engine floor matches the oldest system the app claims:
- *       scripts/bundle.mjs targets chrome100 / safari15 (or older) while
- *       build.zig links for macOS 11.0, and styles.css uses nothing Safari 15
- *       lacks unless an @supports guard says so; no module Worker. 20.0
- *       raised the target to es2022, used color-mix() unguarded and built a
- *       module Worker, and CI's macOS 26 / Windows 2025 never noticed.
+ *       scripts/bundle.mjs targets chrome111 / safari16.4 (or older) while
+ *       the packaged Info.plist says macOS 13.3 and build.zig links for 13.0
+ *       (26.0; until 25.x safari15 and macOS 11.0), and styles.css uses
+ *       nothing Safari 16.4 lacks unless an @supports guard says so; no
+ *       module Worker. 20.0 raised the target to es2022, used color-mix()
+ *       unguarded and built a module Worker, and CI's macOS 26 / Windows 2025
+ *       never noticed.
  *   G1  the automation jobs walk the pages (the `pages` scenario), take the
  *       screenshots and upload them as webview-shots-<os>, whatever the result.
  *   SHA256SUMS.txt  release.yml writes one for the three packages and
@@ -22,43 +24,55 @@ import { assert, root, WEB_JS, GENERATED_JS } from "./harness.mjs";
 const read = (rel) => fs.readFileSync(path.join(root, rel), "utf8").replace(/\r\n/g, "\n");
 
 /**
- * The oldest Safari whose WebKit each macOS floor can be counted on to have
- * — the bundle's safari target may not be newer. 11.0 → 15: Big Sur shipped
- * Safari 14 and was offered 15 as an update; bundle.mjs's comment (v8-1-plan
- * §5) says why 15 is the floor 19.0 chose and not 14. Raising the floor is a
- * row here, a target there, and the minimum in build.zig, together (G5).
+ * The Safari whose WebKit each declared macOS floor ships with — the
+ * bundle's safari target may not be newer. Keyed by the Info.plist's
+ * LSMinimumSystemVersion, the line that stops an older system launching
+ * the app: 13.3 → 16.4 (Ventura 13.0 shipped Safari 16.1, 13.1 16.2, 13.3
+ * 16.4 — an update merely offered does not count, v8-1-plan §5). Until
+ * 25.x it was { "11.0": 15 }, read off build.zig (26.0, review-25.4 §3.6).
+ * Raising the floor is a row here, a target in bundle.mjs and the line in
+ * add-pgn-doctype.sh, together (G5).
  */
-export const SAFARI_FLOOR = { "11.0": 15 };
-/** WebView2 is evergreen; the target is the oldest Chromium the bundle may assume. */
-export const CHROME_MAX = 100;
+export const SAFARI_FLOOR = { "13.3": "16.4" };
+/**
+ * WebView2 is evergreen; the target is the oldest Chromium the bundle may
+ * assume. 111 is Safari 16.4's ES level (26.0; 100 until 25.x).
+ */
+export const CHROME_MAX = 111;
+/** "16.4" → [16, 4] */
+const ver = (v) => String(v).split(".").map(Number);
+/** a ≤ b, part by part */
+function verLe(a, b) {
+  const x = ver(a), y = ver(b);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0);
+  return true;
+}
 
 /**
- * CSS a Safari 15 WebKit does not have, and the word an @supports guard's
- * condition must name for it. `custom`: only judged in a custom property's
+ * CSS a Safari 16.4 WebKit does not have, and the word an @supports guard's
+ * condition must name for it. 26.0: color-mix() (16.2), :has() (15.4) and
+ * @container (16.0) left the list with the floor; nesting (16.5) is caught
+ * by walkCss itself. `custom`: only judged in a custom property's
  * value (where an unknown function is not dropped at parse time but turns
  * the property invalid at computed time, so every var() of it is unset —
  * the 10.1 note in styles.css); `selector`: in a rule's selector; `at`: an
  * at-rule's prelude; `value`: in any declaration's value.
  */
 const FEATURES = [
-  { id: "color-mix", re: /color-mix\(/, where: ["value", "custom"], guard: "color-mix" },
   { id: "light-dark", re: /light-dark\(/, where: ["value", "custom"], guard: "light-dark" },
-  { id: ":has", re: /:has\(/, where: ["selector"], guard: ":has" },
-  { id: "@container", re: /^@container\b/, where: ["at"], guard: "container" },
+  { id: "@starting-style", re: /^@starting-style\b/, where: ["at"], guard: "starting-style" },
+  { id: "@scope", re: /^@scope\b/, where: ["at"], guard: "scope" },
 ];
 
 /**
- * The 19.0 sheet's unguarded uses that Safari < 15.4 / < 16.2 drops whole at
- * parse time — a `color-mix()` declaration (the rule's other declarations
- * and the cascade stand) or a `:has()` rule (the layout it refines falls
- * back to the rule without it). Degrades, never breaks; kept as they shipped
- * and listed here so no new one joins them unseen. Shrink it when one goes;
- * a new use needs an @supports guard instead.
+ * Unguarded uses the floor's WebKit drops whole at parse time, kept as they
+ * shipped. 19.0 listed 45 — 23 `color-mix()` declarations and 22 `:has()`
+ * rules that Safari 15 dropped — and the register only ever shrinks. 26.0
+ * emptied it: on the 13.3 floor's Safari 16.4 both parse, so none of the 45
+ * is a degradation any more. It stays empty; a new use of something the
+ * floor lacks goes under @supports instead.
  */
-export const PARSE_TIME_DROPS = {
-  "color-mix:value": 23,
-  ":has:selector": 22,
-};
+export const PARSE_TIME_DROPS = {};
 
 /**
  * Walk a stylesheet: every rule with its selector (or at-rule prelude), the
@@ -145,46 +159,51 @@ export async function run() {
     const targets = [...bundle.matchAll(/\btarget:\s*\[([^\]]*)\]/g)].map((m) => [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]));
     const zig = read("build.zig");
     const mins = [...new Set([...zig.matchAll(/-mmacosx-version-min=([\d.]+)/g)].map((m) => m[1]))];
+    // the line the system reads: the packaged Info.plist (scripts/add-pgn-doctype.sh writes it after `native package`)
+    const plistMin = (/\$PB -c "Add :LSMinimumSystemVersion string ([\d.]+)"/.exec(read("scripts/add-pgn-doctype.sh")) || [])[1];
     assert(targets.length >= 3 && targets.every((t) => JSON.stringify(t) === JSON.stringify(targets[0])),
       "G5: every esbuild call in bundle.mjs names the same target (" + targets.map((t) => t.join("+")).join(" / ") + ")");
     const t = targets[0] || [];
     const chrome = t.map((x) => /^chrome(\d+)$/.exec(x)).filter(Boolean).map((m) => +m[1]);
-    const safari = t.map((x) => /^safari(\d+)$/.exec(x)).filter(Boolean).map((m) => +m[1]);
+    const safari = t.map((x) => /^safari(\d+(?:\.\d+)?)$/.exec(x)).filter(Boolean).map((m) => m[1]);
     assert(chrome.length === 1 && safari.length === 1 && chrome.length + safari.length === t.length,
       "G5: the target is one Chromium and one Safari floor, nothing else (no esNNNN that would let newer syntax through) (" + t.join(", ") + ")");
-    assert(mins.length === 1 && mins[0] in SAFARI_FLOOR,
-      "G5: build.zig links every macOS source for one minimum, one this check knows the WebKit of (" + mins.join(", ") + ")");
-    assert(safari[0] <= SAFARI_FLOOR[mins[0]] && chrome[0] <= CHROME_MAX,
-      "G5: the bundle assumes no newer engine than the system floor gives: safari" + safari[0] + " ≤ safari" + SAFARI_FLOOR[mins[0]] +
-      " (macOS " + mins[0] + "), chrome" + chrome[0] + " ≤ chrome" + CHROME_MAX);
+    assert(plistMin && plistMin in SAFARI_FLOOR,
+      "G5: the packaged Info.plist declares LSMinimumSystemVersion, one this check knows the WebKit of (" + plistMin + ")");
+    assert(mins.length === 1 && ver(mins[0])[0] === ver(plistMin)[0] && verLe(mins[0], plistMin),
+      "G5: build.zig links every macOS source for one minimum, of the plist's major and not above it (" + mins.join(", ") + " vs " + plistMin + ")");
+    assert(safari.length === 1 && verLe(safari[0], SAFARI_FLOOR[plistMin]) && chrome[0] <= CHROME_MAX,
+      "G5: the bundle assumes no newer engine than the system floor gives: safari" + safari[0] + " ≤ safari" + SAFARI_FLOOR[plistMin] +
+      " (macOS " + plistMin + "), chrome" + chrome[0] + " ≤ chrome" + CHROME_MAX);
+    // …and the floor is the one the README tells a downloader
+    assert(read("README.md").includes("macOS " + plistMin),
+      "G5: README's download table names the floor (macOS " + plistMin + ")");
   }
 
-  // --- G5: styles.css on Safari 15 ------------------------------------------
+  // --- G5: styles.css on the floor's Safari (16.4) -------------------------
   {
     // the scanner itself, on what it must catch and what it must let by
     const flagged = (css) => unguarded(css).map((u) => u.id + ":" + u.where);
     assert(flagged(".a { color: red; & .b { color: blue } }").join() === "nesting:selector", "G5 scanner: nesting is caught");
-    assert(flagged(":root { --x: color-mix(in srgb, red 50%, blue); }").join() === "color-mix:custom", "G5 scanner: a custom property holding color-mix() is caught");
-    assert(flagged("@supports (color: color-mix(in srgb, red 50%, blue)) { :root { --x: color-mix(in srgb, red 50%, blue); } }").length === 0, "G5 scanner: …and let by under its @supports");
-    assert(flagged(".a:has(> b) { color: red }").join() === ":has:selector" && flagged("@supports selector(:has(a)) { .a:has(> b) { color: red } }").length === 0,
-      "G5 scanner: :has() is caught, and let by under @supports selector(:has(…))");
-    assert(flagged("@container (min-width: 1px) { .a { color: red } }").join() === "@container:at" && flagged(".a { color: light-dark(red, blue) }").join() === "light-dark:value",
-      "G5 scanner: @container and light-dark() are caught");
+    assert(flagged(":root { --x: light-dark(red, blue); }").join() === "light-dark:custom", "G5 scanner: a custom property holding light-dark() is caught");
+    assert(flagged("@supports (color: light-dark(red, blue)) { :root { --x: light-dark(red, blue); } }").length === 0, "G5 scanner: …and let by under its @supports");
+    assert(flagged("@starting-style { .a { opacity: 0 } }").join() === "@starting-style:at" && flagged(".a { color: light-dark(red, blue) }").join() === "light-dark:value",
+      "G5 scanner: @starting-style and light-dark() are caught");
     assert(flagged("@media (min-width: 1px) { .a { color: red } } @keyframes k { from { opacity: 0 } to { opacity: 1 } } .u { background: url(\"a{b}.svg\") }").length === 0,
       "G5 scanner: @media, @keyframes and a brace in a string are not nesting");
+    // 26.0: what the floor gave — color-mix() (16.2), :has() (15.4), @container (16.0) — passes unguarded
+    assert(flagged(":root { --x: color-mix(in srgb, red 50%, blue); } .a:has(> b) { color: red } @container (min-width: 1px) { .a { color: red } }").length === 0,
+      "G5 scanner (26.0): color-mix(), :has() and @container are on the floor and pass unguarded");
 
-    const found = unguarded(read("src/web/styles.css"));
-    const bad = found.filter((u) => !((u.id + ":" + u.where) in PARSE_TIME_DROPS));
-    assert(bad.length === 0, "G5: styles.css uses nothing Safari 15 lacks outside an @supports guard — no nesting, @container, light-dark(), " +
-      "custom property holding color-mix() (" + (bad.length ? bad.slice(0, 6).map((b) => b.id + " in " + b.at.slice(0, 90)).join(" | ") : "none") + ")");
-    const drops = {};
-    for (const k of Object.keys(PARSE_TIME_DROPS)) drops[k] = found.filter((u) => u.id + ":" + u.where === k).length;
-    const over = Object.keys(drops).filter((k) => drops[k] > PARSE_TIME_DROPS[k]);
-    assert(over.length === 0, "G5: no new unguarded color-mix() declaration or :has() rule (" + JSON.stringify(drops) + " of the 19.0 sheet's " +
-      JSON.stringify(PARSE_TIME_DROPS) + "; each is dropped whole on Safari 15, and a new one goes under @supports)" +
-      (over.length ? " — new: " + found.filter((u) => over.includes(u.id + ":" + u.where)).map((u) => u.at.slice(0, 80)).join(" | ") : ""));
-    assert(Object.keys(drops).every((k) => drops[k] === PARSE_TIME_DROPS[k]),
-      "G5: PARSE_TIME_DROPS is the sheet's count, not a ceiling left high (" + JSON.stringify(drops) + ")");
+    const css = read("src/web/styles.css");
+    const found = unguarded(css);
+    assert(found.length === 0, "G5: styles.css uses nothing Safari 16.4 lacks outside an @supports guard — no nesting, light-dark(), @starting-style, @scope (" +
+      (found.length ? found.slice(0, 6).map((b) => b.id + " in " + b.at.slice(0, 90)).join(" | ") : "none") + ")");
+    assert(Object.keys(PARSE_TIME_DROPS).length === 0,
+      "G5 (26.0): the parse-time register stays empty — it only shrinks, and the 13.3 floor emptied it (" + JSON.stringify(PARSE_TIME_DROPS) + ")");
+    // …and the Safari 15 fallbacks went with that floor: no guard is left for what 16.4 has
+    const stale = [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/@supports[^{;]*(?:color-mix|:has|container)/g)].map((m) => m[0]);
+    assert(stale.length === 0, "G5 (26.0): no @supports guard for color-mix(), :has() or container queries — the floor has them (" + stale.join(" | ") + ")");
   }
 
   // --- G5: no module Worker -------------------------------------------------
@@ -197,7 +216,7 @@ export async function run() {
       }
       if (/\btype\s*:\s*["'`]module["'`]/.test(text) && /Worker/.test(text) && !offenders.includes(path.relative(root, f))) offenders.push(path.relative(root, f) + " (an options object with type: \"module\")");
     }
-    assert(offenders.length === 0, "G5: every Worker is a classic one — zero:// loads no module, and Safari 15 has no module Worker (" + (offenders.join(", ") || "none") + ")");
+    assert(offenders.length === 0, "G5: every Worker is a classic one — zero:// loads no module (" + (offenders.join(", ") || "none") + ")");
   }
 
   // --- G1: the automation jobs walk the pages and keep the screenshots ------

@@ -27,7 +27,7 @@ import { Chess } from "./chess.js";
 import { loadChunk, chunkReady } from "./chunk.js";
 import { ChessFide } from "./fide.js";
 import { ChessTree } from "./game-tree.js";
-import { CHESS_OPENINGS, CHESS_OPENING_NAMES } from "./openings.js";
+import { MINED_CHUNK, BOOK_GLOBAL } from "./lazy-content.js";
 
   /** The table's key for the position `chess` is at. */
   function positionKey(chess) {
@@ -45,11 +45,19 @@ import { CHESS_OPENINGS, CHESS_OPENING_NAMES } from "./openings.js";
   /** Fetch the table if it is not here yet. @returns {Promise<void>} */
   // 15.0 P: the Chinese family and variation names come with it (chunk-opnames-zh.js)
   const NAMES_GLOBAL = "OPENING_VARIATIONS_ZH";
+  // 26.0 E: and the curated book (openings.js), which left the first paint
+  // for chunk-mined.js. A game's name is the book's translation when the
+  // entry is one of the book's lines (localName), so a name drawn before the
+  // book came would be a different one a moment later; openingForGame and
+  // openingAt answer null until it is here — the name is empty first and
+  // filled when the chunk arrives, as it already was for the table.
+  const bookRows = () => { const r = globalThis[BOOK_GLOBAL]; return Array.isArray(r) ? r : null; };
   function ready() {
-    return Promise.all([loadChunk("chunk-eco.js", ECO_GLOBAL), loadChunk("chunk-opnames-zh.js", NAMES_GLOBAL)]).then(() => undefined);
+    return Promise.all([loadChunk("chunk-eco.js", ECO_GLOBAL), loadChunk("chunk-opnames-zh.js", NAMES_GLOBAL),
+      loadChunk(MINED_CHUNK.file, BOOK_GLOBAL)]).then(() => undefined);
   }
   /** Is the table here? Callers render without it and re-render on ready(). */
-  function loaded() { return chunkReady(ECO_GLOBAL) && chunkReady(NAMES_GLOBAL); }
+  function loaded() { return chunkReady(ECO_GLOBAL) && chunkReady(NAMES_GLOBAL) && chunkReady(BOOK_GLOBAL); }
   // One shared wait, so a caller that redraws on every move does not stack a
   // callback per move on the one load. The latch lives here rather than beside
   // the caller: app.js keeps its state in the store and nothing else (see the
@@ -105,7 +113,7 @@ import { CHESS_OPENINGS, CHESS_OPENING_NAMES } from "./openings.js";
       for (const san of sans) g.move(san);
     }
     const t = table();
-    if (!t) return null;
+    if (!t || !bookRows()) return null;
     const g = from ? new Chess(from) : new Chess();
     let best = null;
     const probe = (ply) => {
@@ -130,7 +138,7 @@ import { CHESS_OPENINGS, CHESS_OPENING_NAMES } from "./openings.js";
    */
   function openingAt(tree, nodeId) {
     const t = table();
-    if (!t) return null;
+    if (!t || !bookRows()) return null;
     const best = ChessTree.derive(tree, nodeId, "eco", (n, above) => {
       const hit = t[ChessTree.nodeKey(n)];
       return hit ? { eco: hit[0], name: hit[1], ply: ChessTree.depthOf(tree, n.id) } : (above || null);
@@ -177,9 +185,9 @@ import { CHESS_OPENINGS, CHESS_OPENING_NAMES } from "./openings.js";
   let BOOK_ID_BY_ENTRY = null;
   function bookIdByEntry() {
     if (BOOK_ID_BY_ENTRY) return BOOK_ID_BY_ENTRY;
-    if (!table()) return null;
+    if (!table() || !bookRows()) return null;
     const out = {};
-    for (const [eco, id, moves] of CHESS_OPENINGS) {
+    for (const [eco, id, moves] of bookRows()) {
       const hit = openingForGame(moves.split(" "));
       if (!hit || hit.eco !== eco) continue;
       const k = hit.eco + "|" + hit.name;
@@ -193,7 +201,8 @@ import { CHESS_OPENINGS, CHESS_OPENING_NAMES } from "./openings.js";
   // (lazy-content.js), so those are read off the window when asked — the
   // current language's chunk is there before anything names an opening.
   const onWindow = (name) => () => globalThis[name] || null;
-  const LOCAL = { "zh-CN": () => CHESS_OPENING_NAMES, ja: onWindow("CHESS_OPENINGS_JA"), en: onWindow("CHESS_OPENINGS_EN") };
+  // 26.0 E: the Chinese ones too, now that they ride in chunk-mined.js with the book
+  const LOCAL = { "zh-CN": onWindow("CHESS_OPENING_NAMES"), ja: onWindow("CHESS_OPENINGS_JA"), en: onWindow("CHESS_OPENINGS_EN") };
   // Family names: the Japanese ones are in chunk-lang-ja.js (v8-0-plan F5);
   // 15.0 P: the Chinese ones in chunk-opnames-zh.js, which ready() fetches
   // with the table. Until then a name stays lichess's English, and a caller
@@ -261,11 +270,11 @@ import { CHESS_OPENINGS, CHESS_OPENING_NAMES } from "./openings.js";
   const idsByEco = new Map();
   function bookIdOf(entry) {
     if (BOOK_ID_BY_ENTRY) return BOOK_ID_BY_ENTRY[entry.eco + "|" + entry.name];
-    if (!table()) return undefined;
+    if (!table() || !bookRows()) return undefined;
     let ids = idsByEco.get(entry.eco);
     if (!ids) {
       ids = {};
-      for (const [eco, id, moves] of CHESS_OPENINGS) {
+      for (const [eco, id, moves] of bookRows()) {
         if (eco !== entry.eco) continue;
         const hit = openingForGame(moves.split(" "));
         if (!hit || hit.eco !== eco) continue;

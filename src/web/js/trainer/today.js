@@ -117,7 +117,9 @@ export function createTodayUI(d) {
     const have = diagCount();
     const r = Focus.weekOf(st.focus, Progress.weekKey(Date.now()), () => Library.diagnose(diagAll(), LIB_MIN_GAMES),
       { opDrills: (f) => ALL_PUZZLES.filter((p) => inFamily(p, f)).length }, focusCounters(), have);
-    if (r.fresh) { st.focus = r.focus; savePuzzleState(); }
+    // 26.0 E: kept only once the opening drills have joined (chunk-mined.js) —
+    // a week composed before that has no drill to offer for a weak opening
+    if (r.fresh && ALL_PUZZLES.some((p) => p.cat === "op")) { st.focus = r.focus; savePuzzleState(); }
     return r.focus;
   }
   /** The week's items, each with how far into it the counters are (`at`). */

@@ -15,7 +15,9 @@
  *   - the **mined puzzles** are needed by the puzzle trainer and by the counts
  *     the badges and the plan read. A session that starts in puzzle mode gets
  *     them before the bundle, the same way; every other session fetches them
- *     right after the first paint, the way the engine is booted.
+ *     right after the first paint, the way the engine is booted. 26.0 E: the
+ *     curated **opening book** rides in the same chunk (mined-chunk.js) —
+ *     its drills join the puzzle book with the mined set (book() below).
  *   - **a piece set other than the two in the bundle** is needed only by a
  *     player who chose it; board.js asks (v8-0-plan A3: Merida, and since
  *     8.0 four more — PIECE_CHUNKS; 19.0 S8: three sets in all, each a chunk).
@@ -39,6 +41,8 @@ import { readLook } from "./look.js";
     ja: [{ file: "chunk-lang-en.js", global: "CHESS_I18N_EN" }, { file: "chunk-lang-ja.js", global: "CHESS_I18N_JA" }],
   };
   export const MINED_CHUNK = { file: "chunk-mined.js", global: "MINED_PUZZLES" };
+  /** 26.0 E: the opening book's global — it comes in MINED_CHUNK's file (mined-chunk.js) */
+  export const BOOK_GLOBAL = "CHESS_OPENINGS";
   export const MERIDA_CHUNK = { file: "chunk-merida.js", global: "MERIDA_PIECE_SVGS" };
   /**
    * v8-0-plan A3: every piece set is a chunk of its own, by set id (17.0 F:
@@ -122,5 +126,22 @@ import { readLook } from "./look.js";
   function mined() { return globalThis[MINED_CHUNK.global] || null; }
   /** @returns {Promise<object[]>} */
   function ensureMined() { return loadChunk(MINED_CHUNK.file, MINED_CHUNK.global); }
+  /**
+   * 26.0 E: the curated opening book — openings.js's rows ([eco, id, moves])
+   * and their Chinese names — or null until chunk-mined.js is here. Opening
+   * drill ids come from the ECO code and the moves (drills.js drillId), never
+   * from when the rows arrived, so a late book names the same drills.
+   * @returns {{rows: Array, names: Object<string, string>}|null}
+   */
+  function book() {
+    const rows = globalThis.CHESS_OPENINGS;
+    return Array.isArray(rows) ? { rows, names: globalThis.CHESS_OPENING_NAMES || {} } : null;
+  }
+  /** The book's Chinese name for a line id, or null before the chunk. */
+  function openingNameZh(id) { const b = book(); return (b && b.names[id]) || null; }
+  /** @returns {Promise<{rows: Array, names: object}>} (rejects when the chunk does not come) */
+  function ensureBook() {
+    return loadChunk(MINED_CHUNK.file, BOOK_GLOBAL).then(() => book());
+  }
 
-  export const ChessLazy = { langReady, ensureLang, langTables, mined, ensureMined };
+  export const ChessLazy = { langReady, ensureLang, langTables, mined, ensureMined, book, openingNameZh, ensureBook };

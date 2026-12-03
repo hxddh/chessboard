@@ -207,6 +207,12 @@
    "title": "Windows 上编译应用自己的窗口外壳（src/native/win_chrome.c）：标题栏跟主题明暗、Windows 11 上 Mica（12.0 N）"
   },
   {
+   "id": "B20",
+   "file": "build.zig",
+   "kind": "ours",
+   "title": "macOS 底线 13.0：AppKit / CEF 主机两处 -mmacosx-version-min（上游仍是 11.0；26.0 A，review-25.4 §3.6）"
+  },
+  {
    "id": "B16",
    "file": "src/native/webview2_host.cpp",
    "kind": "ours",
@@ -6923,6 +6929,23 @@
    ]
   },
   {
+   "group": "B20",
+   "file": "build.zig",
+   "at": 2737,
+   "before": [
+    "                const sdk_include = if (b.sysroot) |sysroot| b.fmt(\"-I{s}/usr/include\", .{sysroot}) else \"\";"
+   ],
+   "up": [
+    "                const flags: []const []const u8 = if (b.sysroot) |sysroot| &.{ \"-fobjc-arc\", \"-fno-sanitize=builtin\", \"-ObjC\", \"-mmacosx-version-min=11.0\", \"-isysroot\", sysroot, sdk_include } else &.{ \"-fobjc-arc\", \"-fno-sanitize=builtin\", \"-ObjC\", \"-mmacosx-version-min=11.0\" };"
+   ],
+   "ours": [
+    "                const flags: []const []const u8 = if (b.sysroot) |sysroot| &.{ \"-fobjc-arc\", \"-fno-sanitize=builtin\", \"-ObjC\", \"-mmacosx-version-min=13.0\", \"-isysroot\", sysroot, sdk_include } else &.{ \"-fobjc-arc\", \"-fno-sanitize=builtin\", \"-ObjC\", \"-mmacosx-version-min=13.0\" };"
+   ],
+   "after": [
+    "                app_mod.addCSourceFile(.{ .file = dep.path(\"src/platform/macos/appkit_host.m\"), .flags = flags });"
+   ]
+  },
+  {
    "group": "B01",
    "file": "build.zig",
    "at": 2738,
@@ -6939,6 +6962,23 @@
    "after": [
     "                app_mod.linkFramework(\"WebKit\", .{});",
     "            },"
+   ]
+  },
+  {
+   "group": "B20",
+   "file": "build.zig",
+   "at": 2754,
+   "before": [
+    "                const sdk_include = if (b.sysroot) |sysroot| b.fmt(\"-isystem{s}/usr/include\", .{sysroot}) else \"\";"
+   ],
+   "up": [
+    "                const flags: []const []const u8 = if (b.sysroot) |sysroot| &.{ \"-fobjc-arc\", \"-fno-sanitize=builtin\", \"-ObjC++\", \"-std=c++17\", \"-stdlib=libc++\", \"-mmacosx-version-min=11.0\", \"-isysroot\", sysroot, sdk_include, include_arg, define_arg } else &.{ \"-fobjc-arc\", \"-fno-sanitize=builtin\", \"-ObjC++\", \"-std=c++17\", \"-stdlib=libc++\", \"-mmacosx-version-min=11.0\", include_arg, define_arg };"
+   ],
+   "ours": [
+    "                const flags: []const []const u8 = if (b.sysroot) |sysroot| &.{ \"-fobjc-arc\", \"-fno-sanitize=builtin\", \"-ObjC++\", \"-std=c++17\", \"-stdlib=libc++\", \"-mmacosx-version-min=13.0\", \"-isysroot\", sysroot, sdk_include, include_arg, define_arg } else &.{ \"-fobjc-arc\", \"-fno-sanitize=builtin\", \"-ObjC++\", \"-std=c++17\", \"-stdlib=libc++\", \"-mmacosx-version-min=13.0\", include_arg, define_arg };"
+   ],
+   "after": [
+    "                app_mod.addCSourceFile(.{ .file = dep.path(\"src/platform/macos/cef_host.mm\"), .flags = flags });"
    ]
   },
   {
@@ -7045,8 +7085,9 @@
     "        //   CoreMedia        CMSampleBuffer* / CMTimeMake（屏幕音频采集）",
     "        //   ScreenCaptureKit SCStream / SCContentFilter / SCShareableContent",
     "        //   CoreVideo        与上面两个同一条采集链路",
-    "        // ScreenCaptureKit 跟着 SDK 弱链接：它是 12.3 才有的框架，而这个壳的",
-    "        // 下限是 11.0，硬链接会让老系统直接起不来。"
+    "        // ScreenCaptureKit 跟着 SDK 弱链接：它是 12.3 才有的框架。26.0 起这个壳的",
+    "        // 下限是 13.0（Zig 0.16 std 的底线，review-25.4 §3.2），它总在了；",
+    "        // 弱链接照旧留着，与 SDK 的写法一致，不在这里另起差异。"
    ],
    "after": [
     "        app_mod.linkFramework(\"CoreMedia\", .{});",
@@ -7108,7 +7149,7 @@
     "        // to tell the page about full screen and finds none under CEF.",
     "        {",
     "            const sdk_include = if (b.sysroot) |sysroot| b.fmt(\"-I{s}/usr/include\", .{sysroot}) else \"\";",
-    "            const chrome_flags: []const []const u8 = if (b.sysroot) |sysroot| &.{ \"-fobjc-arc\", \"-fno-sanitize=builtin\", \"-ObjC\", \"-mmacosx-version-min=11.0\", \"-isysroot\", sysroot, sdk_include } else &.{ \"-fobjc-arc\", \"-fno-sanitize=builtin\", \"-ObjC\", \"-mmacosx-version-min=11.0\" };",
+    "            const chrome_flags: []const []const u8 = if (b.sysroot) |sysroot| &.{ \"-fobjc-arc\", \"-fno-sanitize=builtin\", \"-ObjC\", \"-mmacosx-version-min=13.0\", \"-isysroot\", sysroot, sdk_include } else &.{ \"-fobjc-arc\", \"-fno-sanitize=builtin\", \"-ObjC\", \"-mmacosx-version-min=13.0\" };",
     "            app_mod.addCSourceFile(.{ .file = b.path(\"src/native/mac_chrome.m\"), .flags = chrome_flags });",
     "            app_mod.linkFramework(\"WebKit\", .{});",
     "        }"
