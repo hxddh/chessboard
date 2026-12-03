@@ -3,7 +3,9 @@
 // by chessboard: one block after get_CoreWebView2 turns WebView2's DevTools
 // off in builds without inspection (B16); new-window requests are held to
 // the navigation policy and a bridge message without a source is dropped
-// (B17). Every difference from upstream is registered in docs/sdk-fork.json
+// (B17); the page's CSS app-region marks where the window drags, and the
+// COOP/COEP experiment's headers are added when the build asks (26.0, B18, B19).
+// Every difference from upstream is registered in docs/sdk-fork.json
 // and checked by scripts/sdk-diff.mjs, like src/runner.zig and build.zig.
 #include <windows.h>
 #include <shellapi.h>
@@ -4978,6 +4980,8 @@ static const GUID kNativeSdkIID_WebResourceRequestedHandler = {0xab00b74c, 0x15f
 static const GUID kNativeSdkIID_NavigationStartingHandler = {0x9adbe429, 0xf36d, 0x432b, {0x9d, 0xdc, 0xf8, 0x88, 0x1f, 0xbd, 0x76, 0xe3}};
 // chessboard (v25.4, B17): ICoreWebView2NewWindowRequestedEventHandler
 static const GUID kNativeSdkIID_NewWindowRequestedHandler = {0xd4c185fe, 0xc81c, 0x4989, {0x97, 0xaf, 0x2d, 0x3f, 0xa7, 0xab, 0x56, 0x51}};
+// chessboard (26.0, B18): ICoreWebView2Settings9, asked for with QueryInterface
+static const GUID kChessIID_Settings9 = {0x0528a73b, 0xe92d, 0x49f4, {0x92, 0x7a, 0xe5, 0x47, 0xdd, 0xda, 0xa3, 0x7d}};
 
 template <typename Interface> struct WebView2HandlerIid;
 template <> struct WebView2HandlerIid<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler> {
@@ -5228,6 +5232,12 @@ static ComPtr<ICoreWebView2WebResourceResponse> webResourceResponse(ICoreWebView
     ComPtr<IStream> stream = streamFromBytes(bytes);
     if (!stream) return response;
     std::wstring headers = L"Content-Type: " + widen(mime_type) + L"\r\n";
+#ifdef CHESS_CROSS_ORIGIN_ISOLATION
+    // chessboard (26.0 D, B19): the cross-origin isolation experiment
+    // (-Dcross-origin-isolation) — does a page served with these report
+    // crossOriginIsolated? Every answer the host serves carries them.
+    headers += L"Cross-Origin-Opener-Policy: same-origin\r\nCross-Origin-Embedder-Policy: require-corp\r\n";
+#endif
     environment->CreateWebResourceResponse(stream.Get(), status, reason, headers.c_str(), &response);
     return response;
 }
@@ -5345,6 +5355,26 @@ static bool createChildWebView(Host *host, const std::string &key) {
                         }
                     }
 #endif
+                    // chessboard (26.0 C, B18): the page says where the window
+                    // drags — CSS `app-region: drag` / `no-drag` (styles.css) —
+                    // and WebView2 answers those points as the caption: the
+                    // system move loop, double-click to maximize, the system
+                    // menu. A runtime too old for ICoreWebView2Settings9 answers
+                    // the QueryInterface with E_NOINTERFACE: the page's marks are
+                    // then ignored and only the window's own title bar drags, as
+                    // before 26.0. The SDK's WM_NCHITTEST drag regions (canvas
+                    // markup on hidden-titlebar and chromeless windows) are
+                    // untouched and stay the answer for those windows.
+                    if (found->second.webview) {
+                        ComPtr<ICoreWebView2Settings> chess_base_settings;
+                        if (SUCCEEDED(found->second.webview->get_Settings(&chess_base_settings)) && chess_base_settings) {
+                            ICoreWebView2Settings9 *chess_settings9 = nullptr;
+                            if (SUCCEEDED(chess_base_settings->QueryInterface(kChessIID_Settings9, reinterpret_cast<void **>(&chess_settings9))) && chess_settings9) {
+                                chess_settings9->put_IsNonClientRegionSupportEnabled(TRUE);
+                                chess_settings9->Release();
+                            }
+                        }
+                    }
                     RECT bounds = webViewRect(found->second);
                     controller->put_Bounds(bounds);
                     controller->put_ZoomFactor(found->second.zoom);

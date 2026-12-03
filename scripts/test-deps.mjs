@@ -76,29 +76,24 @@ function entry(pred, what) {
   allEqual(inWorkflows(/\(playwright (\d+\.\d+\.\d+),/g), want, "release.yml 注释里的 Playwright 版本", 1);
 }
 
-// --- Native SDK: every default, fallback and env pin -------------------------
+// --- Native SDK: the vendored copy, its registry and the packager pin --------
+// 26.0 B: no workflow installs the SDK; the builds compile third_party/
+// native-sdk, and the one binary they fetch (`native package`) is pinned in
+// scripts/fetch-native-cli.mjs. All of them, and the registry the forks are
+// diffed against, say the same version.
 {
   const want = leadingVersion(entry((d) => d.npm === "@native-sdk/cli", "Native SDK").current);
-  const found = [
-    ...inWorkflows(/SDK_VERSION:\s*"([^"]+)"/g),
-    ...inWorkflows(/inputs\.sdk_version \|\| '([^']+)'/g),
-  ];
-  // the `default:` of each `sdk_version:` input block (workflow_dispatch and workflow_call)
-  for (const w of workflows) {
-    const lines = w.text.split("\n");
-    lines.forEach((l, i) => {
-      const m = /^(\s*)sdk_version:\s*$/.exec(l);
-      if (!m) return;
-      for (let j = i + 1; j < lines.length; j++) {
-        const ind = /^(\s*)/.exec(lines[j])[1].length;
-        if (lines[j].trim() && ind <= m[1].length) break;
-        const d = /^\s*default:\s*"([^"]*)"/.exec(lines[j]);
-        if (d) { found.push({ file: w.file + ":" + (j + 1), v: d[1] }); break; }
-      }
-    });
-  }
-  // checks.yml env, build-{macos,windows} ×(2 defaults + 1 fallback), release.yml default
-  allEqual(found, want, "Native SDK 版本（SDK_VERSION / sdk_version 默认值与回退）", 8);
+  const cli = /export const NATIVE_CLI_VERSION = "([^"]+)"/.exec(read("scripts/fetch-native-cli.mjs"));
+  allEqual([
+    { file: "third_party/native-sdk/package.json", v: JSON.parse(read("third_party/native-sdk/package.json")).version },
+    { file: "docs/sdk-fork.json sdk", v: JSON.parse(read("docs/sdk-fork.json")).sdk },
+    { file: "scripts/fetch-native-cli.mjs NATIVE_CLI_VERSION", v: cli && cli[1] },
+    { file: "third_party/native-sdk/README.md", v: (/@native-sdk\/cli` \*\*([\d.]+)\*\*/.exec(read("third_party/native-sdk/README.md")) || [])[1] },
+  ], want, "Native SDK 版本（vendor 的副本、登记表、打包器二进制、README）", 4);
+  // what the workflows run, not what their comments recall
+  const installs = workflows.flatMap((w) => [...w.text.split("\n").filter((l) => !l.trim().startsWith("#")).join("\n")
+    .matchAll(/(npm install -g "?@native-sdk\/cli[^\s"]*|sdk_version)/g)].map((m) => ({ file: w.file, v: m[1] })));
+  assert(installs.length === 0, "没有 workflow 从 npm 装 SDK 或带 sdk_version 输入（26.0 B）", installs.map((x) => x.file + ": " + x.v).join("; "));
 }
 
 // --- Node: setup-node everywhere, package.json engines -------------------------
@@ -112,7 +107,8 @@ function entry(pred, what) {
 // --- Zig: setup-zig's version, build.zig.zon's minimum --------------------------
 {
   const want = leadingVersion(entry((d) => d.name === "Zig", "Zig").current);
-  allEqual(inWorkflows(/mlugg\/setup-zig@\S+\s*\n\s*with:\s*\n\s*version:\s*["']?([\d.]+)/g), want, "setup-zig 的 version", 3);
+  // 26.0 M: vercel-labs/setup-zig (node24) replaced mlugg/setup-zig (node20)
+  allEqual(inWorkflows(/vercel-labs\/setup-zig@\S+\s*\n\s*with:\s*\n\s*version:\s*["']?([\d.]+)/g), want, "setup-zig 的 version", 5);
   const zon = /\.minimum_zig_version\s*=\s*"([^"]+)"/.exec(read("build.zig.zon"));
   assert(!!zon && zon[1] === want, "build.zig.zon minimum_zig_version 是 " + want, "实际 " + (zon && zon[1]));
 }

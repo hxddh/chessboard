@@ -5,8 +5,11 @@
  * between hunks being common to both sides), and the script is run against
  * that and against copies with one change each.
  *
- *   1. the rebuilt upstream: nothing printed, exit 0 (and, when an SDK is on
- *      disk — NATIVE_SDK_PATH / SDK_PATH — the rebuild is that SDK's text);
+ *   0. 26.0 B: the vendored SDK (third_party/native-sdk) is the 0.11.1
+ *      package's own files, byte for byte (its SHA256SUMS), nothing added,
+ *      and sdk-diff run with no arguments — against it — is silent;
+ *   1. the rebuilt upstream: nothing printed, exit 0 (and the rebuild is the
+ *      vendored SDK's text, or NATIVE_SDK_PATH / SDK_PATH's when set);
  *   2. one line upstream added where nothing is registered: exactly that
  *      one hunk is reported, exit 1;
  *   3. a line changed inside a registered difference's upstream text: that
@@ -20,6 +23,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import crypto from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { readLines, run } from "./sdk-diff.mjs";
@@ -35,6 +39,47 @@ const assert = (cond, msg, detail) => {
 };
 
 const registry = JSON.parse(fs.readFileSync(path.join(ROOT, "docs/sdk-fork.json"), "utf8"));
+const VENDORED = path.join(ROOT, "third_party", "native-sdk");
+
+// 0. 26.0 B: the vendored copy is pristine. A change to the shell goes into a
+// registered fork (src/runner.zig, build.zig, src/native/…), never in here:
+// this is the upstream those forks are diffed against.
+{
+  const sums = fs.readFileSync(path.join(VENDORED, "SHA256SUMS"), "utf8").trim().split("\n").map((l) => /^([0-9a-f]{64})  (.+)$/.exec(l));
+  const bad = [];
+  for (const m of sums) {
+    if (!m) { bad.push("a malformed SHA256SUMS line"); continue; }
+    const file = path.join(VENDORED, m[2]);
+    const got = fs.existsSync(file) ? crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex") : "missing";
+    if (got !== m[1]) bad.push(m[2] + " (" + got.slice(0, 12) + ")");
+  }
+  assert(sums.length > 400 && !bad.length, `third_party/native-sdk: ${sums.length} files, each the 0.11.1 package's own (SHA256SUMS)`, bad.slice(0, 10).join("\n"));
+  const listed = new Set(sums.filter(Boolean).map((m) => m[2]));
+  const extra = [];
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(path.join(VENDORED, dir), { withFileTypes: true })) {
+      const rel = dir ? dir + "/" + e.name : e.name;
+      if (e.isDirectory()) walk(rel);
+      else if (!listed.has(rel) && !["SHA256SUMS", "README.md"].includes(rel)) extra.push(rel);
+    }
+  };
+  walk("");
+  assert(!extra.length, "third_party/native-sdk holds nothing SHA256SUMS does not list (but its README)", extra.join("\n"));
+  const pkg = JSON.parse(fs.readFileSync(path.join(VENDORED, "package.json"), "utf8"));
+  assert(pkg.name === "@native-sdk/cli" && pkg.version === registry.sdk, `the vendored package is @native-sdk/cli ${registry.sdk}, the version docs/sdk-fork.json registers (${pkg.name} ${pkg.version})`);
+  const readme = fs.readFileSync(path.join(VENDORED, "README.md"), "utf8");
+  assert(readme.includes(pkg.version) && /sha512-[A-Za-z0-9+/=]{80,}/.test(readme), "its README names the version and the npm tarball's integrity");
+  // the default sdk-diff run, as CI runs it: no arguments, no environment
+  let out = "";
+  let status = 0;
+  try {
+    out = execFileSync(process.execPath, [path.join(ROOT, "scripts/sdk-diff.mjs")], { encoding: "utf8", env: { ...process.env, NATIVE_SDK_PATH: "", SDK_PATH: "" } });
+  } catch (e) {
+    status = e.status;
+    out = String(e.stdout) + String(e.stderr);
+  }
+  assert(status === 0 && out === "", "sdk-diff with no arguments diffs the forks against the vendored SDK: everything registered", `exit ${status}\n${out}`);
+}
 
 /** The upstream lines the registry describes, from our file; null when they disagree. */
 function rebuild(f) {
@@ -78,8 +123,8 @@ try {
   }
   assert(registry.groups.length > 0 && registry.hunks.length > 0, `${registry.groups.length} groups, ${registry.hunks.length} hunks registered (SDK ${registry.sdk})`);
 
-  // when an SDK is on disk, the rebuild is its text, byte for byte
-  const sdkPath = process.env.NATIVE_SDK_PATH || process.env.SDK_PATH;
+  // the rebuild is the SDK's text, byte for byte: the vendored one, or another on disk
+  const sdkPath = process.env.NATIVE_SDK_PATH || process.env.SDK_PATH || VENDORED;
   if (sdkPath && registry.files.every((f) => fs.existsSync(path.join(sdkPath, f.upstream)))) {
     for (const f of registry.files) {
       const real = readLines(path.join(sdkPath, f.upstream));

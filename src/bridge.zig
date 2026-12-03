@@ -109,6 +109,8 @@ pub const APP_COMMANDS = [_]AppCommand{
     .{ .name = "chess.fetchedPart", .invoke_fn = fetchedPart },
     .{ .name = "chess.selftestMode", .invoke_fn = selftestMode },
     .{ .name = "chess.selftestReport", .invoke_fn = selftestReport },
+    // 26.0 H: the screenshot handshake between the page and the automation driver
+    .{ .name = "chess.selftestAck", .invoke_fn = selftestAck },
 };
 
 /// The platform path separator, as the strings this file builds need it.
@@ -1264,6 +1266,58 @@ fn selftestReport(context: *anyopaque, invocation: native_sdk.bridge.Invocation,
     // the process itself once it has read what it needs
     if (selftestScenario(self) != null) return std.fmt.bufPrint(output, "{{\"written\":true}}", .{}) catch return error.HandlerFailed;
     std.process.exit(if (selftestOk(payload)) 0 else 1);
+}
+
+/// 26.0 H (v25-1-plan §5 item 3): the screenshot gate as a handshake. Until
+/// 25.4 the page held each page for a fixed five seconds after "shot:<name>"
+/// and the driver raced to capture inside them; a slow first capture on a
+/// cold runner (25.1, 25.4) took the picture after the page had moved on.
+/// Now the driver (automation-scenarios.mjs, through the automation server's
+/// `bridge` verb) sends {"shot":"<name>"} once it has the picture, and the
+/// page, held on that shot, asks with {} until the answer names it — its own
+/// limit, not a race, is what fails a shot that never comes. The last name
+/// acknowledged, one plain token.
+pub const ShotAck = struct {
+    buf: [32]u8 = undefined,
+    len: usize = 0,
+
+    /// {"shot":"<name>"} records the name; a payload without "shot" only asks.
+    pub fn take(self: *ShotAck, payload: []const u8) !void {
+        const shot = jsonStringFieldRaw(payload, "shot") orelse return;
+        if (!tokenValid(shot, self.buf.len)) return error.InvalidRequest;
+        @memcpy(self.buf[0..shot.len], shot);
+        self.len = shot.len;
+    }
+
+    pub fn answer(self: *const ShotAck, output: []u8) ![]const u8 {
+        return std.fmt.bufPrint(output, "{{\"shot\":\"{s}\"}}", .{self.buf[0..self.len]}) catch return error.HandlerFailed;
+    }
+};
+
+/// Only while the seams are open: a release build, or a launch that is not
+/// an automation self-test, refuses it like a command it does not have.
+fn selftestAck(context: *anyopaque, invocation: native_sdk.bridge.Invocation, output: []u8) anyerror![]const u8 {
+    const self: *App = @ptrCast(@alignCast(context));
+    if (!seamsOpen(self)) return error.InvalidRequest;
+    try self.shot_ack.take(invocation.request.payload);
+    return self.shot_ack.answer(output);
+}
+
+test "26.0 H: the shot handshake records a token and answers the last one" {
+    var ack = ShotAck{};
+    var out: [64]u8 = undefined;
+    try std.testing.expectEqualStrings("{\"shot\":\"\"}", try ack.answer(&out));
+    try ack.take("{}");
+    try std.testing.expectEqualStrings("{\"shot\":\"\"}", try ack.answer(&out));
+    try ack.take("{\"shot\":\"zh-train-course\"}");
+    try std.testing.expectEqualStrings("{\"shot\":\"zh-train-course\"}", try ack.answer(&out));
+    // asking does not clear it; a name that is not a plain token is refused
+    // and changes nothing
+    try ack.take("{\"ask\":true}");
+    try std.testing.expectError(error.InvalidRequest, ack.take("{\"shot\":\"a\\\"b\"}"));
+    try std.testing.expectError(error.InvalidRequest, ack.take("{\"shot\":\"\"}"));
+    try std.testing.expectError(error.InvalidRequest, ack.take("{\"shot\":\"" ++ "x" ** 33 ++ "\"}"));
+    try std.testing.expectEqualStrings("{\"shot\":\"zh-train-course\"}", try ack.answer(&out));
 }
 
 test "V1 seams: CHESS_SYNC_BASE and CHESS_SELFTEST_SCENARIO are read only in self-test mode" {

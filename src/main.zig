@@ -51,6 +51,7 @@ const SEP = @import("bridge.zig").SEP;
 const STORE_DIR = @import("bridge.zig").STORE_DIR;
 const Stages = @import("bridge.zig").Stages;
 const PendingOpen = @import("bridge.zig").PendingOpen;
+const ShotAck = @import("bridge.zig").ShotAck;
 const issueDroppedPaths = @import("bridge.zig").issueDroppedPaths;
 const Opened = @import("dialogs.zig").Opened;
 const commandDetail = @import("menus.zig").commandDetail;
@@ -158,6 +159,9 @@ pub const App = struct {
     /// (bridge.zig chess.takeOpenFiles). Windows fills it from the launch
     /// arguments; macOS keeps its own queue in mac_chrome.m.
     pending_open: PendingOpen = .{},
+    /// 26.0 H — the screenshot the automation driver last said it took
+    /// (bridge.zig chess.selftestAck); empty outside an automation run.
+    shot_ack: ShotAck = .{},
     /// v8-1-plan N2 — the Runtime, for the file dialogs chess.openPgn /
     /// chess.saveText open. A bridge handler is handed no Runtime, so
     /// runner.zig fills this in (RunOptions.runtime_slot) before the loop
@@ -493,6 +497,7 @@ fn onStop(context: *anyopaque, runtime: *native_sdk.Runtime) anyerror!void {
 }
 
 extern fn chess_mac_chrome_init() void;
+extern fn chess_mac_cross_origin_isolation() c_int;
 extern fn chess_mac_ui_language() c_int;
 extern fn chess_win_ui_language() c_int;
 extern fn chess_win_claim_instance() c_int;
@@ -555,6 +560,9 @@ pub fn main(init: std.process.Init) !void {
     // 11.0 W: the Mac's inset window shell — set up before the runner opens
     // its window (src/native/mac_chrome.m; build.zig compiles it on macOS only)
     if (comptime runner.mac_shell) chess_mac_chrome_init();
+    // 26.0 D: the COOP/COEP experiment (-Dcross-origin-isolation), before
+    // the WebView asks for its first page
+    if (comptime runner.mac_shell and runner.cross_origin_isolation) _ = chess_mac_cross_origin_isolation();
     const ran = runner.runWithOptions(app_state.app(), .{
         .app_name = windowTitleFor(lang),
         .window_title = windowTitleFor(lang),

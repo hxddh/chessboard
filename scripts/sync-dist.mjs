@@ -60,6 +60,10 @@ const FILES = [
   // 13.0 H: the five Maia nets (scripts/gen-maia-src.mjs), and their licence
   ...MAIA_BANDS.map((b) => ["src/web/js/maia-" + b + ".js", "js/maia-" + b + ".js"]),
   ["third_party/maia/LICENSE", "licenses/maia-LICENSE.txt"],
+  // 26.0 B: the Native SDK compiled into the exe (Apache-2.0), and the
+  // WebView2 loader the Windows package carries beside it (its own licence)
+  ["third_party/native-sdk/LICENSE", "licenses/native-sdk-LICENSE.txt"],
+  ["third_party/native-sdk/third_party/webview2/LICENSE.txt", "licenses/webview2-LICENSE.txt"],
   // 9.0 V2: the one bundled face, Inter (Latin, variable, ~48 KB), which
   // styles.css loads as fonts/…; its OFL travels with the other licences
   ["src/web/fonts/inter-latin-wght-normal.woff2", "fonts/inter-latin-wght-normal.woff2"],

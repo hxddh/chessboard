@@ -46,6 +46,9 @@
  * bug.
  *
  *   node scripts/manifest-check.mjs [--sdk /path/to/@native-sdk/cli]
+ *
+ * Without --sdk (or SDK_PATH) the SDK cross-check reads the vendored copy,
+ * third_party/native-sdk (26.0 B), so it runs everywhere test:static does.
  */
 import fs from "fs";
 import path from "path";
@@ -382,7 +385,7 @@ const appZigSrc = APP_ZIG.map((z) => z.src).join("\n");
 // ------------------------------------------------------ 3. SDK → src/runner.zig
 
 const sdkArg = process.argv.indexOf("--sdk");
-const sdkPath = sdkArg > 0 ? process.argv[sdkArg + 1] : process.env.SDK_PATH;
+const sdkPath = sdkArg > 0 ? process.argv[sdkArg + 1] : process.env.SDK_PATH || path.join(ROOT, "third_party", "native-sdk");
 /** field names of a `pub const <Name> = struct { … }` in an SDK source file */
 function sdkStructFields(file, name) {
   const src = stripComments(fs.readFileSync(file, "utf8"));
@@ -530,7 +533,7 @@ if (sdkPath && fs.existsSync(path.join(sdkPath, "src", "platform", "types.zig"))
     notes.push("SDK 交叉检查: 找不到 build/app.zig，源文件清单这一项跳过");
   }
 } else {
-  notes.push("SDK 交叉检查: 跳过（没给 --sdk / SDK_PATH，本地没有 SDK 源码）");
+  notes.push("SDK 交叉检查: 跳过（" + sdkPath + " 下没有 SDK 源码）");
 }
 
 // ---------------------------------------------------- 4. 版本号只有一个真相

@@ -107,7 +107,7 @@ wasm 1.79 MB），vendored 于 `third_party/stockfish/`。zero:// 方案不能�
 - **节奏**（2026-11-18）：修补走小版本号；发版前在真机上走一遍 `docs/manual-check.md` 当版的那一节（24.0 按 owner 的决定做完即发，真机核对在发布后补走）。
 - **19.0 没做、留着的**：棋谱库与开局书的界面改成按需加载（约 33 KB，启动时就要同步读它们）；谜题的「看 N 步」「盲走」挪进主题页；课上走错时用 explain 说为什么错。
 - **不做**：18.0 计划里的「按你的水平练」（Maia 出题、开局书按同水平的人来应、浏览器的「同水平的人」）只留了 T5，其余每一项都要加一块新界面（19.0 计划 §8 第 4 条）。
-- **SDK**：上游发版就单独升（`scripts/sdk-diff.mjs`），不绑版本日期。23.0 升到 0.11.1；Zig 0.17 要等 SDK 支持，且 0.17 要求 macOS 15 起，到时要先定老系统怎么办。
+- **SDK**：自持（26.0 B）——0.11.1 原样 vendor 在 `third_party/native-sdk`，原生壳的改动都在登记过的 fork 里（`scripts/sdk-diff.mjs`）；每季度看一次上游，0.11 出维护版再单独升（`scripts/vendor-native-sdk.mjs`）。23.0 升到 0.11.1；Zig 0.17 要等 SDK 支持，且 0.17 要求 macOS 15 起，到时要先定老系统怎么办。
 - **以后**：西班牙语（评估在 10.0 计划 §3，暂不做）、Chess960、研究 / 笔记本：都比上面那几项大，用的人更少，还没排进哪一版；Maia 换到更高的分段。
 - **跨版本还没做的**：签名与公证、msix、`.updates` 签名自动更新（都缺证书或密钥）；macOS 侧栏材质（要让 WebView 背景透明，只能在 Mac 真机上试）；木质音效的录音版（缺许可证合适的录音，`sounds/` 已留好入口）；残局训练营里 8 子的「三兵突破」超出任何残局表，只能用 Stockfish 核对；评估条的数字仍在条外（棋盘左边放不下）。
 
@@ -122,7 +122,7 @@ wasm 1.79 MB），vendored 于 `third_party/stockfish/`。zero:// 方案不能�
 | Node 26+ | 跑 `scripts/` 下的全部检查与代码生成 | 什么都跑不了 |
 | `npm ci`（唯一依赖:esbuild） | 把 `src/web/js` 的 ES 模块打成 `js/bundle.js` | 页面加载不出来:index.html 只加载这一个脚本 |
 | Zig 0.16.0 | 编译 `src/*.zig`（`package.sh` 从 `~/.native/toolchains/zig-0.16.0` 找） | 只能改前端，编译不了 |
-| Native SDK CLI（`@native-sdk/cli`） | `native package` 打出 `.app` / `.exe` | 编译得出二进制，打不出安装包 |
+| Native SDK CLI 的 `native` 二进制 | `native package` 打出 `.app` / `.exe`（SDK 源码已 vendor 在 `third_party/native-sdk`，26.0 B，编译不用装；`node scripts/fetch-native-cli.mjs` 按钉住的 integrity 取这一个二进制，或 `npm i -g @native-sdk/cli@0.11.1`） | 编译得出二进制，打不出安装包 |
 | Playwright + Chromium / WebKit | `test:e2e` 里的浏览器 E2E（两个引擎各跑一遍）| 各自打印「跳过」并通过；发布流水线设 `E2E_REQUIRED=1`，那里跳过即失败 |
 
 ```bash

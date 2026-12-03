@@ -4423,6 +4423,21 @@ span[data-icon] { display: inline-grid; place-items: center; }
 /* 偏好 is not a view: it stands apart at the foot of the column */
 .rail-end { margin-top: auto; }
 
+/* 26.0 C: where the page moves the window. WebView2 with
+   IsNonClientRegionSupportEnabled (src/native/webview2_host.cpp) answers a
+   press on `app-region: drag` as the title bar's: it moves the window, a
+   double-click maximizes it. Only the narrow layout has a bar of its own,
+   the rail's row along the top; its buttons, and whatever can lie over that
+   row (the panel, a page, the toast, the storage notice, a dialog, the move
+   menu), are no-drag — a no-drag box later in the document is cut out of the
+   drag box, and an overlay without one would lose its clicks there.
+   WKWebView ignores the property: the Mac's drag strip is native
+   (src/native/mac_chrome.m). */
+@media (max-width: 820px) {
+  .rail { -webkit-app-region: drag; app-region: drag; }
+  .rail-btn, .side, .page, .toast, .storage-fault, .modal-bg, .move-menu { -webkit-app-region: no-drag; app-region: no-drag; }
+}
+
 @media (max-width: 820px) {
   /* the bar's row, left of the ☰. Over the scrim — the way out of the
      overlaid panel to anywhere else is one click, not two — and under the

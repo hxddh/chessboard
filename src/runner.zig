@@ -540,6 +540,9 @@ pub const automation_build = build_options.automation;
 pub const mac_shell = std.mem.eql(u8, build_options.platform, "macos");
 /// 12.0 N: the same for the Windows platform's chrome (src/native/win_chrome.c).
 pub const win_shell = std.mem.eql(u8, build_options.platform, "windows");
+/// 26.0 D: -Dcross-origin-isolation (the COOP/COEP experiment), for main.zig
+/// to switch the Mac shell's answer headers on before the page loads.
+pub const cross_origin_isolation = build_options.cross_origin_isolation;
 
 pub fn runWithOptions(app: native_sdk.App, options: RunOptions, init: std.process.Init) !void {
     if (build_options.debug_overlay) {

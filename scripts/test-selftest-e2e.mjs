@@ -7,6 +7,7 @@
  *
  * The stub stands in for main.zig: chess.selftestMode names the scenario;
  * chess.selftestReport keeps every report (scenario mode: it does not exit);
+ * chess.selftestAck keeps the shot the driver last acknowledged (26.0 H);
  * chess.fetchGames does what main.zig does with CHESS_SYNC_BASE set — the
  * same paths and queries, against scripts/fake-sync-server.mjs, the answer
  * cut into games, `since` applied, {pgn, count, last} or the error code —
@@ -143,6 +144,8 @@ async function launch(scenario, drive, expectOk = true) {
       invoke: (cmd, payload) => {
         if (cmd === "chess.selftestMode") return Promise.resolve({ on: true, scenario });
         if (cmd === "chess.selftestReport") { window.__reports.push(JSON.parse(JSON.stringify(payload))); return Promise.resolve({ written: true }); }
+        // 26.0 H: the handshake — this test plays the driver, setting __shotAck once its screenshot is taken
+        if (cmd === "chess.selftestAck") return Promise.resolve({ shot: window.__shotAck || "" });
         if (cmd === "chess.fetchGames") return window.__nativeFetch(payload);
         if (cmd === "chess.fetchProgress") return window.__nativeProgress();
         if (cmd === "chess.fetchedPart") return window.__nativePart(payload);
@@ -221,7 +224,8 @@ assert(menus.checks["game.new"].pass && menus.checks["view.repertoire"].pass, "m
 
 // 21.0 G1: the pages walk — every page judged as drawn, each held for the
 // driver's screenshot (here page.screenshot stands in for screencapture /
-// CopyFromScreen), the review's engine scripted as test-review-e2e.mjs does
+// CopyFromScreen) until the driver acknowledges it (26.0 H), the review's
+// engine scripted as test-review-e2e.mjs does
 const shotDir = fs.mkdtempSync(path.join(os.tmpdir(), "chess-g1-"));
 const shotsTaken = {};
 const pages = await launch("pages", async (page) => {
@@ -238,6 +242,7 @@ const pages = await launch("pages", async (page) => {
       await page.screenshot({ path: path.join(shotDir, st.slice(5) + ".png") });
       const after = await page.evaluate(() => window.__reports[window.__reports.length - 1].stage);
       shotsTaken[st.slice(5)] = after === st;
+      await page.evaluate((n) => { window.__shotAck = n; }, st.slice(5));
     }
     await page.waitForTimeout(100);
   }
@@ -247,6 +252,12 @@ assert(pageChecks.length === 17 && pageChecks.every((k) => pages.checks[k].pass)
   "21.0 G1 / 22.0 G3′ pages: 17 pages judged drawn, four of them in Chinese (" + pageChecks.map((k) => k.slice(5) + (pages.checks[k].pass ? "" : " ✗ " + pages.checks[k].err)).join("，") + ")");
 assert(Object.keys(shotsTaken).length === 17 && Object.values(shotsTaken).every(Boolean),
   "21.0 G1 pages: each page held still for its screenshot (" + JSON.stringify(shotsTaken) + ")");
+{
+  // 26.0 H: and moved on only once the driver said it had it
+  const acks = Object.keys(pages.checks || {}).filter((k) => k.startsWith("ack:"));
+  assert(acks.length === 17 && acks.every((k) => pages.checks[k].pass),
+    "26.0 H pages: every shot was acknowledged before the page moved on (" + acks.map((k) => k.slice(4) + " " + (pages.checks[k].pass ? pages.checks[k].ms + " ms" : "✗ " + pages.checks[k].err)).join("，") + ")");
+}
 {
   // 22.0 G3′: the four Chinese pages really were Chinese; F6: the profile's
   // own language and appearance are back afterwards
