@@ -36,7 +36,7 @@
    - 拖回宽屏（> 820 px）：顶部没有自己的一行，和 25.4 一样只有系统标题栏能拖。
    - 系统标题栏本身照常（拖、双击、按钮）。
    - 若 WebView2 运行时较旧（「设置 → 应用 → Microsoft Edge WebView2 Runtime」的版本记下来）：空白处拖不动是预期的（接口不在，什么也没开），按钮照常即可。
-4. **跨源隔离实验的结论**（D，B19）：不用真机。打开发布前那次 `build-macos` / `build-windows` 的 automation 作业日志，找 `note: 26.0 D 跨源隔离` 两行（作业摘要里也有），把 `crossOriginIsolated`、`typeof SharedArrayBuffer`、`isSecureContext`、`origin` 两个平台各抄下来，写在本节末尾：两个都是 `true` / `function` 才算「成了」（26.x 再评估多线程引擎，评估 §3.5 K）；否则写「不成」，按评估的约定不再提，删掉 B19。发布件不带这两个响应头（只有 automation 构建 `-Dcross-origin-isolation=true`），这一条不影响用户。
+4. **跨源隔离实验的结论**（D，B19）：不用真机。打开发布前那次 `build-macos` / `build-windows` 的 automation 作业日志，找 `note: 26.0 D 跨源隔离` 两行（作业摘要里也有），把 `crossOriginIsolated`、`typeof SharedArrayBuffer`、`isSecureContext`、`origin` 两个平台各抄下来，写在本节末尾：两个都是 `true` / `function` 才算「成了」（26.x 再评估多线程引擎，评估 §3.5 K）；否则写「不成」，按评估的约定不再提，删掉 B19。发布件不带这两个响应头（只有 automation 构建 `-Dcross-origin-isolation=true`），这一条不影响用户。**已有结果（2026-12-03 CI）**：Windows `true` / `function`（之后的重启场景挂起，Windows 的 automation 构建已关掉这一项），macOS `false` / `undefined`。只剩 macOS 那一行可抄，结论是「只有 Windows 成」。
 5. **截图握手**（H）：同一次 automation 作业：`pages` 场景 17 个 `ack:<页名>` 都绿、没有「截图时页面已经翻走了」；`webview-shots-macos` / `webview-shots-windows` 两个产物各 17 张图，翻一遍，每张是它名字说的那一页（不是上一页的残影）。
 6. **CI 换了 Zig 的安装**（M）：`checks.yml` 的 zig 作业、两个平台构建都用 `vercel-labs/setup-zig@v1`，日志里装的是 Zig 0.16.0，没有 Node 20 弃用警告。不用真机，看一眼日志即可。
 7. 25.4 及以前各节还没走的条目（25.4、25.1、25.0、24.0，见下）仍然有效，一起走（评估 M0）。

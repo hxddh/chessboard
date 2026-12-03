@@ -434,8 +434,10 @@ export async function run() {
         "fetch-native-cli.mjs takes exactly the binary out of the tarball, and its integrity is the tarball's");
     }
     const auto = wfs.filter(([, t]) => /-Dautomation=true/.test(t));
-    assert(auto.filter(([, t]) => /-Dautomation=true -Dcross-origin-isolation=true/.test(t)).length === 2 &&
+    // 26.0 D: Windows answered (isolated, but the relaunch scenario then hung), so
+    // only the macOS automation build still carries the experiment
+    assert(auto.filter(([, t]) => /-Dautomation=true -Dcross-origin-isolation=true/.test(t)).length === 1 &&
       wfs.every(([, t]) => !/-Dcross-origin-isolation/.test(t.replace(/[^\n]*-Dautomation=true[^\n]*/g, ""))),
-      "26.0 D：跨源隔离实验只在两个平台的 automation 构建里打开，发布件不带");
+      "26.0 D：跨源隔离实验只留在 macOS 的 automation 构建里，发布件不带");
   }
 }
