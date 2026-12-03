@@ -12,7 +12,7 @@ package's `LICENSE`, copied here.
 | tarball | `https://registry.npmjs.org/@native-sdk/cli/-/cli-0.11.1.tgz` |
 | integrity | `sha512-p13FlpfexAU0VIXuEtfTs9rg0PHDSNU/0+NCrjs26+V+QOAcHL99EM5nb1zi/ccNN6FxaARcpY1UlROVwhoZmg==` |
 | shasum (sha1) | `42b065a4e15f97dac0a4033eeabb5d1468b1b8cd` |
-| vendored | 2026-12-03 (26.0 B), 482 files, 23,536,696 bytes (+ this README and `SHA256SUMS`) |
+| vendored | 2026-12-03 (26.0 B), 534 files, 23,552,744 bytes (+ this README and `SHA256SUMS`) |
 
 Since 26.0 the builds compile this copy (`build.zig`'s
 `default_native_sdk_path`; `-Dnative-sdk-path` still points a build at another

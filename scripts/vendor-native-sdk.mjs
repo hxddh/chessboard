@@ -80,6 +80,15 @@ function closure(entries) {
         if (m[1] === "import" && !/\.(zig|zon)$/.test(m[2])) continue;
         queue.push(path.posix.normalize(path.posix.join(dir, m[2])));
       }
+      // a computed embed — @embedFile("icons/" ++ name ++ ".svg") — names a
+      // directory, not a file: take all of it (26.0: the canvas icons were
+      // missed by the literal-only match and the Zig build could not find them)
+      for (const m of text.matchAll(/@embedFile\(\s*"([^"\\]*\/)"\s*\+\+/g)) {
+        const sub = path.posix.normalize(path.posix.join(dir, m[1]));
+        const absDir = path.join(pkg, sub);
+        if (!fs.existsSync(absDir) || !fs.statSync(absDir).isDirectory()) continue;
+        for (const f of fs.readdirSync(absDir)) if (fs.statSync(path.join(absDir, f)).isFile()) queue.push(path.posix.join(sub, f));
+      }
     } else if ([".c", ".m", ".mm", ".cpp", ".h", ".hpp"].includes(ext)) {
       const text = fs.readFileSync(abs, "utf8");
       for (const m of text.matchAll(/#\s*(?:include|import)\s+"([^"]+)"/g)) queue.push(path.posix.normalize(path.posix.join(dir, m[1])));
