@@ -5,6 +5,7 @@
  * Part of scripts/test-chess.mjs, which runs every module here in order.
  */
 import { assert, joinModules, declarationIn, findSymbol, WEB_MODULES, srcOf, APP_MODULES } from "./harness.mjs";
+import { fileURLToPath } from "url";
 
 export async function run() {
   // --- v8-0-plan F4: the lookup survives the move it exists for --------------
@@ -229,7 +230,7 @@ export async function run() {
     const c = { console, Date, setTimeout, clearTimeout, Promise };
     c.globalThis = c; c.window = c;
     vm.createContext(c);
-    vm.runInContext(compileModuleSync(new URL("../../src/web/js/turn.js", import.meta.url).pathname), c);
+    vm.runInContext(compileModuleSync(fileURLToPath(new URL("../../src/web/js/turn.js", import.meta.url))), c);
     let fen = "F1", over = false, synced = 0;
     const store = { game: { engineToken: 0 }, session: { mode: "ai", humanColor: "w", engineThinking: false, coachHold: null, coachPending: null } };
     const game = { fen: () => fen, turn: () => "b" };
