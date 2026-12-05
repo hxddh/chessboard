@@ -24,7 +24,7 @@
 
 计划与落地记录见 [docs/v26-0-plan.md](docs/v26-0-plan.md)；25.4.0 及更早各版「改了什么」在 [docs/CHANGELOG.md](docs/CHANGELOG.md)。
 
-## 怎么玩（v26.0）
+## 怎么玩（v27.0）
 
 ### 今天
 
