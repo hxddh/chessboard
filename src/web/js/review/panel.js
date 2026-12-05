@@ -49,10 +49,16 @@ export function createReviewPanel(d) {
     const btn = document.getElementById("an-run");
     // while a run is in flight the primary button becomes the stop control —
     // a deep pass over a long game is a minute of engine time to be stuck in
+    // 27.0 §5.1: an automatic pass told to step aside (turn.js invalidateEngine)
+    // is over as far as the player is concerned — the next game is on the board.
+    // Its last search can take seconds to come back on a single-threaded engine
+    // (WebKit: 3.8 s on CI), and 「停 3/24」 should not sit there meanwhile.
+    // 精析 still waits for it below: a pass started now would be refused
+    const running = store.session.analyzing && !(store.session.autoPass && store.session.analyzeAbort);
     if (btn) {
-      btn.disabled = !store.session.analyzing && !sanHistory().length;
-      btn.textContent = store.session.analyzing ? tf("act.stopAt", [store.session.analyzeProgress]) : t("act.analyze");
-      btn.title = t(store.session.analyzing ? "tipRun.stop" : "tipRun.analyze");
+      btn.disabled = !running && !sanHistory().length;
+      btn.textContent = running ? tf("act.stopAt", [store.session.analyzeProgress]) : t("act.analyze");
+      btn.title = t(running ? "tipRun.stop" : "tipRun.analyze");
     }
     const deep = document.getElementById("an-deep");
     if (deep) deep.disabled = store.session.analyzing || !sanHistory().length;
