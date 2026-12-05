@@ -296,6 +296,13 @@ const IDS = shell.ADV_IDS;
   const r4 = await settle(ck.loadChunk("chunk-x.js", "X_GLOBAL"), 50);
   assert(!threw && r3[0] === "ok" && r4[0] === "ok" && r4[1].ok === 1, "25.4 chunk.js：超时后才到的脚本无害，之后的调用直接拿到全局", JSON.stringify([threw && threw.message, r3, r4]));
   assert(typeof ck.CHUNK_MS === "number" && ck.CHUNK_MS >= 10000 && ck.CHUNK_MS <= 60000, "25.4 chunk.js：默认时限 10–60 秒（" + ck.CHUNK_MS + "）");
+  // 27.0: one file, two globals (chunk-mined.js) — the second caller gets its own
+  const pa = ck.loadChunk("chunk-two.js", "TWO_A", 5000);
+  const pb = ck.loadChunk("chunk-two.js", "TWO_B", 5000);
+  ck.TWO_A = { a: 1 }; ck.TWO_B = { b: 2 };
+  head.kids[head.kids.length - 1].onload();
+  const ra = await settle(pa, 50), rb = await settle(pb, 50);
+  assert(ra[0] === "ok" && ra[1].a === 1 && rb[0] === "ok" && rb[1].b === 2, "27.0 chunk.js：同一文件的第二个全局，等同一次载入、拿到的是自己要的那个", JSON.stringify([ra, rb]));
 }
 
 if (failed) { console.error(failed + " failure(s)"); process.exit(1); }

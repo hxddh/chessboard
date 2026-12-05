@@ -968,6 +968,9 @@ export async function run() {
       loadModule(ctx, "src/web/js/tally.js");
       loadModule(ctx, "src/web/js/me-page.js");
       const T = ctx.ChessTally;
+      // 27.0: 会走子's soft placement is told apart from a real one
+      assert(T.placement({ placed: { r: 900, at: 1, soft: true } }).soft === true && T.placement({ placed: { r: 1400, at: 1 }, rhist: [{}] }).soft === false,
+        "27.0：Tally.placement 把 soft 传下去（会走子的 900 是猜的，不是定级）");
       const now = new Date(2026, 11, 3, 15, 0, 0).getTime(), DAY = 864e5;
       const book = [{ id: "m1-1", cat: "m1" }, { id: "m1-2", cat: "m1" }, { id: "m2-1", cat: "m2" }, { id: "tac-1", cat: "tac" },
         { id: "tac-2", cat: "tac" }, { id: "real-1", cat: "real" }, { id: "op-1", cat: "op" }, { id: "op-b1", cat: "op", side: "b" }];
@@ -1186,6 +1189,15 @@ export async function run() {
       "教练用的是诊断页同一个门槛 —— 两个门槛就是两张嘴");
     assert(/Library\.diagnose\(diagAll\(\), LIB_MIN_GAMES\),/.test(appSrc) && /const have = diagCount\(\);/.test(appSrc),
       "25.4 本周重点和诊断读同一本账：本机复盘过的棋也算进 20 局");
+    // 27.0 (W3): the library card's 「还差 N 局」 counts what the diagnosis counts
+    assert(/line\(tf\("lib\.needMore", \[LIB_MIN_GAMES - diagCountNow\(\), diagCountNow\(\), LIB_MIN_GAMES\]\)\)/.test(appSrc) &&
+      /function diagCountNow\(\) \{ return store\.session\.library\.filter\(\(g\) => g\.an && g\.side\)\.length \+ \(libDb \? libDb\.localAnalysed\(\) : 0\); \}/.test(appSrc),
+      "27.0 W3：棋谱库卡片的「还差 N 局」和诊断数同一批棋（导入 + 本机）");
+    // 27.0 (W5): a piece left hanging is 救受攻的子's lesson, not 吃子前先看保护's
+    assert(/hanging: "defend"/.test(appSrc) && !/hanging: "protect"/.test(appSrc), "27.0 W5：挂着的子 → 第 17 课（救受攻的子）");
+    // 27.0 (R1): a due mined / opening drill makes the review wait for its chunk
+    assert(/function reviewWaits\(then\) \{[\s\S]{0,500}if \(!MINED_ORDINAL\.size\) \{[\s\S]{0,250}\/\^\(mn\|op\)-\/[\s\S]{0,120}Srs\.dueCount\(early, Date\.now\(\)\) && bookWaits\(then\)/.test(appSrc),
+      "27.0 R1：块没到时有到期的挖掘题 / 开局题，复习等块，不掉进杀王题");
     // 19.0 S3: the accuracy line went with 进步; the calendar is what counts the library's games
     assert(/\.concat\(\(store\.session\.library \|\| \[\]\)\.filter\(\(g\) => g\.side\)\.map\(libPlayedAt\)\)/.test(appSrc),
       "练习日历把棋谱库里的棋并进同一张日历");

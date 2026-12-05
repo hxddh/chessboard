@@ -52,12 +52,17 @@ import { MINED_CHUNK, BOOK_GLOBAL } from "./lazy-content.js";
   // openingAt answer null until it is here — the name is empty first and
   // filled when the chunk arrives, as it already was for the table.
   const bookRows = () => { const r = globalThis[BOOK_GLOBAL]; return Array.isArray(r) ? r : null; };
+  // 27.0 (R4): a book that failed to load must not take every opening name
+  // with it — before 26.0 the names needed only the table. Once its chunk has
+  // failed, the table's own names stand (a later ready() tries the book again)
+  const bookState = { failed: false };
+  const bookOk = () => !!bookRows() || bookState.failed;
   function ready() {
     return Promise.all([loadChunk("chunk-eco.js", ECO_GLOBAL), loadChunk("chunk-opnames-zh.js", NAMES_GLOBAL),
-      loadChunk(MINED_CHUNK.file, BOOK_GLOBAL)]).then(() => undefined);
+      loadChunk(MINED_CHUNK.file, BOOK_GLOBAL).then(() => { bookState.failed = false; }, () => { bookState.failed = true; })]).then(() => undefined);
   }
   /** Is the table here? Callers render without it and re-render on ready(). */
-  function loaded() { return chunkReady(ECO_GLOBAL) && chunkReady(NAMES_GLOBAL) && chunkReady(BOOK_GLOBAL); }
+  function loaded() { return chunkReady(ECO_GLOBAL) && chunkReady(NAMES_GLOBAL) && bookOk(); }
   // One shared wait, so a caller that redraws on every move does not stack a
   // callback per move on the one load. The latch lives here rather than beside
   // the caller: app.js keeps its state in the store and nothing else (see the
@@ -113,7 +118,7 @@ import { MINED_CHUNK, BOOK_GLOBAL } from "./lazy-content.js";
       for (const san of sans) g.move(san);
     }
     const t = table();
-    if (!t || !bookRows()) return null;
+    if (!t || !bookOk()) return null;
     const g = from ? new Chess(from) : new Chess();
     let best = null;
     const probe = (ply) => {
@@ -138,7 +143,7 @@ import { MINED_CHUNK, BOOK_GLOBAL } from "./lazy-content.js";
    */
   function openingAt(tree, nodeId) {
     const t = table();
-    if (!t || !bookRows()) return null;
+    if (!t || !bookOk()) return null;
     const best = ChessTree.derive(tree, nodeId, "eco", (n, above) => {
       const hit = t[ChessTree.nodeKey(n)];
       return hit ? { eco: hit[0], name: hit[1], ply: ChessTree.depthOf(tree, n.id) } : (above || null);

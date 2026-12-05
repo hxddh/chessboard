@@ -285,9 +285,11 @@ export function createMoments(d) {
    * 19.0 T2: one thing to work on — the motif behind most of your marked
    * moves, and the lesson that teaches it. Chess.com's Coach and Aimchess end
    * a review with one; this one ended on the numbers.
+   * 27.0 (W5): a hanging piece is your own piece left en prise — 救受攻的子, not
+   * 吃子前先看保护 (which is about not capturing a guarded piece)
    */
   const LESSON_OF = { fork: "fork", pin: "pin", skewer: "skewer", discovered: "discovery", discoveredAttack: "discovery",
-    double: "discovery", hanging: "protect", backRank: "backrank", mateThreat: "mate", removeDefender: "remove",
+    double: "discovery", hanging: "defend", backRank: "backrank", mateThreat: "mate", removeDefender: "remove",
     overload: "overload", deflection: "deflect", decoy: "decoy", promotion: "promotion", loss: "defend" };
   /** …and, where the reason names no motif, the kind of sentence it is */
   const KIND_OF = (key) => !key ? null : /^ex\.allowsMate/.test(key) ? "mateThreat" : /^ex\.(hanging|hangingCheap|threatHanging|threatCheap)$/.test(key) ? "hanging"

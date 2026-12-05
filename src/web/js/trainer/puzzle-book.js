@@ -357,6 +357,14 @@ export function createPuzzleBook(d) {
    * — the review's withIndex. True when it waits; false, go on now.
    */
   function reviewWaits(then) {
+    // 27.0 (R1): a due mined or opening drill is owed before its chunk joins
+    // (owedNow counts it) — wait for the chunk too, or the review comes up
+    // empty and the empty-tab rule sends the player to the mate puzzles
+    if (!MINED_ORDINAL.size) {
+      const missed = store.session.puzzleState.missed, early = {};
+      for (const id of Object.keys(missed)) if (/^(mn|op)-/.test(id)) early[id] = missed[id];
+      if (Srs.dueCount(early, Date.now()) && bookWaits(then)) return true;
+    }
     // the player may have gone elsewhere while the band loaded (startTheme's rule)
     const was = store.session.puzzleState.cat;
     const still = () => store.session.mode === "puzzle" && !store.session.run && store.session.puzzleState.cat === was;

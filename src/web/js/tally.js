@@ -92,11 +92,14 @@ function today(st, ls, games, now) {
   return c;
 }
 
-/** The placement, if the player took one: {r, at}; `rated` once it has moved the puzzle rating's history. */
+/**
+ * The placement, if the player took one: {r, at}; `rated` once it has moved the puzzle rating's history.
+ * 27.0: `soft` carried through — 会走子's 900 is a guess, not a placement, and readers must be able to tell
+ */
 function placement(st) {
   const p = st && st.placed;
   if (!p) return null;
-  return { r: p.r, at: p.at, rated: Array.isArray(st.rhist) && st.rhist.length > 0 };
+  return { r: p.r, at: p.at, soft: !!p.soft, rated: Array.isArray(st.rhist) && st.rhist.length > 0 };
 }
 
 /**
