@@ -103,6 +103,8 @@ export const CHUNKS = [
   // v8-0-plan A4 + F5: the review's picture and its key-moments card (lazy-content.js REVIEW_CHUNKS)
   { entry: "src/web/js/report.js", out: "src/web/js/chunk-report.js", global: "ChessReport", min: 3000 },
   { entry: "src/web/js/review/moments.js", out: "src/web/js/chunk-moments.js", global: "createMoments", min: 3000 },
+  // 27.0 §5.3 / §5.6: 本周重点 and the learner model on 今天 (trainer/today.js asks after the first frame)
+  { entry: "src/web/js/trainer/coach.js", out: "src/web/js/chunk-coach.js", global: "createCoach", min: 3000 },
   // v10-0-plan T1: the first-run question and its placement — a fresh install only
   { entry: "src/web/js/onboarding.js", out: "src/web/js/chunk-onboarding.js", global: "createOnboarding", min: 500 },
   // 19.0 S3: 我的 is never the first page — its renderers come when it opens (app.js)

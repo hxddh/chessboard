@@ -13,7 +13,7 @@
  */
 import { tdot } from "../tdot.js";
 import { paintMini, measureMinis } from "../mini-board.js";
-import { ChessFocus as Focus } from "../focus.js";
+import { loadChunk } from "../chunk.js";
 import { ChessTally as Tally } from "../tally.js";
 
 /**
@@ -21,11 +21,11 @@ import { ChessTally as Tally } from "../tally.js";
  */
 export function createTodayUI(d) {
   const {
-    ALL_PUZZLES, Icons, LESSONS, LIB_MIN_GAMES, Library, Picker, Planner, Progress, Shell,
+    ALL_PUZZLES, Icons, LESSONS, Library, Picker, Planner, Progress, Shell,
     avail, bookNow, el, loadStats, motifKeyOf, owedNow, puzzlesInCat,
     runLibraryPass, sanHistory, saveLearnState, saveProgress, savePuzzleState,
     saveSettings, setSideTab, setText, startLesson, startPuzzleAt, startPuzzles, store, switchMode,
-    sync, t, tf, toast, pieceSrc, game, isOver, isLive, rep, ecoName, lessonText, diagAll, diagCount,
+    sync, t, tf, toast, pieceSrc, game, isOver, isLive, rep, lessonText,
   } = d;
   const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
@@ -38,8 +38,10 @@ export function createTodayUI(d) {
       byCat: Tally.attempts(st.tally), byMotif: Tally.attempts(st.mtally),
       lessonsDone: Object.keys(store.session.learnState.done || {}).length,
       repDue: rep.due(),
-      focus: Object.fromEntries(focusNow().items.map((it) => [Planner.focusKey(it), it.at])),
-      opSolved: Tally.solvedIn(st, ALL_PUZZLES.filter((p) => p.cat === "op")),
+      focus: Object.fromEntries(focusItems().map((it) => [Planner.focusKey(it), it.at])),
+      // 27.0 (R3): off the ids, so a sitting begun before chunk-mined.js does
+      // not snapshot 0 and call the opening step done when the lines arrive
+      opSolved: Tally.opSolved(st),
       // stats parse deferred: only the game step reads it, and snap() copies
       games: loadStats().games.length,
       libAnalysed: store.session.library.filter((g) => g.an).length,
@@ -62,150 +64,27 @@ export function createTodayUI(d) {
   }
 
   /**
-   * The motif the player's own games say catches them, if the sample is there.
-   *
-   * Same call the diagnosis page makes, at the same floor — the coach must
-   * never say something the diagnosis would refuse to say for want of
-   * evidence, and two different floors is how those two start to disagree.
+   * 27.0 §5.3 / §5.6: 本周重点, the learner model and what they say on this
+   * page are trainer/coach.js, a chunk (chunk-coach.js) asked for after the
+   * first frame; until it is here the focus card waits and the plan has no
+   * focus step (the endgame card's rule). `coach()` is null till then.
    */
-  function libWeakMotif() {
-    if (analysedAll() < LIB_MIN_GAMES) return null;
-    const d = Library.diagnose(diagAll(), LIB_MIN_GAMES);
-    return d.enough && d.motifs.length ? d.motifs[0].motif : null;
+  const COACH = { real: null, asked: false };
+  function coach() {
+    if (!COACH.real && !COACH.asked) {
+      COACH.asked = true;
+      const load = () => loadChunk("chunk-coach.js", "createCoach").then((create) => {
+        COACH.real = create(Object.assign({}, d, { dailyJump, tdot, Tally }));
+        syncDailyUI();
+      }, () => { COACH.asked = false; });
+      if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => setTimeout(load, 0)); else setTimeout(load, 0);
+    }
+    return COACH.real;
   }
-
-  /**
-   * 25.4 (一本账): the player's analysed games, imported and 本机 alike — a
-   * game played here and reviewed counts toward the twenty as one imported
-   * does. Cheap on purpose: a 本机 game is analysed when its record has its
-   * accuracy (library-local.js localAnalysis), so this needs no chunk.
-   */
-  function analysedAll() {
-    let local = 0;
-    try { local = loadStats().games.filter((g) => g && Number.isFinite(g.acc)).length; } catch (_) { local = 0; }
-    return store.session.library.filter((g) => g.an && g.side).length + local;
-  }
-  /** 25.4: what the first games already say (focus.js early). */
-  const earlyNow = () => Focus.early(analysedAll(), store.session.mines, LIB_MIN_GAMES);
-  /**
-   * 25.4: the line the review's toast adds on the first game and the fifth —
-   * the loop made visible on day one: the drills are queued for today, and
-   * at five a first lean, said to be a thin sample.
-   */
-  function earlyNote() {
-    const e = earlyNow();
-    if (e.games === 1) return e.mines ? t("early.why.mines") : "";
-    if (e.games === Focus.EARLY_LEAN && e.lean) return tf("early.lean", [t("motif." + e.lean), e.games, LIB_MIN_GAMES]);
-    return "";
-  }
-
-  // --- v10-0-plan T3: 本周重点 (focus.js) --------------------------------------
-
-  const inFamily = (p, f) => p.cat === "op" && Focus.familyOf(p.eco) === f;
-  /** The counters a focus item is measured on. */
-  function focusCounters() {
-    const st = store.session.puzzleState;
-    const eg = store.session.learnState.eg;
-    return { byMotif: Tally.attempts(st.mtally), egDone: Object.keys((eg && eg.done) || {}).length,
-      opSolved: (f) => Tally.solvedIn(st, ALL_PUZZLES.filter((p) => inFamily(p, f))) };
-  }
-  /** This week's focus — composed once a week from the diagnosis, then kept with the puzzle state. */
-  function weekFocus() {
-    const st = store.session.puzzleState;
-    // what diagAll() can see right now: 本机 entries arrive with the library
-    // chunk, and a week asked before they did is asked again once they have
-    const have = diagCount();
-    const r = Focus.weekOf(st.focus, Progress.weekKey(Date.now()), () => Library.diagnose(diagAll(), LIB_MIN_GAMES),
-      { opDrills: (f) => ALL_PUZZLES.filter((p) => inFamily(p, f)).length }, focusCounters(), have);
-    // 26.0 E: kept only once the opening drills have joined (chunk-mined.js) —
-    // a week composed before that has no drill to offer for a weak opening
-    if (r.fresh && ALL_PUZZLES.some((p) => p.cat === "op")) { st.focus = r.focus; savePuzzleState(); }
-    return r.focus;
-  }
-  /** The week's items, each with how far into it the counters are (`at`). */
-  function focusNow() {
-    const f = weekFocus(), c = focusCounters();
-    return { need: f.need || 0, items: f.items.map((it) => Object.assign({}, it, { at: Focus.progressOf(it, f.base, c) })) };
-  }
-  function focusLabel(it) {
-    if (it.kind === "motif") return tf("focus.motif", [t("motif." + it.motif), it.n]);
-    if (it.kind === "endgame") return tf("focus.endgame", [it.n]);
-    return tf("focus.opening", [tdot(it.eco, ecoName(it.eco, it.name)), it.n]);
-  }
-  function focusWhy(it) {
-    if (it.kind === "opening") return tf("focus.why.opening", [Math.round(it.score * 100)]);
-    return t("focus.why." + it.kind);
-  }
-  /** Into the training a focus item names. */
-  function focusJump(it) {
-    if (it.kind === "motif") return dailyJump({ kind: "motif", motif: it.motif });
-    if (it.kind === "endgame") { Shell.openTrain("endgame"); return true; }
-    const st = store.session.puzzleState;
-    const list = puzzlesInCat("op").filter((p) => p.eco);
-    const at = list.findIndex((p) => inFamily(p, it.family) && !st.solved[p.id]);
-    st.cat = "op";
-    savePuzzleState();
-    if (store.session.mode !== "puzzle") switchMode("puzzle");
-    startPuzzleAt("op", Math.max(0, at >= 0 ? at : list.findIndex((p) => inFamily(p, it.family))));
-    setSideTab("play", { top: true });
-    sync();
-    return true;
-  }
-  /** 今天's 本周重点 card: the items, crossed out when done; or how many games it still wants. */
-  function renderFocus() {
-    const sec = el("today-focus-sec"), ol = el("today-focus");
-    if (!sec || !ol) return;
-    const f = focusNow();
-    // 25.4: before the twenty, the card is not empty from the first game on —
-    // the drills it banked, a first lean from the fifth, then what is still wanted
-    const e = f.items.length ? null : earlyNow();
-    const rows = f.items.length ? f.items : !e.games ? [] : [
-      { kind: "early", n: e.mines },
-      ...(e.lean ? [{ kind: "lean", motif: e.lean, n: e.leanN }] : []),
-      ...(e.need ? [{ kind: "need", n: e.need, have: e.games }] : []),
-    ];
-    sec.hidden = !rows.length;
-    const sig = JSON.stringify(rows) + "|" + store.ui.langId;
-    if (ol.dataset.sig === sig) return;
-    ol.dataset.sig = sig;
-    ol.replaceChildren(...rows.map((it, i) => {
-      const li = document.createElement("li");
-      const soft = it.kind === "need" || it.kind === "early" || it.kind === "lean";
-      const done = !soft && it.at >= it.n;
-      li.className = "daily-step" + (done ? " done" : "");
-      const row = document.createElement("button");
-      row.type = "button";
-      row.className = "daily-row";
-      row.dataset.focus = String(i);
-      row.onclick = () => (it.kind === "need" ? Shell.go("me")   // 19.0 S1: the library is on 我的
-        : it.kind === "early" ? (it.n ? dailyJump({ kind: "review" }) : Shell.go("me"))
-        : it.kind === "lean" ? dailyJump({ kind: "motif", motif: it.motif }) : focusJump(it));
-      const dot = document.createElement("span");
-      dot.className = "daily-dot";
-      dot.setAttribute("aria-hidden", "true");
-      if (done) dot.appendChild(Icons.icon("check"));
-      else dot.textContent = String(i + 1);
-      const txt = document.createElement("span");
-      txt.className = "daily-txt";
-      const what = document.createElement("span");
-      what.className = "daily-what";
-      what.textContent = it.kind === "need" ? tf("focus.need", [it.n]) : it.kind === "early" ? tf(it.n ? "early.mines" : "early.clean", [it.n])
-        : it.kind === "lean" ? tf("early.leanRow", [t("motif." + it.motif)]) : focusLabel(it);
-      const why = document.createElement("span");
-      why.className = "daily-why";
-      why.textContent = it.kind === "need" ? tdot(t("focus.why.need"), it.have + "/" + LIB_MIN_GAMES)
-        : it.kind === "early" ? t(it.n ? "early.why.mines" : "early.why.clean")
-        : it.kind === "lean" ? tf("early.why.lean", [it.n]) : tdot(focusWhy(it), done ? t("focus.done") : it.at + "/" + it.n);
-      txt.append(what, why);
-      const arrow = document.createElement("span");
-      arrow.className = "daily-arrow";
-      arrow.setAttribute("aria-hidden", "true");
-      arrow.appendChild(Icons.icon("chevron-right"));
-      row.append(dot, txt, arrow);
-      li.appendChild(row);
-      return li;
-    }));
-  }
+  /** 25.4: the review toast's line on the first game and the fifth (trainer/coach.js). */
+  const earlyNote = () => (coach() ? COACH.real.earlyNote() : "");
+  /** This week's items with their progress, or none before the chunk. */
+  const focusItems = () => (coach() ? COACH.real.focusNow().items : []);
 
   /** What the coach can see today — every signal already existed. */
   function dailySignals() {
@@ -213,12 +92,14 @@ export function createTodayUI(d) {
     const w = Picker.weakest(st, Object.keys(st.tally || {}));
     const today = Progress.dayKey(Date.now());
     const games = loadStats().games;
+    // 27.0 §5.3: the weakness the games say is still there (trainer/coach.js)
+    const w2 = coach() ? COACH.real.weakFromGames() : {};
     return {
       owed: owedNow(),
       // T2: a drill in the review queue is the review step's, not a second step
       mineUnsolved: store.session.mines.filter((m) => !st.solved[m.id] && !st.missed[m.id]).length,
       repDue: rep.due(),
-      focus: focusNow().items.find((it) => it.at < it.n) || null,
+      focus: focusItems().find((it) => it.at < it.n) || null,
       // T1: placed on the first run, and no game yet — the game first
       placed: !!st.placed && !games.length,
       // T5: nothing played, solved or learnt yet — the first lesson, alone
@@ -236,7 +117,8 @@ export function createTodayUI(d) {
       // this morning's blitz session was told to go and play one.
       playedToday: games.some((g) => Progress.dayKey(g.t) === today) ||
         store.session.library.some((g) => g.side && Progress.dayKey(libPlayedAt(g)) === today),
-      libMotif: libWeakMotif(),
+      gameMotif: w2.gameMotif || null,
+      libMotif: w2.libMotif || null,
       libQueued: Library.pending(store.session.library).filter((g) => !g.unplayable).length,
     };
   }
@@ -257,7 +139,7 @@ export function createTodayUI(d) {
     if (step.kind === "op") return t("daily.op");
     if (step.kind === "lib") return tf("daily.lib", [step.n]);
     if (step.kind === "repdue") return tf("daily.repdue", [step.n]);
-    if (step.kind === "focus") return focusLabel(step.item);
+    if (step.kind === "focus") return coach() ? COACH.real.focusLabel(step.item) : "";
     return t("daily.game");
   }
 
@@ -276,7 +158,9 @@ export function createTodayUI(d) {
       const when = days <= 0 ? t("daily.when.today") : days === 1 ? t("daily.when.yesterday") : tf("daily.when.days", [days]);
       return tf("daily.why.mineFrom", [when, Math.floor(first.ply / 2) + 1]);
     }
-    if (step.kind === "focus") return tdot(t("focus.h"), focusWhy(step.item));
+    if (step.kind === "focus") return tdot(t("focus.h"), coach() ? COACH.real.focusWhy(step.item) : "");
+    // 27.0 §5.3: from the games — how often lately (learner.js weakest)
+    if (step.kind === "motif" && step.seen) return tf("lm.why", step.seen);
     // 22.0 A2: which lesson — 「课程的下一课」 named nothing
     if (step.kind === "lesson") {
       const L = LESSONS[step.i];
@@ -418,7 +302,7 @@ export function createTodayUI(d) {
     // move, and the live game's last move is a walk of its history (perf-e2e)
     if (store.ui.view !== "home") return;
     measureMinis(document.querySelectorAll(".mini-board"));
-    renderFocus();
+    if (coach()) COACH.real.renderFocus();
     const live = !store.session.todayPlanFirst ? liveGame() : null;
     const run = store.session.daily;
     const steps = run ? run.steps : planNow();
@@ -492,7 +376,7 @@ export function createTodayUI(d) {
       return true;
     }
     if (step.kind === "repdue") { rep.start(); return true; }
-    if (step.kind === "focus") return focusJump(step.item);
+    if (step.kind === "focus") return coach() ? COACH.real.focusJump(step.item) : false;
     if (step.kind === "game") {
       if (store.session.mode !== "ai") switchMode("ai");
       else setSideTab("play", { top: true });
@@ -553,6 +437,7 @@ export function createTodayUI(d) {
   return {
     wireDaily,
     libPlayedAt, dailySignals, dailyStepLabel, syncDailyUI, earlyNote,
+    momentLine: (ply, guess) => (coach() ? COACH.real.momentLine(ply, guess) : ""),
     dailyStepIsHere, dailyJump,
   };
 }

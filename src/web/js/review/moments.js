@@ -27,7 +27,7 @@
 export function createMoments(d) {
   const {
     doc, store, t, tf, tdot, sideName, analysisFor, sanHistory, startFen, boardMoveNo, setViewIndex, writeSan,
-    inModal, Retry, Grade, oppName, Review, result, LESSONS, lessonText, openLesson, youSide,
+    inModal, Retry, Grade, oppName, Review, result, LESSONS, lessonText, openLesson, youSide, momentLine,
   } = d;
   const document = doc;
 
@@ -140,10 +140,13 @@ export function createMoments(d) {
     const good0 = !!m.good;
     const whyOpen = v.whyOpen == null ? good0 || !canRetry : v.whyOpen;
     const ex = whyOpen ? Retry.mistakeFacts(m.ply) : null;
+    // 27.0 §5.3: a mistake of the motif this week's focus is about, joined to
+    // the longer run — 「这一类你最近 10 盘错了 2 次」 (trainer/coach.js)
+    const long = !good0 && momentLine && (!you() || m.side === you()) ? momentLine(m.ply, Retry.mistakeMotif(m.ply)) : "";
     // 7.6: rebuilt only when what it shows changes — the step keys are
     // written once in the page and never rebuilt, so they can be pressed
     // again and again while the card under them turns
-    const key = JSON.stringify([list.map((x) => [x.ply, x.grade, x.swing]), at, whyOpen, canRetry, store.ui.langId, !!ex]);
+    const key = JSON.stringify([list.map((x) => [x.ply, x.grade, x.swing]), at, whyOpen, canRetry, store.ui.langId, !!ex, long]);
     const pos = box.querySelector(".km-pos");
     if (pos) pos.textContent = (at + 1) + " / " + list.length;
     const prev = box.querySelector(".km-prev"), next = box.querySelector(".km-next");
@@ -178,6 +181,12 @@ export function createMoments(d) {
     top.className = "km-top";
     top.append(head, what);
     card.append(top, win);
+    if (long) {
+      const p = document.createElement("p");
+      p.className = "km-long";
+      p.textContent = long;
+      card.appendChild(p);
+    }
 
     const acts = document.createElement("div");
     acts.className = "km-acts";
