@@ -227,8 +227,8 @@ for (const les of LESSONS) {
 
   await settle();
   const on = await occupied();
-  // skipping/finishing the entry demo leaves the board one move past the
-  // diagram, so either reading is correct
+  // a demo (27.0: only on 演示 or a second miss, never on entry) leaves the
+  // board one move past the diagram, so either reading is correct
   const allowed = [];
   les.tasks.forEach((task, k) => {
     let live = task.type === "stars" ? [...(task.stars || [])] : [];
@@ -359,6 +359,7 @@ for (const les of LESSONS) {
     if (ti === 0) {
       const wrongs = g.moves({ verbose: true }).filter((m) => !task.accept.includes(m.san)).slice(0, 2);
       for (const w of wrongs) { await move(w.from, w.to); await page.waitForTimeout(300); }
+      await settle(); // 27.0: the second miss plays the solution — watched to its end
     }
     const rm = g.moves({ verbose: true }).find((m) => m.san === task.solution[0]);
     await move(rm.from, rm.to);
@@ -373,6 +374,116 @@ for (const les of LESSONS) {
   await page.waitForTimeout(600);
   const again = await page.evaluate(() => document.getElementById("lesson-task").textContent);
   assert(again.includes(les.tasks[0].prompt.slice(0, 8)), "19.0 T4 「重来」从这一课的第一步开始", again.slice(0, 60));
+}
+
+// 27.0 (review-26.0 §5.2) 先做后看: the course's own practice is not given
+// away on entry. Through 26.0 half the lessons played their first task's
+// solution the moment they opened; now the demo plays after a second miss,
+// or when 演示 is pressed — and only the press is 「看了演示」 (W6).
+const openLesson = async (les) => {
+  await page.evaluate((want) => {
+    const rows = [...document.getElementById("lesson-list").querySelectorAll("button, .lesson-row")];
+    rows.find((r) => (r.textContent || "").includes(want))?.click();
+  }, les.title);
+  await page.waitForTimeout(400);
+};
+const lessonCard = () => page.evaluate(() => ({
+  task: document.getElementById("lesson-task").textContent,
+  fb: (document.getElementById("lesson-fb") || {}).hidden ? "" : (document.getElementById("lesson-fb") || {}).textContent || "",
+  demoing: (() => { const b = document.getElementById("lesson-demo"); return !!b && !b.hidden && b.disabled; })(),
+  dot: [...document.querySelectorAll("#lesson-dots .lesson-dot")].findIndex((d) => d.classList.contains("current")),
+}));
+{
+  // an unfinished lesson whose first task has a solution to play — the old entry demo
+  const les = LESSONS.find((l) => l.id === "rook");
+  await openLesson(les);
+  let busy = false;
+  for (let i = 0; i < 12; i++) { busy = busy || (await lessonCard()).demoing; await page.waitForTimeout(150); }
+  const card = await lessonCard();
+  const t0 = les.tasks[0];
+  assert(!busy && !/演示中/.test(card.task) && card.task.includes(t0.prompt.slice(0, 8)) && (await occupied()) === shown(t0.fen, t0.stars),
+    "27.0 先做后看：没学过的课打开时不演示本题的解，棋盘停在题目上等你走", JSON.stringify(card));
+}
+{
+  // W6 + the merged rule: two misses play the solution, and the lesson
+  // finished after it says why it has no ✓ — not 「看了答案」
+  const les = LESSONS.find((l) => l.id === "decoy");
+  await openLesson(les);
+  const task = les.tasks[0];
+  const g = new Chess(task.fen);
+  const wrongs = g.moves({ verbose: true }).filter((m) => !task.accept.includes(m.san)).slice(0, 2);
+  await move(wrongs[0].from, wrongs[0].to);
+  const one = await lessonCard();
+  await move(wrongs[1].from, wrongs[1].to);
+  let two = await lessonCard();
+  for (let i = 0; i < 6 && !two.demoing; i++) { await page.waitForTimeout(150); two = await lessonCard(); }
+  assert(!one.demoing && two.demoing, "27.0 先做后看：错一次只给提示；连错两次才演示正解", JSON.stringify({ one, two }));
+  await settle();
+  for (const [ti, tk] of les.tasks.entries()) {
+    await page.waitForFunction((p) => document.getElementById("lesson-task").textContent.includes(p.slice(0, 8)), tk.prompt, { timeout: 8000 }).catch(() => {});
+    const rm = new Chess(tk.fen).moves({ verbose: true }).find((m) => m.san === tk.solution[0]);
+    await move(rm.from, rm.to);
+    await page.waitForTimeout(1500);
+  }
+  const end = await lessonCard();
+  assert(/连错了两次/.test(end.task) && !/看了答案|看了演示/.test(end.task + end.fb) && /先不打 ✓/.test(end.task),
+    "27.0 W6：应用在连错两次后给出的答案，不说成「看了答案」，只说有一步连错了两次、先不打 ✓", JSON.stringify(end));
+}
+{
+  // pressing 演示 is looking at the answer: said so, and no ✓
+  const les = LESSONS.find((l) => l.id === "goal");
+  await openLesson(les);
+  await page.click("#lesson-demo");
+  await page.waitForTimeout(300);
+  const playing = await lessonCard();
+  await settle();
+  for (const tk of les.tasks) {
+    await page.waitForFunction((p) => document.getElementById("lesson-task").textContent.includes(p.slice(0, 8)), tk.prompt, { timeout: 8000 }).catch(() => {});
+    const rm = new Chess(tk.fen).moves({ verbose: true }).find((m) => m.san === tk.solution[0]);
+    await move(rm.from, rm.to);
+    await page.waitForTimeout(1500);
+  }
+  const end = await lessonCard();
+  const saved = await page.evaluate((id) => !!(JSON.parse(localStorage.getItem("chess.learn") || "{}").done || {})[id], les.id);
+  assert(playing.demoing && /看了演示/.test(end.task) && !saved, "27.0 W6：主动按「演示」才算看了 —— 卡片说「看了演示」，这一课先不打 ✓", JSON.stringify({ playing: playing.demoing, end, saved }));
+}
+{
+  // W4: in the 0.9 s between two tasks the board is still the last one's.
+  // A square tapped then is the next task's tap — it used to be judged
+  // against the next task and then lost to its reset (the next tap read
+  // 「不是这格 —— 点击 …」), and any other click was answered for a board
+  // that was about to change.
+  const les = LESSONS.find((l) => l.id === "values");
+  const [t0, t1] = les.tasks;
+  assert(t0.type === "tap" && t1.type === "tap" && t1.fen === t0.fen, "W4：（第 15 课前两题都是点格子、同一局面）");
+  await openLesson(les);
+  for (const st of t0.steps) await tap(st.squares[0]);
+  const p = await squareAt(t1.steps[0].squares[0]);
+  await page.mouse.click(p.x, p.y); // inside the pause, as a quick player does
+  await page.waitForTimeout(1400);
+  const held = await lessonCard();
+  assert(held.dot === 1 && held.task.includes("（点第 2 处，共 " + t1.steps.length + " 处）") && !/不是这格/.test(held.fb),
+    "27.0 W4：两题之间点下的格子算在下一题上 —— 不吞、不说「不是这格」", JSON.stringify(held));
+  // and a click that is no tap (the next task moves a piece) is not answered for the old board
+  const les2 = LESSONS.find((l) => l.id === "squares");
+  const [s0, s1] = les2.tasks;
+  assert(s0.type === "tap" && s1.type === "stars", "W4：（第 2 课先点格子、再走子）");
+  await openLesson(les2);
+  for (const st of s0.steps) await tap(st.squares[0]);
+  const q = await squareAt("a1");
+  await page.mouse.click(q.x, q.y);
+  const mid = await lessonCard();
+  await page.waitForTimeout(1200);
+  const after = await lessonCard();
+  assert(!mid.fb && !after.fb && after.dot === 1 && (await occupied()) === shown(s1.fen, s1.stars),
+    "27.0 W4：两题之间的其他点击不收 —— 不对着上一题的棋盘答话，下一题照常摆好", JSON.stringify({ mid, after }));
+  // Codex on #147: king + bishop against a king is a finished game to chess.js
+  // (insufficient material), and the click guard took that for the lesson
+  // being over — the course's first piece move could not be made by hand
+  for (const mv of s1.solution) await move(mv.slice(0, 2), mv.slice(2, 4));
+  await page.waitForTimeout(1200);
+  const walked = await lessonCard();
+  assert(walked.dot === 2 || /完成|下一课/.test(walked.task), "27.0：第 2 课的象（王象对王，chess.js 判子力不足）点得动，两颗星收完这一题就过", JSON.stringify(walked));
 }
 
 // P5 的验收条件是「选得到的就有题」—— 缺陷 14 是选中之后列表一片空白。9.0 S3
@@ -877,8 +988,9 @@ if (hasTab && REAL.length) {
     tile: !!document.querySelector('#pz-groups button[data-group="mine"]') }));
   assert(seg.active && !seg.tile, "有错题时做的是「复习」里的错题（复习亮着，没有单独的「我的错题」）", JSON.stringify(seg));
   const goal = await pg.evaluate(() => document.getElementById("puzzle-task").textContent || "");
-  assert(/e4/.test(goal) && /更强/.test(goal) && /3\.5/.test(goal),
-    "题面写明实战走了 e4、当时亏 3.5 分", goal.trim());
+  // 27.0 (review-26.0 W8): no 「当时亏 3.5 分」 — pawns, on the card that says a rating's 分
+  assert(/e4/.test(goal) && /更强/.test(goal) && !/3\.5|亏/.test(goal),
+    "题面写明实战走了 e4，不再写「当时亏 3.5 分」", goal.trim());
   await openPuzzleList(pg);
   const listNames = await pg.evaluate(() => {
     return document.getElementById("puzzle-list").textContent;
@@ -887,7 +999,7 @@ if (hasTab && REAL.length) {
 
   // repeating the game's move gets its own message; another wrong move the generic one
   await mv2("e2", "e4");
-  assert(/实战里丢分的那一手/.test(await toastText()), "重蹈覆辙被单独点名", await toastText());
+  assert(/实战里走坏的那一手/.test(await toastText()), "重蹈覆辙被单独点名", await toastText());
   // 25.1 (review-25.0 §5): this page's engine is a stub that never boots, so
   // another move cannot be judged — it is taken back and not counted wrong
   // (through 25.0 it was 「更强的一手」, a miss and a rating loss, untried)
@@ -2069,8 +2181,9 @@ if (hasTab && REAL.length) {
 // every lesson by its title in that language, read its words off the page,
 // play every step's answer on the board, and see the lesson marked done. The
 // first lesson also takes a wrong move and must answer with that language's
-// retry hint. zh-CN starts with nothing done, so each lesson opens with its
-// demo — skipped with a click, as a player would.
+// retry hint. zh-CN starts with nothing done; through 26.0 each lesson then
+// opened with its demo, and since 27.0 none does (先做后看) — the skip stays
+// for a demo that does play.
 {
   const advData = { console };
   advData.globalThis = advData; advData.window = advData;
@@ -2106,7 +2219,7 @@ if (hasTab && REAL.length) {
       await pg.mouse.click(p.x, p.y);
       await pg.waitForTimeout(200);
     };
-    /** the entry demo plays on a first visit; a click on the board skips it */
+    /** a demo, if one plays (27.0: never on entry), is skipped by a click on the board */
     const skipDemo = async () => {
       for (let i = 0; i < 20; i++) {
         const busy = await pg.evaluate(() => { const b = document.getElementById("lesson-demo"); return !!b && !b.hidden && b.disabled; });

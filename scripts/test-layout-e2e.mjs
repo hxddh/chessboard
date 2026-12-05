@@ -3768,8 +3768,8 @@ if (scenario()) {
     for (const vp of [{ width: 540, height: 900 }, { width: 620, height: 520 }, { width: 1400, height: 900 }]) {
       const tag = lang + " " + vp.width + "×" + vp.height;
       const { ctx, page, errs } = await open(lang, "learn", "play", "wood", vp, "0");
-      // (the first lesson may open on its watch-first demo; the card and the
-      // bar then both say so, which is the same claim)
+      // (27.0: no lesson opens on a demo any more; were one playing, the card
+      // and the bar would both say so, which is the same claim)
       const shut = await measure(page);
       assert(shut.shown, tag + " 面板收起：棋盘下方有任务条");
       assert(shut.text && shut.text === shut.task, tag + " 任务条说的就是任务卡上那句（「" + shut.text + "」）");

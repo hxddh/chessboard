@@ -39,7 +39,11 @@
   export function loadChunk(file, globalName, ms) {
     if (global[globalName] != null) return Promise.resolve(global[globalName]);
     const already = inflight.get(file);
-    if (already) return already;
+    // 27.0: one file can carry several globals (chunk-mined.js: MINED_PUZZLES
+    // and CHESS_OPENINGS) — a second caller shares the load, but is answered
+    // with the global it asked for, not the first caller's
+    if (already) return already.then(() => (global[globalName] != null ? global[globalName]
+      : Promise.reject(new Error(file + " loaded without " + globalName))));
     const p = new Promise((resolve, reject) => {
       const doc = global.document;
       if (!doc || !doc.head) { reject(new Error("no document for " + file)); return; }

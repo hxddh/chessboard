@@ -436,8 +436,11 @@ export async function run() {
     const auto = wfs.filter(([, t]) => /-Dautomation=true/.test(t));
     // 26.0 D: Windows answered (isolated, but the relaunch scenario then hung), so
     // only the macOS automation build still carries the experiment
-    assert(auto.filter(([, t]) => /-Dautomation=true -Dcross-origin-isolation=true/.test(t)).length === 1 &&
+    // 27.0: the experiment answered on both (docs/v26-0-plan.md D) — the
+    // automation builds now match what ships; -Dcross-origin-isolation stays
+    // as a build option for whoever takes up the Windows hang
+    assert(auto.filter(([, t]) => /-Dcross-origin-isolation=true/.test(t)).length === 0 &&
       wfs.every(([, t]) => !/-Dcross-origin-isolation/.test(t.replace(/[^\n]*-Dautomation=true[^\n]*/g, ""))),
-      "26.0 D：跨源隔离实验只留在 macOS 的 automation 构建里，发布件不带");
+      "26.0 D：跨源隔离实验已有结论，automation 构建与发布件都不带");
   }
 }

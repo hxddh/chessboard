@@ -114,6 +114,8 @@ export function initialState() {
       analyzing: false,
       /** set by the stop button; the analysis loop bails at the next position */
       analyzeAbort: false,
+      // 27.0 §5.1: also `autoPass` (the pass running is the automatic review:
+      // it yields, silently) and `autoDone` ({sig, say} for the result bar)
       analyzeProgress: "",
       // 14.0 B: the marks of the plies a running pass has already measured
       analyzeMarks: null,
@@ -188,6 +190,8 @@ export function initialState() {
       engineArrows: true,
       // 13.0 I: 「人会怎么走」 under the engine lines (review/human-line.js)
       humanLine: true,
+      // 27.0 §5.1: a game against the engine is reviewed as it ends (review/analysis.js autoReview)
+      autoReview: true,
       // a pointer is pressed inside #live-line: its rows hold still (paintLive)
       liveHeld: false,
       /** 6.0 (v6-plan Q3.6): the text size step */

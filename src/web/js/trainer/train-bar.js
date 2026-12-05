@@ -66,7 +66,7 @@ export function createTrainBar(d) {
     }
     bar.classList.toggle("won", r.ok === true);
     bar.classList.toggle("miss", r.ok === false);
-    put($("tr-head"), r.head);
+    fit($("tr-head"), r.head);
     const sub = $("tr-sub");
     put(sub, r.sub);
     if (sub) sub.hidden = !r.sub;
@@ -75,6 +75,50 @@ export function createTrainBar(d) {
       go.hidden = !shown(target);
       if (shown(target)) { put(go, target.textContent.trim()); go.dataset.for = r.next; }
     }
+  }
+
+  /**
+   * 27.0: the lesson task in two lines. Try-first shows the whole prompt here
+   * from the first move (up to 26.0 the opening demo's 「演示中」 sat in its
+   * place), and a long one — "The pawn on b7 is one step from queening, but
+   * the black rook watches b8 — find a quiet rook move" — ran past the bar's
+   * two lines at 520px. Rather than clip it, the bar steps down to a shorter
+   * form until one fits: without the closing aside in brackets, then only the
+   * last clause, which is where the prompts put what to do. The card keeps the
+   * whole text, and so does the bar's title.
+   */
+  const shorter = (s) => {
+    const out = [s];
+    const bare = s.replace(/\s*[(（][^()（）]*[)）]\s*$/, "");
+    if (bare && bare !== s) out.push(bare);
+    const parts = bare.split(/\s+—\s+|——|—|(?<=[.?!。？！：:])\s*/).map((x) => x.trim()).filter(Boolean);
+    if (parts.length > 1) out.push(parts[parts.length - 1]);
+    return out;
+  };
+  const over = (n) => n.clientHeight > 0 && n.scrollHeight > n.clientHeight + 1;
+  const fitAt = { node: null, text: "" }; // what fit() last put, to redo when the bar is measured again
+  function fit(node, s) {
+    if (!node) return;
+    fitAt.node = node; fitAt.text = s;
+    const forms = shorter(s);
+    let i = 0;
+    put(node, forms[0]);
+    while (i + 1 < forms.length && over(node)) put(node, forms[++i]);
+    const t = i ? s : "";
+    if (node.title !== t) node.title = t;
+  }
+  // the bar is display:none while the panel is open on a wide window; it is
+  // measured again when it shows, or when the window narrows
+  const view = doc.defaultView;
+  if (view && view.ResizeObserver) {
+    let seen = -1;
+    const ro = new view.ResizeObserver(() => {
+      if (!fitAt.node) return;
+      const w = fitAt.node.clientWidth;
+      if (w !== seen) { seen = w; fit(fitAt.node, fitAt.text); }
+    });
+    const head = $("tr-head");
+    if (head) ro.observe(head);
   }
 
   function wire() {

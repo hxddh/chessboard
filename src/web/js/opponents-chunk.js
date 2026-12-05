@@ -11,8 +11,12 @@
 import { Opponents } from "./opponents.js";
 import { createOpponentsUI } from "./opponents-ui.js";
 import { ChessPersona } from "./persona.js";
-import { thinkMs } from "./think-time.js";
+import { thinkMs, quickMs } from "./think-time.js";
 
 // 25.0 N13: the reply's hold rides with the styles engine.js already gets
 // (opponents-lazy.js style()), so the bundle carries one call, not the module
-export const CHESS_OPPONENTS = { Opponents, createOpponentsUI, ChessPersona: Object.assign({}, ChessPersona, { thinkMs }) };
+export const CHESS_OPPONENTS = { Opponents, createOpponentsUI, ChessPersona: Object.assign({}, ChessPersona, {
+  thinkMs,
+  // 27.0 (review-26.0 §5.4): a quick reply's hold, for a net's move drawn before Stockfish reads (engine.js)
+  quick: (ms, fen, uci, p) => (uci ? quickMs(ms, fen, uci.slice(2, 4), p.Chess, p.fens) : 0),
+}) };

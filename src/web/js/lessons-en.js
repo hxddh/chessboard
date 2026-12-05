@@ -26,16 +26,10 @@
         steps: [
           "Click e4 (where the e-file meets the 4th rank)",
           "Click a1 (White's bottom-left corner)",
-          "Click h8 (the top-right corner, seen from White's side)",
+          "Click d5: count across to the d-file, then up to the 5th rank",
+          "Click b7: one of Black's pawn squares",
         ],
-      },
-        { prompt: "Three more — no corners to guess from this time",
-          steps: [
-            "Click d5: count across to the d-file, then up to the 5th rank",
-            "Click f2: one of White's pawn squares",
-            "Click b7: one of Black's pawn squares",
-          ] },
-      ],
+      }],
     },
     squares: {
       part: "The board", title: "Light squares and dark",
@@ -47,18 +41,11 @@
       tasks: [{
         prompt: "Get clear on which squares are which",
         steps: [
-          "Click a1 — White's bottom-left corner, a dark square",
           "Click h1 — White's bottom-right corner, a light square (setting up, the near right corner must be light)",
           "Click whichever of White's bishops stands on a dark square (c1)",
-          "Now the one on a light square (f1)",
         ],
       },
-        { prompt: "Walk along one diagonal and watch the colour",
-          steps: [
-            "Start at a1 — click it, a dark square",
-            "One step diagonally — click b2, dark again",
-            "One more — click c3. The whole diagonal is one colour, which is why a bishop spends its life on one",
-          ] },
+        { prompt: "Move a piece: click the dark-squared bishop on c1, then a star — a bishop only moves diagonally, both stars are dark, and so is every square it will ever stand on" },
       ],
     },
     setup: {
@@ -76,14 +63,7 @@
           "Click either white knight (right next to the corner rooks)",
           "Click either black bishop (beside the king and queen)",
         ],
-      },
-        { prompt: "\"The queen takes her own colour\" — check the claim",
-          steps: [
-            "Click the white queen on d1 — a light square, and she is the light-squared side's queen",
-            "Click the black queen on d8 — a dark square. Both match",
-            "The king takes what is left: click the white king on e1, one file across from his queen and one colour away",
-          ] },
-      ],
+      }],
     },
     pieces: {
       part: "The board", title: "Six pieces, and what each is worth",
@@ -100,14 +80,7 @@
           "Now any knight or bishop (both 3)",
           "Finally any pawn (1)",
         ],
-      },
-        { prompt: "Now the other way round: which piece is worth what",
-          steps: [
-            "Click a white piece worth 5 — a rook, in either corner",
-            "Click a white piece worth 3 that is also the only piece on the board able to jump over others — a knight",
-            "Click the piece with no price on it — the king. Lose him and the game is over, so there is no trading him",
-          ] },
-      ],
+      }],
     },
     turns: {
       part: "The board", title: "Taking turns: White moves first",

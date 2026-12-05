@@ -1485,6 +1485,8 @@ await scenario("对手角色", async () => {
   }));
   assert(st.s.difficulty === "learner" && st.s.personaId === "principled" && st.role === "莉娜" && /练习 \d+ · 重原则/.test(st.level),
     "对手角色：选莉娜 = 练习档 × 重原则，对阵条写着名字、档位、等级分和风格", JSON.stringify(st));
+  // 27.0 (review-26.0 §5.4): a persona picked is a persona kept — 跟着我的水平 off
+  assert(st.s.oppAuto === false, "对手角色（27.0）：点了一位对手，「跟着我的水平」就关了", JSON.stringify({ oppAuto: st.s.oppAuto }));
   // v11-0-plan P: the card names her once, beside her face; the line is hers alone
   assert(st.card === "莉娜" && st.face && st.hello && !/^莉娜/.test(st.hello), "对手角色：开局前，空棋盘的卡片上是她的头像、名字和开场白", JSON.stringify(st));
   await page.evaluate(() => { window.__uci = []; });
@@ -1582,6 +1584,107 @@ async function resign(page) {
   await page.waitForTimeout(600);
 }
 
+// --- 27.0 §5.1: 自动复盘 ------------------------------------------------------
+// A game against the engine ends and nobody presses anything: the quick scan
+// runs, the record gets its accuracy and `mx`, the bar says the outcome and
+// its 复盘这局 opens the review without a second pass. A new game started
+// while the pass runs stops it at once, silently, nothing half-filed. Off in
+// 设置, nothing runs.
+await scenario("自动复盘", async () => {
+  const lastRec = (page) => page.evaluate(() => { const s = JSON.parse(localStorage.getItem("chess.stats") || "null"); return s && s.games.length ? s.games[s.games.length - 1] : null; });
+  const busy = (page) => page.evaluate(() => /停/.test(document.getElementById("an-run").textContent || ""));
+  {
+    const { ctx, page, errs } = await openPage({ mode: "ai", difficulty: "beginner", humanColor: "w" }, { "chess.save": scholarSave() });
+    await page.waitForTimeout(800);
+    await clickMove(page, "h5", "f7"); // Qxf7#
+    const rec = await until(async () => { const r = await lastRec(page); return r && Array.isArray(r.mx) ? r : null; }, 30000);
+    assert(!!rec && rec.result === "win" && Number.isFinite(rec.acc) &&
+      rec.mx.every((x) => Array.isArray(x) && x.length === 2 && Number.isInteger(x[0]) && x[0] % 2 === 0 && (x[1] === null || typeof x[1] === "string")),
+      "27.0 §5.1：下完不按任何按钮，自动复盘把精准度和 mx（[半回合, 母题]，只记自己的 ? / ??）写进这局的记录", JSON.stringify(rec && { acc: rec.acc, mx: rec.mx }));
+    await until(async () => !(await busy(page)), 10000);
+    await page.waitForTimeout(300);
+    const bar = await page.evaluate(() => ({ reason: document.getElementById("go-reason").textContent, btn: !!document.getElementById("go-analyse").offsetParent,
+      view: document.getElementById("eval-curve").getAttribute("aria-valuenow"), toasts: window.__toasts.slice() }));
+    assert(/复盘完成/.test(bar.reason) && bar.btn && bar.toasts.some((x) => /复盘完成/.test(x)),
+      "27.0 §5.1：结果出来时，终局条上写着复盘的结果，「复盘这局」还在（" + bar.reason + "）");
+    const go0 = await page.evaluate(() => window.__go);
+    await page.click("#go-analyse");
+    await page.waitForTimeout(800);
+    const opened = await page.evaluate(() => ({ go: window.__go, busy: /停/.test(document.getElementById("an-run").textContent || ""), wrap: !document.getElementById("eval-wrap").hidden }));
+    assert(opened.wrap && !opened.busy && opened.go === go0, "27.0 §5.1：点「复盘这局」直接打开复盘，不再跑第二遍（" + JSON.stringify({ go0, ...opened }) + "）");
+    assert(!errs.length, "自动复盘：页面没有报错", errs.join(" / "));
+    await ctx.close();
+  }
+  {
+    // the record field the learner model reads (§5.3): the trap's 4. Nxe5? and
+    // 5. Nxf7?? are White's, plies 6 and 8 — the player's own, nothing of Black's
+    const { ctx, page, errs } = await openPage({ mode: "ai", difficulty: "beginner", humanColor: "w" }, { "chess.save": JSON.stringify({ v: 1, savedAt: Date.now(), pgn: TRAP }) });
+    await page.waitForTimeout(800);
+    await resign(page);
+    const rec = await until(async () => { const r = await lastRec(page); return r && Array.isArray(r.mx) ? r : null; }, 40000);
+    const plyList = rec ? rec.mx.map((x) => x[0]) : [];
+    assert(!!rec && rec.result === "loss" && plyList.includes(8) && plyList.every((k) => k % 2 === 0) &&
+      rec.mx.every((x) => x[1] === null || typeof x[1] === "string"),
+      "27.0 §5.1：认输的那局，mx 记下自己的失着（含 5. Nxf7?? = 第 8 个半回合）", JSON.stringify(rec && rec.mx));
+    assert(!errs.length, "自动复盘（mx）：页面没有报错", errs.join(" / "));
+    await ctx.close();
+  }
+  {
+    // the yield: resign a longer game, and start the next one while the pass runs
+    const save = JSON.stringify({ v: 1, savedAt: Date.now(), pgn: TRAP });
+    const { ctx, page, errs } = await openPage({ mode: "ai", difficulty: "beginner", humanColor: "w" }, { "chess.save": save });
+    await page.waitForTimeout(800);
+    await resign(page);
+    const ran = await until(() => busy(page), 8000, 50);
+    assert(ran, "27.0 §5.1：认输之后，自动复盘在后台开始");
+    // the button, not N: under load a key can land while the resign dialog is still closing
+    await page.evaluate(() => document.getElementById("btn-new").click());
+    await page.waitForSelector("#ng-start", { state: "visible", timeout: 10000 });
+    // timed in the page, from the click reaching 开始 to the button letting go:
+    // Playwright's own click took ~1 s on WebKit while the pass ran (3+ s on CI),
+    // and a stopwatch around it timed the harness, not the yield
+    await page.evaluate(() => {
+      window.__yield = { at: null, freed: null };
+      document.getElementById("ng-start").addEventListener("click", () => { window.__yield.at = performance.now(); }, { capture: true, once: true });
+      const b = document.getElementById("an-run");
+      new MutationObserver(() => { if (window.__yield.at != null && window.__yield.freed == null && !/停/.test(b.textContent || "")) window.__yield.freed = performance.now(); })
+        .observe(b, { childList: true, characterData: true, subtree: true });
+    });
+    await page.click("#ng-start");
+    const stopped = await until(async () => !(await busy(page)), 5000, 50);
+    const y = await page.evaluate(() => window.__yield);
+    const took = y.at != null && y.freed != null ? Math.round(y.freed - y.at) : y.at != null && stopped ? 0 : Infinity;
+    await page.waitForTimeout(600);
+    const after = await page.evaluate(() => ({ toasts: window.__toasts.slice(), plies: document.querySelectorAll(".move-list .mlmove:not(.mlgap)").length }));
+    const filed = await lastRec(page);
+    assert(stopped && took < 1500 && after.plies === 0, "27.0 §5.1：开始下一盘，自动复盘立刻让路（" + took + " ms）");
+    assert(!!filed && filed.result === "loss" && !("mx" in filed) && !Number.isFinite(filed.acc) && !after.toasts.some((x) => /保留前|已停止|复盘完成/.test(x)),
+      "27.0 §5.1：让路的那一遍什么都不留下、什么都不说", JSON.stringify({ filed: filed && { acc: filed.acc, mx: filed.mx }, toasts: after.toasts }));
+    // …and the engine is the game's again: the reply comes
+    await clickMove(page, "e2", "e4");
+    const reply = await until(() => plies(page).then((n) => n >= 2), 15000);
+    assert(reply, "27.0 §5.1：让路之后，对局引擎照常应着");
+    assert(!errs.length, "自动复盘（让路）：页面没有报错", errs.join(" / "));
+    await ctx.close();
+  }
+  {
+    // 设置 · 下完自动复盘, off: the switch persists, and nothing runs
+    const { ctx, page, errs } = await openPage({ mode: "ai", difficulty: "beginner", humanColor: "w" }, { "chess.save": scholarSave() });
+    await page.waitForTimeout(800);
+    const was = await page.getAttribute("#opt-auto-review", "aria-pressed");
+    await page.evaluate(() => document.getElementById("opt-auto-review").click());
+    const now = await page.getAttribute("#opt-auto-review", "aria-pressed");
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("chess.settings") || "{}").autoReview);
+    assert(was === "true" && now === "false" && saved === false, "27.0 §5.1：设置里「下完自动复盘」默认开，点一下关掉并记住（" + [was, now, saved] + "）");
+    await clickMove(page, "h5", "f7");
+    await page.waitForTimeout(4000);
+    const r = await lastRec(page);
+    assert(!!r && r.result === "win" && !("mx" in r) && !(await busy(page)), "27.0 §5.1：关掉之后，下完不自动复盘", JSON.stringify(r && { acc: r.acc, mx: r.mx }));
+    assert(!errs.length, "自动复盘（关）：页面没有报错", errs.join(" / "));
+    await ctx.close();
+  }
+});
+
 await scenario("你将死引擎", async () => {
   // #89 review: a position set up by hand (FEN, the editor) is recorded
   // but not rated — mating from it says nothing about the player's level
@@ -1659,7 +1762,8 @@ await scenario("中途换档", async () => {
   // #89 review: the game is rated against the opponent it was played
   // against — bound when the engine first plays, kept in the save — and a
   // rung changed mid-game leaves it recorded but unrated
-  const { ctx, page, errs } = await openPage({ mode: "ai", difficulty: "beginner", humanColor: "w" });
+  // (27.0: a persona picked — the binding, not 跟着我的水平, is what this checks)
+  const { ctx, page, errs } = await openPage({ mode: "ai", difficulty: "beginner", humanColor: "w", oppAuto: false });
   await page.waitForFunction(() => !!window.CHESS_OPPONENTS, null, { timeout: 10000 }).catch(() => {});
   const replied = (n) => until(() => plies(page).then((p) => (p >= n ? p : 0)), 20000, 150);
   const restart = async () => {
@@ -1715,6 +1819,61 @@ await scenario("中途换档", async () => {
   assert(three.n === two.n + 1 && three.last.diff === "beginner" && three.last.unrated === "changed" && !Number.isFinite(three.last.ra),
     "中途换档：对手随存档一起重开 —— 重开后再换档，照样不计分", JSON.stringify(three));
   assert(!errs.length, "中途换档：页面没有报错", errs.join(" / "));
+  await ctx.close();
+});
+
+await scenario("跟着我的水平", async () => {
+  // 27.0 (review-26.0 §5.4): a save from before 27.0 (no oppAuto) with a game
+  // rating of 1300 and two wins against 本: the dialog opens on 跟着我的水平,
+  // matched to 本 (the rung 1300 is expected to score ~55% against); a loss
+  // makes it two wins in three there — one rung up, said on the result bar
+  const now = Date.now();
+  const won = (i) => ({ id: "w" + i, t: now - 600000 + i * 1000, color: "w", result: "win", moves: 40, pgn: "", ending: "mate", tc: "-", diff: "easy", style: "off", lad: 4, rb: 1290, ra: 1300 });
+  const stats = JSON.stringify({ v: 2, games: [won(1), won(2)], rating: { r: 1300, rd: 60, vol: 0.06, at: now - 1000, n: 12 } });
+  const { ctx, page, errs } = await openPage({ mode: "ai", difficulty: "normal", humanColor: "w" }, { "chess.stats": stats });
+  await page.waitForFunction(() => !!window.CHESS_OPPONENTS, null, { timeout: 10000 }).catch(() => {});
+  const dlg = () => page.evaluate(() => ({
+    open: document.getElementById("newgame-modal").classList.contains("show"),
+    auto: document.getElementById("op-auto").getAttribute("aria-pressed"),
+    autoText: document.getElementById("op-auto").textContent.trim(),
+    on: [...document.querySelectorAll("#op-grid .op-card.active")].map((b) => b.dataset.op),
+    s: JSON.parse(localStorage.getItem("chess.settings") || "{}"),
+  }));
+  await page.click("#idle-new");
+  await page.waitForTimeout(400);
+  const d0 = await dlg();
+  assert(d0.open && d0.auto === "true" && d0.autoText === "跟着我的水平" && d0.on.join() === "ben",
+    "跟着我的水平：旧存档第一次打开对话框，默认跟着水平，按 1300 配到本（1264）", JSON.stringify(d0));
+  await page.click("#ng-start");
+  await page.waitForTimeout(600);
+  const d1 = await dlg();
+  assert(d1.s.oppAuto === true && d1.s.difficulty === "easy", "跟着我的水平：开始后写进设置（oppAuto: true，本）", JSON.stringify(d1.s));
+  await clickMove(page, "e2", "e4");
+  await until(() => plies(page).then((p) => (p >= 2 ? p : 0)), 20000, 150);
+  await page.waitForTimeout(300);
+  await resign(page);
+  const after = await filedOf(page);
+  const s2 = await page.evaluate(() => JSON.parse(localStorage.getItem("chess.settings") || "{}"));
+  assert(after.last && after.last.r === "loss" && after.last.diff === "easy" && /接下来换成 尼可（1376）/.test(after.rate) && s2.difficulty === "easyplus",
+    "跟着我的水平：三盘赢两盘，自动升一档，终局条上一句「接下来换成 尼可（1376）」", JSON.stringify({ rate: after.rate, diff: s2.difficulty }));
+  // the dialog: on 尼可, auto on; a card turns it off, the entry back on; Esc keeps the settings
+  await page.keyboard.press("n");
+  await page.waitForTimeout(400);
+  const d3 = await dlg();
+  assert(d3.open && d3.auto === "true" && d3.on.join() === "nico", "跟着我的水平：再开对话框，亮着尼可，仍是跟着水平", JSON.stringify(d3));
+  await page.click('#op-grid .op-card[data-op="vera"]');
+  await page.waitForTimeout(150);
+  const d4 = await dlg();
+  await page.click("#op-auto");
+  await page.waitForTimeout(150);
+  const d5 = await dlg();
+  assert(d4.auto === "false" && d4.on.join() === "vera" && d5.auto === "true" && d5.on.length === 1 && d5.on[0] !== "vera",
+    "跟着我的水平：点薇拉就关掉，点「跟着我的水平」又按水平配回来", JSON.stringify({ d4: [d4.auto, d4.on], d5: [d5.auto, d5.on] }));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
+  const s3 = await page.evaluate(() => JSON.parse(localStorage.getItem("chess.settings") || "{}"));
+  assert(s3.oppAuto === true && s3.difficulty === "easyplus", "跟着我的水平：Esc 不开始，设置不变", JSON.stringify(s3));
+  assert(!errs.length, "跟着我的水平：页面没有报错", errs.join(" / "));
   await ctx.close();
 });
 
@@ -2031,11 +2190,11 @@ await scenario("人会怎么走", async () => {
   });
   await page.keyboard.press("Home");
   const at0 = await until(line, 20000, 100);
-  assert(!!at0 && /^和你水平相近的人（约 1500 分）：/.test(at0.text) && /e4 \d+%/.test(at0.text) && at0.under === "pv-line",
+  assert(!!at0 && /^1500 分段的人：/.test(at0.text) && /e4 \d+%/.test(at0.text) && at0.under === "pv-line",
     "人会怎么走：复盘的引擎线下面，开局局面里 1500 分的人走 e4 的比例", JSON.stringify(at0));
   for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowRight");
   const at6 = await until(() => line().then((l) => (l && l.text !== (at0 && at0.text) ? l : null)), 10000, 100);
-  assert(!!at6 && /^和你水平相近的人（约 1500 分）：/.test(at6.text), "人会怎么走：跟着复盘游标走（第 6 步之后换了一行）", JSON.stringify(at6));
+  assert(!!at6 && /^1500 分段的人：/.test(at6.text), "人会怎么走：跟着复盘游标走（第 6 步之后换了一行）", JSON.stringify(at6));
   const t0 = Date.now();
   for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowRight");
   const fast = await until(() => line().then((l) => (l && l.text !== (at6 && at6.text) ? l : null)), 10000, 50);

@@ -44,7 +44,11 @@ function diagGames(src, imported, local) {
  * foldGame reads off an analysed import: `{acc: {[side]}, tags, losses}`.
  *
  * The record holds the player's accuracy (review/analysis.js recordAccuracy)
- * and nothing per move; the move-by-move pass is on file only for the last
+ * and (27.0 §5.1) `mx`: `[ply, motif]` for each of the player's own
+ * moves the pass tagged ? or ?? — ply the 0-based half-move, motif motif.js's
+ * key (withMotifs) or null — rewritten on every analysis, absent on older
+ * records and on games never analysed. Nothing else per move; the
+ * move-by-move pass is on file only for the last
  * games analysed (analysis-store.js keeps 24). So every analysed game counts
  * with its result, accuracy and opening, and the phases, the mistake moves
  * and their chart read the ones whose pass is still kept — the note under
@@ -68,6 +72,10 @@ function localAnalysis(e, rec, kept) {
     an.scalars = kept.scalars.slice();
     an.losses = new Array(kept.tags.length).fill(null);
   }
+  // 27.0 §5.3: the record's own mistakes and their motifs, so the diagnosis
+  // and the learner model read them through game-misses.js — with or without
+  // the pass on file
+  if (Array.isArray(rec.mx)) an.mx = rec.mx.slice();
   return an;
 }
 
@@ -99,17 +107,37 @@ const tagLen = (s) => s.length + (s.match(/["\\]/g) || []).length;
  * @param {string} engine the engine's name for the other chair
  * @param {(g: object, extra: Array<[string,string]>) => string} entryPgn LibraryQuery.entryPgn
  */
+/**
+ * A record's `mx` as it may cross a file: [[ply, motif|null], …] with a
+ * whole ply under 1000 and a motif that is a plain key — anything else in a
+ * file is dropped whole rather than half-trusted. null when there is none.
+ * @param {unknown} v
+ * @returns {Array<[number, string|null]>|null}
+ */
+function mxOf(v) {
+  if (!Array.isArray(v) || !v.length || v.length > 300) return null;
+  const ok = v.every((x) => Array.isArray(x) && x.length === 2 && Number.isInteger(x[0]) && x[0] >= 0 && x[0] < 1000 &&
+    (x[1] === null || (typeof x[1] === "string" && /^[A-Za-z][\w-]{0,31}$/.test(x[1]))));
+  return ok ? v.map((x) => [x[0], x[1]]) : null;
+}
+
 function localPgn(e, rec, headers, engine, entryPgn) {
   const meta = {};
   for (const [k, v] of Object.entries(rec)) {
     if (k === "pgn" || !KEY_RE.test(k)) continue;
     if (v === null || typeof v === "string" || typeof v === "boolean" || (typeof v === "number" && Number.isFinite(v))) meta[k] = v;
   }
+  // 27.0 (Codex on #147): `mx`, the record's own ?/?? and their motifs, is the
+  // one list a record carries — the learner model reads it, and a game that
+  // left without it came back analysed (acc) yet counted as nothing
+  const mx = mxOf(rec.mx);
+  if (mx) meta.mx = mx;
   if (headers && headers.length) meta.h = headers;
   let json = JSON.stringify(meta);
   // 8.1 M2 review P3: measured as written, escapes and all — the JSON's own
   // length let a record of quote-heavy headers past the reader's 4096
   if (tagLen(json) > REC_MAX) { delete meta.h; json = JSON.stringify(meta); }
+  if (tagLen(json) > REC_MAX) { delete meta.mx; json = JSON.stringify(meta); }
   const me = "Player";
   const g = { id: e.id, event: "Casual game", site: "Chessboard", date: e.date || "????.??.??", round: "-",
     white: e.side === "b" ? engine : me, black: e.side === "b" ? me : engine, result: e.result,
@@ -141,6 +169,8 @@ function recFromGame(game, serialize) {
     if (k === "h" || k === "pgn" || !KEY_RE.test(k)) continue;
     if (v === null || typeof v === "string" || typeof v === "boolean" || (typeof v === "number" && Number.isFinite(v))) rec[k] = v;
   }
+  const mx = mxOf(meta.mx);
+  if (mx) rec.mx = mx;
   const h = Array.isArray(meta.h) ? meta.h.filter((p) => Array.isArray(p) && p.length === 2 && typeof p[0] === "string" && typeof p[1] === "string" && KEY_RE.test(p[0]))
     : [];
   // a set-up start is in the headers the PGN was written with; say it again

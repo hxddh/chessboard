@@ -49,10 +49,16 @@ export function createReviewPanel(d) {
     const btn = document.getElementById("an-run");
     // while a run is in flight the primary button becomes the stop control —
     // a deep pass over a long game is a minute of engine time to be stuck in
+    // 27.0 §5.1: an automatic pass told to step aside (turn.js invalidateEngine)
+    // is over as far as the player is concerned — the next game is on the board.
+    // Its last search can take seconds to come back on a single-threaded engine
+    // (WebKit: 3.8 s on CI), and 「停 3/24」 should not sit there meanwhile.
+    // 精析 still waits for it below: a pass started now would be refused
+    const running = store.session.analyzing && !(store.session.autoPass && store.session.analyzeAbort);
     if (btn) {
-      btn.disabled = !store.session.analyzing && !sanHistory().length;
-      btn.textContent = store.session.analyzing ? tf("act.stopAt", [store.session.analyzeProgress]) : t("act.analyze");
-      btn.title = t(store.session.analyzing ? "tipRun.stop" : "tipRun.analyze");
+      btn.disabled = !running && !sanHistory().length;
+      btn.textContent = running ? tf("act.stopAt", [store.session.analyzeProgress]) : t("act.analyze");
+      btn.title = t(running ? "tipRun.stop" : "tipRun.analyze");
     }
     const deep = document.getElementById("an-deep");
     if (deep) deep.disabled = store.session.analyzing || !sanHistory().length;
@@ -157,11 +163,9 @@ export function createReviewPanel(d) {
    */
   function sideRows(sum, side) {
     const c = sum.counts[side];
-    const n = (x) => (x == null ? "—" : String(x));
     const soft = !!store.ui.showSoftMark;
     return [
       [t("rv.acc"), sum.acc[side] == null ? "—" : sum.acc[side] + "%"],
-      [t("rv.acpl"), n(sum.acpl[side])],
       [t("rv.marks").split(" · ").slice(soft ? 0 : 1).join(" · "),
         (soft ? [c.inaccuracy, c.mistake, c.blunder] : [c.mistake, c.blunder]).join(" · ")],
     ];
@@ -173,11 +177,9 @@ export function createReviewPanel(d) {
     const R = ChessReview;
     const a = analysisFor();
     const firstMover = startFen() ? (startFen().split(" ")[1] === "b" ? "b" : "w") : "w";
-    const cp = R && a ? R.summarize(a.scalars, sanHistory(), firstMover) : null;
-    // the report reads the win-percentage summary; the average loss (a
-    // centipawn figure) is the one row still taken from the centipawn one
+    // the report reads the win-percentage summary (27.0: the centipawn one's
+    // 平均失分 row is gone — §5.5, one language)
     const sum = R && a ? R.summarizeWinPct(a.scalars, sanHistory(), firstMover) : null;
-    if (sum && cp) sum.acpl = cp.acpl;
     // the turning point is chosen by win-percentage drop, but the drill it
     // banks records what the move cost in centipawns (bankWorst → drillFrom)
     if (sum && sum.worst) sum.worst.loss = R.lossAt(a.scalars, sum.worst.ply, sum.worst.side);
@@ -210,7 +212,7 @@ export function createReviewPanel(d) {
     // 7.6 lesson: this runs on every sync, and rebuilding the card swapped the
     // turning-point button under a pointer that was mid-press. Rebuilt only
     // when something it shows has changed.
-    const key = JSON.stringify([acc, sum.counts, sum.acpl, sum.judged, sum.measured, gc,
+    const key = JSON.stringify([acc, sum.counts, sum.judged, sum.measured, gc,
       sum.worst && [sum.worst.ply, Math.round(sum.worst.drop)], soft, store.ui.langId,
       store.session.mode, you, !!worstBest, banked, sanHistory().length,
       (a.tags || []).join(","), a.budget || 0, rep.lines(store.session.humanColor).length]);
@@ -301,10 +303,8 @@ export function createReviewPanel(d) {
       for (const td of row.querySelectorAll("td")) td.classList.toggle("is-zero", td.textContent === "0");
       tbody.appendChild(row);
     }
-    const n = (x) => (x == null ? "—" : String(x));
-    const lossRow = tr([t("rv.acpl"), n(sum.acpl.w), n(sum.acpl.b)]);
-    lossRow.className = "rv-loss";
-    tbody.appendChild(lossRow);
+    // 27.0 (review-26.0 §5.5): no 平均失分 row — centipawns beside the accuracy,
+    // which already says the same in win chance (the record keeps acpl)
     table.append(thead, tbody);
     for (const td of table.querySelectorAll("td")) td.classList.add("num");
     el.appendChild(table);

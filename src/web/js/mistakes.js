@@ -396,12 +396,30 @@ function isAccepted(m, san) {
  * sits a median 116cp behind the best, and 40% of positions have at least
  * one move within 100cp. So the rule fires on a real minority of drills and
  * never opens the floodgates — the threshold stays at Review.MISTAKE.
- * @returns {{ok: boolean, loss: number}} loss ≥ 0, from the mover's side
+ *
+ * 27.0 (review-26.0 W1, §5.5): `loss` is clamped to the eval window
+ * (Review.lossOf) — the raw difference against a mate score printed
+ * 「比最佳着亏 116.4 分」 — and the words have their own fields, costOf's.
+ * @returns {{ok: boolean, loss: number, from: number, to: number, mate: boolean}}
  */
 function judgeAlt(cpAfterBest, cpAfterAlt, side, R) {
-  const loss = Math.max(0, Math.round(side === "w" ? cpAfterBest - cpAfterAlt : cpAfterAlt - cpAfterBest));
   const drop = R.winPctDrop(cpAfterBest, cpAfterAlt, side);
-  return { ok: drop != null && drop < R.WIN_MISTAKE, loss };
+  return Object.assign({ ok: drop != null && drop < R.WIN_MISTAKE, loss: Math.round(R.lossOf(cpAfterBest, cpAfterAlt, side)) },
+    costOf(cpAfterBest, cpAfterAlt, side, R));
 }
 
-export const ChessMistakes = { MAX_MINES, KEEP_PER_MOTIF, PER_GAME, MINED, capPerGame, mineId, candidatesFrom, drillFrom, addMines, reviseMines, queueFresh, isAccepted, judgeAlt };
+/**
+ * 27.0 (§5.5): what a move cost, in the one language the player is told it
+ * in — the mover's win chance before and after, rounded — and whether it let
+ * a forced mate go (the best line mates, this one does not: then there is no
+ * number to say, only that).
+ * @param {number} before evaluation with the better move (cp, White's view; mates ±9500…)
+ * @param {number} after evaluation after the move played
+ * @returns {{from: number, to: number, mate: boolean}}
+ */
+function costOf(before, after, side, R) {
+  const s = side === "w" ? 1 : -1, wp = (x) => Math.round(s > 0 ? R.winPct(x) : 100 - R.winPct(x));
+  return { from: wp(before), to: wp(after), mate: s * before >= 9000 && s * after < 9000 };
+}
+
+export const ChessMistakes = { MAX_MINES, KEEP_PER_MOTIF, PER_GAME, MINED, capPerGame, mineId, candidatesFrom, drillFrom, addMines, reviseMines, queueFresh, isAccepted, judgeAlt, costOf };

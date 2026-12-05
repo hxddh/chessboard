@@ -223,10 +223,10 @@ jobs:
   # 25 minutes, not 20: the walk holds each of its pages until the driver has
   # its screenshot (26.0 H) and reviews a game with the real engine.
   #
-  # 26.0 D: this build serves the page with COOP/COEP
-  # (-Dcross-origin-isolation, sdk-fork-notes B19), and the scenarios print
-  # whether the page then reports crossOriginIsolated. An experiment: if it
-  # ever breaks a page here, take the flag off this one line.
+  # 26.0 D: this build served the page with COOP/COEP to find out whether the
+  # page becomes crossOriginIsolated (sdk-fork-notes B19). It does not on
+  # macOS; 27.0 took the flag off so the walk runs what ships. The scenarios
+  # still print the value.
   automation:
     runs-on: macos-26
     timeout-minutes: 25
@@ -248,7 +248,7 @@ jobs:
       - name: derive the macOS manifest
         run: node scripts/gen-manifest.mjs macos
       - name: zig build (automation)
-        run: zig build -Doptimize=ReleaseFast -Dautomation=true -Dcross-origin-isolation=true -Dmanifest=build/app.macos.zon --prefix zig-out-auto
+        run: zig build -Doptimize=ReleaseFast -Dautomation=true -Dmanifest=build/app.macos.zon --prefix zig-out-auto
       - name: package (automation build, never uploaded)
         run: |
           native package --target macos --signing adhoc --manifest build/app.macos.zon --output dist-auto/Chessboard.app --binary zig-out-auto/bin/chessboard

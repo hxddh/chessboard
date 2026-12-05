@@ -30,7 +30,7 @@ export function createGameController(d) {
     engineOut, engineDownToast, maybeEngineTurn, tcTag, resetClocks, learnUndo, evalScalar, newRecordId,
     saveStats, loadStats, renderStats, checkNewAchievements, timeoutIsDraw, ruleTerminated,
     claimableDrawReason, naturalGameOver, appGameOver, el, playEnding, sync, syncSettingsUI, syncAutoFlip,
-    goLive, stopEditor, refusePgnEdit, Shell, switchMode, Turn,
+    goLive, stopEditor, refusePgnEdit, Shell, switchMode, Turn, autoReview,
   } = d;
   const Audio2 = ChessAudio;
   const Dlg = ChessDialog;
@@ -151,6 +151,7 @@ export function createGameController(d) {
     if (!pvp) {
       store.session.difficulty = d.difficulty;
       store.session.personaId = d.personaId;
+      if (d.auto != null) store.session.oppAuto = d.auto; // 27.0: 跟着我的水平, or the persona picked (opponents-ui.js)
       store.session.humanColor = side;
     }
     store.game.flipped = side === "b";
@@ -255,6 +256,7 @@ export function createGameController(d) {
     const id = newRecordId();
     store.game.recordedId = id;
     // #89 review: diff and style are the game's own opponent; an `unrated` one is recorded, not rated
+    // the record's shape; analysis adds acc / acpl / hi / lo and 27.0's mx (review/analysis.js recordAccuracy)
     const rec = Object.assign({ id, t: Date.now(), color: store.session.humanColor, result, moves: sanHistory().length, pgn: game.pgn(), ending, tc: tcTag() }, OppUI.opponent());
     // v8-0-plan B4: every rated game moves the rating (a late one is saved by OppUI); the card repaints after this task
     if (!rec.unrated) OppUI.file(s, rec, (f, late) => { store.session.filed = f; if (late) store.commit("game", "action"); else queueMicrotask(() => store.commit("game", "action")); });
@@ -263,6 +265,7 @@ export function createGameController(d) {
     saveStats(s);
     renderStats();
     checkNewAchievements();
+    autoReview(); // 27.0 §5.1
   }
 
   function recordResign() { recordOutcome("loss", "resigned"); }

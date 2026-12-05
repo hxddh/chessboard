@@ -69,6 +69,7 @@ export function createSettingsUI(d) {
     appEl.setAttribute("data-coords", store.ui.coordsOn && (store.ui.coordsInside || !framed) ? "in" : "out");
     sw("opt-softmark", store.ui.showSoftMark);
     sw("opt-human-line", store.ui.humanLine !== false);
+    sw("opt-auto-review", store.ui.autoReview !== false);
     sw("opt-engine-arrows", store.ui.engineArrows);
     sw("opt-blind", store.ui.blindfold);
     document.querySelectorAll("#text-seg button").forEach((b) => b.classList.toggle("active", b.dataset.text === store.ui.textSize));
@@ -268,19 +269,21 @@ export function createSettingsUI(d) {
       paintSettings();
       toast(store.session.coachOn ? t("msg.coach.on") : t("msg.coach.off"));
     };
-    document.getElementById("opt-autoflip").onclick = () => {
-      store.ui.autoFlipPvp = !store.ui.autoFlipPvp;
+    // 27.0: one shape for the interface's switches — flip, save, repaint,
+    // then whatever that switch does besides
+    const flip = (id, k, then) => {
+      document.getElementById(id).onclick = () => {
+        store.ui[k] = !store.ui[k];
+        saveSettings();
+        paintSettings();
+        if (then) then();
+      };
+    };
+    flip("opt-autoflip", "autoFlipPvp", () => {
       if (syncAutoFlip()) draw();
-      saveSettings();
-      paintSettings();
       toast(store.ui.autoFlipPvp ? t("msg.autoflip.on") : t("msg.autoflip.off"));
-    };
-    document.getElementById("opt-haptics").onclick = () => {
-      store.ui.haptics = !store.ui.haptics;
-      saveSettings();
-      paintSettings();
-      if (store.ui.haptics) Host.haptic();
-    };
+    });
+    flip("opt-haptics", "haptics", () => { if (store.ui.haptics) Host.haptic(); });
     // 6.0 (v6-plan Q2.8): volume, coordinates, blindfold
     Audio2.setVolume(store.ui.volume / 100);
     const volEl = document.getElementById("opt-volume");
@@ -336,34 +339,20 @@ export function createSettingsUI(d) {
       paintSettings();
       draw();
     };
-    document.getElementById("opt-engine-arrows").onclick = () => {
-      store.ui.engineArrows = !store.ui.engineArrows;
-      saveSettings();
-      paintSettings();
-      draw();
-    };
-    document.getElementById("opt-human-line").onclick = () => {
-      store.ui.humanLine = store.ui.humanLine === false;
-      saveSettings();
-      paintSettings();
-      store.commit("ui", "action");
-    };
-    document.getElementById("opt-softmark").onclick = () => {
-      store.ui.showSoftMark = !store.ui.showSoftMark;
-      saveSettings();
-      paintSettings();
+    flip("opt-engine-arrows", "engineArrows", draw);
+    // 27.0 §5.1: 下完自动复盘 (review/analysis.js autoReview reads it)
+    flip("opt-auto-review", "autoReview");
+    flip("opt-human-line", "humanLine", () => store.commit("ui", "action"));
+    flip("opt-softmark", "showSoftMark", () => {
       // the move list keys its repaint on each node's tag, and the report
       // prints the counts, so both have to be asked again
       store.commit("game", "action");
       renderReview();
-    };
-    document.getElementById("opt-blind").onclick = () => {
-      store.ui.blindfold = !store.ui.blindfold;
-      saveSettings();
-      paintSettings();
+    });
+    flip("opt-blind", "blindfold", () => {
       draw();
       toast(store.ui.blindfold ? t("msg.blind.on") : t("msg.blind.off"));
-    };
+    });
     // 6.0 (v6-plan Q2.6): the engine knobs (handed over in paintSettings)
     document.getElementById("multipv-seg").onclick = (ev) => {
       const b = ev.target.closest("button[data-multipv]");

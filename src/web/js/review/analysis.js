@@ -113,7 +113,26 @@ export function createAnalysis(d) {
    */
   const SCAN_BUDGET = 200;
 
-  async function analyzeGame(movetime) {
+  /**
+   * 27.0 §5.1 (review-26.0): the review runs itself. A game against the engine
+   * that was just filed (recordOutcome) gets the 复盘 button's own quick scan
+   * in the background, unless 设置 · 下完自动复盘 is off. Only on an engine that
+   * boots — a stub or a failed boot gets no pass that could never end — and
+   * only while that game is still the one on the board, unanalysed. It yields
+   * to anything that needs the engine or the board: turn.js invalidateEngine
+   * (a new game, a trainer, a load, a move) stops it at once and it says
+   * nothing; the button stays for a re-run or 精析.
+   */
+  function autoReview() {
+    if (store.ui.autoReview === false || store.session.engineDown) return;
+    const id = store.game.recordedId;
+    // bootEngine: up already after a game against it; a boot that fails or never ends starts nothing
+    bootEngine().then((up) => up && setTimeout(() => {
+      if (store.game.recordedId === id && store.session.mode === "ai" && !analysisFor() && sanHistory().length) analyzeGame(SCAN_BUDGET, 1);
+    }, 1e3));
+  }
+
+  async function analyzeGame(movetime, auto) {
     if (store.session.analyzing || !ChessEngine) return;
     await stopLiveAnalysis();
     const perMove = movetime || SCAN_BUDGET;
@@ -125,6 +144,7 @@ export function createAnalysis(d) {
     for (const san of h) { g.move(san); fens.push(g.fen()); }
     store.session.analyzing = true;
     store.session.analyzeAbort = false;
+    store.session.autoPass = !!auto;
     store.session.analyzeProgress = "0/" + fens.length;
     store.session.analyzeMarks = null;
     setAnalyzeUI();
@@ -140,9 +160,13 @@ export function createAnalysis(d) {
       halt: () => (game.pgn() !== sig ? "gone" : store.session.analyzeAbort ? "abort" : null),
       progress: (d, n, sofar) => { store.session.analyzeProgress = d + "/" + n; setAnalyzeUI(); markSoFar(fens, sofar); } });
     const { scalars, pvs, bests, linesAt, depths } = p;
+    store.session.autoPass = false;
     if (p.halted === "gone") { store.session.analyzing = false; store.session.analyzeProgress = ""; setAnalyzeUI(); return; }
     if (p.halted) {
       store.session.analyzing = false; store.session.analyzeAbort = false; store.session.analyzeProgress = "";
+      // 27.0 §5.1: a pass nobody asked for leaves nothing behind when it yields
+      // — no partial curve standing in for the review, no message
+      if (auto) { sync(); return; }
       // keep whatever was already measured — a partial curve still helps
       if (p.at > 1) {
         store.session.analysis = { sig, scalars, tags: h.map(() => null), pvs, bests };
@@ -187,15 +211,17 @@ export function createAnalysis(d) {
     // (7.6 §1c). The miner below only runs where the game has a "you";
     // anywhere else the library's own miner takes this one.
     LibraryUI.adoptBoardAnalysis({ fens, sans: h, scalars, bests, budget: perMove }, !hasYou);
-    recordAccuracy();
+    const rev = { budget: perMove, src: "auto", from: boardDrillSource() };
+    const pass = { fens, sans: h, tags, bests, scalars, pvs, losses: plyLosses(fens, scalars) };
+    const cands = hasYou ? withMotifs(Mistakes.candidatesFrom(pass, store.session.humanColor, Chess, rev)) : [];
+    // 27.0 §5.1: the player's ? / ?? plies and what each was about, for the record
+    recordAccuracy(tags.flatMap((tag, i) => (Mistakes.MINED.has(tag) && fens[i].split(" ")[1] === store.session.humanColor
+      ? [[i, (cands.find((c) => c.ply === i) || {}).motif || null]] : [])));
     // 错题自炼: the pass just judged every move — bank the player's ?? plies
     // as drills before the judgement scrolls away. Only in games where one
     // side is this player (ai mode); a pvp or imported game has no "you".
     let mined = 0, revised = 0, withdrawn = 0;
     if (hasYou) {
-      const rev = { budget: perMove, src: "auto", from: boardDrillSource() };
-      const pass = { fens, sans: h, tags, bests, scalars, pvs, losses: plyLosses(fens, scalars) };
-      const cands = withMotifs(Mistakes.candidatesFrom(pass, store.session.humanColor, Chess, rev));
       const solvedIds = new Set(Object.keys(store.session.puzzleState.solved).filter((k) => k.startsWith("mine:")));
       // 5.1: a deeper pass first corrects what the book already says about
       // this game — a changed answer, a ?? that did not survive the depth —
@@ -228,11 +254,14 @@ export function createAnalysis(d) {
     const km = Grade.keyMoments({ sans: h, scalars, bests, seconds: an.seconds || [] }, an.grades, baseGame().turn(), (i) => i);
     const you = youSide(store), bad = you ? km[you].length : km.w.length + km.b.length;
     // Stop while deepening (p.deepCut): graded and filed all the same (review of PR #87)
-    const done = tdot(bad ? tf("msg.analysis.doneMoments", [bad]) : t("msg.analysis.doneClean"), mined ? tf("msg.mined", [mined]) : "",
+    const say = tdot(bad ? tf("msg.analysis.doneMoments", [bad]) : t("msg.analysis.doneClean"), mined ? tf("msg.mined", [mined]) : "");
+    const done = tdot(say,
       revised ? tf("msg.minesRevised", [revised]) : "", withdrawn ? tf("msg.minesWithdrawn", [withdrawn]) : "", p.deepCut && t("msg.analysis.deepStopped"),
       // 25.4: the first game's review and the fifth say where the loop has got to
       hasYou && earlyNote ? earlyNote() : "");
     toast(done);
+    // 27.0 §5.1: the result bar says it too, and its 复盘这局 opens what is there
+    if (auto) { store.session.autoDone = { sig, say }; sync(); return; }
     // A deep pass is 400ms a ply — over half a minute on a long game, which is
     // long enough that people go and do something else. A toast behind another
     // window is a message that was never delivered. (25.1: `done` was read
@@ -390,8 +419,15 @@ export function createAnalysis(d) {
    * Matched by the record's stored `sig`, never by "the most recent record":
    * analysing an imported or replayed game would otherwise stamp its accuracy
    * onto an unrelated game the user really did play.
+   *
+   * 27.0 §5.1: and `mx` — `[ply, motif]` for each of the player's own moves the
+   * pass tagged ? or ?? (ply: 0-based half-move; motif: motif.js's key for the
+   * drill's answer, as withMotifs names it, or null). Overwritten on every
+   * analysis; a record from before 27.0 has none. See library-local.js for the
+   * record's shape.
+   * @param {Array<[number, string|null]>} [mx]
    */
-  function recordAccuracy() {
+  function recordAccuracy(mx) {
     if (store.session.mode !== "ai" || !store.session.analysis || !store.session.analysis.acc) return;
     if (!(naturalGameOver() || ruleTerminated())) return;
     const mine = store.session.humanColor === "w" ? store.session.analysis.acc.w : store.session.analysis.acc.b;
@@ -411,6 +447,7 @@ export function createAnalysis(d) {
     // for 化优为胜 / 逆境求生 on 我的 — two numbers, not the curve
     const f = factsOf({ side: store.session.humanColor, outcome: rec.result, scalars: store.session.analysis.scalars });
     if (f && f.hi != null) { rec.hi = f.hi; rec.lo = f.lo; }
+    if (Array.isArray(mx)) rec.mx = mx;
     saveStats(s);
     renderStats();
   }
@@ -441,7 +478,7 @@ export function createAnalysis(d) {
   }
 
   return {
-    evalScalar, analysisFor, SCAN_BUDGET, analyzeGame, keyMoment, recallAnalysis, restoreAnalysis, plyLosses, withMotifs,
+    evalScalar, analysisFor, SCAN_BUDGET, analyzeGame, autoReview, keyMoment, recallAnalysis, restoreAnalysis, plyLosses, withMotifs,
     recordAccuracy, wire,
   };
 }

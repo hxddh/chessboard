@@ -595,6 +595,8 @@ export function createLibraryUI(d) {
   }
 
   /** The library section in the 记录 pane. */
+  /** Analysed games of yours from any source — imported and 本机 (the diagnosis's own count). */
+  function diagCountNow() { return store.session.library.filter((g) => g.an && g.side).length + (libDb ? libDb.localAnalysed() : 0); }
   function renderLibrary() {
     const body = doc.getElementById("lib-body");
     if (!body) return;
@@ -654,7 +656,8 @@ export function createLibraryUI(d) {
       if (run && run.deep) line(tf("lib.deepWorking", [run.name || "", run.plies ? run.ply + "/" + run.plies : ""]));
       else if (run) line(tf("lib.working", [run.done + 1, run.total, run.plies ? run.ply + "/" + run.plies : run.name || ""]));
       else if (!claimed) line(t("lib.noneClaimed"), "hint warn");
-      else if (analysed.length < LIB_MIN_GAMES) line(tf("lib.needMore", [LIB_MIN_GAMES - analysed.length, analysed.length, LIB_MIN_GAMES]));
+      // 27.0 (W3): the diagnosis reads every game of yours (26.0 一本账) — so does its threshold here
+      else if (diagCountNow() < LIB_MIN_GAMES) line(tf("lib.needMore", [LIB_MIN_GAMES - diagCountNow(), diagCountNow(), LIB_MIN_GAMES]));
       // A game whose moves would not replay is dropped from the queue, and a
       // queue that quietly gets shorter is how you end up wondering why the
       // count stopped moving. Say how many and leave them in the list.
@@ -901,7 +904,7 @@ export function createLibraryUI(d) {
   /** library-page.js asks for a redraw: its source row changed, or 本机 openings were filled. */
   function renderDiagnosis() { if (d.renderDiag) d.renderDiag(); }
   /** How many analysed games, from any source (v8-1-plan T5: the row picks which). */
-  const diagCount = () => store.session.library.filter((g) => g.an && g.side).length + (libDb ? libDb.localAnalysed() : 0);
+  const diagCount = () => diagCountNow();
   const diagWait = { eco: false, charts: false };
   /**
    * Before the diagnosis draws: the 开局战绩 section needs an `eco` on the

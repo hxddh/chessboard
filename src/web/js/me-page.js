@@ -26,6 +26,7 @@
 import { ChessRating } from "./rating.js";
 import { CHESS_ACHIEVEMENTS } from "./achievements.js";
 import { ChessTally as Tally, achSummary, badges } from "./tally.js";
+import { ChessLearner as Learner } from "./learner.js";
 
 /**
  * 26.0 F: the badges, judged here — the 我的 chunk's, off the first paint
@@ -412,6 +413,13 @@ export function createMePage(d) {
         row(t("motif." + m.motif), tf("diag.motifN", [m.n]),
           { kind: "motif", value: m.motif, label: tf("diag.pickMotif", [t("motif." + m.motif)]) });
       }
+      // 27.0 §5.3: the same motif in time — the recent games against the ones
+      // before (learner.js, the same games read the same way: 今天's sentence
+      // quotes these numbers). This week's focus motif, else the top one.
+      const lm = Learner.model(view.games, LIB_MIN_GAMES);
+      const fm = (((store.session.puzzleState || {}).focus || {}).items || []).find((it) => it.kind === "motif" && d.motifs.some((x) => x.motif === it.motif));
+      const k = fm ? fm.motif : d.motifs[0].motif, tr = Learner.trend(lm, k);
+      para(tr ? tf("lm.trend", [t("motif." + k), tr.before[0], tr.before[1], tr.after[0], tr.after[1]]) : tf("lm.thin", [lm.have, lm.need]));
     }
     if (d.ecos.length) {
       row(t("diag.ecos"), "");

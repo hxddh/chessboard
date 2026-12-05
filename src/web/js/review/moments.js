@@ -27,7 +27,7 @@
 export function createMoments(d) {
   const {
     doc, store, t, tf, tdot, sideName, analysisFor, sanHistory, startFen, boardMoveNo, setViewIndex, writeSan,
-    inModal, Retry, Grade, oppName, Review, result, LESSONS, lessonText, openLesson, youSide,
+    inModal, Retry, Grade, oppName, Review, result, LESSONS, lessonText, openLesson, youSide, momentLine,
   } = d;
   const document = doc;
 
@@ -140,10 +140,13 @@ export function createMoments(d) {
     const good0 = !!m.good;
     const whyOpen = v.whyOpen == null ? good0 || !canRetry : v.whyOpen;
     const ex = whyOpen ? Retry.mistakeFacts(m.ply) : null;
+    // 27.0 §5.3: a mistake of the motif this week's focus is about, joined to
+    // the longer run — 「这一类你最近 10 盘错了 2 次」 (trainer/coach.js)
+    const long = !good0 && momentLine && (!you() || m.side === you()) ? momentLine(m.ply, Retry.mistakeMotif(m.ply)) : "";
     // 7.6: rebuilt only when what it shows changes — the step keys are
     // written once in the page and never rebuilt, so they can be pressed
     // again and again while the card under them turns
-    const key = JSON.stringify([list.map((x) => [x.ply, x.grade, x.swing]), at, whyOpen, canRetry, store.ui.langId, !!ex]);
+    const key = JSON.stringify([list.map((x) => [x.ply, x.grade, x.swing]), at, whyOpen, canRetry, store.ui.langId, !!ex, long]);
     const pos = box.querySelector(".km-pos");
     if (pos) pos.textContent = (at + 1) + " / " + list.length;
     const prev = box.querySelector(".km-prev"), next = box.querySelector(".km-next");
@@ -178,6 +181,12 @@ export function createMoments(d) {
     top.className = "km-top";
     top.append(head, what);
     card.append(top, win);
+    if (long) {
+      const p = document.createElement("p");
+      p.className = "km-long";
+      p.textContent = long;
+      card.appendChild(p);
+    }
 
     const acts = document.createElement("div");
     acts.className = "km-acts";
@@ -194,7 +203,9 @@ export function createMoments(d) {
     // 21.0 T1: 再试一次 first, and the card's main action
     const retry = act("retry", "rv.retry", () => Retry.startRetry(m.ply));
     retry.hidden = !canRetry;
-    retry.classList.add("primary");
+    // 27.0 (W9): the main action only where there is a mistake to put right —
+    // a best / only move or a brilliancy can be found again, not 「再试」 first
+    retry.classList.toggle("primary", !good0);
     const whyBtn = act("why", "rv.km.why", () => { v.whyOpen = !whyOpen; render(); });
     whyBtn.setAttribute("aria-expanded", whyOpen ? "true" : "false");
     // 19.0 T2: no reason in words, no 为什么 — it only said the win chance again
@@ -285,9 +296,11 @@ export function createMoments(d) {
    * 19.0 T2: one thing to work on — the motif behind most of your marked
    * moves, and the lesson that teaches it. Chess.com's Coach and Aimchess end
    * a review with one; this one ended on the numbers.
+   * 27.0 (W5): a hanging piece is your own piece left en prise — 救受攻的子, not
+   * 吃子前先看保护 (which is about not capturing a guarded piece)
    */
   const LESSON_OF = { fork: "fork", pin: "pin", skewer: "skewer", discovered: "discovery", discoveredAttack: "discovery",
-    double: "discovery", hanging: "protect", backRank: "backrank", mateThreat: "mate", removeDefender: "remove",
+    double: "discovery", hanging: "defend", backRank: "backrank", mateThreat: "mate", removeDefender: "remove",
     overload: "overload", deflection: "deflect", decoy: "decoy", promotion: "promotion", loss: "defend" };
   /** …and, where the reason names no motif, the kind of sentence it is */
   const KIND_OF = (key) => !key ? null : /^ex\.allowsMate/.test(key) ? "mateThreat" : /^ex\.(hanging|hangingCheap|threatHanging|threatCheap)$/.test(key) ? "hanging"

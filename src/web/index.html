@@ -263,7 +263,7 @@
         <p class="lesson-fb" id="lesson-fb" role="status" aria-live="polite" hidden></p>
         <div class="lesson-controls fit-row fit-fill">
           <button type="button" class="tool-btn" id="lesson-restart" title="重来本课任务 （R）" data-i18n-title="tip.lesson.restart" data-i18n="act.restart">重来</button>
-          <button type="button" class="tool-btn" id="lesson-demo" title="重看本任务的走法演示" data-i18n-title="tip.lesson.demo" data-i18n="act.demo">演示</button>
+          <button type="button" class="tool-btn" id="lesson-demo" title="看本任务的正解演示（看过的这一课先不打 ✓）" data-i18n-title="tip.lesson.demo" data-i18n="act.demo">演示</button>
           <button type="button" class="tool-btn" id="lesson-practice" data-i18n="act.practice" title="用同一母题的题目接着练" data-i18n-title="tip.lesson.practice">接着练</button>
           <button type="button" class="tool-btn" id="lesson-next" data-i18n="act.next" title="进入下一课" data-i18n-title="tip.lesson.next">下一课</button>
         </div>
@@ -926,6 +926,12 @@
                   </div>
                 </div>
                 <div class="setting-row">
+                  <span class="setting-k" data-i18n="set.autoReview">下完自动复盘</span>
+                  <button type="button" class="switch" id="opt-auto-review" aria-pressed="true" title="和引擎下完一盘就在后台复盘；开始新的对局或训练时立刻停下" data-i18n-title="tip.autoReview">
+                    <span class="switch-knob"></span>
+                  </button>
+                </div>
+                <div class="setting-row">
                   <span class="setting-k" data-i18n="act.live">实时引擎</span>
                   <button type="button" class="switch" id="opt-live" aria-pressed="false" title="引擎跟着棋盘上的局面实时给出变化，随复盘游标走" data-i18n-title="tip.live">
                     <span class="switch-knob"></span>
@@ -1450,6 +1456,8 @@
                  the one picked until you have one); 全部 or 更多选项 shows all 21 -->
             <div class="op-grid" id="op-grid" role="group" aria-label="对手是谁" data-i18n-aria="ng.opponent"></div>
             <button type="button" class="tool-txt" id="op-all"></button>
+            <!-- 27.0 (review-26.0 §5.4): the default — a persona card turns it off, this turns it back on -->
+            <button type="button" class="tool-txt" id="op-auto" aria-pressed="false" data-i18n="ng.auto">跟着我的水平</button>
             <span class="op-pick" id="op-pick" hidden></span>
             <span class="setting-note" id="op-you"></span>
           </div>

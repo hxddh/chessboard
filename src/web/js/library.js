@@ -23,6 +23,7 @@
  * @module library
  */
 import { clocksOf } from "./progress-metrics.js";
+import { OPENING_UNTIL, MIDDLE_UNTIL, phaseOf, startOf, missesOf } from "./game-misses.js";
 
 /**
  * How many games the library holds.
@@ -36,9 +37,6 @@ import { clocksOf } from "./progress-metrics.js";
  */
 const MAX_GAMES = 10000;
 
-/** Phase boundaries by full-move number, for the per-phase accuracy split. */
-const OPENING_UNTIL = 12;
-const MIDDLE_UNTIL = 32;
 
 /**
  * A stable id for one game.
@@ -215,40 +213,10 @@ function deepenable(list, budget) {
     .sort((a, b) => (a.t || 0) - (b.t || 0));
 }
 
-/** The phase a full-move number falls in. */
-function phaseOf(moveNo) {
-  if (moveNo <= OPENING_UNTIL) return "opening";
-  if (moveNo <= MIDDLE_UNTIL) return "middle";
-  return "end";
-}
 
-/**
- * Where a game's ply 0 sits: who played it, and what move number it was.
- *
- * `entryFrom` keeps a `[SetUp]`/`[FEN]` game's starting position, and such a
- * game is a normal thing to find in an archive — a study, an endgame, a
- * position someone sent you. Two fields of that FEN decide how every ply of
- * the game is filed, and 7.0 read neither: ply 0 is Black's whenever the FEN
- * says Black is to move, and the game's first move number is the FEN's
- * full-move counter, not 1. Assuming "even ply = White, move = i/2 + 1"
- * credits every one of the player's moves to their opponent and files a
- * position that began at move 30 under 开局.
- *
- * The move-number rule is review.js's `moveNumber`, and deliberately a second
- * copy of it: this module is pure by design and imports nothing, which is what
- * lets the tests run it in a bare context.
- * @returns {{first: "w"|"b", moveNo: number}}
- */
-function startOf(g) {
-  const fen = typeof (g && g.fen) === "string" ? g.fen.trim() : "";
-  if (!fen) return { first: "w", moveNo: 1 };
-  const parts = fen.split(/\s+/);
-  const n = Number(parts[5]);
-  return {
-    first: parts[1] === "b" ? "b" : "w",
-    moveNo: Number.isFinite(n) && n >= 1 ? Math.floor(n) : 1,
-  };
-}
+// where a game's ply 0 sits — who played it, at what move number — is
+// game-misses.js startOf now: 27.0 §5.3 carved it out with missesOf, so the
+// learner model reads a game exactly as the diagnosis does
 
 /**
  * Fold one game's analysis into the running totals.
@@ -287,11 +255,11 @@ function foldGame(totals, g) {
     if (tag === "?" || tag === "??") {
       ph.bad++;
       totals.worstPly[moveNo] = (totals.worstPly[moveNo] || 0) + 1;
-      if (g.motifs && g.motifs[i]) {
-        totals.motif[g.motifs[i]] = (totals.motif[g.motifs[i]] || 0) + 1;
-      }
     }
   }
+  // 27.0 §5.3: the motifs as the learner model counts them (game-misses.js) —
+  // the same moves, and a 本机 game's from its record's `mx` as well
+  for (const m of (missesOf(g) || { miss: [] }).miss) if (m.motif) totals.motif[m.motif] = (totals.motif[m.motif] || 0) + 1;
   if (g.eco) {
     const row = totals.eco[g.eco] || (totals.eco[g.eco] = { n: 0, win: 0, loss: 0, draw: 0, name: g.ecoName || "" });
     row.n++;

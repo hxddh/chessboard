@@ -107,7 +107,7 @@ const global = typeof window !== "undefined" ? window : globalThis;
     // self-destructive: a bot playing random legal moves that merely avoided
     // dropping a piece to an immediate recapture scored 81% against it over 24
     // games. Meanwhile the next rung up was Elo 1320, so a learner who beat
-    // this one had nowhere to go. The same bot now scores 56% here and 35% on
+    // this one had nowhere to go. The same bot now scores 58% here and 40% on
     // `casual` over 100 games (59% and 29% until v8-0-plan B4 retuned
     // both), and less on each of the four rungs B4 put above it, down
     // to near nothing at 1320 — a ladder with rungs instead of a cliff.
@@ -143,12 +143,14 @@ const global = typeof window !== "undefined" ? window : globalThis;
     // which is a worse tier bought with a worse mechanism. The plan's own
     // condition for making the change ("若相关性强" — if the candidate count
     // really tracks the phase) is not met, so it is not made.
-    beginner: { maia: 1100, temp: 5.5, floor: 0.002, skill: 0, depth: 2, multipv: 10, worstBias: 0.15, minMs: 350 },
+    // 27.0 (review-26.0 §5.4): `freeMinor` — the lowest two take a knight or bishop hung for nothing too (human/pick.js freeTakes)
+    // …which lifted casual most (local 120 games: 52% under learner): casual cools 4.4 → 5.0, beginner 5.5 → 6.3 with worstBias 0.15 → 0.2 to keep its step under casual (re-measured on CI)
+    beginner: { maia: 1100, temp: 6.3, floor: 0.002, skill: 0, depth: 2, multipv: 10, worstBias: 0.2, minMs: 350, freeMinor: true },
     // 26.0 M0: 25.4's free-take guard (human/pick.js freeTakes) lifted the hottest rungs
     // unevenly — the ladder on 25.4.0 put learner 77% over casual and improver 58% over
     // learner; casual steps up, learner steps down, improver steps up (its winT 24 → 20
     // alone barely moved it; the Maia temperature does)
-    casual: { maia: 1100, temp: 4.4, floor: 0.00275, skill: 0, depth: 2, multipv: 8, worstBias: 0.1, minMs: 350 },
+    casual: { maia: 1100, temp: 5.0, floor: 0.00275, skill: 0, depth: 2, multipv: 8, worstBias: 0.1, minMs: 350, freeMinor: true },
     learner: { maia: 1100, temp: 4.95, floor: 0.003, skill: 1, depth: 2, multipv: 10, winT: 37, minMs: 350 },
     improver: { maia: 1100, temp: 4.3, floor: 0.0033, skill: 2, depth: 2, multipv: 10, winT: 20, minMs: 350 },
     steady: { maia: 1100, temp: 2.35, skill: 3, depth: 3, multipv: 8, winT: 19, minMs: 350 },
@@ -590,7 +592,15 @@ const global = typeof window !== "undefined" ? window : globalThis;
     // net already took — a guarded rung scores every move the net could play
     // to depth 8, and at ten seconds left that ran past what the clock allots
     const left = ceil ? Math.max(20, Math.floor(ceil - (Date.now() - startedAt))) : 0;
-    if (human) tier = { depth: 8, minMs: base.minMs, multipv: only ? only.length : 0, movetime: left };
+    // 27.0 (review-26.0 §5.4): unguarded, the net's draw needs nothing from
+    // Stockfish, so it is drawn first; a quick reply (an only move, a check
+    // answered, a recapture: think-time.js quickMs) cuts Stockfish's read to
+    // its hold — the read took ~0.5 s and swallowed the quick holds
+    const net = (pol) => human.H.pick(pol, base, Math.random, human.styleOf, human.H.freeTakes && human.H.freeTakes(fen, persona.Chess, base.freeMinor));
+    const got = human && !only && net(human.pol);
+    const mean = pace != null ? pace : base.minMs;
+    const q = P && P.quick ? P.quick(mean, fen, got, persona) : 0;
+    if (human) tier = { depth: 8, minMs: base.minMs, multipv: only ? only.length : 0, movetime: q ? Math.max(20, Math.min(left || 1e9, q - Date.now() + startedAt)) : left };
     // review-25.2 §2: and the rung's own row, when the net gave up —
     // it kept the ceiling worked out before the net ran, so a net that used
     // half of it left the fallback a whole one more
@@ -641,8 +651,8 @@ const global = typeof window !== "undefined" ? window : globalThis;
     let picked = parseUci(line.split(/\s+/)[1]);
     if (human) {
       const pol = only ? human.H.guardPolicy(human.pol, new Map([...cands.values()].map((c) => [c.uci, c.score])), base.guard) : human.pol;
-      // 25.4: and a queen or rook hung for nothing is taken on the low rungs (human/pick.js freeTakes)
-      picked = parseUci(human.H.pick(pol, base, Math.random, human.styleOf, human.H.freeTakes && human.H.freeTakes(fen, persona.Chess))) || picked;
+      // 25.4: and a queen or rook hung for nothing is taken on the low rungs (human/pick.js freeTakes; 27.0: a minor on `freeMinor` ones)
+      picked = parseUci(got || net(pol)) || picked;
     } else if (tier.multipv && cands.size > 1 && tier.winT) {
       // the win-chance rungs weigh a style into the same draw instead of
       // letting it overrule the draw: the strength stays the rung's
@@ -673,7 +683,6 @@ const global = typeof window !== "undefined" ? window : globalThis;
     // 25.4: and so is a clock's pace — an only move or a recapture comes
     // quicker, a busy position takes longer — never past what the clock
     // allows (thinkPlan's `most`) nor the ceiling of a depth rung
-    const mean = pace != null ? pace : tier.minMs;
     let hold = P && P.thinkMs && picked ? P.thinkMs(mean, fen, picked.to, persona.Chess, persona.fens) : mean;
     if (plan) hold = Math.min(hold, plan.most >= 0 ? plan.most : mean, ceil || 1e9);
     if (picked && hold) {

@@ -26,15 +26,16 @@ const LEVELS = ["beginner", "casual", "learner", "improver", "steady", "solid", 
  * stop agreeing with it.
  */
 const RATING = {
-  beginner: 573, casual: 703, learner: 858, improver: 940, steady: 1030, solid: 1178, easy: 1263,
+  beginner: 692, casual: 776, learner: 852, improver: 943, steady: 1032, solid: 1179, easy: 1264,
   easyplus: 1376, normalminus: 1480, normal: 1570, normalplus: 1757, hardminus: 1884, hard: 2044,
-  hardplus: 2131, expert: 2236, expertplus: 2357, master: 2440, masterplus: 2558, strong: 2670,
+  hardplus: 2131, expert: 2236, expertplus: 2356, master: 2440, masterplus: 2558, strong: 2669,
   strongplus: 2814, extreme: 2888,
 };
 const RATING_SE = {
-  beginner: 0, casual: 27, learner: 34, improver: 38, steady: 43, solid: 50, easy: 56, easyplus: 61,
-  normalminus: 66, normal: 70, normalplus: 75, hardminus: 79, hard: 83, hardplus: 87, expert: 90,
-  expertplus: 93, master: 96, masterplus: 98, strong: 101, strongplus: 105, extreme: 108,
+  beginner: 0, casual: 23, learner: 29, improver: 36, steady: 41, solid: 48, easy: 55,
+  easyplus: 60, normalminus: 64, normal: 69, normalplus: 74, hardminus: 78, hard: 82, hardplus: 86,
+  expert: 89, expertplus: 92, master: 95, masterplus: 98, strong: 101, strongplus: 104,
+  extreme: 107,
 };
 
 /**
@@ -409,6 +410,54 @@ function ratingOfStats(stats) {
   return memo.r;
 }
 
+// --- 27.0 (review-26.0 §5.4): the opponent follows your level ---------------
+
+/**
+ * The score the matched rung leaves you expected to make: a little over
+ * half — a game you can win, against an opponent who can still beat you.
+ */
+const AUTO_EXPECT = 0.55;
+/**
+ * The rung 「跟着我的水平」 matches a rating to: the one against which the
+ * rating's expected score (the Elo curve) is nearest AUTO_EXPECT — about 35
+ * below the rating. With the steps 60–75% apart that is one rung, never a
+ * choice between two far ones.
+ * @param {number} r the player's rating
+ * @returns {string|null}
+ */
+function autoLevel(r) {
+  if (!Number.isFinite(r)) return null;
+  const off = (id) => Math.abs(1 / (1 + Math.pow(10, (RATING[id] - r) / 400)) - AUTO_EXPECT);
+  return LEVELS.reduce((a, b) => (off(b) < off(a) ? b : a));
+}
+
+/**
+ * After a rated game in 「跟着我的水平」: one rung up, one down, or stay — by
+ * app.js recommendation()'s thresholds (three to six recent games at the
+ * rung: all but one won → up, all lost → down), over the games played at
+ * that rung since it was last changed to (the run at the end of the list), so
+ * a rung reached a minute ago is not judged on games from a month back, and
+ * it moves at most one rung per game.
+ * @param {Array<{diff: string, result: string, unrated?: string}>} games oldest first, the game just played last
+ * @param {string} level the rung it was played at
+ * @returns {"up"|"down"|null}
+ */
+function autoStep(games, level) {
+  const run = [];
+  for (let i = (games || []).length - 1; i >= 0 && run.length < 6; i--) {
+    const g = games[i];
+    if (g.unrated) continue;
+    if (g.diff !== level) break;
+    run.push(g);
+  }
+  if (run.length < 3) return null;
+  const wins = run.filter((g) => g.result === "win").length;
+  const at = LEVELS.indexOf(level);
+  if (wins >= run.length - 1 && at >= 0 && at < LEVELS.length - 1) return "up";
+  if (run.every((g) => g.result === "loss") && at > 0) return "down";
+  return null;
+}
+
 /** The persona one rung up or down from `level`. */
 function neighbour(level, dir) {
   const i = LEVELS.indexOf(level) + (dir === "up" ? 1 : -1);
@@ -420,4 +469,5 @@ export const Opponents = {
   LEVELS, RATING, RATING_SE, LADDER, RATING_80, PERSONAS, EN_NAME, PACE_CAP_MS, NODES_PER_MS,
   personaById, personaFor, ratingOf, thinkPlan, shouldResign, shouldOfferDraw, acceptsDraw,
   opponentOf, rateGame, rateHistory, fileRating, validRating, ratingOfStats, performance, advice, neighbour,
+  AUTO_EXPECT, autoLevel, autoStep,
 };

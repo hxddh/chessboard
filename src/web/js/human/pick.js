@@ -19,8 +19,9 @@
  * @param {() => number} rng
  * @param {((uci: string) => number|null)|null} styleOf
  * @param {string[]} [free] freeTakes() of the position: on a rung drawn
- *   hotter than its band (temp > 1, the low rungs), a free queen or rook is
- *   taken whatever the draw said — see freeTakes
+ *   hotter than its band (temp > 1, the low rungs), a free queen or rook
+ *   (on a `freeMinor` rung, a free knight or bishop too) is taken whatever
+ *   the draw said — see freeTakes
  * @returns {string|null}
  */
 export function pickHuman(pol, tier, rng, styleOf, free) {
@@ -58,14 +59,20 @@ function draw(pol, tier, rng, styleOf) {
  * blunder of the opponent's that every beginner sees, and the bot missing it
  * read as broken, not as weak. A defended piece, or a capture that loses to
  * mate, is left to the draw: that is where a beginner's misses are real.
+ *
+ * 27.0 (review-26.0 §5.4): `minor` — the two lowest rungs (`tier.freeMinor`)
+ * take a knight or bishop hung for nothing too: a walkthrough had 皮普 walk
+ * past two totally free bishops out of five pieces left hanging on purpose.
+ * @param {boolean} [minor] knights and bishops as well
  * @returns {string[]} UCI, the most valuable piece first
  */
-export function freeTakes(fen, Chess) {
+const WORTH = { q: 9, r: 5, b: 3, n: 3 };
+export function freeTakes(fen, Chess, minor) {
   const out = [];
   let g;
   try { g = new Chess(fen); } catch (_) { return out; }
-  const caps = g.moves({ verbose: true }).filter((m) => m.captured === "q" || m.captured === "r")
-    .sort((a, b) => (b.captured === "q") - (a.captured === "q"));
+  const caps = g.moves({ verbose: true }).filter((m) => m.captured === "q" || m.captured === "r" || (minor && (m.captured === "b" || m.captured === "n")))
+    .sort((a, b) => WORTH[b.captured] - WORTH[a.captured]);
   for (const m of caps) {
     g.move(m);
     const replies = g.moves({ verbose: true });

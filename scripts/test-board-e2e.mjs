@@ -2375,6 +2375,9 @@ for (const appearance of ["light", "dark"]) {
     const back = await page.evaluate(() => !document.getElementById("go-card").hidden);
     const e1b = await paintAt(page, "e1", false, "badge");
     assert(!back && !near(e1b, bad), `A5 终局：退回一步，结果卡和王上的徽标都让开（卡 ${back}，${e1b}）`);
+    // 27.0 (review-26.0 W9, 24.0 W16): …and the strips' 1 / 0 with them — beside a move of the replay they were two bare digits
+    const digits = await page.evaluate(() => ["result-w", "result-b"].map((id) => !!document.getElementById(id).offsetParent));
+    assert(!digits[0] && !digits[1], "27.0 W9：退回一步，玩家栏上的「1」「0」也让开（" + digits + "）");
     await page.click("#rep-end");
     await page.waitForTimeout(600);
     await page.click("#go-close");

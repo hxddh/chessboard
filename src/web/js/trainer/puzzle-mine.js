@@ -79,7 +79,7 @@ export function createPuzzleMine(d) {
     ask(mv).then((v) => {
       if (store.session.puzzle !== pz || pz.done) return;
       if (!v) { puzzleUnjudged(); return; }
-      if (v.ok) { toast(tf("pz.mine.alsoFine", [mv.san, (v.loss / 100).toFixed(1)])); onSolved(); return; }
+      if (v.ok) { toast(tf("pz.mine.alsoFine", [mv.san, v.to, v.from])); onSolved(); return; }
       onWrong(wrongWords(v));
     });
   }
@@ -92,14 +92,17 @@ export function createPuzzleMine(d) {
     sync();
   }
 
-  /** Why the stored answer is the answer — from the numbers the pass kept. */
+  /**
+   * Why the stored answer is the answer — the line the pass kept. 27.0 (§5.5):
+   * no 「亏了约 3.2 分」 — the stored loss is centipawns with no position to
+   * read a win chance off, and pawns are not a word the player is told.
+   */
   function mineWhy(p) {
     const rest = typeof p.pv === "string" ? p.pv.split(" ").slice(1, 4).join(" ") : "";
-    const loss = p.loss != null ? (p.loss / 100).toFixed(1) : null;
-    let why = loss != null ? tf("pz.mine.whyLoss", [p.played, loss]) : "";
-    const line = rest ? tf("pz.mine.whyLine", [p.solution[0], rest]) : "";
-    return why && line ? tf("ui.pair", [why, line]) : why || line;
+    return rest ? tf("pz.mine.whyLine", [p.solution[0], rest]) : "";
   }
+  /** 27.0 (W1): what a move offered instead cost — the win chance, or the mate it let go, never a mate score in pawns */
+  const costWords = (v) => (v.mate ? t("rt.mate") : tf("rt.cost", [v.from, v.to]));
 
   /**
    * 5.2: the engine's line under a solved personal drill, as chips — the
@@ -164,6 +167,6 @@ export function createPuzzleMine(d) {
   }
 
   return {
-    verifyAlt, verifyMineAlt, judgeOffered, mineWhy, renderPuzzleLine,
+    verifyAlt, verifyMineAlt, judgeOffered, mineWhy, costWords, renderPuzzleLine,
   };
 }

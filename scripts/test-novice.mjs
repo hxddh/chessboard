@@ -249,8 +249,8 @@ if (RECORDING) {
   // worstBias 0.12) re-measured, and the four rungs above them — the ramp that
   // replaced the cliff to 1320
   const BANDS = {
-    beginner: { careful: [22, 90], random: [0, 15] },
-    casual: { careful: [0, 83], random: [0, 15] },   // 26.0: 35 ± 3×16 (retuned for the free-take guard)
+    beginner: { careful: [27, 89], random: [0, 15] },   // 27.0: 58 ± 3×10.3 (cooled after freeMinor)
+    casual: { careful: [7, 73], random: [0, 15] },   // 27.0: 40 ± 3×11 (cooled after freeMinor)
     learner: { careful: [0, 65], random: [0, 15] },
     improver: { careful: [0, 37], random: [0, 15] },
     steady: { careful: [0, 28], random: [0, 15] },

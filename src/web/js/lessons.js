@@ -38,11 +38,7 @@
         { type: "tap", fen: START, prompt: "在棋盘上找到指定坐标", steps: [
           { tip: "点击 e4 格（e 线与第 4 横线交汇处）", squares: ["e4"] },
           { tip: "点击 a1 格（白方左下角）", squares: ["a1"] },
-          { tip: "点击 h8 格（白方视角的右上角）", squares: ["h8"] },
-        ] },
-        { type: "tap", fen: START, prompt: "再找三个 —— 这次没有角落可以蒙", steps: [
           { tip: "点击 d5：先数到 d 线，再数到第 5 横线", squares: ["d5"] },
-          { tip: "点击 f2：白方兵排上的那一格", squares: ["f2"] },
           { tip: "点击 b7：黑方兵排上的那一格", squares: ["b7"] },
         ] },
       ],
@@ -56,16 +52,14 @@
       ],
       tasks: [
         { type: "tap", fen: START, prompt: "看清楚哪格深、哪格浅", steps: [
-          { tip: "点击 a1 —— 白方左下角，是深格", squares: ["a1"] },
           { tip: "点击 h1 —— 白方右下角，是浅格（摆盘时右下角必须是浅格）", squares: ["h1"] },
           { tip: "点击白方两个象中站深格的那个（c1）", squares: ["c1"] },
-          { tip: "再点站浅格的那个（f1）", squares: ["f1"] },
         ] },
-        { type: "tap", fen: START, prompt: "沿一条斜线走一遍，看看颜色变不变", steps: [
-          { tip: "从 a1 出发 —— 点 a1，深格", squares: ["a1"] },
-          { tip: "斜着上一格 —— 点 b2，还是深格", squares: ["b2"] },
-          { tip: "再上一格 —— 点 c3。整条斜线一个颜色，这就是象一辈子只走一种格的原因", squares: ["c3"] },
-        ] },
+        // 27.0 (review-26.0 §5.2): the first piece moved in the course — the
+        // diagonal's one colour, walked by the bishop instead of tapped
+        { type: "stars", fen: "k7/8/8/8/8/8/8/2B4K w - - 0 1", only: "b",
+          prompt: "动一个子：点 c1 的深格象，再点星 —— 象只斜着走，两颗星都在深格上，它这辈子也只踩深格",
+          stars: ["a3", "d6"], solution: ["c1a3", "a3d6"] },
       ],
     },
     {
@@ -82,11 +76,6 @@
           { tip: "点击白方任意一个马（紧挨角上的车）", squares: ["b1", "g1"] },
           { tip: "点击黑方任意一个象（挨着后和王）", squares: ["c8", "f8"] },
         ] },
-        { type: "tap", fen: START, prompt: "「后先挑自己的颜色」—— 验一遍这句话", steps: [
-          { tip: "点白后 d1 —— 这是一个浅格，白后是浅色的子", squares: ["d1"] },
-          { tip: "点黑后 d8 —— 这是一个深格，黑后是深色的子。两边都对上了", squares: ["d8"] },
-          { tip: "王拿剩下那格：点白王 e1，它和白后正好错开一格，也错开一种颜色", squares: ["e1"] },
-        ] },
       ],
     },
     {
@@ -102,11 +91,6 @@
           { tip: "再点白方任意一个车（5 分）", squares: ["a1", "h1"] },
           { tip: "再点任意一个马或象（都是 3 分）", squares: ["b1", "g1", "c1", "f1"] },
           { tip: "最后点任意一个兵（1 分）", squares: ["a2", "b2", "c2", "d2", "e2", "f2", "g2", "h2"] },
-        ] },
-        { type: "tap", fen: START, prompt: "反过来问：哪个子多少分", steps: [
-          { tip: "点一个值 5 分的白子 —— 车，在两个角上", squares: ["a1", "h1"] },
-          { tip: "点一个值 3 分、而且是全盘唯一能越过别的子的白子 —— 马", squares: ["b1", "g1"] },
-          { tip: "点那个不标价的白子 —— 王。它丢了棋就结束了，没得换", squares: ["e1"] },
         ] },
       ],
     },

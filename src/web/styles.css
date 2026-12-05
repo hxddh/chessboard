@@ -1691,6 +1691,8 @@
     .op-grid.full .op-card.active { border-color: transparent; box-shadow: 0 0 0 2px var(--accent); }
     .op-grid.full .op-card:hover .op-av { box-shadow: 0 0 0 2px var(--accent-line); }
     .op-pick:not([hidden]) { display: block; margin-top: 8px; font-size: 0.875rem; color: var(--text); }
+    /* 27.0 (review-26.0 §5.4): 跟着我的水平, lit while it is the draft's choice */
+    #op-auto[aria-pressed="true"] { color: var(--text); border-color: var(--accent-line); }
     .op-grid.full ~ #op-you { display: none; }
     #ng-custom-body { display: flex; flex-direction: column; gap: 12px; }
     /* the dialog is 512px inside: the extra clocks and the four styles each
@@ -3295,6 +3297,8 @@
     .km-move .rv-mark { min-width: 0; margin-left: 4px; }
     .km-what { color: var(--muted); }
     .km-win { margin: 2px 0 0; color: var(--muted); }
+    /* 27.0 §5.3: a mistake of this week's focus motif, joined to the longer run */
+    .km-long { margin: 2px 0 0; }
     .km-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
     .km-acts .pv-act { margin-left: 0; white-space: nowrap; }
     /* 21.0 T1: 再试一次 is the card's main action — the accent, filled, the way
@@ -3452,8 +3456,6 @@
     .move-list .mlmove.g-blunder { color: var(--judge-bad); }
     .move-list .mlmove.g-book { color: var(--muted); }
     .rv-mark { display: inline-block; min-width: 1.75em; font-weight: 600; }
-    .rv-loss th, .rv-loss td { border-top: 1px solid var(--card-border); }
-    .rv-loss th { color: var(--muted); }
     .review-note { font-size: 0.75rem; line-height: var(--lh-body); margin-top: 8px; }
     /* 7.8 §3: why each ? / ?? was one — a row per mistake, the move, the
        reason in the muted voice, and 再试一次 as the one action on the row */
@@ -4545,6 +4547,8 @@ span[data-icon] { display: inline-grid; place-items: center; }
 .today-games-card:has(> .today-games:empty) { display: flex; flex-direction: column; justify-content: center; }
 .today-row > .today-block { margin-bottom: 0; }
 .today-block > .side-h, .today-block > .side-h-row { margin: 0 0 8px; }
+/* 27.0 §5.3: the focus worked — one sentence under its card (trainer/coach.js) */
+.today-focus-note { margin: 8px 0 0; }
 .today-meta { margin: 0; font-size: 0.75rem; line-height: var(--lh-body); color: var(--muted); }
 .today-hero { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; align-items: center; } /* 15.0 F: the words beside the board sit in its middle */
 .today-hero-text { display: grid; gap: 8px; align-content: start; min-width: 0; }

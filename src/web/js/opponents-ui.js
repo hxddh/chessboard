@@ -49,6 +49,9 @@ export function createOpponentsUI(d) {
     // 19.0 S5: 全部 — the whole ladder, the same as opening 更多选项
     const all = el("op-all");
     if (all) all.onclick = () => { if (fold) { fold.open = true; paint(); } };
+    // 27.0 (review-26.0 §5.4): 跟着我的水平 — back to the matched rung
+    const auto = el("op-auto");
+    if (auto) auto.onclick = () => { const ng = store.ui.newGame; if (ng) { autoInto(ng); repaint(); } };
     let tier = -1;
     for (const p of Opponents.PERSONAS) {
       // 15.0 F: the whole ladder is six rows by strength, a label at the head of each
@@ -97,11 +100,13 @@ export function createOpponentsUI(d) {
     if (ng) {
       ng.difficulty = p.level;
       ng.personaId = p.style;
+      ng.auto = false; // 27.0: a persona picked is a persona kept
       repaint();
       return;
     }
     store.session.difficulty = p.level;
     store.session.personaId = p.style;
+    store.session.oppAuto = false;
     saveSettings();
     store.commit("session", "sync");
   }
@@ -110,6 +115,52 @@ export function createOpponentsUI(d) {
   /** 新手 · 入门 · 进阶 · 中级 · 高级 · 最强, by the rung's measured rating */
   const TIERS = [700, 1000, 1300, 1700, 2100];
   function tierOf(p) { const r = Opponents.ratingOf(p.level) || 0; const k = TIERS.findIndex((x) => r < x); return k < 0 ? TIERS.length : k; }
+
+  // --- 27.0 (review-26.0 §5.4): 跟着我的水平 -----------------------------------
+
+  /** On unless the player picked a persona (`oppAuto` false); a save from before 27.0 has none: on. */
+  const autoOn = () => store.session.oppAuto !== false;
+  /**
+   * The rung your level is matched to (opponents.js autoLevel): your game
+   * rating; before a first game, the placement less the 300 placeOpponent
+   * (app.js) takes off a puzzle rating — the rung the placement already
+   * gave you; 会走子's (`soft`) is a guess, and a guess is all there is.
+   * Nothing to go on: null, and the rung stays.
+   */
+  function autoPick() {
+    const me = d.rating();
+    if (me && Number.isFinite(me.r)) return Opponents.autoLevel(me.r);
+    const pl = d.placed && d.placed();
+    return pl && Number.isFinite(pl.r) ? Opponents.autoLevel(pl.r - 300) : null;
+  }
+  /** The draft follows your level: on, at the matched rung's persona. */
+  function autoInto(ng) {
+    ng.auto = true;
+    const lv = autoPick();
+    const p = lv && Opponents.PERSONAS.find((x) => x.level === lv);
+    if (p) { ng.difficulty = p.level; ng.personaId = p.style; }
+  }
+  /**
+   * A rated game was filed: in 跟着我的水平, one rung up or down by
+   * recommendation()'s thresholds (opponents.js autoStep), saved now, and
+   * the card says so (`next`, adviceLine) in place of the 5-game advice.
+   * A game against another rung than the setting's (a replayed record) moves nothing.
+   */
+  function filed(f, stats, rec) {
+    if (!f || !autoOn()) return f;
+    f.advice = null;
+    if (rec.diff !== store.session.difficulty) return f;
+    const games = (stats.games || []).includes(rec) ? stats.games : (stats.games || []).concat([rec]);
+    const step = Opponents.autoStep(games, rec.diff);
+    const p = step && Opponents.neighbour(rec.diff, step);
+    if (p) {
+      store.session.difficulty = p.level;
+      store.session.personaId = p.style;
+      saveSettings();
+      f.next = p.id;
+    }
+    return f;
+  }
 
   function paint() {
     const grid = el("op-grid");
@@ -166,6 +217,12 @@ export function createOpponentsUI(d) {
     }
     const allEl = el("op-all");
     if (allEl) { allEl.hidden = full; setText(allEl, tf("ng.allOps", [all.length])); }
+    const autoEl = el("op-auto");
+    if (autoEl) {
+      const want = String(!!ng.auto);
+      if (autoEl.getAttribute("aria-pressed") !== want) autoEl.setAttribute("aria-pressed", want);
+      if (autoEl.classList.contains("active") !== !!ng.auto) autoEl.classList.toggle("active", !!ng.auto);
+    }
     const pickEl = el("op-pick");
     if (pickEl) { pickEl.hidden = !full || !on; if (full && on) setText(pickEl, on ? grid.querySelector('[data-op="' + on.id + '"]').getAttribute("aria-label") : ""); }
     const r = d.rating();
@@ -190,6 +247,11 @@ export function createOpponentsUI(d) {
    * @returns {HTMLElement|null} the card to focus for 换个对手
    */
   function onOpen() {
+    // 27.0: the draft follows your level unless you picked someone; a save
+    // from before 27.0 (no `oppAuto`) is matched to its rating once, here
+    const ng = store.ui.newGame;
+    // (the dialog painted the draft before this: once more, with its mode)
+    if (ng) { if (store.session.oppAuto == null) autoInto(ng); else ng.auto = autoOn(); paint(); }
     const pick = pickNow();
     const on = Opponents.personaFor(pick.difficulty, pick.personaId);
     const fold = el("ng-custom");
@@ -257,6 +319,9 @@ export function createOpponentsUI(d) {
     return tdot(...parts);
   }
   function adviceLine(filed, level) {
+    // 27.0: 跟着我的水平 has already moved: 「接下来换成 本（1264）」
+    const nx = filed && filed.next && Opponents.personaById(filed.next);
+    if (nx) return tf("go.next", [nameOf(nx), Opponents.ratingOf(nx.level)]);
     if (!filed || !filed.advice) return "";
     const p = Opponents.neighbour(level, filed.advice);
     if (!p) return "";
@@ -429,6 +494,6 @@ export function createOpponentsUI(d) {
 
   return {
     mount, paint, onOpen, strip, hello, bye, ratingLine, adviceLine, showOffer, fmtRating,
-    reset, plan, resigns, maybeOffer, syncOffer, wireOffer, paintHello, paintCard, applyAdvice,
+    reset, plan, resigns, maybeOffer, syncOffer, wireOffer, paintHello, paintCard, applyAdvice, filed,
   };
 }

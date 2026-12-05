@@ -1107,17 +1107,16 @@
   "ladder": {
     "what": "所有档位循环对下（node 里的 Stockfish 19 lite，engine.js 的档位设置与取子规则，opponents.js 的认输与提和），Bradley–Terry 极大似然拟合（相邻两档各加 2 盘虚拟和棋作先验）；13.0 起以设置没变的各档（anchor.kept）在上次记录里的分数做最小二乘定标，设置没变的档位之间，上一次记录的对局照算（carried）。区间是 95%：直接对局按每盘得分的样本方差，拟合按两档等级分之差的协方差",
     "script": "scripts/test-ladder.mjs play --shard=i/n … ; scripts/test-ladder.mjs fit --record",
-    "games": 3484,
-    "played": 520,
-    "carried": 2964,
-    "engineHours": 0.7,
+    "games": 3470,
+    "played": 460,
+    "carried": 3010,
+    "engineHours": 0.65,
     "nodesPerMove": {},
     "scale": 0.99,
     "anchor": {
       "kept": [
-        "beginner",
-        "casual",
         "learner",
+        "improver",
         "steady",
         "solid",
         "easy",
@@ -1138,13 +1137,13 @@
       ]
     },
     "rating": {
-      "beginner": 573,
-      "casual": 703,
-      "learner": 858,
-      "improver": 940,
-      "steady": 1030,
-      "solid": 1178,
-      "easy": 1263,
+      "beginner": 692,
+      "casual": 776,
+      "learner": 852,
+      "improver": 943,
+      "steady": 1032,
+      "solid": 1179,
+      "easy": 1264,
       "easyplus": 1376,
       "normalminus": 1480,
       "normal": 1570,
@@ -1153,88 +1152,88 @@
       "hard": 2044,
       "hardplus": 2131,
       "expert": 2236,
-      "expertplus": 2357,
+      "expertplus": 2356,
       "master": 2440,
       "masterplus": 2558,
-      "strong": 2670,
+      "strong": 2669,
       "strongplus": 2814,
       "extreme": 2888
     },
     "ratingSe": {
       "beginner": 0,
-      "casual": 27,
-      "learner": 34,
-      "improver": 38,
-      "steady": 43,
-      "solid": 50,
-      "easy": 56,
-      "easyplus": 61,
-      "normalminus": 66,
-      "normal": 70,
-      "normalplus": 75,
-      "hardminus": 79,
-      "hard": 83,
-      "hardplus": 87,
-      "expert": 90,
-      "expertplus": 93,
-      "master": 96,
+      "casual": 23,
+      "learner": 29,
+      "improver": 36,
+      "steady": 41,
+      "solid": 48,
+      "easy": 55,
+      "easyplus": 60,
+      "normalminus": 64,
+      "normal": 69,
+      "normalplus": 74,
+      "hardminus": 78,
+      "hard": 82,
+      "hardplus": 86,
+      "expert": 89,
+      "expertplus": 92,
+      "master": 95,
       "masterplus": 98,
       "strong": 101,
-      "strongplus": 105,
-      "extreme": 108
+      "strongplus": 104,
+      "extreme": 107
     },
     "raw": {
       "beginner": 0,
-      "casual": 131,
-      "learner": 288,
-      "improver": 370,
-      "steady": 462,
-      "solid": 610,
-      "easy": 697,
-      "easyplus": 810,
-      "normalminus": 916,
-      "normal": 1006,
-      "normalplus": 1195,
-      "hardminus": 1324,
-      "hard": 1485,
-      "hardplus": 1572,
-      "expert": 1679,
-      "expertplus": 1801,
-      "master": 1885,
-      "masterplus": 2004,
-      "strong": 2117,
-      "strongplus": 2263,
-      "extreme": 2337
+      "casual": 84,
+      "learner": 161,
+      "improver": 253,
+      "steady": 343,
+      "solid": 491,
+      "easy": 578,
+      "easyplus": 691,
+      "normalminus": 796,
+      "normal": 887,
+      "normalplus": 1076,
+      "hardminus": 1204,
+      "hard": 1366,
+      "hardplus": 1453,
+      "expert": 1560,
+      "expertplus": 1681,
+      "master": 1766,
+      "masterplus": 1885,
+      "strong": 1997,
+      "strongplus": 2143,
+      "extreme": 2218
     },
     "adjacent": [
       {
         "lower": "beginner",
         "upper": "casual",
-        "games": 160,
-        "h2hPct": 65.9,
+        "games": 200,
+        "h2hPct": 60.3,
         "h2hCi": [
-          58.7,
-          73.2
+          53.5,
+          67
         ],
-        "fitPct": 68,
+        "fitPct": 61.9,
         "fitCi": [
-          61,
-          74.3
+          55.6,
+          67.8
         ]
       },
       {
         "lower": "casual",
         "upper": "learner",
         "games": 200,
-        "h2hPct": 71.5,
+        "h2hPct": 59.3,
         "h2hCi": [
-          65.5,
-          77.5
+          52.6,
+          65.9
         ],
-        "fitPct": 71.2,
+        "fitPct": 60.9,
         "fitCi": [
-          65.3,
-          76.4
+          54.6,
+          66.8
         ]
       },
       {
@@ -1246,10 +1245,10 @@
           56.3,
           67.9
         ],
-        "fitPct": 61.6,
+        "fitPct": 63,
         "fitCi": [
-          55.9,
-          67
+          57.1,
+          68.5
         ]
       },
       {
@@ -1261,10 +1260,10 @@
           55.8,
           68.2
         ],
-        "fitPct": 62.9,
+        "fitPct": 62.6,
         "fitCi": [
-          56.8,
-          68.6
+          56.5,
+          68.4
         ]
       },
       {
@@ -1276,7 +1275,7 @@
           63.9,
           79.5
         ],
-        "fitPct": 70.2,
+        "fitPct": 70.1,
         "fitCi": [
           62.8,
           76.6
@@ -1293,8 +1292,8 @@
         ],
         "fitPct": 62.2,
         "fitCi": [
-          54.4,
-          69.5
+          54.3,
+          69.4
         ]
       },
       {
@@ -1306,7 +1305,7 @@
           51.5,
           68.5
         ],
-        "fitPct": 65.8,
+        "fitPct": 65.7,
         "fitCi": [
           58.1,
           72.7
@@ -1511,12 +1510,36 @@
     "monotone": true,
     "pairs": [
       {
+        "a": "beginner",
+        "b": "casual",
+        "games": 200,
+        "scoreA": 79.5,
+        "draws": 3,
+        "carried": 0
+      },
+      {
+        "a": "casual",
+        "b": "learner",
+        "games": 200,
+        "scoreA": 81.5,
+        "draws": 7,
+        "carried": 0
+      },
+      {
+        "a": "beginner",
+        "b": "learner",
+        "games": 60,
+        "scoreA": 13.5,
+        "draws": 3,
+        "carried": 0
+      },
+      {
         "a": "learner",
         "b": "improver",
         "games": 240,
         "scoreA": 91,
         "draws": 24,
-        "carried": 0
+        "carried": 240
       },
       {
         "a": "improver",
@@ -1524,15 +1547,7 @@
         "games": 200,
         "scoreA": 76,
         "draws": 28,
-        "carried": 0
-      },
-      {
-        "a": "casual",
-        "b": "improver",
-        "games": 40,
-        "scoreA": 12,
-        "draws": 6,
-        "carried": 0
+        "carried": 200
       },
       {
         "a": "improver",
@@ -1540,15 +1555,7 @@
         "games": 40,
         "scoreA": 9,
         "draws": 2,
-        "carried": 0
-      },
-      {
-        "a": "casual",
-        "b": "learner",
-        "games": 200,
-        "scoreA": 57,
-        "draws": 12,
-        "carried": 200
+        "carried": 40
       },
       {
         "a": "learner",
@@ -1557,22 +1564,6 @@
         "scoreA": 8,
         "draws": 2,
         "carried": 40
-      },
-      {
-        "a": "beginner",
-        "b": "learner",
-        "games": 40,
-        "scoreA": 3,
-        "draws": 0,
-        "carried": 40
-      },
-      {
-        "a": "beginner",
-        "b": "casual",
-        "games": 160,
-        "scoreA": 54.5,
-        "draws": 3,
-        "carried": 160
       },
       {
         "a": "steady",
@@ -1911,14 +1902,6 @@
         "carried": 2
       },
       {
-        "a": "beginner",
-        "b": "steady",
-        "games": 2,
-        "scoreA": 0,
-        "draws": 0,
-        "carried": 2
-      },
-      {
         "a": "solid",
         "b": "masterplus",
         "games": 2,
@@ -1937,14 +1920,6 @@
       {
         "a": "easyplus",
         "b": "normalplus",
-        "games": 2,
-        "scoreA": 0,
-        "draws": 0,
-        "carried": 2
-      },
-      {
-        "a": "beginner",
-        "b": "solid",
         "games": 2,
         "scoreA": 0,
         "draws": 0,
@@ -1975,14 +1950,6 @@
         "carried": 2
       },
       {
-        "a": "beginner",
-        "b": "easy",
-        "games": 2,
-        "scoreA": 0,
-        "draws": 0,
-        "carried": 2
-      },
-      {
         "a": "steady",
         "b": "normalminus",
         "games": 2,
@@ -2001,14 +1968,6 @@
       {
         "a": "easyplus",
         "b": "hard",
-        "games": 2,
-        "scoreA": 0,
-        "draws": 0,
-        "carried": 2
-      },
-      {
-        "a": "beginner",
-        "b": "easyplus",
         "games": 2,
         "scoreA": 0,
         "draws": 0,
@@ -2047,14 +2006,6 @@
         "carried": 2
       },
       {
-        "a": "beginner",
-        "b": "normalminus",
-        "games": 2,
-        "scoreA": 0,
-        "draws": 0,
-        "carried": 2
-      },
-      {
         "a": "steady",
         "b": "normalplus",
         "games": 2,
@@ -2085,14 +2036,6 @@
         "scoreA": 3.5,
         "draws": 3,
         "carried": 24
-      },
-      {
-        "a": "beginner",
-        "b": "normal",
-        "games": 2,
-        "scoreA": 0,
-        "draws": 0,
-        "carried": 2
       },
       {
         "a": "steady",
@@ -2167,14 +2110,6 @@
         "carried": 2
       },
       {
-        "a": "beginner",
-        "b": "normalplus",
-        "games": 2,
-        "scoreA": 0,
-        "draws": 0,
-        "carried": 2
-      },
-      {
         "a": "steady",
         "b": "hard",
         "games": 2,
@@ -2209,14 +2144,6 @@
       {
         "a": "hardplus",
         "b": "strongplus",
-        "games": 2,
-        "scoreA": 0,
-        "draws": 0,
-        "carried": 2
-      },
-      {
-        "a": "beginner",
-        "b": "hardminus",
         "games": 2,
         "scoreA": 0,
         "draws": 0,
@@ -2279,14 +2206,6 @@
         "carried": 2
       },
       {
-        "a": "beginner",
-        "b": "hard",
-        "games": 2,
-        "scoreA": 0,
-        "draws": 0,
-        "carried": 2
-      },
-      {
         "a": "steady",
         "b": "expert",
         "games": 2,
@@ -2321,14 +2240,6 @@
       {
         "a": "master",
         "b": "extreme",
-        "games": 2,
-        "scoreA": 0,
-        "draws": 0,
-        "carried": 2
-      },
-      {
-        "a": "beginner",
-        "b": "hardplus",
         "games": 2,
         "scoreA": 0,
         "draws": 0,
@@ -2375,14 +2286,6 @@
         "carried": 24
       },
       {
-        "a": "beginner",
-        "b": "expert",
-        "games": 2,
-        "scoreA": 0,
-        "draws": 0,
-        "carried": 2
-      },
-      {
         "a": "steady",
         "b": "master",
         "games": 2,
@@ -2423,14 +2326,6 @@
         "carried": 2
       },
       {
-        "a": "beginner",
-        "b": "expertplus",
-        "games": 2,
-        "scoreA": 0,
-        "draws": 0,
-        "carried": 2
-      },
-      {
         "a": "steady",
         "b": "masterplus",
         "games": 2,
@@ -2457,14 +2352,6 @@
       {
         "a": "hardminus",
         "b": "strongplus",
-        "games": 2,
-        "scoreA": 0,
-        "draws": 0,
-        "carried": 2
-      },
-      {
-        "a": "beginner",
-        "b": "master",
         "games": 2,
         "scoreA": 0,
         "draws": 0,
@@ -2503,14 +2390,6 @@
         "carried": 2
       },
       {
-        "a": "beginner",
-        "b": "masterplus",
-        "games": 2,
-        "scoreA": 0,
-        "draws": 0,
-        "carried": 2
-      },
-      {
         "a": "steady",
         "b": "strongplus",
         "games": 2,
@@ -2535,14 +2414,6 @@
         "carried": 2
       },
       {
-        "a": "beginner",
-        "b": "strong",
-        "games": 2,
-        "scoreA": 0,
-        "draws": 0,
-        "carried": 2
-      },
-      {
         "a": "steady",
         "b": "extreme",
         "games": 2,
@@ -2553,14 +2424,6 @@
       {
         "a": "easy",
         "b": "hardminus",
-        "games": 2,
-        "scoreA": 0,
-        "draws": 0,
-        "carried": 2
-      },
-      {
-        "a": "beginner",
-        "b": "strongplus",
         "games": 2,
         "scoreA": 0,
         "draws": 0,
@@ -2601,14 +2464,6 @@
       {
         "a": "hard",
         "b": "strongplus",
-        "games": 2,
-        "scoreA": 0,
-        "draws": 0,
-        "carried": 2
-      },
-      {
-        "a": "beginner",
-        "b": "extreme",
         "games": 2,
         "scoreA": 0,
         "draws": 0,
@@ -2802,24 +2657,26 @@
     "settings": {
       "beginner": {
         "maia": 1100,
-        "temp": 5.5,
+        "temp": 6.3,
         "floor": 0.002,
         "skill": 0,
         "depth": 2,
         "multipv": 10,
-        "worstBias": 0.15,
+        "worstBias": 0.2,
         "minMs": 350,
+        "freeMinor": true,
         "style": "off"
       },
       "casual": {
         "maia": 1100,
-        "temp": 4.4,
+        "temp": 5,
         "floor": 0.00275,
         "skill": 0,
         "depth": 2,
         "multipv": 8,
         "worstBias": 0.1,
         "minMs": 350,
+        "freeMinor": true,
         "style": "off"
       },
       "learner": {
@@ -3950,57 +3807,62 @@
     "tiers": {
       "beginner": {
         "settings": {
+          "maia": 1100,
+          "temp": 6.3,
+          "floor": 0.002,
           "skill": 0,
           "depth": 2,
           "multipv": 10,
-          "worstBias": 0.15,
-          "minMs": 350
+          "worstBias": 0.2,
+          "minMs": 350,
+          "freeMinor": true
         },
         "random": {
           "games": 100,
           "matches": 5,
           "gamesPerMatch": 20,
-          "win": 0,
+          "win": 1,
           "draw": 0,
-          "loss": 100,
-          "scorePct": 0,
+          "loss": 99,
+          "scorePct": 1,
           "runs": [
             0,
-            0,
+            5,
             0,
             0,
             0
           ],
-          "sdPct": 0
+          "sdPct": 2.2
         },
         "careful": {
           "games": 100,
           "matches": 5,
           "gamesPerMatch": 20,
-          "win": 45,
-          "draw": 22,
-          "loss": 33,
-          "scorePct": 56,
+          "win": 42,
+          "draw": 32,
+          "loss": 26,
+          "scorePct": 58,
           "runs": [
             65,
-            63,
-            45,
-            65,
-            43
+            57,
+            43,
+            55,
+            70
           ],
-          "sdPct": 11.2
+          "sdPct": 10.3
         }
       },
       "casual": {
         "settings": {
           "maia": 1100,
-          "temp": 4.4,
+          "temp": 5,
           "floor": 0.00275,
           "skill": 0,
           "depth": 2,
           "multipv": 8,
           "worstBias": 0.1,
-          "minMs": 350
+          "minMs": 350,
+          "freeMinor": true
         },
         "random": {
           "games": 100,
@@ -4023,18 +3885,18 @@
           "games": 100,
           "matches": 5,
           "gamesPerMatch": 20,
-          "win": 22,
-          "draw": 26,
-          "loss": 52,
-          "scorePct": 35,
+          "win": 26,
+          "draw": 27,
+          "loss": 47,
+          "scorePct": 40,
           "runs": [
-            50,
-            15,
-            28,
-            30,
-            53
+            53,
+            45,
+            40,
+            38,
+            23
           ],
-          "sdPct": 16
+          "sdPct": 11
         }
       },
       "learner": {

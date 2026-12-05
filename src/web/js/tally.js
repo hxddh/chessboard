@@ -40,6 +40,17 @@ function solvedIn(st, list) {
   for (const p of list || []) if (p && s[p.id]) n++;
   return n;
 }
+/**
+ * 27.0 (R3): solved opening lines — of one ECO family ("B2"), or all — read
+ * off the ids (drills.js drillId: "op-B20-…", the second chair ":b"), so the
+ * count is right before chunk-mined.js has brought the lines themselves.
+ */
+function opSolved(st, family) {
+  const s = solvedOf(st);
+  let n = 0;
+  for (const id in s) if (s[id] && /^op-[A-E]\d\d-/.test(id) && (!family || id.slice(3, 5) === family)) n++;
+  return n;
+}
 /** [solved, all] for a shelf — 这一类已解 N/M. */
 const progressIn = (st, list) => [solvedIn(st, list), (list || []).length];
 
@@ -92,11 +103,14 @@ function today(st, ls, games, now) {
   return c;
 }
 
-/** The placement, if the player took one: {r, at}; `rated` once it has moved the puzzle rating's history. */
+/**
+ * The placement, if the player took one: {r, at}; `rated` once it has moved the puzzle rating's history.
+ * 27.0: `soft` carried through — 会走子's 900 is a guess, not a placement, and readers must be able to tell
+ */
 function placement(st) {
   const p = st && st.placed;
   if (!p) return null;
-  return { r: p.r, at: p.at, rated: Array.isArray(st.rhist) && st.rhist.length > 0 };
+  return { r: p.r, at: p.at, soft: !!p.soft, rated: Array.isArray(st.rhist) && st.rhist.length > 0 };
 }
 
 /**
@@ -145,4 +159,4 @@ export function badges(list, s, seen) {
   return out;
 }
 
-export const ChessTally = { TODAY_GOALS, solvedIn, progressIn, solvedTotal, first, attempts, dayStart, today, placement };
+export const ChessTally = { TODAY_GOALS, solvedIn, opSolved, progressIn, solvedTotal, first, attempts, dayStart, today, placement };

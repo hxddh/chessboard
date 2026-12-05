@@ -27,7 +27,8 @@ export function createOpponentsLazy(d) {
   // 24.0 (review-23.0 W3): a player's first game starts from where the
   // placement put them, not from 1500 — one loss took a 1375 placement to 1165
   const seed = () => { const p = d.placed && d.placed(); return p && Number.isFinite(p.r) ? { r: p.r, rd: SEED_RD, vol: 0.06 } : null; };
-  const filing = (stats, rec) => Object.assign({ id: rec.id, level: rec.diff }, mod.Opponents.fileRating(stats, rec, rec.t, seed()));
+  // 27.0 (review-26.0 §5.4): …and 跟着我的水平 takes its step (opponents-ui.js filed)
+  const filing = (stats, rec) => ui.filed(Object.assign({ id: rec.id, level: rec.diff }, mod.Opponents.fileRating(stats, rec, rec.t, seed())), stats, rec);
   /**
    * The chunk is here: rate the waiting games in the order they were played,
    * each on the saved record (it has the later games after it by now), on one

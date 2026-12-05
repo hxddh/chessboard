@@ -1408,6 +1408,9 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
       nums: [...document.querySelectorAll("#acc-line .acc-num")].map((e) => e.textContent), rows };
   });
   assert(top.label === "完整报告" && top.card, "M2：点「完整报告」展开，精准度与分级计数就在里面（" + top.label + "）");
+  // 27.0 (review-26.0 §5.5): one language — no centipawn 平均失分 row beside the accuracy
+  assert(!top.rows.some((r) => /失分|厘兵/.test(r.k)) && !/失分|厘兵/.test(await pg.evaluate(() => document.getElementById("rv-full").textContent)),
+    "27.0 §5.5：完整报告里没有「平均失分」（厘兵）这一行 —— " + top.rows.map((r) => r.k).join(" / "));
   assert(top.nums.length === 2 && top.nums.every((n) => /^\d+%$/.test(n)), "A4：顶部是双方精准度（" + top.nums.join(" / ") + "）");
   {
     const count = (side, g) => G.filter((x, i) => x === g && (i % 2 === 0) === (side === "w")).length;
@@ -1584,6 +1587,17 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
       const twice = await pg.evaluate(() => ({ line: !document.getElementById("why-line").hidden,
         retries: [...document.querySelectorAll("#rv-km button, #why-line button")].filter((b) => b.offsetParent && b.textContent.trim() === "再试一次").length }));
       assert(!twice.line && twice.retries === 1, "18.0 R4：关键时刻卡片讲着的这一步，理由和「再试一次」只出现一次 " + JSON.stringify(twice));
+      // 27.0 (review-26.0 W9 / review-24.0): on a ? / ?? that is no key moment the
+      // card stays on its own moment with its own 再试一次 — the line under the
+      // engine's moves keeps the reason and no second 再试一次
+      const loose = T.findIndex((tag, i) => (tag === "?" || tag === "??") && !seen.includes(i));
+      if (loose >= 0) {
+        await goto(loose + 1);
+        const once = await pg.evaluate(() => ({ line: !document.getElementById("why-line").hidden,
+          retries: [...document.querySelectorAll("#rv-km button, #why-line button")].filter((b) => b.offsetParent && b.textContent.trim() === "再试一次").length }));
+        assert(once.line && once.retries === 1, "27.0 W9：不是关键时刻的失着上，「再试一次」也只出现一次 " + JSON.stringify(once));
+        await goto(worst + 1);
+      } else assert(false, "27.0 W9 夹具：有一处 ? / ?? 不在关键时刻里", JSON.stringify(seen));
       // 21.0 T1: a moment you can replay opens on 再试一次, the answer folded —
       // 为什么's reason is the better move, and it was printed right above the
       // button that asks you to find it
@@ -1644,6 +1658,9 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
       while (await can("#rv-km .km-prev")) { await pg.click("#rv-km .km-prev"); await settle(pg); }
       while ((await km()).ply !== bril && await can("#rv-km .km-next")) { await pg.click("#rv-km .km-next"); await settle(pg); }
       const kb = await km();
+      // 27.0 (review-26.0 W9): a brilliancy can be found again, but 再试一次 is not its main action
+      const brilMain = await pg.evaluate(() => { const b = document.querySelector('#rv-km button[data-act="retry"]'); return !!b && b.classList.contains("primary"); });
+      assert(!brilMain, "27.0 W9：评为妙着的关键时刻，「再试一次」不是主按钮");
       if (kb && kb.ply === bril && kb.acts.includes("retry") && bests && bests[bril]) {
         await pg.click('#rv-km button[data-act="retry"]');
         await settle(pg);
@@ -1725,6 +1742,7 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
       await settle(pg);
     }
     const visited = [];
+    let costSaid = 0;
     for (let k = 0; learn && k < plies.length; k++) {
       const st = await pg.evaluate(() => ({ prog: (document.querySelector("#retry-box .rt-prog") || {}).textContent || "",
         at: Number(document.getElementById("eval-curve").getAttribute("aria-valuenow")) }));
@@ -1744,6 +1762,13 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
       await settle(pg);
       const v = await pg.evaluate(() => (document.querySelector("#retry-box .rt-verdict") || {}).className || "");
       assert(/is-wrong/.test(v), "A4：又走了一遍原来的失着，判「不对」（" + v + "）");
+      // 27.0 (review-26.0 §5.5): not a bare 「不对」 — what it cost in win chance,
+      // or the reply that refutes it (the line under it), never pawns
+      const said = await pg.evaluate(() => ({ v: (document.querySelector("#retry-box .rt-cost") || {}).textContent || "",
+        reply: !!document.querySelector("#retry-box .rt-reply") }));
+      assert((said.reply || /^(胜率从 \d+% 降到约 \d+%|错过了杀棋)$/.test(said.v)) && !/分/.test(said.v),
+        "27.0 §5.5：判「不对」时说出胜率的变化（或对方的应着）（" + JSON.stringify(said) + "）");
+      if (/胜率从/.test(said.v)) costSaid++;
       // 19.0 T1: a first miss keeps the answer back; 看答案, then on to the next
       const held = await pg.evaluate(() => !document.getElementById("rt-next") && !!document.getElementById("rt-show"));
       assert(held, "19.0 T1 A4：第一次走错，先不给答案、也不跳到下一个，只有「再想想」「看答案」");
@@ -1755,6 +1780,7 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
       await settle(pg);
     }
     assert(JSON.stringify(visited) === JSON.stringify(plies), "A4：按顺序走遍本局每一处 ? 与 ??（" + visited + " = " + plies + "）");
+    assert(costSaid > 0, "27.0 §5.5：从错误中学里，至少一处「不对」后面写着胜率从几成降到几成（" + costSaid + "）");
     const end = await pg.evaluate(() => ({ retry: !document.getElementById("retry-box").hidden, toast: document.getElementById("toast").textContent }));
     assert(!end.retry && /0 \/ \d/.test(end.toast), "A4：练完收尾，说清找对了几处（" + end.toast + "）");
   }

@@ -20,7 +20,8 @@
  * 19.0 S6 deleted the puzzle chip's 「第 3 题 · 战术」: a puzzle has one
  * number now, the card's, and the chip names the kind alone. 19.0 S3
  * deleted 统计's four rows with the block (stats.recentAccN, stats.accLine,
- * stats.hint.acc / .noAcc).
+ * stats.hint.acc / .noAcc). 27.0 §5.5 changed the drills' cost words on purpose:
+ * win chance or a forced mate let go, never 「亏 3.2 分」 (review-26.0 W1, W8).
  *
  * Row: [id, (t, tf, tdot, diff) => text, zh-CN, en, ja]
  */
@@ -93,13 +94,19 @@ export const F4_RENDERS = [
   ["pz.moveN", (t, tf, tdot, diff) => "  " + tf("pz.moveN", [6]),
     "  6回合", "  6 moves", "  6手"],
   ["pz.mine.repeatWhy", (t, tf, tdot, diff) => tf("pz.mine.repeatWhy", ["WHY"]),
-    "这正是实战里丢分的那一手 —— WHY", "That is exactly the move that lost the game its edge —— WHY", "それこそ実戦で形勢を失った一手です —— WHY"],
-  ["pz.mine.strongerCost", (t, tf, tdot, diff) => tf("pz.mine.strongerCost", ["1.5"]),
-    "引擎在这里另有更强的一手 —— 比最佳着亏 1.5 分", "The engine has a stronger move here —— 1.5 pawns worse than the best move", "ここではエンジンにより強い一手があります —— 最善手より 1.5 点の損"],
-  ["pz.mine.why2", (t, tf, tdot, diff) => tf("ui.pair", [tf("pz.mine.whyLoss", ["d3", "3.2"]), tf("pz.mine.whyLine", ["Nf3", "e5 Nc3"])]),
-    "实战的 d3 亏了约 3.2 分。 Nf3 之后大致是 e5 Nc3。", "In the game, d3 cost about 3.2 pawns. After Nf3 the line runs roughly e5 Nc3.", "実戦の d3 は約 3.2 点の損でした。 Nf3 のあとはおおむね e5 Nc3 と進みます。"],
-  ["pz.goalMine", (t, tf, tdot, diff) => tdot(tf("pz.goalMine", ["d3"]), tf("pz.mineCost", ["3.2"])),
-    "实战里你走了 d3 —— 找出更强的一手 · 当时亏 3.2 分", "In the game you played d3 — find the stronger move · it cost 3.2 pawns", "実戦では d3 と指しました —— より強い一手を探してください · 損失 3.2 ポーン"],
+    "这正是实战里走坏的那一手 —— WHY", "That is exactly the move that lost the game its edge —— WHY", "それこそ実戦で形勢を失った一手です —— WHY"],
+  ["pz.mine.strongerCost", (t, tf, tdot, diff) => tf("pz.mine.strongerCost", [tf("rt.cost", [55, 40])]),
+    "引擎在这里另有更强的一手 —— 胜率从 55% 降到约 40%", "The engine has a stronger move here —— Win chance: 55% → about 40%", "ここではエンジンにより強い一手があります —— 勝率 55% → 約 40%"],
+  ["pz.mine.strongerMate", (t, tf, tdot, diff) => tf("pz.mine.strongerCost", [t("rt.mate")]),
+    "引擎在这里另有更强的一手 —— 错过了杀棋", "The engine has a stronger move here —— A forced mate was missed", "ここではエンジンにより強い一手があります —— 詰みを逃しています"],
+  ["pz.mine.alsoFine", (t, tf, tdot, diff) => tf("pz.mine.alsoFine", ["Nf3", 52, 55]),
+    "Nf3 也成立 —— 胜率 52%（最佳着 55%）", "Nf3 works too — win chance 52% (the best move 55%)", "Nf3 でも成立します —— 勝率 52%（最善手 55%）"],
+  ["pz.mine.why2", (t, tf, tdot, diff) => tf("pz.mine.whyLine", ["Nf3", "e5 Nc3"]),
+    "Nf3 之后大致是 e5 Nc3。", "After Nf3 the line runs roughly e5 Nc3.", "Nf3 のあとはおおむね e5 Nc3 と進みます。"],
+  ["pz.goalMine", (t, tf, tdot, diff) => tf("pz.goalMine", ["d3"]),
+    "实战里你走了 d3 —— 找出更强的一手", "In the game you played d3 — find the stronger move", "実戦では d3 と指しました —— より強い一手を探してください"],
+  ["rt.cost", (t, tf, tdot, diff) => tf("rt.cost", [55, 40]),
+    "胜率从 55% 降到约 40%", "Win chance: 55% → about 40%", "勝率 55% → 約 40%"],
   ["pz.idea", (t, tf, tdot, diff) => tdot(t("pz.idea"), "IDEA"),
     "思路 · IDEA", "Idea · IDEA", "狙い · IDEA"],
   ["pz.catNo", (t, tf, tdot, diff) => tf("pz.catNo", [t("pz.cat.tac"), 12]),

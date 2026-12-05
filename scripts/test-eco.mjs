@@ -454,5 +454,24 @@ assert(ChessEco.size >= 3000, "the table has at least 3000 positions (" + ChessE
     "26.0 E: once the book is here the name is the book's, in Chinese (" + (hit && E.localName(hit, "zh-CN")) + ")");
 }
 
+// 27.0 (R4): a book that failed to load must not take every opening name with
+// it — once its chunk has failed, the table's own name stands. (No document in
+// this context, so loadChunk for the book rejects, as a missing file does.)
+{
+  const late = { console, Promise, Error };
+  late.globalThis = late;
+  late.window = late;
+  vm.createContext(late);
+  for (const m of ["chess.js", "chunk.js", "eco-lookup.js", "eco.js", "opnames-zh-chunk.js"]) {
+    vm.runInContext(compileModuleSync(path.join(root, "src/web/js", m)), late, { filename: m });
+  }
+  const E = late.ChessEco;
+  const italian = ["e4", "e5", "Nf3", "Nc6", "Bc4"];
+  assert(E.openingForGame(italian) === null && !E.loaded(), "27.0 R4: before the book's fate is known, no provisional name (26.0 E)");
+  await E.ready();
+  const hit = E.openingForGame(italian);
+  assert(E.loaded() && hit && hit.eco === "C50" && /Italian/.test(hit.name), "27.0 R4: once the book's chunk has failed, the table's own name stands (" + (hit && hit.name) + ")");
+}
+
 if (failed) { console.error(failed + " test(s) failed"); process.exit(1); }
 console.log("all passed");
