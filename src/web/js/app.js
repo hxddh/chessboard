@@ -2408,7 +2408,8 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
       strip.classList.toggle("thinking", thinking && side === engineSide);
       const res = el("result-" + side);
       if (res) {
-        res.hidden = !score;
+        // 27.0 (W9, 24.0 W16): the score is the final position's, like the kings' badges — not beside a move of the replay
+        res.hidden = !score || !isLive();
         if (score) {
           setText(res, score[side]);
           res.title = tf("ps.score", [score[side]]);

@@ -1584,6 +1584,17 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
       const twice = await pg.evaluate(() => ({ line: !document.getElementById("why-line").hidden,
         retries: [...document.querySelectorAll("#rv-km button, #why-line button")].filter((b) => b.offsetParent && b.textContent.trim() === "再试一次").length }));
       assert(!twice.line && twice.retries === 1, "18.0 R4：关键时刻卡片讲着的这一步，理由和「再试一次」只出现一次 " + JSON.stringify(twice));
+      // 27.0 (review-26.0 W9 / review-24.0): on a ? / ?? that is no key moment the
+      // card stays on its own moment with its own 再试一次 — the line under the
+      // engine's moves keeps the reason and no second 再试一次
+      const loose = T.findIndex((tag, i) => (tag === "?" || tag === "??") && !seen.includes(i));
+      if (loose >= 0) {
+        await goto(loose + 1);
+        const once = await pg.evaluate(() => ({ line: !document.getElementById("why-line").hidden,
+          retries: [...document.querySelectorAll("#rv-km button, #why-line button")].filter((b) => b.offsetParent && b.textContent.trim() === "再试一次").length }));
+        assert(once.line && once.retries === 1, "27.0 W9：不是关键时刻的失着上，「再试一次」也只出现一次 " + JSON.stringify(once));
+        await goto(worst + 1);
+      } else assert(false, "27.0 W9 夹具：有一处 ? / ?? 不在关键时刻里", JSON.stringify(seen));
       // 21.0 T1: a moment you can replay opens on 再试一次, the answer folded —
       // 为什么's reason is the better move, and it was printed right above the
       // button that asks you to find it
@@ -1644,6 +1655,9 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
       while (await can("#rv-km .km-prev")) { await pg.click("#rv-km .km-prev"); await settle(pg); }
       while ((await km()).ply !== bril && await can("#rv-km .km-next")) { await pg.click("#rv-km .km-next"); await settle(pg); }
       const kb = await km();
+      // 27.0 (review-26.0 W9): a brilliancy can be found again, but 再试一次 is not its main action
+      const brilMain = await pg.evaluate(() => { const b = document.querySelector('#rv-km button[data-act="retry"]'); return !!b && b.classList.contains("primary"); });
+      assert(!brilMain, "27.0 W9：评为妙着的关键时刻，「再试一次」不是主按钮");
       if (kb && kb.ply === bril && kb.acts.includes("retry") && bests && bests[bril]) {
         await pg.click('#rv-km button[data-act="retry"]');
         await settle(pg);

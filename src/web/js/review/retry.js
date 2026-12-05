@@ -190,7 +190,9 @@ export function createRetry(d) {
     const ex = i >= 0 && !store.session.retry && !inModal() && !card ? mistakeFacts(i) : null;
     // the facts themselves, not the game's signature: 分析 again or 精析
     // replaces the record for the same game, and its reason may differ (Codex, #83)
-    const key = ex ? JSON.stringify([i, store.ui.langId, sanHistory()[i], ex]) : "";
+    // 27.0 (W9, review-24.0): 再试一次 once on screen — the card's own, on another move, is there
+    const cardRetry = !!document.querySelector('#rv-km:not([hidden]) [data-act="retry"]:not([hidden])');
+    const key = ex ? JSON.stringify([i, store.ui.langId, sanHistory()[i], ex, cardRetry]) : "";
     box.hidden = !ex;
     if (box.dataset.key === key) return;
     box.dataset.key = key;
@@ -205,7 +207,8 @@ export function createRetry(d) {
     retry.id = "why-retry";
     retry.textContent = t("rv.retry");
     retry.onclick = () => startRetry(i);
-    box.append(why, retry);
+    box.append(why);
+    if (!cardRetry) box.append(retry);
   }
 
   /**
