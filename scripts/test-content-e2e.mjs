@@ -227,8 +227,8 @@ for (const les of LESSONS) {
 
   await settle();
   const on = await occupied();
-  // skipping/finishing the entry demo leaves the board one move past the
-  // diagram, so either reading is correct
+  // a demo (27.0: only on 演示 or a second miss, never on entry) leaves the
+  // board one move past the diagram, so either reading is correct
   const allowed = [];
   les.tasks.forEach((task, k) => {
     let live = task.type === "stars" ? [...(task.stars || [])] : [];
@@ -2173,8 +2173,9 @@ if (hasTab && REAL.length) {
 // every lesson by its title in that language, read its words off the page,
 // play every step's answer on the board, and see the lesson marked done. The
 // first lesson also takes a wrong move and must answer with that language's
-// retry hint. zh-CN starts with nothing done, so each lesson opens with its
-// demo — skipped with a click, as a player would.
+// retry hint. zh-CN starts with nothing done; through 26.0 each lesson then
+// opened with its demo, and since 27.0 none does (先做后看) — the skip stays
+// for a demo that does play.
 {
   const advData = { console };
   advData.globalThis = advData; advData.window = advData;
@@ -2210,7 +2211,7 @@ if (hasTab && REAL.length) {
       await pg.mouse.click(p.x, p.y);
       await pg.waitForTimeout(200);
     };
-    /** the entry demo plays on a first visit; a click on the board skips it */
+    /** a demo, if one plays (27.0: never on entry), is skipped by a click on the board */
     const skipDemo = async () => {
       for (let i = 0; i < 20; i++) {
         const busy = await pg.evaluate(() => { const b = document.getElementById("lesson-demo"); return !!b && !b.hidden && b.disabled; });
