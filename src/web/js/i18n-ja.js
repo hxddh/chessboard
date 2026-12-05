@@ -170,9 +170,9 @@
       "rv.verdict.tooShort": "振り返ったのは {0} 手だけ —— 全体の実力を判断するには足りません",
       "rv.verdict.excellentPlain": "見事な指し回しです",
       // learn mode (lm.*) — task prompts, feedback and drill outcomes
-      "lm.demoIntro": "まずお手本を見ましょう —— 盤をクリックでスキップ",
+      "lm.demoIntro": "お手本を見ましょう —— 盤をクリックでスキップ",
       "lm.yourTurn": "あなたの番です！",
-      "lm.notYet": "このレッスンでは答えを見たので「まだ」として、あとでもう一度出てくる", "lm.notYetTask": "終わったけれど、答えを見た手があった —— このレッスンにはまだ ✓ を付けない。「やり直す」で自力でもう一度、または次のレッスンへ", "lm.answerShown": "答えを盤上に示しました",
+      "lm.notYet": "{0}ので、このレッスンは「まだ」として、あとでもう一度出てくる", "lm.seen.miss": "2 回続けて間違えた手があった", "lm.seen.demo": "お手本を見た", "lm.notYetTask": "終わったけれど、{0} —— このレッスンにはまだ ✓ を付けない。「やり直す」で自力でもう一度、または次のレッスンへ", "lm.answerShown": "答えを盤上に示しました",
       "lm.demoing": "お手本を再生中 —— 盤をクリックでスキップ、終わればあなたの番です",
       "lm.doneThen": "できました！ {0}",
       "lm.tapNext": "「次のレッスン」で進みましょう",
@@ -915,7 +915,7 @@
       "tip.lesson.practice": "同じテーマの問題へ。レッスンでは一度しか練習していません",
       "tip.lesson.restart": "この課題をやり直す （R）",
       "tip.puzzle.retry": "この問題をやり直す （R）",
-      "tip.lesson.demo": "この課題のお手本をもう一度見る",
+      "tip.lesson.demo": "この課題のお手本を見る（見たレッスンにはまだ ✓ を付けない）",
       // v8-0-plan B1: 冲刺 / 连胜, the theme browser, Black-to-move goals
       "pz.goalMateB": "{0} · 黒番、{1}手でメイト",
       "pz.goalWinB": "{0} · 黒番、いちばん大きな獲物を取る（差引 {1} 点）",

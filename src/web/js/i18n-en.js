@@ -170,9 +170,9 @@
       "rv.verdict.tooShort": "Only {0:move|moves} reviewed — too few to judge overall play",
       "rv.verdict.excellentPlain": "Excellent play",
       // learn mode (lm.*) — task prompts, feedback and drill outcomes
-      "lm.demoIntro": "Watch the demo first — click the board to skip",
+      "lm.demoIntro": "Here is the solution — click the board to skip",
       "lm.yourTurn": "Your turn!",
-      "lm.notYet": "You saw an answer in this lesson — it stays \u201cnot yet\u201d and comes back later", "lm.notYetTask": "Done, but one step needed the answer — no ✓ for this lesson yet. Restart it to do it on your own, or go on to the next", "lm.answerShown": "The answer is marked for you",
+      "lm.notYet": "In this lesson {0} — it stays \u201cnot yet\u201d and comes back later", "lm.seen.miss": "one step took two misses", "lm.seen.demo": "you watched the demo", "lm.notYetTask": "Done, but {0} — no ✓ for this lesson yet. Restart it to do it on your own, or go on to the next", "lm.answerShown": "The answer is marked for you",
       "lm.demoing": "Demo running — click the board to skip; then it's your turn",
       "lm.doneThen": "Done! {0}",
       "lm.tapNext": "Tap \u201cNext lesson\u201d to continue",
@@ -915,7 +915,7 @@
       "tip.lesson.practice": "Puzzles on the same motif — the lesson only drilled it once",
       "tip.lesson.restart": "Restart this task (R)",
       "tip.puzzle.retry": "Restart this puzzle (R)",
-      "tip.lesson.demo": "Watch the solution demo again",
+      "tip.lesson.demo": "Watch this task's solution (the lesson then stays without ✓)",
       // v8-0-plan B1: 冲刺 / 连胜, the theme browser, Black-to-move goals
       "pz.goalMateB": "{0} · Black to play, mate in {1}",
       "pz.goalWinB": "{0} · Black to play, take the biggest prize (net gain {1})",

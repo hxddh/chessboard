@@ -200,9 +200,9 @@ import { LANG_IDS, LANG_NAMES, FALLBACK_LANG, detectLang as detectFrom } from ".
       "rv.verdict.tooShort": "只复盘了 {0} 着 —— 还不足以评价整体表现",
       "rv.verdict.excellentPlain": "发挥出色",
       // learn mode (lm.*) — task prompts, feedback and drill outcomes
-      "lm.demoIntro": "先看一遍演示 —— 点击棋盘可跳过",
+      "lm.demoIntro": "看一遍正解 —— 点击棋盘可跳过",
       "lm.yourTurn": "到你了！",
-      "lm.notYet": "这一课看了答案，先记作「还没会」，之后会再排到它", "lm.notYetTask": "做完了，但有一步是看了答案的 —— 这一课先不打 ✓。点「重来」自己再做一遍，或接着学下一课", "lm.answerShown": "已为你标出答案",
+      "lm.notYet": "{0}，这一课先记作「还没会」，之后会再排到它", "lm.seen.miss": "有一步连错了两次", "lm.seen.demo": "看了演示", "lm.notYetTask": "做完了，但{0} —— 这一课先不打 ✓。点「重来」自己再做一遍，或接着学下一课", "lm.answerShown": "已为你标出答案",
       "lm.demoing": "演示中 —— 点击棋盘跳过，看完就轮到你",
       "lm.doneThen": "完成！{0}",
       "lm.tapNext": "点「下一课」继续",
@@ -948,7 +948,7 @@ import { LANG_IDS, LANG_NAMES, FALLBACK_LANG, detectLang as detectFrom } from ".
       "tip.lesson.practice": "去做同一母题的题目，课上只练了一次",
       "tip.lesson.restart": "重来本课任务 （R）",
       "tip.puzzle.retry": "重新开始本题 （R）",
-      "tip.lesson.demo": "重看本任务的走法演示",
+      "tip.lesson.demo": "看本任务的正解演示（看过的这一课先不打 ✓）",
       // v8-0-plan B1: 冲刺 / 连胜, the theme browser, Black-to-move goals
       "pz.goalMateB": "{0} · 黑先，{1}步内将死",
       "pz.goalWinB": "{0} · 黑先，吃掉最大的战利品（净得 {1} 分）",

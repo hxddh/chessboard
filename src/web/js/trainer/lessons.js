@@ -271,7 +271,7 @@ export function createLessonsUI(d) {
   function curLesson() { const l = store.session.learn; return (l.gs && Gs.m.lesson()) || (l.eg && Endgames.lesson(l.eg)) || LESSONS[l.li]; }
   function curTask() { return curLesson().tasks[store.session.learn.ti]; }
 
-  function startLesson(i, stand, again) {
+  function startLesson(i, stand) {
     if (!LESSONS[i]) return;
     store.session.study = null;
     // (an advanced lesson still wanted is called off by the learnRuns token)
@@ -290,10 +290,10 @@ export function createLessonsUI(d) {
     // 14.0 E: parts 1–2's bodies are a chunk too — the first lesson opened
     // waits for it, unless another run starts meanwhile (an endgame, a classic)
     const my = stand ? store.session.learnRuns : ++store.session.learnRuns;
-    if (!Body.ready()) { Body.want(() => { if (my === store.session.learnRuns && store.session.mode === "learn") { startLesson(i, stand, again); sync(); } }); return; }
+    if (!Body.ready()) { Body.want(() => { if (my === store.session.learnRuns && store.session.mode === "learn") { startLesson(i, stand); sync(); } }); return; }
     // 14.0 A3: the step it was left at, when it is this lesson's (a relaunch, or the lesson opened again)
     const at = store.session.learnState.at, ti0 = at && at.id === LESSONS[i].id && at.ti < LESSONS[i].tasks.length ? at.ti : 0;
-    store.session.learn = { li: i, ti: ti0, g: null, stars: new Set(), tapStep: 0, last: null, done: false, engineBusy: false, token: carryToken(), misses: 0, helpOn: false, helpArrow: null, flash: null, demoing: false, wantDemo: !stand && !again && !ti0 && !store.session.learnState.done[LESSONS[i].id] };
+    store.session.learn = { li: i, ti: ti0, g: null, stars: new Set(), tapStep: 0, last: null, done: false, engineBusy: false, token: carryToken(), misses: 0, helpOn: false, helpArrow: null, flash: null, demoing: false, wantDemo: false };
     startLearnTask();
   }
 
@@ -336,8 +336,9 @@ export function createLessonsUI(d) {
     store.session.learn.egVal = null;
     if (task.eg && task.goal !== "draw") egValue(store.session.learn.g, store.session.learn.token).then((v) => { if (v != null) store.session.learn.egVal = v; });
     store.game.selection = null;
-    // first visit to an unfinished lesson: show the solution once, then reset
-    if (store.session.learn.wantDemo && task.solution && (task.type === "stars" || task.type === "move")) {
+    // 27.0 (review-26.0 §5.2): try first — the solution plays only when asked
+    // for (演示) or after a second miss (learnRegisterMiss), never on entry
+    if (store.session.learn.wantDemo && canDemo(task)) {
       store.session.learn.wantDemo = false;
       runLessonDemo();
       return;
@@ -345,7 +346,8 @@ export function createLessonsUI(d) {
     sync();
   }
 
-  /** Auto-play the task's solution as a watch-first demo; any board click skips. */
+  function canDemo(task) { return !!task.solution && (task.type === "stars" || task.type === "move"); }
+  /** Auto-play the task's solution as a demo; any board click skips. */
   function runLessonDemo() {
     const task = curTask();
     const sol = task.solution;
@@ -429,12 +431,18 @@ export function createLessonsUI(d) {
     };
   }
 
-  /** Two misses on the same task → show the answer (stars for taps, arrow for moves). */
+  /**
+   * Two misses on the same task → the answer: the solution's demo where the
+   * task has one, then its arrow (stars for taps). 27.0: the one rule for
+   * the demo besides 演示 — no task plays it on entry any more.
+   */
   function learnRegisterMiss() {
-    store.session.learn.misses++;
-    if (store.session.learn.misses < 2 || store.session.learn.helpOn) return;
-    store.session.learn.helpOn = true;
-    store.session.learn.shown = true; // 19.0 T4: the answer was given — not yet learnt
+    const lr = store.session.learn;
+    lr.misses++;
+    if (lr.misses < 2 || lr.helpOn) return;
+    lr.helpOn = true;
+    // 19.0 T4: the answer was given — not yet learnt; 27.0 (W6): by the app, not asked for
+    lr.shown = lr.shown || "miss";
     const task = curTask();
     if (task.type === "move" && task.solution && task.solution.length) {
       try {
@@ -443,6 +451,7 @@ export function createLessonsUI(d) {
         if (mv) store.session.learn.helpArrow = { from: mv.from, to: mv.to };
       } catch (_) {}
     }
+    if (canDemo(task)) { runLessonDemo(); return; }
     toast(t("lm.answerShown"), "fix");
     store.commit("session", "sync");
   }
@@ -490,7 +499,7 @@ export function createLessonsUI(d) {
     if (store.session.learn.demoing) return t("lm.demoing");
     if (store.session.learn.slip) return store.session.learn.slip;
     if (store.session.learn.done && store.session.learn.eg) return tf("lm.doneThen", [t(Endgames.next(store.session.learn.eg) ? "eg.tapNext" : "eg.allDone")]);
-    if (store.session.learn.done && store.session.learn.shown && !store.session.learnState.done[curLesson().id]) return t("lm.notYetTask");
+    if (store.session.learn.done && store.session.learn.shown && !store.session.learnState.done[curLesson().id]) return tf("lm.notYetTask", [t("lm.seen." + store.session.learn.shown)]);
     if (store.session.learn.done) return tf("lm.doneThen", [t(store.session.learn.li + 1 < LESSONS.length ? "lm.tapNext" : "lm.allDone")]);
     const tx = taskText(curLesson(), store.session.learn.ti);
     if (task.type === "tap") return tf("lm.tapOf", [tx.step(store.session.learn.tapStep), store.session.learn.tapStep + 1, task.steps.length]);
@@ -876,7 +885,7 @@ export function createLessonsUI(d) {
     // ✓, and the course offers it again (it was ✓ through 18.0, the same as
     // one found unaided); a lesson learnt before keeps its ✓
     if (store.session.learn.shown && !store.session.learnState.done[L.id]) {
-      nudge(t("lm.notYet"));
+      nudge(tf("lm.notYet", [t("lm.seen." + store.session.learn.shown)]));
       sync();
       return;
     }
@@ -993,8 +1002,7 @@ export function createLessonsUI(d) {
       // answer is never. It is hidden there and shown where it works; the
       // disabled state is now only "a demo is playing right now", which the
       // moving pieces already explain.
-      const canDemo = !!curT.solution && (curT.type === "stars" || curT.type === "move");
-      demoBtn.hidden = !canDemo;
+      demoBtn.hidden = !canDemo(curT);
       demoBtn.disabled = store.session.learn.demoing;
     }
     const practice = document.getElementById("lesson-practice");
@@ -1175,13 +1183,15 @@ export function createLessonsUI(d) {
     document.getElementById("lesson-restart").onclick = () => {
       // 19.0 T4: a lesson finished with an answer shown starts over from its first step
       const lr = store.session.learn;
-      if (lr && lr.done && lr.shown && !lr.eg && !lr.gs) { startLesson(lr.li, false, true); toast(t("lm.restarted")); return; }
+      if (lr && lr.done && lr.shown && !lr.eg && !lr.gs) { startLesson(lr.li); toast(t("lm.restarted")); return; }
       if (lr) { startLearnTask(); toast(t("lm.restarted")); }
     };
     document.getElementById("lesson-demo").onclick = () => {
       if (!store.session.learn || store.session.learn.demoing) return;
       const task = curTask();
-      if (!task.solution || (task.type !== "stars" && task.type !== "move")) { toast(t("lm.noDemo"), "fix"); return; }
+      if (!canDemo(task)) { toast(t("lm.noDemo"), "fix"); return; }
+      // 27.0 (W6): asked for — this is the lesson 「看了演示」
+      store.session.learn.shown = "demo";
       store.session.learn.wantDemo = true;
       startLearnTask();
     };
