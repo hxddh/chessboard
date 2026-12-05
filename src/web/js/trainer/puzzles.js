@@ -84,7 +84,7 @@ export function createPuzzlesUI(d) {
   const { playerRating, puzzleRatingOf, ratePuzzleOnce, markMissed, clearMissed } = Rating;
   const { opCurrent, opTreeMove, gradeCard, seatRepSide, openingWhy, syncOpSideSeg } =
     createPuzzleOpenings({ ...d, ...Book, puzzleWrong, puzzleSolved });
-  const { verifyAlt, verifyMineAlt, judgeOffered, mineWhy, renderPuzzleLine } = createPuzzleMine({ ...d, ...Book, puzzleScript, onSolved: () => puzzleSolved(), onWrong: (r) => puzzleWrong(r) });
+  const { verifyAlt, verifyMineAlt, judgeOffered, mineWhy, costWords, renderPuzzleLine } = createPuzzleMine({ ...d, ...Book, puzzleScript, onSolved: () => puzzleSolved(), onWrong: (r) => puzzleWrong(r) });
   // v8-0-plan B1: 冲刺 / 连胜, the themes, the rating on the view (puzzle-modes.js);
   // the book and the ratings go in whole (ALL_PUZZLES, isRatedCat, savePuzzleState,
   // puzzleRating, playerRating are what it reads of them)
@@ -235,7 +235,7 @@ export function createPuzzlesUI(d) {
     // an opening drill is titled by the line the board is on (7.6)
     const p = opCurrent(store.session.puzzle);
     if (p.cat === "mine") {
-      return tdot(tf("pz.goalMine", [p.played]), p.loss != null && tf("pz.mineCost", [(p.loss / 100).toFixed(1)]));
+      return tf("pz.goalMine", [p.played]); // 27.0 (W8): no 「当时亏 X 分」 — pawns, beside a rating's 分
     }
     if (p.card) return tf("rep.goalCard", [puzzleName(p)]);
     if (isOpeningCat(p.cat)) return tf(p.side === "b" ? "pz.goalOpB" : "pz.goalOp", [puzzleName(p), Math.ceil(p.line.length / 2)]);
@@ -319,8 +319,8 @@ export function createPuzzlesUI(d) {
         mv.san !== store.session.puzzle.p.solution[0]) {
       const p = store.session.puzzle.p;
       if (Mistakes.isAccepted(p, mv.san)) { puzzleSolved(); return; }
-      if (mv.san === p.played) { puzzleWrong(tf("pz.mine.repeatWhy", [mineWhy(p)])); return; }
-      judgeOffered(mv, verifyMineAlt, (v) => tf("pz.mine.strongerCost", [(v.loss / 100).toFixed(1)]));
+      if (mv.san === p.played) { const why = mineWhy(p); puzzleWrong(why ? tf("pz.mine.repeatWhy", [why]) : t("pz.mine.repeat")); return; }
+      judgeOffered(mv, verifyMineAlt, (v) => tf("pz.mine.strongerCost", [costWords(v)]));
       return;
     }
     if (isOpeningCat(store.session.puzzle.p.cat)) { opTreeMove(g, mv); return; }

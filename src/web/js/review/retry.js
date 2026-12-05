@@ -287,7 +287,7 @@ export function createRetry(d) {
   function resetRetry() {
     const r = store.session.retry;
     if (!r || r.verdict === "checking") return;
-    Object.assign(r, { g: new Chess(r.fen), last: null, verdict: null, tried: null, reply: null });
+    Object.assign(r, { g: new Chess(r.fen), last: null, verdict: null, tried: null, reply: null, cost: null });
     store.game.selection = null;
     sync();
   }
@@ -345,6 +345,9 @@ export function createRetry(d) {
     BoardView.cancelAnim();
     moveSound(mv, r.g);
     const quick = ChessExplain.retryQuick(mv.san, r.ex);
+    // 27.0 (§5.5): the same mistake again costs what the pass measured it at
+    const sc = r.a.scalars || [];
+    if (quick === "wrong" && sc[r.ply] != null && sc[r.ply + 1] != null) r.cost = ChessMistakes.costOf(sc[r.ply], sc[r.ply + 1], r.side, Review);
     if (quick) { settle(r, quick); missed(r); sync(); return; }
     // 25.1 (review-25.0 §5): analyze() boots an engine nothing has started
     // yet (a review opened from the library); only a failed boot is 「判断不了」
@@ -366,7 +369,9 @@ export function createRetry(d) {
     // win-percentage it gave away, as the move it retries was marked. In
     // centipawns, +5.85 against a best of +7.15 was 「不对」 in a won game.
     // 25.1: the drills' rule, Mistakes.judgeAlt, is that scale too now — one rule
-    settle(r, ChessMistakes.judgeAlt(cpBest, cpAlt, r.side, Review).ok ? "right" : "wrong");
+    const v = ChessMistakes.judgeAlt(cpBest, cpAlt, r.side, Review);
+    r.cost = v;
+    settle(r, v.ok ? "right" : "wrong");
     missed(r, eAlt);
     sync();
   }
@@ -414,7 +419,7 @@ export function createRetry(d) {
       store.game.selection = null;
       draw();
     }
-    const key = r ? JSON.stringify([r.ply, r.verdict, r.tried, r.shown, r.reply, store.ui.langId, r.run && [r.run.k, r.run.plies.length]]) : "";
+    const key = r ? JSON.stringify([r.ply, r.verdict, r.tried, r.shown, r.reply, r.cost, store.ui.langId, r.run && [r.run.k, r.run.plies.length]]) : "";
     box.hidden = !r;
     if (box.dataset.key === key) return;
     box.dataset.key = key;
@@ -439,6 +444,10 @@ export function createRetry(d) {
       status.classList.add("is-" + r.verdict);
       status.append(tried, document.createTextNode(" · " + word));
     }
+    // 27.0 (review-26.0 §5.5): a bare 「不对」 says what the move cost, in win
+    // chance — unless the line under it names the reply that refutes it
+    const c = r.verdict === "wrong" && !(r.reply && !r.shown) && r.cost;
+    if (c) p("rt-cost", c.mate ? t("rt.mate") : tf("rt.cost", [c.from, c.to]));
     if (r.verdict === "wrong" && !r.shown && r.reply) {
       const after = p("rt-reply");
       const tpl = t("rt.reply").split(/\{[01]\}/);

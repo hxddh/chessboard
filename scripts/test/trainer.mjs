@@ -556,6 +556,16 @@ export async function run() {
       assert(M.judgeAlt(-50, -20, "b", R).loss === 30 && M.judgeAlt(-50, 80, "b", R).ok === false &&
              M.judgeAlt(-50, -80, "b", R).loss === 0 && M.judgeAlt(-50, -80, "b", R).ok,
         "the loss is read from the mover's side for Black too");
+      // 27.0 (review-26.0 W1): a forced mate let go is said as that — no mate
+      // score divided by 100 (「比最佳着亏 116.4 分」), and the cost otherwise in
+      // win chance from the mover's chair
+      const mw = M.judgeAlt(9980, 340, "w", R), mb = M.judgeAlt(-9970, -200, "b", R);
+      assert(!mw.ok && mw.mate && mw.loss <= 1000 && mb.mate && !mb.ok && mb.loss <= 1000,
+        "27.0 W1：错过强制杀 —— mate 为真，loss 夹在评估窗内（" + mw.loss + " / " + mb.loss + "）");
+      const c = M.judgeAlt(50, -150, "w", R), cb = M.judgeAlt(-50, 150, "b", R);
+      assert(!c.mate && c.from === Math.round(R.winPct(50)) && c.to === Math.round(R.winPct(-150)) && c.from > c.to &&
+             cb.from === c.from && cb.to === c.to && !M.judgeAlt(9980, 9960, "w", R).mate,
+        "27.0 §5.5：代价按走子方的胜率说（" + c.from + "% → " + c.to + "%），黑方同样；慢一点的杀不算错过");
       const m = Object.assign({}, deep, { alts: ["c4"] });
       assert(M.isAccepted(m, "d4") && M.isAccepted(m, "c4") && !M.isAccepted(m, "e4"),
         "the stored best and a confirmed alternative are both answers; the sin is not");
@@ -736,7 +746,7 @@ export async function run() {
     assert(/withMotifs\(Mistakes\.candidatesFrom\(/.test(appSrc),
       "每道错题带着它的母题 —— 分层保留靠它，否则一次导入会冲掉一整类");
     assert(/Mistakes\.isAccepted\(p, mv\.san\)/.test(appSrc) && /Mistakes\.judgeAlt\(cpBest, cpAlt, side, Review\)/.test(appSrc) &&
-           /ChessMistakes\.judgeAlt\(cpBest, cpAlt, r\.side, Review\)\.ok/.test(appSrc),
+           /ChessMistakes\.judgeAlt\(cpBest, cpAlt, r\.side, Review\)/.test(appSrc),
       "a personal drill accepts a verified alternative, not only the stored string (audit F3)");
     assert(/for \(const id of r\.dropped\) \{\s*delete store\.session\.puzzleState\.solved\[id\];\s*delete store\.session\.puzzleState\.missed\[id\];/.test(appSrc),
       "a retired drill takes its solved/missed entries with it — no orphan reviews owed");

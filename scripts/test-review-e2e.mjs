@@ -1739,6 +1739,7 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
       await settle(pg);
     }
     const visited = [];
+    let costSaid = 0;
     for (let k = 0; learn && k < plies.length; k++) {
       const st = await pg.evaluate(() => ({ prog: (document.querySelector("#retry-box .rt-prog") || {}).textContent || "",
         at: Number(document.getElementById("eval-curve").getAttribute("aria-valuenow")) }));
@@ -1758,6 +1759,13 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
       await settle(pg);
       const v = await pg.evaluate(() => (document.querySelector("#retry-box .rt-verdict") || {}).className || "");
       assert(/is-wrong/.test(v), "A4：又走了一遍原来的失着，判「不对」（" + v + "）");
+      // 27.0 (review-26.0 §5.5): not a bare 「不对」 — what it cost in win chance,
+      // or the reply that refutes it (the line under it), never pawns
+      const said = await pg.evaluate(() => ({ v: (document.querySelector("#retry-box .rt-cost") || {}).textContent || "",
+        reply: !!document.querySelector("#retry-box .rt-reply") }));
+      assert((said.reply || /^(胜率从 \d+% 降到约 \d+%|错过了杀棋)$/.test(said.v)) && !/分/.test(said.v),
+        "27.0 §5.5：判「不对」时说出胜率的变化（或对方的应着）（" + JSON.stringify(said) + "）");
+      if (/胜率从/.test(said.v)) costSaid++;
       // 19.0 T1: a first miss keeps the answer back; 看答案, then on to the next
       const held = await pg.evaluate(() => !document.getElementById("rt-next") && !!document.getElementById("rt-show"));
       assert(held, "19.0 T1 A4：第一次走错，先不给答案、也不跳到下一个，只有「再想想」「看答案」");
@@ -1769,6 +1777,7 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
       await settle(pg);
     }
     assert(JSON.stringify(visited) === JSON.stringify(plies), "A4：按顺序走遍本局每一处 ? 与 ??（" + visited + " = " + plies + "）");
+    assert(costSaid > 0, "27.0 §5.5：从错误中学里，至少一处「不对」后面写着胜率从几成降到几成（" + costSaid + "）");
     const end = await pg.evaluate(() => ({ retry: !document.getElementById("retry-box").hidden, toast: document.getElementById("toast").textContent }));
     assert(!end.retry && /0 \/ \d/.test(end.toast), "A4：练完收尾，说清找对了几处（" + end.toast + "）");
   }
