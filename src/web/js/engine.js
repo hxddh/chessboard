@@ -144,12 +144,13 @@ const global = typeof window !== "undefined" ? window : globalThis;
     // condition for making the change ("若相关性强" — if the candidate count
     // really tracks the phase) is not met, so it is not made.
     // 27.0 (review-26.0 §5.4): `freeMinor` — the lowest two take a knight or bishop hung for nothing too (human/pick.js freeTakes)
-    beginner: { maia: 1100, temp: 5.5, floor: 0.002, skill: 0, depth: 2, multipv: 10, worstBias: 0.15, minMs: 350, freeMinor: true },
+    // …which lifted casual most (local 120 games: 52% under learner): casual cools 4.4 → 5.0, beginner 5.5 → 6.3 with worstBias 0.15 → 0.2 to keep its step under casual (re-measured on CI)
+    beginner: { maia: 1100, temp: 6.3, floor: 0.002, skill: 0, depth: 2, multipv: 10, worstBias: 0.2, minMs: 350, freeMinor: true },
     // 26.0 M0: 25.4's free-take guard (human/pick.js freeTakes) lifted the hottest rungs
     // unevenly — the ladder on 25.4.0 put learner 77% over casual and improver 58% over
     // learner; casual steps up, learner steps down, improver steps up (its winT 24 → 20
     // alone barely moved it; the Maia temperature does)
-    casual: { maia: 1100, temp: 4.4, floor: 0.00275, skill: 0, depth: 2, multipv: 8, worstBias: 0.1, minMs: 350, freeMinor: true },
+    casual: { maia: 1100, temp: 5.0, floor: 0.00275, skill: 0, depth: 2, multipv: 8, worstBias: 0.1, minMs: 350, freeMinor: true },
     learner: { maia: 1100, temp: 4.95, floor: 0.003, skill: 1, depth: 2, multipv: 10, winT: 37, minMs: 350 },
     improver: { maia: 1100, temp: 4.3, floor: 0.0033, skill: 2, depth: 2, multipv: 10, winT: 20, minMs: 350 },
     steady: { maia: 1100, temp: 2.35, skill: 3, depth: 3, multipv: 8, winT: 19, minMs: 350 },
