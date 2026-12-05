@@ -166,6 +166,32 @@ assert(top(play([], "8/4P1k1/8/8/8/8/5K2/8 w - - 0 1"), 1) === "e7e8q" && top(pl
     "…and without a free take the draw, and the generator, are untouched");
 }
 
+// --- 27.0 (review-26.0 §5.4): the lowest two rungs take a free minor piece too -----
+// a walkthrough had 皮普 take 2 of 5 pieces hung on purpose — two free bishops walked past
+{
+  const { freeTakes } = ctx;
+  const bishop = "4k3/8/8/3b4/8/8/8/3RK3 w - - 0 1"; // Rxd5, nothing takes back
+  assert(freeTakes(bishop, Chess).length === 0 && freeTakes(bishop, Chess, true).join() === "d1d5",
+    "27.0: a hung bishop is a free take only where minors count (" + freeTakes(bishop, Chess, true).join() + ")");
+  assert(freeTakes("4k3/8/8/3n4/8/8/8/3RK3 w - - 0 1", Chess, true).join() === "d1d5", "…a hung knight too");
+  assert(freeTakes("4k3/8/4p3/3b4/8/8/8/3RK3 w - - 0 1", Chess, true).length === 0, "…a defended bishop is not");
+  assert(freeTakes("4r1k1/5ppp/8/b7/8/8/5PPP/R5K1 w - - 0 1", Chess, true).length === 0, "…nor one whose capture walks into mate in one (Rxa5 Re1#)");
+  assert(freeTakes("4k3/7q/8/3b4/8/8/8/3RK2R w K - 0 1", Chess, true).join() === "h1h7,d1d5",
+    "…and the most valuable free piece comes first (the queen before the bishop)");
+  const pol = [{ uci: "e1e2", p: 0.5 }, { uci: "e1f2", p: 0.3 }, { uci: "d1d5", p: 0.2 }];
+  const seq = () => { let i = 0; return () => [0.1, 0.6, 0.3][i++ % 3]; };
+  const pip = { temp: 5.5, freeMinor: true }, r1 = seq();
+  assert([0, 1, 2].map(() => pickHuman(pol, pip, r1, null, freeTakes(bishop, Chess, pip.freeMinor))).every((u) => u === "d1d5"),
+    "27.0: a freeMinor rung takes the free bishop whatever it drew");
+  const eng = fs.readFileSync(path.join(ROOT, "src/web/js/engine.js"), "utf8");
+  const lad = fs.readFileSync(path.join(ROOT, "scripts/lib/ladder-player.mjs"), "utf8");
+  const rows = [...eng.matchAll(/^\s+(\w+): \{ (?:maia|elo|nodes|movetime|skill)[^\n]*\}/gm)];
+  const minor = rows.filter((m) => /freeMinor: true/.test(m[0])).map((m) => m[1]);
+  assert(minor.join() === "beginner,casual", "27.0: freeMinor is set on the lowest two rungs and no other (" + minor.join() + ")");
+  assert(/human\.H\.freeTakes\(fen, persona\.Chess, base\.freeMinor\)/.test(eng) && /Pick\.freeTakes\(fen, Chess, row\.freeMinor\)/.test(lad),
+    "27.0: the app and the ladder both ask freeTakes for minors on a freeMinor rung — the rung measured is the rung that plays");
+}
+
 // --- 25.4: 「人会怎么走」 gives the net the history a repetition needs ---------------
 // and does not run it on a position the game cannot go on from
 {
