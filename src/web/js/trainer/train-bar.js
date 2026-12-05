@@ -96,10 +96,10 @@ export function createTrainBar(d) {
     return out;
   };
   const over = (n) => n.clientHeight > 0 && n.scrollHeight > n.clientHeight + 1;
-  let fitNode = null, fitText = "";
+  const fitAt = { node: null, text: "" }; // what fit() last put, to redo when the bar is measured again
   function fit(node, s) {
     if (!node) return;
-    fitNode = node; fitText = s;
+    fitAt.node = node; fitAt.text = s;
     const forms = shorter(s);
     let i = 0;
     put(node, forms[0]);
@@ -113,9 +113,9 @@ export function createTrainBar(d) {
   if (view && view.ResizeObserver) {
     let seen = -1;
     const ro = new view.ResizeObserver(() => {
-      if (!fitNode) return;
-      const w = fitNode.clientWidth;
-      if (w !== seen) { seen = w; fit(fitNode, fitText); }
+      if (!fitAt.node) return;
+      const w = fitAt.node.clientWidth;
+      if (w !== seen) { seen = w; fit(fitAt.node, fitAt.text); }
     });
     const head = $("tr-head");
     if (head) ro.observe(head);
