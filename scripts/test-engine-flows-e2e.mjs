@@ -1833,7 +1833,7 @@ await scenario("跟着我的水平", async () => {
   await page.waitForTimeout(400);
   const d0 = await dlg();
   assert(d0.open && d0.auto === "true" && d0.autoText === "跟着我的水平" && d0.on.join() === "ben",
-    "跟着我的水平：旧存档第一次打开对话框，默认跟着水平，按 1300 配到本（1263）", JSON.stringify(d0));
+    "跟着我的水平：旧存档第一次打开对话框，默认跟着水平，按 1300 配到本（1264）", JSON.stringify(d0));
   await page.click("#ng-start");
   await page.waitForTimeout(600);
   const d1 = await dlg();

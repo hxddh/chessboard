@@ -26,15 +26,16 @@ const LEVELS = ["beginner", "casual", "learner", "improver", "steady", "solid", 
  * stop agreeing with it.
  */
 const RATING = {
-  beginner: 573, casual: 703, learner: 858, improver: 940, steady: 1030, solid: 1178, easy: 1263,
+  beginner: 692, casual: 776, learner: 852, improver: 943, steady: 1032, solid: 1179, easy: 1264,
   easyplus: 1376, normalminus: 1480, normal: 1570, normalplus: 1757, hardminus: 1884, hard: 2044,
-  hardplus: 2131, expert: 2236, expertplus: 2357, master: 2440, masterplus: 2558, strong: 2670,
+  hardplus: 2131, expert: 2236, expertplus: 2356, master: 2440, masterplus: 2558, strong: 2669,
   strongplus: 2814, extreme: 2888,
 };
 const RATING_SE = {
-  beginner: 0, casual: 27, learner: 34, improver: 38, steady: 43, solid: 50, easy: 56, easyplus: 61,
-  normalminus: 66, normal: 70, normalplus: 75, hardminus: 79, hard: 83, hardplus: 87, expert: 90,
-  expertplus: 93, master: 96, masterplus: 98, strong: 101, strongplus: 105, extreme: 108,
+  beginner: 0, casual: 23, learner: 29, improver: 36, steady: 41, solid: 48, easy: 55,
+  easyplus: 60, normalminus: 64, normal: 69, normalplus: 74, hardminus: 78, hard: 82, hardplus: 86,
+  expert: 89, expertplus: 92, master: 95, masterplus: 98, strong: 101, strongplus: 104,
+  extreme: 107,
 };
 
 /**

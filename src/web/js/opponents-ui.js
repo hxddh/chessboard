@@ -319,7 +319,7 @@ export function createOpponentsUI(d) {
     return tdot(...parts);
   }
   function adviceLine(filed, level) {
-    // 27.0: 跟着我的水平 has already moved: 「接下来换成 本（1263）」
+    // 27.0: 跟着我的水平 has already moved: 「接下来换成 本（1264）」
     const nx = filed && filed.next && Opponents.personaById(filed.next);
     if (nx) return tf("go.next", [nameOf(nx), Opponents.ratingOf(nx.level)]);
     if (!filed || !filed.advice) return "";

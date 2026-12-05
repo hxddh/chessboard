@@ -471,7 +471,7 @@ export async function run() {
     assert(O.AUTO_EXPECT === 0.55 && picks.every(([r, id]) => O.LEVELS.every((x) => Math.abs(E(r, id) - 0.55) <= Math.abs(E(r, x) - 0.55))),
       "27.0: the matched rung is the one your rating is expected to score nearest 55% against (" + picks.map(([r, id]) => r + "→" + id).join(", ") + ")");
     assert(O.autoLevel(1300) === "easy" && O.autoLevel(1500) === "normalminus" && O.autoLevel(NaN) === null,
-      "27.0: …1300 plays 本 (1263), 1500 plays 薇拉 (1480); no rating, no match");
+      "27.0: …1300 plays 本 (1264), 1500 plays 薇拉 (1480); no rating, no match");
     const g = (diff, result, extra) => Object.assign({ diff, result }, extra);
     const ww = [g("easy", "win"), g("easy", "win")];
     assert(O.autoStep(ww, "easy") === null && O.autoStep(ww.concat([g("easy", "loss")]), "easy") === "up" &&
