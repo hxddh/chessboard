@@ -1485,6 +1485,8 @@ await scenario("对手角色", async () => {
   }));
   assert(st.s.difficulty === "learner" && st.s.personaId === "principled" && st.role === "莉娜" && /练习 \d+ · 重原则/.test(st.level),
     "对手角色：选莉娜 = 练习档 × 重原则，对阵条写着名字、档位、等级分和风格", JSON.stringify(st));
+  // 27.0 (review-26.0 §5.4): a persona picked is a persona kept — 跟着我的水平 off
+  assert(st.s.oppAuto === false, "对手角色（27.0）：点了一位对手，「跟着我的水平」就关了", JSON.stringify({ oppAuto: st.s.oppAuto }));
   // v11-0-plan P: the card names her once, beside her face; the line is hers alone
   assert(st.card === "莉娜" && st.face && st.hello && !/^莉娜/.test(st.hello), "对手角色：开局前，空棋盘的卡片上是她的头像、名字和开场白", JSON.stringify(st));
   await page.evaluate(() => { window.__uci = []; });
@@ -1659,7 +1661,8 @@ await scenario("中途换档", async () => {
   // #89 review: the game is rated against the opponent it was played
   // against — bound when the engine first plays, kept in the save — and a
   // rung changed mid-game leaves it recorded but unrated
-  const { ctx, page, errs } = await openPage({ mode: "ai", difficulty: "beginner", humanColor: "w" });
+  // (27.0: a persona picked — the binding, not 跟着我的水平, is what this checks)
+  const { ctx, page, errs } = await openPage({ mode: "ai", difficulty: "beginner", humanColor: "w", oppAuto: false });
   await page.waitForFunction(() => !!window.CHESS_OPPONENTS, null, { timeout: 10000 }).catch(() => {});
   const replied = (n) => until(() => plies(page).then((p) => (p >= n ? p : 0)), 20000, 150);
   const restart = async () => {
@@ -1715,6 +1718,61 @@ await scenario("中途换档", async () => {
   assert(three.n === two.n + 1 && three.last.diff === "beginner" && three.last.unrated === "changed" && !Number.isFinite(three.last.ra),
     "中途换档：对手随存档一起重开 —— 重开后再换档，照样不计分", JSON.stringify(three));
   assert(!errs.length, "中途换档：页面没有报错", errs.join(" / "));
+  await ctx.close();
+});
+
+await scenario("跟着我的水平", async () => {
+  // 27.0 (review-26.0 §5.4): a save from before 27.0 (no oppAuto) with a game
+  // rating of 1300 and two wins against 本: the dialog opens on 跟着我的水平,
+  // matched to 本 (the rung 1300 is expected to score ~55% against); a loss
+  // makes it two wins in three there — one rung up, said on the result bar
+  const now = Date.now();
+  const won = (i) => ({ id: "w" + i, t: now - 600000 + i * 1000, color: "w", result: "win", moves: 40, pgn: "", ending: "mate", tc: "-", diff: "easy", style: "off", lad: 4, rb: 1290, ra: 1300 });
+  const stats = JSON.stringify({ v: 2, games: [won(1), won(2)], rating: { r: 1300, rd: 60, vol: 0.06, at: now - 1000, n: 12 } });
+  const { ctx, page, errs } = await openPage({ mode: "ai", difficulty: "normal", humanColor: "w" }, { "chess.stats": stats });
+  await page.waitForFunction(() => !!window.CHESS_OPPONENTS, null, { timeout: 10000 }).catch(() => {});
+  const dlg = () => page.evaluate(() => ({
+    open: document.getElementById("newgame-modal").classList.contains("show"),
+    auto: document.getElementById("op-auto").getAttribute("aria-pressed"),
+    autoText: document.getElementById("op-auto").textContent.trim(),
+    on: [...document.querySelectorAll("#op-grid .op-card.active")].map((b) => b.dataset.op),
+    s: JSON.parse(localStorage.getItem("chess.settings") || "{}"),
+  }));
+  await page.click("#idle-new");
+  await page.waitForTimeout(400);
+  const d0 = await dlg();
+  assert(d0.open && d0.auto === "true" && d0.autoText === "跟着我的水平" && d0.on.join() === "ben",
+    "跟着我的水平：旧存档第一次打开对话框，默认跟着水平，按 1300 配到本（1263）", JSON.stringify(d0));
+  await page.click("#ng-start");
+  await page.waitForTimeout(600);
+  const d1 = await dlg();
+  assert(d1.s.oppAuto === true && d1.s.difficulty === "easy", "跟着我的水平：开始后写进设置（oppAuto: true，本）", JSON.stringify(d1.s));
+  await clickMove(page, "e2", "e4");
+  await until(() => plies(page).then((p) => (p >= 2 ? p : 0)), 20000, 150);
+  await page.waitForTimeout(300);
+  await resign(page);
+  const after = await filedOf(page);
+  const s2 = await page.evaluate(() => JSON.parse(localStorage.getItem("chess.settings") || "{}"));
+  assert(after.last && after.last.r === "loss" && after.last.diff === "easy" && /接下来换成 尼可（1376）/.test(after.rate) && s2.difficulty === "easyplus",
+    "跟着我的水平：三盘赢两盘，自动升一档，终局条上一句「接下来换成 尼可（1376）」", JSON.stringify({ rate: after.rate, diff: s2.difficulty }));
+  // the dialog: on 尼可, auto on; a card turns it off, the entry back on; Esc keeps the settings
+  await page.keyboard.press("n");
+  await page.waitForTimeout(400);
+  const d3 = await dlg();
+  assert(d3.open && d3.auto === "true" && d3.on.join() === "nico", "跟着我的水平：再开对话框，亮着尼可，仍是跟着水平", JSON.stringify(d3));
+  await page.click('#op-grid .op-card[data-op="vera"]');
+  await page.waitForTimeout(150);
+  const d4 = await dlg();
+  await page.click("#op-auto");
+  await page.waitForTimeout(150);
+  const d5 = await dlg();
+  assert(d4.auto === "false" && d4.on.join() === "vera" && d5.auto === "true" && d5.on.length === 1 && d5.on[0] !== "vera",
+    "跟着我的水平：点薇拉就关掉，点「跟着我的水平」又按水平配回来", JSON.stringify({ d4: [d4.auto, d4.on], d5: [d5.auto, d5.on] }));
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
+  const s3 = await page.evaluate(() => JSON.parse(localStorage.getItem("chess.settings") || "{}"));
+  assert(s3.oppAuto === true && s3.difficulty === "easyplus", "跟着我的水平：Esc 不开始，设置不变", JSON.stringify(s3));
+  assert(!errs.length, "跟着我的水平：页面没有报错", errs.join(" / "));
   await ctx.close();
 });
 

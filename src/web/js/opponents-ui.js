@@ -250,7 +250,8 @@ export function createOpponentsUI(d) {
     // 27.0: the draft follows your level unless you picked someone; a save
     // from before 27.0 (no `oppAuto`) is matched to its rating once, here
     const ng = store.ui.newGame;
-    if (ng) { if (store.session.oppAuto == null) autoInto(ng); else ng.auto = autoOn(); }
+    // (the dialog painted the draft before this: once more, with its mode)
+    if (ng) { if (store.session.oppAuto == null) autoInto(ng); else ng.auto = autoOn(); paint(); }
     const pick = pickNow();
     const on = Opponents.personaFor(pick.difficulty, pick.personaId);
     const fold = el("ng-custom");
