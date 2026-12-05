@@ -52,9 +52,7 @@ export const ChessReport = (() => {
     if (!a || !R) return null;
     const first = startFen() && startFen().split(" ")[1] === "b" ? "b" : "w";
     const sum = R.summarizeWinPct(a.scalars, sanHistory(), first);
-    const cp = R.summarize(a.scalars, sanHistory(), first);
-    if (!sum || !cp) return null;
-    sum.acpl = cp.acpl;
+    if (!sum) return null;
 
     const S = 2; // fixed scale: the file should not depend on the player's screen
     const W = 900, H = 520;
@@ -158,7 +156,7 @@ export const ChessReport = (() => {
       ctx.fillStyle = fg;
       font("600 15px");
       ctx.fillText(sideName(side), x, rowY);
-      // the same three rows the panel shows, from the same helper: label at the
+      // the same rows the panel shows, from the same helper: label at the
       // column's left edge, value at its right, so the two columns read as one
       // table rather than two paragraphs
       font("14px");

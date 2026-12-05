@@ -173,18 +173,19 @@ assert(top(play([], "8/4P1k1/8/8/8/8/5K2/8 w - - 0 1"), 1) === "e7e8q" && top(pl
   const fakeEl = () => ({ hidden: false, dataset: {}, children: [], previousElementSibling: null, textContent: "",
     replaceChildren() { this.children = []; }, appendChild(c) { this.children.push(c); }, append(...c) { this.children.push(...c); },
     setAttribute() {}, removeAttribute() {}, after() {} });
-  const lineFor = async (start, sans) => {
+  const lineFor = async (start, sans, stats = null, out = {}) => {
     const calls = [];
     const box = fakeEl();
     const doc = { getElementById: (id) => (id === "human-line" ? box : null), createElement: fakeEl, createTextNode: (x) => x };
     const store = { ui: { humanLine: true, langId: "en" }, session: { mode: "ai", analysisBoard: true }, game: { viewIndex: sans.length } };
     const gameAt = (n) => { const g = new hl.Chess(start); for (let i = 0; i < n; i++) g.move(sans[i]); return g; };
     const line = hl.createHumanLine({ doc, store, t: (k) => k, tf: (k) => k, viewGame: () => gameAt(store.game.viewIndex), gameAt,
-      sanHistory: () => sans, analysisFor: () => null, inModal: () => false, loadStats: () => null, writeSan: () => {}, setText: () => {},
+      sanHistory: () => sans, analysisFor: () => null, inModal: () => false, loadStats: () => stats, writeSan: () => {}, setText: () => {},
       Chess: hl.Chess, youSide: () => null,
       engine: () => Promise.resolve({ policy: (b, fens) => { calls.push(fens); return Promise.resolve({ pol: [] }); } }) });
     line.sync();
     await new Promise((r) => setTimeout(r, 0));
+    out.head = box.children[0] && box.children[0].textContent;
     return calls;
   };
   const START_FEN = new hl.Chess().fen();
@@ -199,6 +200,16 @@ assert(top(play([], "8/4P1k1/8/8/8/8/5K2/8 w - - 0 1"), 1) === "e7e8q" && top(pl
   assert((await lineFor("8/8/8/4k3/8/8/8/K7 w - - 0 1", [])).length === 0, "25.4: no net run on a dead-drawn position (bare kings)");
   assert((await lineFor("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1", [])).length === 0, "…nor on a stalemate");
   assert((await lineFor("8/8/8/4k3/8/8/8/KR6 w - - 0 1", [])).length === 1, "…but on a live one, yes");
+  // 27.0 (review-26.0 W7): 「水平相近（约 1100 分）」 said to a 797 was false — the
+  // lowest net is a band, named as one; a rating near a band keeps 「水平相近」
+  const heads = {};
+  for (const [k, st] of [["low", { rating: { r: 797 } }], ["none", null], ["near", { rating: { r: 1140 } }]]) {
+    const o = {};
+    await lineFor(START_FEN, ["e4"], st, o);
+    heads[k] = o.head;
+  }
+  assert(heads.low === "hl.headBand" && heads.none === "hl.headBand" && heads.near === "hl.head",
+    "27.0 W7：离最近的一档超过 100 分（或没有等级分）时说「{0} 分段的人」，不说「和你水平相近」（" + JSON.stringify(heads) + "）");
 }
 
 // …and nothing in the worker is eval'd: the page's CSP has no 'unsafe-eval'

@@ -1408,6 +1408,9 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
       nums: [...document.querySelectorAll("#acc-line .acc-num")].map((e) => e.textContent), rows };
   });
   assert(top.label === "完整报告" && top.card, "M2：点「完整报告」展开，精准度与分级计数就在里面（" + top.label + "）");
+  // 27.0 (review-26.0 §5.5): one language — no centipawn 平均失分 row beside the accuracy
+  assert(!top.rows.some((r) => /失分|厘兵/.test(r.k)) && !/失分|厘兵/.test(await pg.evaluate(() => document.getElementById("rv-full").textContent)),
+    "27.0 §5.5：完整报告里没有「平均失分」（厘兵）这一行 —— " + top.rows.map((r) => r.k).join(" / "));
   assert(top.nums.length === 2 && top.nums.every((n) => /^\d+%$/.test(n)), "A4：顶部是双方精准度（" + top.nums.join(" / ") + "）");
   {
     const count = (side, g) => G.filter((x, i) => x === g && (i % 2 === 0) === (side === "w")).length;

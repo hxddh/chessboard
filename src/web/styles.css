@@ -3452,8 +3452,6 @@
     .move-list .mlmove.g-blunder { color: var(--judge-bad); }
     .move-list .mlmove.g-book { color: var(--muted); }
     .rv-mark { display: inline-block; min-width: 1.75em; font-weight: 600; }
-    .rv-loss th, .rv-loss td { border-top: 1px solid var(--card-border); }
-    .rv-loss th { color: var(--muted); }
     .review-note { font-size: 0.75rem; line-height: var(--lh-body); margin-top: 8px; }
     /* 7.8 §3: why each ? / ?? was one — a row per mistake, the move, the
        reason in the muted voice, and 再试一次 as the one action on the row */
