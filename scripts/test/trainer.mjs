@@ -7,6 +7,7 @@
 import fs from "fs";
 import path from "path";
 import { assert, root, ctx, Chess, loadModule, allAppSource, srcOf } from "./harness.mjs";
+import { entryDemoProblems } from "../lib/lesson-demo-guard.mjs";
 
 export async function run() {
   // opening coach: the drills used to answer every wrong move with "not the
@@ -959,6 +960,20 @@ export async function run() {
       }
       assert(!/learnState\.last \|\| 0, LESSONS\.length - 1\)\)\)/.test(srcOf("startLearn") + srcOf("openSeg")),
         "26.0 F:课程页不再直接打开书签(学完的那课),而是 courseLesson()");
+    }
+    // 27.0 (review-26.0 §5.2) 先做后看: no task plays its own solution on entry
+    {
+      const lessonsSrc = fs.readFileSync(path.join(root, "src/web/js/trainer/lessons.js"), "utf8");
+      const bad = entryDemoProblems(lessonsSrc);
+      assert(bad.length === 0, "27.0 先做后看：练习题首次进入不自动走解；演示只在按「演示」或连错两次后", bad.join("; "));
+      const C = ctx.CHESS_LESSONS || [];
+      const solvable = C.filter((L) => L.tasks[0] && L.tasks[0].solution && /^(stars|move)$/.test(L.tasks[0].type)).length;
+      assert(C.length === 96 && solvable >= 40, "27.0 先做后看：（" + solvable + " / " + C.length + " 节基础课的第一题有解可演示 —— 都等你先走）");
+      // 前 4 课：一个没下过棋的人第 2 课就动子（点格子 27 → 14 下）
+      const taps = C.slice(0, 4).reduce((n, L) => n + L.tasks.reduce((k, t) => k + (t.steps ? t.steps.length : 0), 0), 0);
+      const firstMove = C.findIndex((L) => L.tasks.some((t) => t.type !== "tap"));
+      assert(firstMove === 1 && taps <= 14 && C.slice(0, 5).map((L) => L.id).join() === "board,squares,setup,pieces,turns",
+        "27.0：前 4 课点格子 " + taps + " 下、第 " + (firstMove + 1) + " 课第一次走子；课的 id 与顺序不变");
     }
 
     // 26.0 F (review-24.0 L1): one ledger. One save — a placement half from

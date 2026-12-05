@@ -34,6 +34,7 @@ import fs from "fs";
 import path from "path";
 import { loadAppModules, ROOT } from "./lib/app-module.mjs";
 import { startEngine } from "./lib/sf-node.mjs";
+import { entryDemoProblems } from "./lib/lesson-demo-guard.mjs";
 
 const arg = (name, dflt) => {
   const a = process.argv.find((x) => x.startsWith("--" + name + "="));
@@ -119,6 +120,10 @@ async function main() {
   const ctx = loadAppModules(["src/web/js/chess.js", "src/web/js/lessons-adv.js"]);
   const Chess = ctx.Chess;
   const lessons = ctx.CHESS_LESSONS_ADV_ZH.filter((L) => !ONLY || ONLY.has(L.id));
+  // 27.0 (review-26.0 §5.2): the answers checked here are the student's to
+  // find — the runner must not play them on a task's first entry
+  const entry = entryDemoProblems(fs.readFileSync(path.join(ROOT, "src/web/js/trainer/lessons.js"), "utf8"));
+  if (entry.length) { console.error("FAIL 先做后看: " + entry.join("; ")); process.exit(1); }
   const eng = await startEngine(Chess, DEPTH);
   const t0 = Date.now();
   const rec = { depth: DEPTH, tie: TIE, engine: "third_party/stockfish/stockfish-19-lite-single (lib/sf-node.mjs)", lessons: [] };
