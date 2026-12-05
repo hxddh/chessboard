@@ -3807,45 +3807,49 @@
     "tiers": {
       "beginner": {
         "settings": {
+          "maia": 1100,
+          "temp": 6.3,
+          "floor": 0.002,
           "skill": 0,
           "depth": 2,
           "multipv": 10,
-          "worstBias": 0.15,
-          "minMs": 350
+          "worstBias": 0.2,
+          "minMs": 350,
+          "freeMinor": true
         },
         "random": {
           "games": 100,
           "matches": 5,
           "gamesPerMatch": 20,
-          "win": 0,
+          "win": 1,
           "draw": 0,
-          "loss": 100,
-          "scorePct": 0,
+          "loss": 99,
+          "scorePct": 1,
           "runs": [
             0,
-            0,
+            5,
             0,
             0,
             0
           ],
-          "sdPct": 0
+          "sdPct": 2.2
         },
         "careful": {
           "games": 100,
           "matches": 5,
           "gamesPerMatch": 20,
-          "win": 45,
-          "draw": 22,
-          "loss": 33,
-          "scorePct": 56,
+          "win": 42,
+          "draw": 32,
+          "loss": 26,
+          "scorePct": 58,
           "runs": [
             65,
-            63,
-            45,
-            65,
-            43
+            57,
+            43,
+            55,
+            70
           ],
-          "sdPct": 11.2
+          "sdPct": 10.3
         }
       },
       "casual": {
