@@ -1691,6 +1691,8 @@
     .op-grid.full .op-card.active { border-color: transparent; box-shadow: 0 0 0 2px var(--accent); }
     .op-grid.full .op-card:hover .op-av { box-shadow: 0 0 0 2px var(--accent-line); }
     .op-pick:not([hidden]) { display: block; margin-top: 8px; font-size: 0.875rem; color: var(--text); }
+    /* 27.0 (review-26.0 §5.4): 跟着我的水平, lit while it is the draft's choice */
+    #op-auto[aria-pressed="true"] { color: var(--text); border-color: var(--accent-line); }
     .op-grid.full ~ #op-you { display: none; }
     #ng-custom-body { display: flex; flex-direction: column; gap: 12px; }
     /* the dialog is 512px inside: the extra clocks and the four styles each
