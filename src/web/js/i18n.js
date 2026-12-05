@@ -931,6 +931,7 @@ import { LANG_IDS, LANG_NAMES, FALLBACK_LANG, detectLang as detectFrom } from ".
       "go.rating": "你的水平 {0}，本局 {1}",
       "go.up": "可以升一档：{0}（{1}）",
       "go.down": "可以降一档：{0}（{1}）",
+      "go.next": "接下来换成 {0}（{1}）", "ng.auto": "跟着我的水平",
       "offer.draw": "{0} 提议和棋",
       "act.accept": "接受",
       "act.decline": "拒绝",

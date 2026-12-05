@@ -458,6 +458,79 @@ export async function run() {
     }
   }
 
+  // 27.0 (review-26.0 §5.4): 跟着我的水平 — new games default to the rung
+  // your rating is expected to score ~55% against, and after each rated game
+  // it moves at most one rung by recommendation()'s thresholds; a persona
+  // picked in the dialog turns it off, the entry beside the cards back on
+  {
+    loadModule(ctx, "src/web/js/opponents.js");
+    loadModule(ctx, "src/web/js/opponents-ui.js");
+    const O = ctx.Opponents;
+    const E = (r, id) => 1 / (1 + Math.pow(10, (O.RATING[id] - r) / 400));
+    const picks = [400, 800, 1000, 1300, 1500, 1900, 2400, 3200].map((r) => [r, O.autoLevel(r)]);
+    assert(O.AUTO_EXPECT === 0.55 && picks.every(([r, id]) => O.LEVELS.every((x) => Math.abs(E(r, id) - 0.55) <= Math.abs(E(r, x) - 0.55))),
+      "27.0: the matched rung is the one your rating is expected to score nearest 55% against (" + picks.map(([r, id]) => r + "→" + id).join(", ") + ")");
+    assert(O.autoLevel(1300) === "easy" && O.autoLevel(1500) === "normalminus" && O.autoLevel(NaN) === null,
+      "27.0: …1300 plays 本 (1263), 1500 plays 薇拉 (1480); no rating, no match");
+    const g = (diff, result, extra) => Object.assign({ diff, result }, extra);
+    const ww = [g("easy", "win"), g("easy", "win")];
+    assert(O.autoStep(ww, "easy") === null && O.autoStep(ww.concat([g("easy", "loss")]), "easy") === "up" &&
+      O.autoStep([g("easy", "win"), g("easy", "loss"), g("easy", "loss")], "easy") === null &&
+      O.autoStep([g("easy", "loss"), g("easy", "loss"), g("easy", "loss")], "easy") === "down" &&
+      O.autoStep([g("easy", "loss"), g("easy", "draw"), g("easy", "loss")], "easy") === null,
+      "27.0: recommendation()'s thresholds — three games at least; all but one won: up; all lost: down; else stay");
+    assert(O.autoStep([g("easy", "win"), g("easy", "win"), g("solid", "win"), g("easy", "win")], "easy") === null &&
+      O.autoStep([g("easy", "win"), g("easy", "win"), g("easy", "win", { unrated: "setup" }), g("easy", "win")], "easy") === "up" &&
+      O.autoStep(Array(9).fill(0).map((_, i) => g("easy", i < 4 ? "loss" : "win")), "easy") === "up",
+      "27.0: …over the run at that rung since it was last changed to (unrated games skipped), the last six of it");
+    assert(O.autoStep([g("extreme", "win"), g("extreme", "win"), g("extreme", "win")], "extreme") === null &&
+      O.autoStep([g("beginner", "loss"), g("beginner", "loss"), g("beginner", "loss")], "beginner") === null,
+      "27.0: …and nothing past either end of the ladder");
+
+    // the UI's side, without a page: the dialog's draft and the filing
+    const store = { session: { difficulty: "normal", personaId: "off" }, ui: { newGame: null } };
+    let saved = 0, me = null, placed = null;
+    const lab = { "go.next": "接下来换成 {0}（{1}）" };
+    const ui = ctx.createOpponentsUI({ doc: { getElementById: () => null }, store, t: (k) => k, tf: (k, v) => (lab[k] || k).replace(/\{(\d)\}/g, (_, i) => v[i]),
+      tdot: (...a) => a.filter(Boolean).join(" · "), setText() {}, repaint() {}, saveSettings: () => { saved++; }, diffName: (x) => x,
+      lang: () => "zh-CN", rating: () => me, placed: () => placed, icon: () => null });
+    const open = () => { store.ui.newGame = { mode: "ai", difficulty: store.session.difficulty, personaId: store.session.personaId }; ui.onOpen(); return store.ui.newGame; };
+    let ng = open();
+    assert(ng.auto === true && ng.difficulty === "normal", "27.0: a save from before 27.0 (no oppAuto) opens on 跟着我的水平; with no rating the rung stays");
+    me = { r: 1300, rd: 60, vol: 0.06 };
+    ng = open();
+    assert(ng.auto === true && ng.difficulty === "easy", "27.0: …with a game rating, the first opening matches it once (1300 → 本)");
+    placed = { r: 1100, soft: true }; me = null;
+    ng = open();
+    assert(ng.difficulty === O.autoLevel(800), "27.0: …before a first game, the placement less placeOpponent's 300 (" + ng.difficulty + ")");
+    store.session.oppAuto = false; me = { r: 1300, rd: 60, vol: 0.06 };
+    ng = open();
+    assert(ng.auto === false && ng.difficulty === "normal", "27.0: a persona picked (oppAuto false) opens as it was, auto off");
+    store.session.oppAuto = true;
+    ng = open();
+    assert(ng.auto === true && ng.difficulty === "normal", "27.0: …and 跟着我的水平 on opens on the rung it has stepped to, not re-matched each time");
+    // a filing: two wins and a loss at 本 → 尼可, saved, and the card says so
+    store.session.difficulty = "easy"; store.session.personaId = "off"; saved = 0;
+    const stats = { games: [g("easy", "win"), g("easy", "win")] };
+    const rec = g("easy", "loss", { id: "x" });
+    const f = ui.filed({ id: "x", level: "easy", advice: "down", after: { r: 1280 } }, stats, rec);
+    assert(store.session.difficulty === "easyplus" && saved === 1 && f.next === "nico" && f.advice === null && stats.games.length === 2,
+      "27.0: after a rated game, 跟着我的水平 moves one rung (本 → 尼可), saves it, and drops the 5-game advice");
+    assert(ui.adviceLine(f, "easy") === "接下来换成 尼可（1376）", "27.0: …the end-of-game bar says it in one line (" + ui.adviceLine(f, "easy") + ")");
+    const f2 = ui.filed({ id: "y", level: "easyplus", advice: null }, { games: stats.games.concat([rec]) }, g("easyplus", "win", { id: "y" }));
+    assert(store.session.difficulty === "easyplus" && !f2.next, "27.0: …one game at the new rung moves nothing");
+    store.session.oppAuto = false;
+    const f3 = ui.filed({ id: "z", level: "easyplus", advice: "up" }, { games: [g("easyplus", "win"), g("easyplus", "win")] }, g("easyplus", "win", { id: "z" }));
+    assert(store.session.difficulty === "easyplus" && f3.advice === "up" && !f3.next, "27.0: a persona picked: no step, the advice as before");
+    const gc = fs.readFileSync(path.join(root, "src/web/js/game-controller.js"), "utf8");
+    const app = fs.readFileSync(path.join(root, "src/web/js/app.js"), "utf8");
+    assert(/if \(d\.auto != null\) store\.session\.oppAuto = d\.auto;/.test(gc) && /typeof s\.oppAuto === "boolean"/.test(app) && /oppAuto: store\.session\.oppAuto/.test(app),
+      "27.0: 开始 commits the draft's mode; the setting is read and written with the others (additive: a save without it reads as on)");
+    const html = fs.readFileSync(path.join(root, "src/web/index.html"), "utf8");
+    assert(/id="row-opponent"[\s\S]*?id="op-auto"[^>]*aria-pressed="false"[^>]*data-i18n="ng\.auto"[\s\S]*?<\/div>\s*<div class="setting-row stack" id="row-color"/.test(html),
+      "27.0: 跟着我的水平 is one more item in the dialog's opponent row, not a button elsewhere");
+  }
+
   // 25.0 N13 (对手用时像人): unclocked, a rung's minMs is a mean, not a
   // constant — quicker for an only move, a check to answer, a recapture or
   // the opening, slower where there is a lot to look at, and the same FEN
@@ -500,11 +573,33 @@ export async function run() {
     const tt = fs.readFileSync(path.join(root, "src/web/js/think-time.js"), "utf8");
     assert(same && !/Math\.random/.test(tt), "N13: the same FEN is held the same time (a position hash, not Math.random)");
     assert(ms(600, "not a fen", "e4", Chess) === 600, "N13: a position it cannot read holds the rung's minimum");
+    // 27.0 (review-26.0 §5.4): the quick replies are named apart — an only move,
+    // a check answered, a recapture — at exactly the hold thinkMs gives them, so
+    // engine.js can cut Stockfish's read to it (test-engine.mjs holds the cut);
+    // a busy position and the opening by heart are not quick, nor is a capture
+    // on a square nothing was just taken on
+    {
+      const q = ctx.quickMs;
+      const g = new Chess(), fens = [g.fen()];
+      for (const m of ["e4", "d5", "exd5"]) { g.move(m); fens.push(g.fen()); }
+      const back = g.fen();
+      const opening = new Chess().fen();
+      const quickOnes = [[forced, "b2", undefined], [check, "c6", undefined], [back, "d5", fens]];
+      assert(rungs.every(([, m]) => quickOnes.every(([f, to, h]) => q(m, f, to, Chess, h) > 0 && q(m, f, to, Chess, h) === ms(m, f, to, Chess, h))),
+        "27.0: an only move, a check answered and a recapture are quick replies, held what thinkMs holds them (" +
+        quickOnes.map(([f, to, h]) => q(350, f, to, Chess, h)).join("/") + " ms on 皮普)");
+      assert(rungs.every(([, m]) => q(m, busy, "e3", Chess) === 0 && q(m, opening, "e4", Chess, [opening]) === 0 &&
+        q(m, back, "d5", Chess, ["8/8/8/8/8/8/8/8 w - - 0 1", back]) === 0 && q(m, "not a fen", "e4", Chess) === 0),
+        "27.0: …a busy middlegame, the opening by heart, a capture that is not a recapture and an unreadable position are not");
+      const quickAll = sample.filter(([f, to, h]) => q(350, f, to, Chess, h) > 0);
+      assert(quickAll.length > 20 && quickAll.every(([f, to, h]) => q(350, f, to, Chess, h) <= 0.6 * 1.15 * 350 + 1),
+        "27.0: over the classics, every quick reply is held at most 0.69× the rung's minimum (" + quickAll.length + " of " + sample.length + ")");
+    }
     const eng = fs.readFileSync(path.join(root, "src/web/js/engine.js"), "utf8");
     const chunk = fs.readFileSync(path.join(root, "src/web/js/opponents-chunk.js"), "utf8");
     // 25.4: a clocked game's pace is a mean too, held under thinkPlan's `most`
-    assert(/const mean = pace != null \? pace : tier\.minMs;/.test(eng) && /P\.thinkMs\(mean,/.test(eng) &&
-      /if \(plan\) hold = Math\.min\(hold, plan\.most/.test(eng) && !/^import .*think-time/m.test(eng) && /thinkMs \}/.test(chunk),
+    assert(/const mean = pace != null \? pace : base\.minMs;/.test(eng) && /P\.thinkMs\(mean,/.test(eng) &&
+      /if \(plan\) hold = Math\.min\(hold, plan\.most/.test(eng) && !/^import .*think-time/m.test(eng) && /thinkMs,\s+\/\/[^\n]*\n\s+quick: \(ms, fen, uci, p\) => \(uci \? quickMs\(/.test(chunk),
       "N13 / 25.4: a clocked game's pace breathes too, never past thinkPlan's `most`; the module comes with the opponents chunk, not the bundle");
   }
 }

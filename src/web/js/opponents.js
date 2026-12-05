@@ -409,6 +409,54 @@ function ratingOfStats(stats) {
   return memo.r;
 }
 
+// --- 27.0 (review-26.0 §5.4): the opponent follows your level ---------------
+
+/**
+ * The score the matched rung leaves you expected to make: a little over
+ * half — a game you can win, against an opponent who can still beat you.
+ */
+const AUTO_EXPECT = 0.55;
+/**
+ * The rung 「跟着我的水平」 matches a rating to: the one against which the
+ * rating's expected score (the Elo curve) is nearest AUTO_EXPECT — about 35
+ * below the rating. With the steps 60–75% apart that is one rung, never a
+ * choice between two far ones.
+ * @param {number} r the player's rating
+ * @returns {string|null}
+ */
+function autoLevel(r) {
+  if (!Number.isFinite(r)) return null;
+  const off = (id) => Math.abs(1 / (1 + Math.pow(10, (RATING[id] - r) / 400)) - AUTO_EXPECT);
+  return LEVELS.reduce((a, b) => (off(b) < off(a) ? b : a));
+}
+
+/**
+ * After a rated game in 「跟着我的水平」: one rung up, one down, or stay — by
+ * app.js recommendation()'s thresholds (three to six recent games at the
+ * rung: all but one won → up, all lost → down), over the games played at
+ * that rung since it was last changed to (the run at the end of the list), so
+ * a rung reached a minute ago is not judged on games from a month back, and
+ * it moves at most one rung per game.
+ * @param {Array<{diff: string, result: string, unrated?: string}>} games oldest first, the game just played last
+ * @param {string} level the rung it was played at
+ * @returns {"up"|"down"|null}
+ */
+function autoStep(games, level) {
+  const run = [];
+  for (let i = (games || []).length - 1; i >= 0 && run.length < 6; i--) {
+    const g = games[i];
+    if (g.unrated) continue;
+    if (g.diff !== level) break;
+    run.push(g);
+  }
+  if (run.length < 3) return null;
+  const wins = run.filter((g) => g.result === "win").length;
+  const at = LEVELS.indexOf(level);
+  if (wins >= run.length - 1 && at >= 0 && at < LEVELS.length - 1) return "up";
+  if (run.every((g) => g.result === "loss") && at > 0) return "down";
+  return null;
+}
+
 /** The persona one rung up or down from `level`. */
 function neighbour(level, dir) {
   const i = LEVELS.indexOf(level) + (dir === "up" ? 1 : -1);
@@ -420,4 +468,5 @@ export const Opponents = {
   LEVELS, RATING, RATING_SE, LADDER, RATING_80, PERSONAS, EN_NAME, PACE_CAP_MS, NODES_PER_MS,
   personaById, personaFor, ratingOf, thinkPlan, shouldResign, shouldOfferDraw, acceptsDraw,
   opponentOf, rateGame, rateHistory, fileRating, validRating, ratingOfStats, performance, advice, neighbour,
+  AUTO_EXPECT, autoLevel, autoStep,
 };

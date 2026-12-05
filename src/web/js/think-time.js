@@ -33,6 +33,32 @@ function unit(s) {
 }
 
 /**
+ * The hold as a multiple of the rung's minimum, before the jitter, and
+ * whether it is one of the quick replies — an only move, a check answered,
+ * a recapture (27.0: engine.js cuts the search to those, see quickMs).
+ * @returns {{f: number, quick: boolean}|null} null: not a position chess.js read
+ */
+function judge(fen, to, Chess, fens) {
+  const g = new Chess(fen);
+  if (g.fen().split(" ")[0] !== String(fen).split(" ")[0]) return null;
+  const legal = g.moves({ verbose: true });
+  const hist = fens && fens.length ? (fens[fens.length - 1] === fen ? fens : fens.concat([fen])) : [fen];
+  if (legal.length <= 1) return { f: 0.4, quick: true };   // the only move
+  const us = g.turn(), cur = squares(fen);
+  const ours = (c) => c !== "." && (c === c.toUpperCase()) === (us === "w");
+  const prev = hist.length > 1 ? squares(hist[hist.length - 2]) : null;
+  const i = to && /^[a-h][1-8]$/.test(to) ? index(to) : -1;
+  if (g.in_check()) return { f: 0.6, quick: true };         // answering a check
+  if (prev && i >= 0 && ours(prev[i]) && cur[i] !== "." && !ours(cur[i])) return { f: 0.55, quick: true }; // taking back
+  if (hist.length <= BOOK_PLIES && hist[0].split(" ")[0] === START) return { f: 0.55, quick: false }; // the opening, by heart
+  let mat = 0;
+  for (const c of cur) { const v = VAL[c.toLowerCase()]; if (v) mat += ours(c) ? v : -v; }
+  const caps = legal.filter((m) => m.captured).length;
+  return { f: 0.55 + 0.014 * Math.min(legal.length, 50) + 0.06 * Math.min(caps, 4) + (Math.abs(mat) >= 2 ? 0.12 : 0), quick: false };
+}
+const jitter = (f, fen) => Math.min(1.7, Math.max(0.35, f * (0.85 + 0.3 * unit(fen))));
+
+/**
  * The hold as a multiple of the rung's minimum, 0.35–1.7.
  * @param {string} fen the position the opponent moves from
  * @param {string|null} to the square its chosen move lands on
@@ -40,28 +66,8 @@ function unit(s) {
  * @param {string[]} [fens] the game's positions from its start (app.js gameFens)
  */
 export function thinkFactor(fen, to, Chess, fens) {
-  const g = new Chess(fen);
-  if (g.fen().split(" ")[0] !== String(fen).split(" ")[0]) return 1; // not a position chess.js read
-  const legal = g.moves({ verbose: true });
-  const hist = fens && fens.length ? (fens[fens.length - 1] === fen ? fens : fens.concat([fen])) : [fen];
-  let f;
-  if (legal.length <= 1) f = 0.4;                       // the only move
-  else {
-    const us = g.turn(), cur = squares(fen);
-    const ours = (c) => c !== "." && (c === c.toUpperCase()) === (us === "w");
-    const prev = hist.length > 1 ? squares(hist[hist.length - 2]) : null;
-    const i = to && /^[a-h][1-8]$/.test(to) ? index(to) : -1;
-    if (g.in_check()) f = 0.6;                          // answering a check
-    else if (prev && i >= 0 && ours(prev[i]) && cur[i] !== "." && !ours(cur[i])) f = 0.55; // taking back
-    else if (hist.length <= BOOK_PLIES && hist[0].split(" ")[0] === START) f = 0.55; // the opening, by heart
-    else {
-      let mat = 0;
-      for (const c of cur) { const v = VAL[c.toLowerCase()]; if (v) mat += ours(c) ? v : -v; }
-      const caps = legal.filter((m) => m.captured).length;
-      f = 0.55 + 0.014 * Math.min(legal.length, 50) + 0.06 * Math.min(caps, 4) + (Math.abs(mat) >= 2 ? 0.12 : 0);
-    }
-  }
-  return Math.min(1.7, Math.max(0.35, f * (0.85 + 0.3 * unit(fen))));
+  const j = judge(fen, to, Chess, fens);
+  return j ? jitter(j.f, fen) : 1;
 }
 
 /**
@@ -70,4 +76,17 @@ export function thinkFactor(fen, to, Chess, fens) {
  */
 export function thinkMs(minMs, fen, to, Chess, fens) {
   try { return Math.round(minMs * thinkFactor(fen, to, Chess, fens)); } catch (_) { return minMs; }
+}
+
+/**
+ * 27.0 (review-26.0 §5.4): the hold of a quick reply — an only move, a check
+ * answered, a recapture — and 0 for any other. A Maia rung's net has drawn
+ * its move before Stockfish reads the position (for the resign and draw
+ * rules; it plays nothing), and that read took ~0.5 s on 皮普: a recapture
+ * held 192 ms came back at 634, a quiet move at 556 — the quick ones were
+ * not quick. engine.js cuts that read to this, so they are. It is thinkMs
+ * (the same number the hold is), never a new ceiling.
+ */
+export function quickMs(minMs, fen, to, Chess, fens) {
+  try { const j = judge(fen, to, Chess, fens); return j && j.quick ? Math.round(minMs * jitter(j.f, fen)) : 0; } catch (_) { return 0; }
 }

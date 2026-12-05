@@ -898,6 +898,7 @@
       "go.rating": "Your level {0}, {1} this game",
       "go.up": "Ready for a rung up: {0} ({1})",
       "go.down": "A rung down may suit: {0} ({1})",
+      "go.next": "Next game: {0} ({1})", "ng.auto": "Match my level",
       "offer.draw": "{0} offers a draw",
       "act.accept": "Accept",
       "act.decline": "Decline",
