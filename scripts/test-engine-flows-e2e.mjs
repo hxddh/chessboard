@@ -1640,10 +1640,20 @@ await scenario("自动复盘", async () => {
     // the button, not N: under load a key can land while the resign dialog is still closing
     await page.evaluate(() => document.getElementById("btn-new").click());
     await page.waitForSelector("#ng-start", { state: "visible", timeout: 10000 });
-    const t0 = Date.now();
+    // timed in the page, from the click reaching 开始 to the button letting go:
+    // Playwright's own click took ~1 s on WebKit while the pass ran (3+ s on CI),
+    // and a stopwatch around it timed the harness, not the yield
+    await page.evaluate(() => {
+      window.__yield = { at: null, freed: null };
+      document.getElementById("ng-start").addEventListener("click", () => { window.__yield.at = performance.now(); }, { capture: true, once: true });
+      const b = document.getElementById("an-run");
+      new MutationObserver(() => { if (window.__yield.at != null && window.__yield.freed == null && !/停/.test(b.textContent || "")) window.__yield.freed = performance.now(); })
+        .observe(b, { childList: true, characterData: true, subtree: true });
+    });
     await page.click("#ng-start");
-    const stopped = await until(async () => !(await busy(page)), 3000, 50);
-    const took = Date.now() - t0;
+    const stopped = await until(async () => !(await busy(page)), 5000, 50);
+    const y = await page.evaluate(() => window.__yield);
+    const took = y.at != null && y.freed != null ? Math.round(y.freed - y.at) : y.at != null && stopped ? 0 : Infinity;
     await page.waitForTimeout(600);
     const after = await page.evaluate(() => ({ toasts: window.__toasts.slice(), plies: document.querySelectorAll(".move-list .mlmove:not(.mlgap)").length }));
     const filed = await lastRec(page);
