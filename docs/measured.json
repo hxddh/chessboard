@@ -3855,13 +3855,14 @@
       "casual": {
         "settings": {
           "maia": 1100,
-          "temp": 4.4,
+          "temp": 5,
           "floor": 0.00275,
           "skill": 0,
           "depth": 2,
           "multipv": 8,
           "worstBias": 0.1,
-          "minMs": 350
+          "minMs": 350,
+          "freeMinor": true
         },
         "random": {
           "games": 100,
@@ -3884,18 +3885,18 @@
           "games": 100,
           "matches": 5,
           "gamesPerMatch": 20,
-          "win": 22,
-          "draw": 26,
-          "loss": 52,
-          "scorePct": 35,
+          "win": 26,
+          "draw": 27,
+          "loss": 47,
+          "scorePct": 40,
           "runs": [
-            50,
-            15,
-            28,
-            30,
-            53
+            53,
+            45,
+            40,
+            38,
+            23
           ],
-          "sdPct": 16
+          "sdPct": 11
         }
       },
       "learner": {

@@ -771,7 +771,7 @@ const gosOf = (w) => w.cmds.filter((c) => /^(go|stop|ucinewgame|position)\b/.tes
   const w = state.last();
   const Chess = function () { this.moves = () => []; };
   // quick (quickMs): 150 ms for a move landing on d5 (the recapture), 0 for any other; thinkMs the same 150, 300 for the rest
-  const style = { thinkMs: (m, fen, to) => (to === "d5" ? 150 : 300), quick: (m, fen, uci) => (uci.slice(2, 4) === "d5" ? 150 : 0) };
+  const style = { thinkMs: (m, fen, to) => (to === "d5" ? 150 : 300), quick: (m, fen, uci) => (uci && uci.slice(2, 4) === "d5" ? 150 : 0) };
   const timeOf = async (rung, move) => {
     uci = move;
     const t0 = clock.now();

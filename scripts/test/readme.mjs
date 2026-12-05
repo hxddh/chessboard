@@ -138,8 +138,9 @@ export async function run() {
         for (const [tier, rec] of [["beginner", nov.beginner], ["casual", nov.casual]]) {
           const row = new RegExp("\\n\\s*" + tier + ": \\{([^}]*)\\}").exec(engineSrc);
           for (const [k, v] of Object.entries(rec.settings || {})) {
-            const got = new RegExp(k + ":\\s*([\\d.]+)").exec(row ? row[1] : "");
-            if (!got || Number(got[1]) !== v) {
+            // 27.0: freeMinor is a boolean — read words too, compare as text
+            const got = new RegExp(k + ":\\s*([\\w.]+)").exec(row ? row[1] : "");
+            if (!got || (typeof v === "number" ? Number(got[1]) !== v : got[1] !== String(v))) {
               off++;
               console.error("FAIL: " + tier + "." + k + " is " + (got && got[1]) +
                 " but the recorded run used " + v + " — re-record");
