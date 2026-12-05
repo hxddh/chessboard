@@ -68,7 +68,11 @@ export function createTurn(d) {
     think(false);
     store.session.hintMove = store.session.hintPiece = null; // 21.0 T3: a first press's ring goes with any mutation (Codex on #133)
     store.session.premove = null;
-    if (ChessEngine) ChessEngine.cancel();
+    // 27.0 §5.1: the automatic review steps aside for whatever mutates the game
+    // or needs the engine — its searches cut now, not after the next position
+    const auto = store.session.autoPass;
+    if (auto) store.session.analyzeAbort = true;
+    if (ChessEngine) ChessEngine.cancel(auto);
   }
 
   /**

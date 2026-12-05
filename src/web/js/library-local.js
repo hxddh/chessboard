@@ -44,7 +44,11 @@ function diagGames(src, imported, local) {
  * foldGame reads off an analysed import: `{acc: {[side]}, tags, losses}`.
  *
  * The record holds the player's accuracy (review/analysis.js recordAccuracy)
- * and nothing per move; the move-by-move pass is on file only for the last
+ * and (27.0 §5.1) `mx`: `[ply, motif]` for each of the player's own
+ * moves the pass tagged ? or ?? — ply the 0-based half-move, motif motif.js's
+ * key (withMotifs) or null — rewritten on every analysis, absent on older
+ * records and on games never analysed. Nothing else per move; the
+ * move-by-move pass is on file only for the last
  * games analysed (analysis-store.js keeps 24). So every analysed game counts
  * with its result, accuracy and opening, and the phases, the mistake moves
  * and their chart read the ones whose pass is still kept — the note under

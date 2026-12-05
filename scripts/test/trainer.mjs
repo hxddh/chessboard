@@ -711,7 +711,7 @@ export async function run() {
     const stateSrc = fs.readFileSync(path.join(root, "src/web/js/app-state.js"), "utf8");
     assert(/return youSide\(store\) && \(!store\.game\.imported \|\| store\.game\.recordedId != null\) \? store\.session\.humanColor : null;/.test(stateSrc) &&
            /const hasYou = !!ownSide\(store\);/.test(appSrc) &&
-           /if \(hasYou\) \{[\s\S]{0,900}Mistakes\.candidatesFrom\(pass, store\.session\.humanColor, Chess, rev\)/.test(appSrc) &&
+           /hasYou \? withMotifs\(Mistakes\.candidatesFrom\(pass, store\.session\.humanColor, Chess, rev\)\) : \[\]/.test(appSrc) &&
            /const pass = \{ fens, sans: h, tags, bests, scalars, pvs, losses: plyLosses\(fens, scalars\) \}/.test(appSrc),
       "analyzeGame banks the human side's ?? plies, and only in games with a human side");
     {

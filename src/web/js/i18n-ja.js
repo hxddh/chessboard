@@ -421,7 +421,7 @@
       "clock.off": "時計なし",
       "boardName.wood": "木目", "boardName.green": "グリーン", "boardName.blue": "ブルー",
       "act.analyze": "振り返る", "act.deep": "精密な振り返り", "act.stopAt": "中止 {0}", "act.retryHere": "ここから続ける",
-      "act.live": "エンジン常時表示", "tip.live": "盤上の局面をエンジンが読み続け、振り返りのカーソルに追従します", "set.humanLine": "人の指し手", "tip.humanLine": "エンジン候補の下に、同じレーティングの人がこの局面でよく指す手を表示", "hl.head": "あなたに近いレベルの人（約 {0}）：", "hl.headBand": "レーティング {0} 前後の人：", "hl.rare": "この対局の {0}：めったに指されない", "hl.common": "同じレベルの人の {1}% もこう指します：{0} 帯でよくあるミス、練習の価値あり。", "an.depthN": "深さ {0}", "curve.atScore": "{0} 手目 {1}", "an.winPct": "勝率 {0}%", "an.line": "第 {0} 候補",
+      "act.live": "エンジン常時表示", "tip.live": "盤上の局面をエンジンが読み続け、振り返りのカーソルに追従します", "set.humanLine": "人の指し手", "set.autoReview": "対局後に自動で振り返り", "tip.autoReview": "エンジンとの対局が終わったら裏で振り返ります。次の対局やトレーニングを始めるとすぐ止まります", "tip.humanLine": "エンジン候補の下に、同じレーティングの人がこの局面でよく指す手を表示", "hl.head": "あなたに近いレベルの人（約 {0}）：", "hl.headBand": "レーティング {0} 前後の人：", "hl.rare": "この対局の {0}：めったに指されない", "hl.common": "同じレベルの人の {1}% もこう指します：{0} 帯でよくあるミス、練習の価値あり。", "an.depthN": "深さ {0}", "curve.atScore": "{0} 手目 {1}", "an.winPct": "勝率 {0}%", "an.line": "第 {0} 候補",
       "msg.premove.set": "先行入力 {0}", "msg.premove.dropped": "先行入力は無効になりました",
       "act.pgnCopy": "コピー", "act.copyPgn": "PGN をコピー", "act.lessonInfo": "この課の説明", "ach.all": "全 {0} 個", "ng.tier.0": "初心者", "ng.tier.1": "入門", "ng.tier.2": "初級", "ng.tier.3": "中級", "ng.tier.4": "上級", "ng.tier.5": "最強", "act.export": "書き出す", "act.paste": "貼り付け", "act.open": "開く",
       "act.fen": "FEN", "act.loadFen": "FEN 読込", "act.editor": "編集",

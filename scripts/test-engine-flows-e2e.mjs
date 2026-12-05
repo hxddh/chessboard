@@ -1582,6 +1582,96 @@ async function resign(page) {
   await page.waitForTimeout(600);
 }
 
+// --- 27.0 §5.1: 自动复盘 ------------------------------------------------------
+// A game against the engine ends and nobody presses anything: the quick scan
+// runs, the record gets its accuracy and `mx`, the bar says the outcome and
+// its 复盘这局 opens the review without a second pass. A new game started
+// while the pass runs stops it at once, silently, nothing half-filed. Off in
+// 设置, nothing runs.
+await scenario("自动复盘", async () => {
+  const lastRec = (page) => page.evaluate(() => { const s = JSON.parse(localStorage.getItem("chess.stats") || "null"); return s && s.games.length ? s.games[s.games.length - 1] : null; });
+  const busy = (page) => page.evaluate(() => /停/.test(document.getElementById("an-run").textContent || ""));
+  {
+    const { ctx, page, errs } = await openPage({ mode: "ai", difficulty: "beginner", humanColor: "w" }, { "chess.save": scholarSave() });
+    await page.waitForTimeout(800);
+    await clickMove(page, "h5", "f7"); // Qxf7#
+    const rec = await until(async () => { const r = await lastRec(page); return r && Array.isArray(r.mx) ? r : null; }, 30000);
+    assert(!!rec && rec.result === "win" && Number.isFinite(rec.acc) &&
+      rec.mx.every((x) => Array.isArray(x) && x.length === 2 && Number.isInteger(x[0]) && x[0] % 2 === 0 && (x[1] === null || typeof x[1] === "string")),
+      "27.0 §5.1：下完不按任何按钮，自动复盘把精准度和 mx（[半回合, 母题]，只记自己的 ? / ??）写进这局的记录", JSON.stringify(rec && { acc: rec.acc, mx: rec.mx }));
+    await until(async () => !(await busy(page)), 10000);
+    await page.waitForTimeout(300);
+    const bar = await page.evaluate(() => ({ reason: document.getElementById("go-reason").textContent, btn: !!document.getElementById("go-analyse").offsetParent,
+      view: document.getElementById("eval-curve").getAttribute("aria-valuenow"), toasts: window.__toasts.slice() }));
+    assert(/复盘完成/.test(bar.reason) && bar.btn && bar.toasts.some((x) => /复盘完成/.test(x)),
+      "27.0 §5.1：结果出来时，终局条上写着复盘的结果，「复盘这局」还在（" + bar.reason + "）");
+    const go0 = await page.evaluate(() => window.__go);
+    await page.click("#go-analyse");
+    await page.waitForTimeout(800);
+    const opened = await page.evaluate(() => ({ go: window.__go, busy: /停/.test(document.getElementById("an-run").textContent || ""), wrap: !document.getElementById("eval-wrap").hidden }));
+    assert(opened.wrap && !opened.busy && opened.go === go0, "27.0 §5.1：点「复盘这局」直接打开复盘，不再跑第二遍（" + JSON.stringify({ go0, ...opened }) + "）");
+    assert(!errs.length, "自动复盘：页面没有报错", errs.join(" / "));
+    await ctx.close();
+  }
+  {
+    // the record field the learner model reads (§5.3): the trap's 4. Nxe5? and
+    // 5. Nxf7?? are White's, plies 6 and 8 — the player's own, nothing of Black's
+    const { ctx, page, errs } = await openPage({ mode: "ai", difficulty: "beginner", humanColor: "w" }, { "chess.save": JSON.stringify({ v: 1, savedAt: Date.now(), pgn: TRAP }) });
+    await page.waitForTimeout(800);
+    await resign(page);
+    const rec = await until(async () => { const r = await lastRec(page); return r && Array.isArray(r.mx) ? r : null; }, 40000);
+    const plyList = rec ? rec.mx.map((x) => x[0]) : [];
+    assert(!!rec && rec.result === "loss" && plyList.includes(8) && plyList.every((k) => k % 2 === 0) &&
+      rec.mx.every((x) => x[1] === null || typeof x[1] === "string"),
+      "27.0 §5.1：认输的那局，mx 记下自己的失着（含 5. Nxf7?? = 第 8 个半回合）", JSON.stringify(rec && rec.mx));
+    assert(!errs.length, "自动复盘（mx）：页面没有报错", errs.join(" / "));
+    await ctx.close();
+  }
+  {
+    // the yield: resign a longer game, and start the next one while the pass runs
+    const save = JSON.stringify({ v: 1, savedAt: Date.now(), pgn: TRAP });
+    const { ctx, page, errs } = await openPage({ mode: "ai", difficulty: "beginner", humanColor: "w" }, { "chess.save": save });
+    await page.waitForTimeout(800);
+    await resign(page);
+    const ran = await until(() => busy(page), 8000, 50);
+    assert(ran, "27.0 §5.1：认输之后，自动复盘在后台开始");
+    await page.keyboard.press("n");
+    await page.waitForTimeout(300);
+    const t0 = Date.now();
+    await page.click("#ng-start");
+    const stopped = await until(async () => !(await busy(page)), 3000, 50);
+    const took = Date.now() - t0;
+    await page.waitForTimeout(600);
+    const after = await page.evaluate(() => ({ toasts: window.__toasts.slice(), plies: document.querySelectorAll(".move-list .mlmove:not(.mlgap)").length }));
+    const filed = await lastRec(page);
+    assert(stopped && took < 1500 && after.plies === 0, "27.0 §5.1：开始下一盘，自动复盘立刻让路（" + took + " ms）");
+    assert(!!filed && filed.result === "loss" && !("mx" in filed) && !Number.isFinite(filed.acc) && !after.toasts.some((x) => /保留前|已停止|复盘完成/.test(x)),
+      "27.0 §5.1：让路的那一遍什么都不留下、什么都不说", JSON.stringify({ filed: filed && { acc: filed.acc, mx: filed.mx }, toasts: after.toasts }));
+    // …and the engine is the game's again: the reply comes
+    await clickMove(page, "e2", "e4");
+    const reply = await until(() => plies(page).then((n) => n >= 2), 15000);
+    assert(reply, "27.0 §5.1：让路之后，对局引擎照常应着");
+    assert(!errs.length, "自动复盘（让路）：页面没有报错", errs.join(" / "));
+    await ctx.close();
+  }
+  {
+    // 设置 · 下完自动复盘, off: the switch persists, and nothing runs
+    const { ctx, page, errs } = await openPage({ mode: "ai", difficulty: "beginner", humanColor: "w" }, { "chess.save": scholarSave() });
+    await page.waitForTimeout(800);
+    const was = await page.getAttribute("#opt-auto-review", "aria-pressed");
+    await page.evaluate(() => document.getElementById("opt-auto-review").click());
+    const now = await page.getAttribute("#opt-auto-review", "aria-pressed");
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("chess.settings") || "{}").autoReview);
+    assert(was === "true" && now === "false" && saved === false, "27.0 §5.1：设置里「下完自动复盘」默认开，点一下关掉并记住（" + [was, now, saved] + "）");
+    await clickMove(page, "h5", "f7");
+    await page.waitForTimeout(4000);
+    const r = await lastRec(page);
+    assert(!!r && r.result === "win" && !("mx" in r) && !(await busy(page)), "27.0 §5.1：关掉之后，下完不自动复盘", JSON.stringify(r && { acc: r.acc, mx: r.mx }));
+    assert(!errs.length, "自动复盘（关）：页面没有报错", errs.join(" / "));
+    await ctx.close();
+  }
+});
+
 await scenario("你将死引擎", async () => {
   // #89 review: a position set up by hand (FEN, the editor) is recorded
   // but not rated — mating from it says nothing about the player's level

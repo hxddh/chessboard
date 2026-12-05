@@ -98,7 +98,9 @@ export function createGameEnd(d) {
     setText(el("go-result"), result);
     // the bar stands where the bottom player's strip was: a loaded game's
     // name for that chair stays on the bar, before the reason (14.0 A1)
-    setText(el("go-reason"), tdot(coveredName(), end.reason));
+    // 27.0 §5.1: the automatic review's outcome, once it is in (「复盘完成 · 3 个关键时刻」)
+    const auto = store.session.autoDone, reviewed = !!auto && auto.sig === game.pgn();
+    setText(el("go-reason"), tdot(coveredName(), end.reason, reviewed && auto.say));
     // the persona's line has no room in the bar: it is the bar's tooltip
     const say = el("go-say");
     card.title = say && !say.hidden ? say.textContent : "";
@@ -109,7 +111,7 @@ export function createGameEnd(d) {
     // ending but no moves, and analyzeGame() refuses an empty history — the
     // review row's 分析 already asks for one (Codex on #82)
     const canAnalyse = !engineDown && sanHistory().length > 0 && !analysisFor() && !store.session.analyzing;
-    avail(el("go-analyse"), canAnalyse);
+    avail(el("go-analyse"), canAnalyse || reviewed);
     // v8-0-plan §5: a finished game from the library or a file is a record,
     // and 再来一盘 of a game you did not play is not a rematch
     avail(el("go-again"), !store.game.imported);

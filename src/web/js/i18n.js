@@ -452,7 +452,7 @@ import { LANG_IDS, LANG_NAMES, FALLBACK_LANG, detectLang as detectFrom } from ".
       "clock.off": "无棋钟",
       "boardName.wood": "木", "boardName.green": "绿", "boardName.blue": "蓝",
       "act.analyze": "复盘", "act.deep": "精细复盘", "act.stopAt": "停止 {0}", "act.retryHere": "从这里续下",
-      "act.live": "实时引擎", "tip.live": "引擎跟着棋盘上的局面实时给出变化，随复盘游标走", "set.humanLine": "人会怎么走", "tip.humanLine": "引擎栏下面，同等级分的人在这个局面最常走的几步", "hl.head": "和你水平相近的人（约 {0} 分）：", "hl.headBand": "{0} 分段的人：", "hl.rare": "本局 {0} 少有人走", "hl.common": "同水平的人 {1}% 也会这么走：{0} 分段的常见错误，值得练。", "an.depthN": "深度 {0}", "curve.atScore": "第 {0} 着 {1}", "an.winPct": "胜率 {0}%", "an.line": "第 {0} 线",
+      "act.live": "实时引擎", "tip.live": "引擎跟着棋盘上的局面实时给出变化，随复盘游标走", "set.humanLine": "人会怎么走", "set.autoReview": "下完自动复盘", "tip.autoReview": "和引擎下完一盘就在后台复盘；开始新的对局或训练时立刻停下", "tip.humanLine": "引擎栏下面，同等级分的人在这个局面最常走的几步", "hl.head": "和你水平相近的人（约 {0} 分）：", "hl.headBand": "{0} 分段的人：", "hl.rare": "本局 {0} 少有人走", "hl.common": "同水平的人 {1}% 也会这么走：{0} 分段的常见错误，值得练。", "an.depthN": "深度 {0}", "curve.atScore": "第 {0} 着 {1}", "an.winPct": "胜率 {0}%", "an.line": "第 {0} 线",
       "msg.premove.set": "已预走 {0}", "msg.premove.dropped": "预走已失效",
       "act.pgnCopy": "复制", "act.copyPgn": "复制 PGN", "act.lessonInfo": "重看课文", "ach.all": "全部 {0} 枚", "ng.tier.0": "新手", "ng.tier.1": "入门", "ng.tier.2": "进阶", "ng.tier.3": "中级", "ng.tier.4": "高级", "ng.tier.5": "最强", "act.export": "导出", "act.paste": "粘贴", "act.open": "打开",
       "act.fen": "FEN", "act.loadFen": "载入 FEN", "act.editor": "编辑",
