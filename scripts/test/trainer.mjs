@@ -1209,6 +1209,45 @@ export async function run() {
         /for \(const m of store\.session\.mines\) if \(m && missed\[m\.id\] != null\) due\[m\.id\] = missed\[m\.id\];\s*return Srs\.dueCount\(due, now\);/.test(coach),
         "27.0 W2 今天页的错题只数今天到期的；一道都没到期就不说「已排进今天的复习」");
     }
+    // 27.0 §5.3 / W2: trainer/coach.js run on a seeded save — the review's
+    // line, the plan's weakness and the early card's due count
+    {
+      for (const f of ["progress.js", "srs.js", "tally.js", "library.js", "trainer/coach.js"]) loadModule(ctx, "src/web/js/" + f);
+      const NOW = Date.now(), DAY = 864e5;
+      const forks = [2, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0];
+      const lib = forks.map((nf, i) => {
+        const tags = new Array(40).fill(null), motifs = {};
+        for (let k = 0; k < nf; k++) { tags[10 + 2 * k] = "?"; motifs[10 + 2 * k] = "fork"; }
+        if (i === 3 || i === 7 || i === 12 || i === 17) { tags[30] = "??"; motifs[30] = "pin"; }
+        return { id: "c" + i, t: 1, date: "2026.10." + String(i + 1).padStart(2, "0"), side: "w", plies: 40, fen: "", motifs, an: { acc: { w: 70 }, tags, losses: [] } };
+      });
+      const mk = (library, extra) => {
+        const store = { session: Object.assign({ library, mines: [], learnState: {},
+          puzzleState: { mtally: {}, missed: {}, solved: {}, focus: { week: ctx.ChessProgress.weekKey(NOW), items: [{ kind: "motif", motif: "fork", n: 10 }], base: { byMotif: {}, egDone: 0, op: {} } } } }, extra || {}),
+        game: { recordedId: "r1" }, ui: {} };
+        const C = ctx.createCoach({ ALL_PUZZLES: [], LIB_MIN_GAMES: 20, Library: ctx.ChessLibrary, Progress: ctx.ChessProgress, Srs: ctx.ChessSrs, Tally: ctx.ChessTally,
+          store, loadStats: () => ({ games: [{ id: "r1", mx: [[14, "fork"]] }] }), diagAll: () => store.session.library, diagCount: () => store.session.library.length,
+          t: (k) => k, tf: (k, v) => k + ":" + v.join(","), tdot: (...a) => a.filter(Boolean).join(" · "), savePuzzleState: () => {} });
+        return { C, store };
+      };
+      const { C } = mk(lib);
+      assert(C.momentLine(14, null) === "lm.km:10,1" && C.momentLine(14, "pin") === "lm.km:10,1",
+        "27.0 §5.3 复盘：本周重点的母题（记录的 mx 说是捉双）—— 「这一类你最近 10 盘错了 1 次」", C.momentLine(14, null));
+      assert(C.momentLine(30, "pin") === "" && C.momentLine(31, null) === "",
+        "27.0 §5.3 复盘：不是本周重点的母题、说不出母题的，不加这一句");
+      assert(mk(lib.slice(0, 9)).C.momentLine(14, null) === "", "27.0 §5.3 复盘：不到 10 盘不说「最近 10 盘」");
+      const w = C.weakFromGames();
+      assert(w.gameMotif && w.gameMotif.motif === "pin" && w.libMotif === null, "27.0 §5.3 计划的弱项来自模型：牵制（捉双已经少了）", JSON.stringify(w));
+      const w19 = mk(lib.slice(0, 19)).C.weakFromGames();
+      assert(w19.gameMotif === null && w19.libMotif === null, "27.0 §5.3 不到 20 盘：模型不说，诊断也不说 —— 题目战绩兜底", JSON.stringify(w19));
+      // W2: one analysed game, two drills banked — what the early card says
+      const due = (d) => ({ s: 0, n: 1, ivl: 1, due: NOW + d * DAY });
+      const early = (missed) => mk(lib.slice(0, 1), { mines: [{ id: "mine:a", motif: "fork" }, { id: "mine:b" }],
+        puzzleState: { mtally: {}, solved: {}, missed, focus: null } }).C.earlyNote();
+      assert(early({ "mine:a": due(-1), "mine:b": due(0) }) === "early.why.mines", "27.0 W2 两道都到期：「错题已排进今天的复习」");
+      assert(early({ "mine:a": due(-1), "mine:b": due(3) }) === "early.why.due:1", "27.0 W2 一道到期：只说其中 1 道今天复习");
+      assert(early({ "mine:a": due(3) }) === "early.why.later", "27.0 W2 都没到期（解过、三天后才到）：不说排进了今天的复习");
+    }
     // T1: placed on the first run — the game against the chosen opponent first
     const placed = PL.plan({ owed: 0, mineUnsolved: 0, lessonNext: 0, opUnsolved: true, playedToday: false, placed: true });
     assert(placed.steps.map((x) => x.kind).join(",") === "game,lesson", "T1:定级之后,第一件事是和配好的对手下一盘", JSON.stringify(placed.steps));
