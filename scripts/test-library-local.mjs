@@ -100,7 +100,7 @@ const mainline = (g) => { const s = []; for (let n = g.root; n.children.length; 
 {
   const rec = { id: "mfk2x3-1", t: T0, color: "b", result: "loss", moves: 8, ending: "resigned", diff: "hard", style: "off",
     rb: 1432, ra: 1418, perf: null, acc: 71.5, acpl: 44, hi: 120, lo: -380, tc: "300+3",
-    pgn: "1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6" };
+    pgn: "1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6", mx: [[3, "fork"], [7, null]] };
   const e = { id: "loc:" + rec.id, src: "local", ref: rec.id, side: "b", outcome: "loss", result: "1-0", date: "2025.09.16",
     sans: "e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6", plies: 8, fen: "", tc: rec.tc };
   const text = LL.localPgn(e, rec, [], "Stockfish (高级)", Q.entryPgn);
@@ -111,6 +111,11 @@ const mainline = (g) => { const s = []; for (let n = g.root; n.children.length; 
   const strip = (r) => { const o = Object.assign({}, r); delete o.pgn; return o; };
   assert(back && same(strip(back), strip(rec)), "导回：战绩记录逐个字段相等（" + JSON.stringify(back && strip(back)) + "）");
   assert(back && same(mainline(parse(back.pgn)), mainline(parse(rec.pgn))), "…它的 PGN 是同一盘棋（" + (back && back.pgn.trim()) + "）");
+  // 27.0 (Codex on #147): mx went out and did not come back — the learner model's evidence
+  assert(back && same(back.mx, rec.mx), "27.0：mx（自己的 ?/?? 与母题）导出再导回原样（" + JSON.stringify(back && back.mx) + "）");
+  const forged = text.replace(/\\"mx\\":\[\[3,\\"fork\\"\],\[7,null\]\]/, '\\"mx\\":[[3,\\"<b>\\"],[7,null]]');
+  const fBack = forged !== text && LL.recFromGame(parse(forged), ChessPgnParser.serializePgn);
+  assert(fBack && !("mx" in fBack) && fBack.acc === rec.acc, "27.0：文件里的 mx 有一项不像母题，整条不收，其余照收", forged === text ? "(pattern did not match)" : JSON.stringify(fBack && fBack.mx));
   // a record whose PGN has headers (a set-up start) gets them back
   const fenRec = Object.assign({}, rec, { id: "x-2", color: "w", result: "win", pgn: '[SetUp "1"]\n[FEN "8/8/4k3/8/8/8/4P3/4K3 b - - 3 40"]\n\n40... Kd5 41. Kd2' });
   const fg = parse(fenRec.pgn);

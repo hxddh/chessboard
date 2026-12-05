@@ -540,7 +540,12 @@ export function createLessonsUI(d) {
     }
     if (task.type === "drill" && store.session.learn.engineBusy) return;
     const g = store.session.learn.g;
-    if (g.game_over()) return;
+    // 27.0 (Codex on #147): a stars board is a lone piece walking, and chess.js
+    // calls king + bishop / knight / nothing against a king a finished game
+    // (insufficient material) — seven of the course's star tasks, the new
+    // first move in lesson 2 among them. Up to 26.0 the opening demo walked
+    // them; with try-first a click here was the only way on, and it did nothing
+    if (g.game_over() && task.type !== "stars") return;
     const piece = g.get(sq);
     if (store.game.selection && store.game.selection.targets.includes(sq)) {
       const from = store.game.selection.sq;

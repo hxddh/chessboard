@@ -477,6 +477,13 @@ const lessonCard = () => page.evaluate(() => ({
   const after = await lessonCard();
   assert(!mid.fb && !after.fb && after.dot === 1 && (await occupied()) === shown(s1.fen, s1.stars),
     "27.0 W4：两题之间的其他点击不收 —— 不对着上一题的棋盘答话，下一题照常摆好", JSON.stringify({ mid, after }));
+  // Codex on #147: king + bishop against a king is a finished game to chess.js
+  // (insufficient material), and the click guard took that for the lesson
+  // being over — the course's first piece move could not be made by hand
+  for (const mv of s1.solution) await move(mv.slice(0, 2), mv.slice(2, 4));
+  await page.waitForTimeout(1200);
+  const walked = await lessonCard();
+  assert(walked.dot === 2 || /完成|下一课/.test(walked.task), "27.0：第 2 课的象（王象对王，chess.js 判子力不足）点得动，两颗星收完这一题就过", JSON.stringify(walked));
 }
 
 // P5 的验收条件是「选得到的就有题」—— 缺陷 14 是选中之后列表一片空白。9.0 S3
