@@ -1119,6 +1119,62 @@ export async function run() {
         "25.4 每个母题只一道时不说倾向;没有复盘过的棋就什么都不说");
       assert(F.EARLY_LEAN === 5 && F.compose({ enough: false, have: 5, need: 20 }).items.length === 0, "25.4 20 局仍是完整诊断的门槛");
     }
+    // 27.0 §5.3: the learner model — the diagnosis's games side by side in
+    // time, read through the one routine the diagnosis reads them with
+    {
+      loadModule(ctx, "src/web/js/library.js");
+      loadModule(ctx, "src/web/js/learner.js");
+      const L = ctx.ChessLibrary, LM = ctx.ChessLearner;
+      // twenty imported games of 40 plies, the player White; the first ten
+      // miss a fork six times, the last ten once — and a pin twice in each half
+      const forks = [2, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0];
+      const lib = forks.map((nf, i) => {
+        const tags = new Array(40).fill(null), motifs = {};
+        for (let k = 0; k < nf; k++) { tags[10 + 2 * k] = "?"; motifs[10 + 2 * k] = "fork"; }
+        if (i === 3 || i === 7 || i === 12 || i === 17) { tags[30] = "??"; motifs[30] = "pin"; }
+        return { id: "s" + i, t: 1, date: "2026.10." + String(i + 1).padStart(2, "0"), side: "w", outcome: "loss", plies: 40, fen: "", motifs,
+          an: { acc: { w: 70, b: 60 }, tags, losses: [] } };
+      });
+      const d = L.diagnose(lib, 20), m = LM.model(lib, 20);
+      const fork = d.motifs.find((x) => x.motif === "fork");
+      const b = LM.better(m, "fork");
+      assert(m.enough && m.half === 10 && b && b.before.join() === "10,6" && b.after.join() === "10,1",
+        "27.0 §5.3 学习者模型：前 10 盘捉双漏 6 次、后 10 盘 1 次 —— 降到一半以下", JSON.stringify(b));
+      assert(fork && fork.n === b.before[1] + b.after[1] && m.recent.moves === 200 && m.prior.moves === 200,
+        "27.0 §5.3 诊断与模型同数：诊断的捉双 7 次 = 之前 6 + 最近 1；每 100 手按自己的着数算", JSON.stringify([fork, m.recent.moves]));
+      const tr = LM.trend(m, "pin");
+      assert(tr && tr.before.join() === "10,2" && tr.after.join() === "10,2" && !LM.better(m, "pin"),
+        "27.0 §5.3 牵制前后各 2 次：没变好，不说见效", JSON.stringify(tr));
+      assert(JSON.stringify(LM.weakest(m)) === JSON.stringify({ motif: "pin", games: 10, n: 2 }),
+        "27.0 §5.3 计划的弱项：最近还在漏、没在变好的那一个（牵制），不是已经少了的捉双", JSON.stringify(LM.weakest(m)));
+      assert(m.recent.phase.opening === 1 && m.prior.phase.opening === 6 && m.recent.phase.middle === 2 && m.prior.phase.middle === 2,
+        "27.0 §5.3 也按阶段并列（捉双在第 6–7 回合的开局、牵制在第 16 回合的中局）", JSON.stringify([m.recent.phase, m.prior.phase]));
+      // the order is the games' dates, not the instant they were imported
+      assert(JSON.stringify(LM.better(LM.model(lib.slice().reverse(), 20), "fork")) === JSON.stringify(b),
+        "27.0 §5.3 时间顺序按棋谱的日期，不按导入的先后");
+      // below the floor: no verdict, no weakness — 样本尚少
+      const few = LM.model(lib.slice(0, 19), 20);
+      assert(!few.enough && few.have === 19 && few.prior === null && !LM.better(few, "fork") && !LM.weakest(few) && !LM.trend(few, "fork"),
+        "27.0 §5.3 不到 20 盘：不下结论（25.4 的门槛）", JSON.stringify({ have: few.have }));
+      assert(LM.recentOf(few, "fork").games === 10 && LM.recentOf(LM.model(lib.slice(0, 9), 20), "fork") === null,
+        "27.0 §5.3 复盘那一句要先有 10 盘：「最近 10 盘」不能是 9 盘");
+      // 本机: the record's mx, with or without the pass on file; a record
+      // from before 27.0 with neither is no evidence, not a clean game
+      const loc = (mx, tags) => ({ id: "loc:x", src: "local", t: 2e12, side: "b", plies: 30, fen: "",
+        an: Object.assign({ acc: { b: 80 }, tags: tags || [], losses: [] }, mx ? { mx } : {}) });
+      const motifsOf = (g) => L.diagnose(new Array(20).fill(g), 20).motifs;
+      const onlyMx = loc([[5, "fork"], [9, null]]);
+      assert(JSON.stringify(motifsOf(onlyMx)) === JSON.stringify([{ motif: "fork", n: 20 }]),
+        "27.0 §5.3 本机对局没有逐手记录时，诊断也从记录的 mx 数母题", JSON.stringify(motifsOf(onlyMx)));
+      const s1 = LM.series([onlyMx]);
+      assert(s1.length === 1 && s1[0].moves === 15 && s1[0].miss.length === 2 && s1[0].miss[0].moveNo === 3,
+        "27.0 §5.3 mx 的着数按这一局自己的步数算（黑方 15 手）", JSON.stringify(s1));
+      const kept = new Array(30).fill(null); kept[5] = "??";
+      assert(JSON.stringify(motifsOf(loc([[5, "skewer"]], kept))) === JSON.stringify([{ motif: "skewer", n: 20 }]),
+        "27.0 §5.3 有逐手记录的本机对局：失误按 tags，母题按 mx");
+      assert(LM.series([loc(null)]).length === 0 && L.diagnose(new Array(20).fill(loc(null)), 20).games === 20,
+        "27.0 §5.3 旧记录（没有 mx、逐手记录已不在）：诊断照算这一局，模型不把它当成干净的一局");
+    }
     // T1: placed on the first run — the game against the chosen opponent first
     const placed = PL.plan({ owed: 0, mineUnsolved: 0, lessonNext: 0, opUnsolved: true, playedToday: false, placed: true });
     assert(placed.steps.map((x) => x.kind).join(",") === "game,lesson", "T1:定级之后,第一件事是和配好的对手下一盘", JSON.stringify(placed.steps));
