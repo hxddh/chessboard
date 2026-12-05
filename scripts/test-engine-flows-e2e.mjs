@@ -1635,8 +1635,9 @@ await scenario("自动复盘", async () => {
     await resign(page);
     const ran = await until(() => busy(page), 8000, 50);
     assert(ran, "27.0 §5.1：认输之后，自动复盘在后台开始");
-    await page.keyboard.press("n");
-    await page.waitForTimeout(300);
+    // the button, not N: under load a key can land while the resign dialog is still closing
+    await page.evaluate(() => document.getElementById("btn-new").click());
+    await page.waitForSelector("#ng-start", { state: "visible", timeout: 10000 });
     const t0 = Date.now();
     await page.click("#ng-start");
     const stopped = await until(async () => !(await busy(page)), 3000, 50);
@@ -2121,11 +2122,11 @@ await scenario("人会怎么走", async () => {
   });
   await page.keyboard.press("Home");
   const at0 = await until(line, 20000, 100);
-  assert(!!at0 && /^和你水平相近的人（约 1500 分）：/.test(at0.text) && /e4 \d+%/.test(at0.text) && at0.under === "pv-line",
+  assert(!!at0 && /^1500 分段的人：/.test(at0.text) && /e4 \d+%/.test(at0.text) && at0.under === "pv-line",
     "人会怎么走：复盘的引擎线下面，开局局面里 1500 分的人走 e4 的比例", JSON.stringify(at0));
   for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowRight");
   const at6 = await until(() => line().then((l) => (l && l.text !== (at0 && at0.text) ? l : null)), 10000, 100);
-  assert(!!at6 && /^和你水平相近的人（约 1500 分）：/.test(at6.text), "人会怎么走：跟着复盘游标走（第 6 步之后换了一行）", JSON.stringify(at6));
+  assert(!!at6 && /^1500 分段的人：/.test(at6.text), "人会怎么走：跟着复盘游标走（第 6 步之后换了一行）", JSON.stringify(at6));
   const t0 = Date.now();
   for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowRight");
   const fast = await until(() => line().then((l) => (l && l.text !== (at6 && at6.text) ? l : null)), 10000, 50);
