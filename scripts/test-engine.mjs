@@ -754,6 +754,43 @@ const gosOf = (w) => w.cmds.filter((c) => /^(go|stop|ucinewgame|position)\b/.tes
     "25.4: an obvious reply is quicker than the pace, a busy one longer, held to `most` (" + quick + " / " + slow + " ms)");
 }
 
+// --- 27.0 (review-26.0 §5.4): a quick reply is quick by the clock too ---------
+// A Maia rung's net draws its move, then Stockfish reads the position (for
+// the resign and draw rules) — ~0.5 s on 皮普, which swallowed the quick
+// holds: a recapture held 192 ms came back at 634, a quiet move at 556.
+// Unguarded, the draw comes first now, and a quick one (think-time.js
+// quickMs) cuts the read to its hold; a quiet one, and a guarded rung (whose
+// read decides the move), search as before.
+{
+  const { E, clock, state, ctx } = boot({ clockDate: true, honorMovetime: true, goDelay: 500 });
+  let uci = "g1f3";
+  const H = { load: async () => {}, policy: async () => ({ pol: [{ uci, p: 1 }], ms: 0 }), pick: (pol) => pol[0].uci, freeTakes: () => [],
+    guardMoves: (pol) => pol.map((r) => r.uci), guardPolicy: (pol) => pol };
+  ctx.CHESS_HUMAN = { createHuman: () => H };
+  const p = E.init(); await clock.advance(1); await p;
+  const w = state.last();
+  const Chess = function () { this.moves = () => []; };
+  // quick (quickMs): 150 ms for a move landing on d5 (the recapture), 0 for any other; thinkMs the same 150, 300 for the rest
+  const style = { thinkMs: (m, fen, to) => (to === "d5" ? 150 : 300), quick: (m, fen, uci) => (uci.slice(2, 4) === "d5" ? 150 : 0) };
+  const timeOf = async (rung, move) => {
+    uci = move;
+    const t0 = clock.now();
+    let at = null, mv = null;
+    const m = E.bestMove(FEN2, rung, 0, { id: "off", Chess, fens: [FEN2], style }).then((x) => { at = clock.now(); mv = x; });
+    for (let i = 0; i < 200 && at == null; i++) await clock.advance(5);
+    await m;
+    return { ms: at - t0, go: w.cmds.filter((c) => /^go\b/.test(c)).pop(), mv };
+  };
+  const quick = await timeOf("beginner", "e4d5");
+  const quiet = await timeOf("beginner", "g1f3");
+  assert(quick.ms <= 160 && /^go depth 8 movetime \d+$/.test(quick.go) && quick.mv && quick.mv.to === "d5",
+    "27.0: a quick reply on a Maia rung cuts Stockfish's read to its hold — " + quick.ms + " ms (" + quick.go + "), the net's move played");
+  assert(quiet.ms >= 500 && quiet.go === "go depth 8" && quiet.mv && quiet.mv.to === "f3",
+    "27.0: …a quiet one searches as before (" + quiet.ms + " ms, " + quiet.go + ")");
+  const guarded = await timeOf("normalplus", "e4d5");
+  assert(guarded.ms >= 500 && !/movetime/.test(guarded.go), "27.0: …and a guarded rung, whose read decides the move, is never cut (" + guarded.ms + " ms, " + guarded.go + ")");
+}
+
 if (failed) {
   console.error(failed + " test(s) failed");
   process.exit(1);

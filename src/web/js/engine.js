@@ -591,7 +591,15 @@ const global = typeof window !== "undefined" ? window : globalThis;
     // net already took — a guarded rung scores every move the net could play
     // to depth 8, and at ten seconds left that ran past what the clock allots
     const left = ceil ? Math.max(20, Math.floor(ceil - (Date.now() - startedAt))) : 0;
-    if (human) tier = { depth: 8, minMs: base.minMs, multipv: only ? only.length : 0, movetime: left };
+    // 27.0 (review-26.0 §5.4): unguarded, the net's draw needs nothing from
+    // Stockfish, so it is drawn first; a quick reply (an only move, a check
+    // answered, a recapture: think-time.js quickMs) cuts Stockfish's read to
+    // its hold — the read took ~0.5 s and swallowed the quick holds
+    const net = (pol) => human.H.pick(pol, base, Math.random, human.styleOf, human.H.freeTakes && human.H.freeTakes(fen, persona.Chess, base.freeMinor));
+    const got = human && !only && net(human.pol);
+    const mean = pace != null ? pace : base.minMs;
+    const q = P && P.quick ? P.quick(mean, fen, got, persona) : 0;
+    if (human) tier = { depth: 8, minMs: base.minMs, multipv: only ? only.length : 0, movetime: q ? Math.max(20, Math.min(left || 1e9, q - Date.now() + startedAt)) : left };
     // review-25.2 §2: and the rung's own row, when the net gave up —
     // it kept the ceiling worked out before the net ran, so a net that used
     // half of it left the fallback a whole one more
@@ -643,7 +651,7 @@ const global = typeof window !== "undefined" ? window : globalThis;
     if (human) {
       const pol = only ? human.H.guardPolicy(human.pol, new Map([...cands.values()].map((c) => [c.uci, c.score])), base.guard) : human.pol;
       // 25.4: and a queen or rook hung for nothing is taken on the low rungs (human/pick.js freeTakes; 27.0: a minor on `freeMinor` ones)
-      picked = parseUci(human.H.pick(pol, base, Math.random, human.styleOf, human.H.freeTakes && human.H.freeTakes(fen, persona.Chess, base.freeMinor))) || picked;
+      picked = parseUci(got || net(pol)) || picked;
     } else if (tier.multipv && cands.size > 1 && tier.winT) {
       // the win-chance rungs weigh a style into the same draw instead of
       // letting it overrule the draw: the strength stays the rung's
@@ -674,7 +682,6 @@ const global = typeof window !== "undefined" ? window : globalThis;
     // 25.4: and so is a clock's pace — an only move or a recapture comes
     // quicker, a busy position takes longer — never past what the clock
     // allows (thinkPlan's `most`) nor the ceiling of a depth rung
-    const mean = pace != null ? pace : tier.minMs;
     let hold = P && P.thinkMs && picked ? P.thinkMs(mean, fen, picked.to, persona.Chess, persona.fens) : mean;
     if (plan) hold = Math.min(hold, plan.most >= 0 ? plan.most : mean, ceil || 1e9);
     if (picked && hold) {

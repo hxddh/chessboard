@@ -500,11 +500,33 @@ export async function run() {
     const tt = fs.readFileSync(path.join(root, "src/web/js/think-time.js"), "utf8");
     assert(same && !/Math\.random/.test(tt), "N13: the same FEN is held the same time (a position hash, not Math.random)");
     assert(ms(600, "not a fen", "e4", Chess) === 600, "N13: a position it cannot read holds the rung's minimum");
+    // 27.0 (review-26.0 §5.4): the quick replies are named apart — an only move,
+    // a check answered, a recapture — at exactly the hold thinkMs gives them, so
+    // engine.js can cut Stockfish's read to it (test-engine.mjs holds the cut);
+    // a busy position and the opening by heart are not quick, nor is a capture
+    // on a square nothing was just taken on
+    {
+      const q = ctx.quickMs;
+      const g = new Chess(), fens = [g.fen()];
+      for (const m of ["e4", "d5", "exd5"]) { g.move(m); fens.push(g.fen()); }
+      const back = g.fen();
+      const opening = new Chess().fen();
+      const quickOnes = [[forced, "b2", undefined], [check, "c6", undefined], [back, "d5", fens]];
+      assert(rungs.every(([, m]) => quickOnes.every(([f, to, h]) => q(m, f, to, Chess, h) > 0 && q(m, f, to, Chess, h) === ms(m, f, to, Chess, h))),
+        "27.0: an only move, a check answered and a recapture are quick replies, held what thinkMs holds them (" +
+        quickOnes.map(([f, to, h]) => q(350, f, to, Chess, h)).join("/") + " ms on 皮普)");
+      assert(rungs.every(([, m]) => q(m, busy, "e3", Chess) === 0 && q(m, opening, "e4", Chess, [opening]) === 0 &&
+        q(m, back, "d5", Chess, ["8/8/8/8/8/8/8/8 w - - 0 1", back]) === 0 && q(m, "not a fen", "e4", Chess) === 0),
+        "27.0: …a busy middlegame, the opening by heart, a capture that is not a recapture and an unreadable position are not");
+      const quickAll = sample.filter(([f, to, h]) => q(350, f, to, Chess, h) > 0);
+      assert(quickAll.length > 20 && quickAll.every(([f, to, h]) => q(350, f, to, Chess, h) <= 0.6 * 1.15 * 350 + 1),
+        "27.0: over the classics, every quick reply is held at most 0.69× the rung's minimum (" + quickAll.length + " of " + sample.length + ")");
+    }
     const eng = fs.readFileSync(path.join(root, "src/web/js/engine.js"), "utf8");
     const chunk = fs.readFileSync(path.join(root, "src/web/js/opponents-chunk.js"), "utf8");
     // 25.4: a clocked game's pace is a mean too, held under thinkPlan's `most`
-    assert(/const mean = pace != null \? pace : tier\.minMs;/.test(eng) && /P\.thinkMs\(mean,/.test(eng) &&
-      /if \(plan\) hold = Math\.min\(hold, plan\.most/.test(eng) && !/^import .*think-time/m.test(eng) && /thinkMs \}/.test(chunk),
+    assert(/const mean = pace != null \? pace : base\.minMs;/.test(eng) && /P\.thinkMs\(mean,/.test(eng) &&
+      /if \(plan\) hold = Math\.min\(hold, plan\.most/.test(eng) && !/^import .*think-time/m.test(eng) && /thinkMs,\s+\/\/[^\n]*\n\s+quick: \(ms, fen, uci, p\) => \(uci \? quickMs\(/.test(chunk),
       "N13 / 25.4: a clocked game's pace breathes too, never past thinkPlan's `most`; the module comes with the opponents chunk, not the bundle");
   }
 }
