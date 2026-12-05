@@ -347,6 +347,61 @@ async function openFilters(page) {
   }
 }
 
+// --- 27.0 §5.3:按你的棋来验证 —— 今天页说出下降，诊断与今天同数 ------------
+{
+  // 20 局复盘过的棋(10 月 1 日到 20 日),每局 40 个半回合、执白:前 10 局捉双
+  // 漏了 6 次、后 10 局 1 次;牵制前后各 2 次
+  const forks = [2, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0];
+  const seeded = (i, nf, moveLevel) => {
+    const tags = new Array(40).fill(null), losses = new Array(40).fill(0), motifs = {};
+    for (let k = 0; k < nf; k++) { tags[10 + 2 * k] = "?"; motifs[10 + 2 * k] = "fork"; losses[10 + 2 * k] = 150; }
+    if (i === 3 || i === 7 || i === 12 || i === 17) { tags[30] = "??"; motifs[30] = "pin"; losses[30] = 400; }
+    return { id: "lm" + i, t: 1758000000000, white: "hxddh", black: "rival" + i, date: "2026.10." + String(i + 1).padStart(2, "0"),
+      result: i % 2 ? "1-0" : "0-1", plies: 40, sans: "e4", side: "w", outcome: i % 2 ? "win" : "loss", eco: "C60", ecoName: "西班牙开局",
+      motifs: moveLevel ? motifs : {}, an: { acc: { w: 70, b: 60 }, acpl: { w: 40, b: 50 }, tags: moveLevel ? tags : [], losses: moveLevel ? losses : [] } };
+  };
+  const games = forks.map((nf, i) => seeded(i, nf, true));
+  {
+    const ctx = await freshContext(JSON.stringify({ v: 1, names: ["hxddh"], games }));
+    const { page, errs } = await open(ctx);
+    await toDiag(page);
+    const diag = await page.textContent("#lib-diag");
+    assert(/捉双\s*7 次/.test(diag) && /捉双：之前 10 盘 6 次 → 最近 10 盘 1 次/.test(diag),
+      "27.0 §5.3 诊断:捉双一共 7 次,并按时间并列 —— 之前 10 盘 6 次 → 最近 10 盘 1 次", diag.slice(diag.indexOf("栽在"), diag.indexOf("栽在") + 160));
+    await page.click('#rail button[data-view="home"]');
+    await page.waitForFunction(() => { const n = document.getElementById("today-focus-note"); return !!n && !n.hidden; }, null, { timeout: 5000 }).catch(() => {});
+    const today = await page.evaluate(() => ({
+      note: (document.getElementById("today-focus-note") || {}).textContent || "",
+      shown: !!document.getElementById("today-focus-note") && !document.getElementById("today-focus-note").hidden,
+      rows: [...document.querySelectorAll("#today-focus .daily-step")].map((li) => li.textContent),
+    }));
+    assert(today.shown && today.note === "你在捉双上漏得比之前少了（10 盘里 6 次 → 10 盘里 1 次）" && /捉双/.test(today.rows[0] || ""),
+      "27.0 §5.3 今天页:本周重点是捉双,下面一句说出它见效了 —— 与诊断同数", JSON.stringify(today));
+    assert(errs.length === 0, "没有 JS 异常", errs.join(" / "));
+    await ctx.close();
+  }
+  // 诊断够 20 局,但逐手复盘过的只有 8 局:不比较,三语都说样本尚少;今天页不说见效
+  const thin = forks.map((nf, i) => seeded(i, nf, i >= 12));
+  for (const [lang, word] of [["zh-CN", "样本尚少（逐手复盘过的棋 8/20 局）"], ["en", "small sample (8/20 games reviewed move by move)"], ["ja", "サンプルはまだ少数（一手ずつ振り返った対局 8/20 局）"]]) {
+    const ctx = await browser.newContext({ viewport: { width: 1400, height: 1000 }, locale: lang });
+    await ctx.addInitScript((l) => {
+      localStorage.setItem("chess.settings", JSON.stringify({ mode: "pvp", langId: l, view: "library", soundOn: false }));
+      localStorage.setItem("chess.panelOpen", "1");
+    }, lang);
+    await ctx.addInitScript(seedLibrary, { names: ["hxddh"], games: thin });
+    const { page, errs } = await open(ctx);
+    await toDiag(page);
+    const diag = await page.textContent("#lib-diag");
+    assert(diag.includes(word), "27.0 §5.3 " + lang + ":样本不够时诊断不比较前后,说样本尚少", diag.slice(-260));
+    await page.click('#rail button[data-view="home"]');
+    await page.waitForTimeout(1200);
+    const note = await page.evaluate(() => { const n = document.getElementById("today-focus-note"); return n && !n.hidden ? n.textContent : ""; });
+    assert(note === "", "27.0 §5.3 " + lang + ":……今天页也什么都不说(数字不够不说)", note);
+    assert(errs.length === 0, "没有 JS 异常", errs.join(" / "));
+    await ctx.close();
+  }
+}
+
 // --- 4. 7.1:列表、点开那一局、诊断每一行都是一扇门 -------------------------
 {
   // 25 局真棋,西班牙开局的头六个半着,白方第 2 个半着(Nf3)是 ??。前十局在那一手
