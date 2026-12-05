@@ -1119,6 +1119,135 @@ export async function run() {
         "25.4 每个母题只一道时不说倾向;没有复盘过的棋就什么都不说");
       assert(F.EARLY_LEAN === 5 && F.compose({ enough: false, have: 5, need: 20 }).items.length === 0, "25.4 20 局仍是完整诊断的门槛");
     }
+    // 27.0 §5.3: the learner model — the diagnosis's games side by side in
+    // time, read through the one routine the diagnosis reads them with
+    {
+      loadModule(ctx, "src/web/js/library.js");
+      loadModule(ctx, "src/web/js/learner.js");
+      const L = ctx.ChessLibrary, LM = ctx.ChessLearner;
+      // twenty imported games of 40 plies, the player White; the first ten
+      // miss a fork six times, the last ten once — and a pin twice in each half
+      const forks = [2, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0];
+      const lib = forks.map((nf, i) => {
+        const tags = new Array(40).fill(null), motifs = {};
+        for (let k = 0; k < nf; k++) { tags[10 + 2 * k] = "?"; motifs[10 + 2 * k] = "fork"; }
+        if (i === 3 || i === 7 || i === 12 || i === 17) { tags[30] = "??"; motifs[30] = "pin"; }
+        return { id: "s" + i, t: 1, date: "2026.10." + String(i + 1).padStart(2, "0"), side: "w", outcome: "loss", plies: 40, fen: "", motifs,
+          an: { acc: { w: 70, b: 60 }, tags, losses: [] } };
+      });
+      const d = L.diagnose(lib, 20), m = LM.model(lib, 20);
+      const fork = d.motifs.find((x) => x.motif === "fork");
+      const b = LM.better(m, "fork");
+      assert(m.enough && m.half === 10 && b && b.before.join() === "10,6" && b.after.join() === "10,1",
+        "27.0 §5.3 学习者模型：前 10 盘捉双漏 6 次、后 10 盘 1 次 —— 降到一半以下", JSON.stringify(b));
+      assert(fork && fork.n === b.before[1] + b.after[1] && m.recent.moves === 200 && m.prior.moves === 200,
+        "27.0 §5.3 诊断与模型同数：诊断的捉双 7 次 = 之前 6 + 最近 1；每 100 手按自己的着数算", JSON.stringify([fork, m.recent.moves]));
+      const tr = LM.trend(m, "pin");
+      assert(tr && tr.before.join() === "10,2" && tr.after.join() === "10,2" && !LM.better(m, "pin"),
+        "27.0 §5.3 牵制前后各 2 次：没变好，不说见效", JSON.stringify(tr));
+      assert(JSON.stringify(LM.weakest(m)) === JSON.stringify({ motif: "pin", games: 10, n: 2 }),
+        "27.0 §5.3 计划的弱项：最近还在漏、没在变好的那一个（牵制），不是已经少了的捉双", JSON.stringify(LM.weakest(m)));
+      assert(m.recent.phase.opening === 1 && m.prior.phase.opening === 6 && m.recent.phase.middle === 2 && m.prior.phase.middle === 2,
+        "27.0 §5.3 也按阶段并列（捉双在第 6–7 回合的开局、牵制在第 16 回合的中局）", JSON.stringify([m.recent.phase, m.prior.phase]));
+      // the order is the games' dates, not the instant they were imported
+      assert(JSON.stringify(LM.better(LM.model(lib.slice().reverse(), 20), "fork")) === JSON.stringify(b),
+        "27.0 §5.3 时间顺序按棋谱的日期，不按导入的先后");
+      // below the floor: no verdict, no weakness — 样本尚少
+      const few = LM.model(lib.slice(0, 19), 20);
+      assert(!few.enough && few.have === 19 && few.prior === null && !LM.better(few, "fork") && !LM.weakest(few) && !LM.trend(few, "fork"),
+        "27.0 §5.3 不到 20 盘：不下结论（25.4 的门槛）", JSON.stringify({ have: few.have }));
+      assert(LM.recentOf(few, "fork").games === 10 && LM.recentOf(LM.model(lib.slice(0, 9), 20), "fork") === null,
+        "27.0 §5.3 复盘那一句要先有 10 盘：「最近 10 盘」不能是 9 盘");
+      // 本机: the record's mx, with or without the pass on file; a record
+      // from before 27.0 with neither is no evidence, not a clean game
+      const loc = (mx, tags) => ({ id: "loc:x", src: "local", t: 2e12, side: "b", plies: 30, fen: "",
+        an: Object.assign({ acc: { b: 80 }, tags: tags || [], losses: [] }, mx ? { mx } : {}) });
+      const motifsOf = (g) => L.diagnose(new Array(20).fill(g), 20).motifs;
+      const onlyMx = loc([[5, "fork"], [9, null]]);
+      assert(JSON.stringify(motifsOf(onlyMx)) === JSON.stringify([{ motif: "fork", n: 20 }]),
+        "27.0 §5.3 本机对局没有逐手记录时，诊断也从记录的 mx 数母题", JSON.stringify(motifsOf(onlyMx)));
+      const s1 = LM.series([onlyMx]);
+      assert(s1.length === 1 && s1[0].moves === 15 && s1[0].miss.length === 2 && s1[0].miss[0].moveNo === 3,
+        "27.0 §5.3 mx 的着数按这一局自己的步数算（黑方 15 手）", JSON.stringify(s1));
+      const kept = new Array(30).fill(null); kept[5] = "??";
+      assert(JSON.stringify(motifsOf(loc([[5, "skewer"]], kept))) === JSON.stringify([{ motif: "skewer", n: 20 }]),
+        "27.0 §5.3 有逐手记录的本机对局：失误按 tags，母题按 mx");
+      assert(LM.series([loc(null)]).length === 0 && L.diagnose(new Array(20).fill(loc(null)), 20).games === 20,
+        "27.0 §5.3 旧记录（没有 mx、逐手记录已不在）：诊断照算这一局，模型不把它当成干净的一局");
+    }
+    // 27.0 §5.3: the plan's weakness step comes from the recent games first;
+    // the puzzle record and the all-time diagnosis only while they are too few
+    {
+      const sig = { owed: 0, mineUnsolved: 0, weakCat: "tac", weakMotif: "skewer", libMotif: "fork", lessonNext: -1, opUnsolved: false, playedToday: true };
+      const g = PL.plan(Object.assign({}, sig, { gameMotif: { motif: "pin", games: 10, n: 3 } }));
+      assert(g.steps.length === 1 && g.steps[0].kind === "motif" && g.steps[0].motif === "pin" && g.steps[0].from === "games" && g.steps[0].seen.join() === "10,3",
+        "27.0 §5.3 弱项一步：学习者模型说最近还在漏的牵制，先于题目战绩的串击", JSON.stringify(g.steps));
+      assert(PL.plan(sig).steps[0].motif === "skewer" && PL.plan(Object.assign({}, sig, { gameMotif: null })).steps[0].from === undefined,
+        "27.0 §5.3 棋不够（没有 gameMotif）时，题目战绩兜底");
+      assert(PL.plan(Object.assign({}, sig, { gameMotif: { motif: "pin", games: 10, n: 3 }, focus: { kind: "motif", motif: "fork", n: 10, at: 0 } })).steps[0].kind === "focus",
+        "27.0 §5.3 不加步骤类型：本周重点仍占弱项那一格");
+    }
+    // 27.0 (R3): the opening counts come off the ids, not the loaded book —
+    // a sitting begun before chunk-mined.js snapshotted 0 and the opening
+    // step (and an opening focus item) were done the moment the book arrived
+    {
+      loadModule(ctx, "src/web/js/tally.js");
+      const TL = ctx.ChessTally;
+      const st = { solved: { "op-B20-3f": true, "op-B22-x1:b": true, "op-C60-aa": true, "op-B21-zz": false, "mine:1": true, "lc-9": true } };
+      assert(TL.opSolved(st) === 3 && TL.opSolved(st, "B2") === 2 && TL.opSolved(st, "C6") === 1 && TL.opSolved({}, "B2") === 0,
+        "27.0 R3 已解的开局线按 id 数（家族在 id 里）—— 不等开局书的块");
+      const rd = (f) => fs.readFileSync(path.join(root, f), "utf8");
+      const today = rd("src/web/js/trainer/today.js"), coach = rd("src/web/js/trainer/coach.js");
+      assert(/opSolved: Tally\.opSolved\(st\),/.test(today) && !/opSolved: Tally\.solvedIn\(st, ALL_PUZZLES/.test(today) &&
+        /opSolved: \(f\) => Tally\.opSolved\(st, f\)/.test(coach),
+        "27.0 R3 今天的快照与本周重点的开局计数都不读已载入的题表");
+      // R2: the opening item waits for the book before it picks the family
+      assert(/switchMode\("puzzle"\);\s*\/\/[\s\S]{0,300}if \(bookWaits\(\(\) => focusJump\(it\)\)\) return true;\s*const list = puzzlesInCat\("op"\)/.test(coach),
+        "27.0 R2 本周重点的开局一项：块没到先等开局书，再按卡上的家族打开");
+      // W2: 「错题已排进今天的复习」 only when they are due today
+      assert(/return due >= e\.mines \? t\("early\.why\.mines"\) : due \? tf\("early\.why\.due", \[due\]\) : t\("early\.why\.later"\);/.test(coach) &&
+        /for \(const m of store\.session\.mines\) if \(m && missed\[m\.id\] != null\) due\[m\.id\] = missed\[m\.id\];\s*return Srs\.dueCount\(due, now\);/.test(coach),
+        "27.0 W2 今天页的错题只数今天到期的；一道都没到期就不说「已排进今天的复习」");
+    }
+    // 27.0 §5.3 / W2: trainer/coach.js run on a seeded save — the review's
+    // line, the plan's weakness and the early card's due count
+    {
+      for (const f of ["progress.js", "srs.js", "tally.js", "library.js", "trainer/coach.js"]) loadModule(ctx, "src/web/js/" + f);
+      const NOW = Date.now(), DAY = 864e5;
+      const forks = [2, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0];
+      const lib = forks.map((nf, i) => {
+        const tags = new Array(40).fill(null), motifs = {};
+        for (let k = 0; k < nf; k++) { tags[10 + 2 * k] = "?"; motifs[10 + 2 * k] = "fork"; }
+        if (i === 3 || i === 7 || i === 12 || i === 17) { tags[30] = "??"; motifs[30] = "pin"; }
+        return { id: "c" + i, t: 1, date: "2026.10." + String(i + 1).padStart(2, "0"), side: "w", plies: 40, fen: "", motifs, an: { acc: { w: 70 }, tags, losses: [] } };
+      });
+      const mk = (library, extra) => {
+        const store = { session: Object.assign({ library, mines: [], learnState: {},
+          puzzleState: { mtally: {}, missed: {}, solved: {}, focus: { week: ctx.ChessProgress.weekKey(NOW), items: [{ kind: "motif", motif: "fork", n: 10 }], base: { byMotif: {}, egDone: 0, op: {} } } } }, extra || {}),
+        game: { recordedId: "r1" }, ui: {} };
+        const C = ctx.createCoach({ ALL_PUZZLES: [], LIB_MIN_GAMES: 20, Library: ctx.ChessLibrary, Progress: ctx.ChessProgress, Srs: ctx.ChessSrs, Tally: ctx.ChessTally,
+          store, loadStats: () => ({ games: [{ id: "r1", mx: [[14, "fork"]] }] }), diagAll: () => store.session.library, diagCount: () => store.session.library.length,
+          t: (k) => k, tf: (k, v) => k + ":" + v.join(","), tdot: (...a) => a.filter(Boolean).join(" · "), savePuzzleState: () => {} });
+        return { C, store };
+      };
+      const { C } = mk(lib);
+      assert(C.momentLine(14, null) === "lm.km:10,1" && C.momentLine(14, "pin") === "lm.km:10,1",
+        "27.0 §5.3 复盘：本周重点的母题（记录的 mx 说是捉双）—— 「这一类你最近 10 盘错了 1 次」", C.momentLine(14, null));
+      assert(C.momentLine(30, "pin") === "" && C.momentLine(31, null) === "",
+        "27.0 §5.3 复盘：不是本周重点的母题、说不出母题的，不加这一句");
+      assert(mk(lib.slice(0, 9)).C.momentLine(14, null) === "", "27.0 §5.3 复盘：不到 10 盘不说「最近 10 盘」");
+      const w = C.weakFromGames();
+      assert(w.gameMotif && w.gameMotif.motif === "pin" && w.libMotif === null, "27.0 §5.3 计划的弱项来自模型：牵制（捉双已经少了）", JSON.stringify(w));
+      const w19 = mk(lib.slice(0, 19)).C.weakFromGames();
+      assert(w19.gameMotif === null && w19.libMotif === null, "27.0 §5.3 不到 20 盘：模型不说，诊断也不说 —— 题目战绩兜底", JSON.stringify(w19));
+      // W2: one analysed game, two drills banked — what the early card says
+      const due = (d) => ({ s: 0, n: 1, ivl: 1, due: NOW + d * DAY });
+      const early = (missed) => mk(lib.slice(0, 1), { mines: [{ id: "mine:a", motif: "fork" }, { id: "mine:b" }],
+        puzzleState: { mtally: {}, solved: {}, missed, focus: null } }).C.earlyNote();
+      assert(early({ "mine:a": due(-1), "mine:b": due(0) }) === "early.why.mines", "27.0 W2 两道都到期：「错题已排进今天的复习」");
+      assert(early({ "mine:a": due(-1), "mine:b": due(3) }) === "early.why.due:1", "27.0 W2 一道到期：只说其中 1 道今天复习");
+      assert(early({ "mine:a": due(3) }) === "early.why.later", "27.0 W2 都没到期（解过、三天后才到）：不说排进了今天的复习");
+    }
     // T1: placed on the first run — the game against the chosen opponent first
     const placed = PL.plan({ owed: 0, mineUnsolved: 0, lessonNext: 0, opUnsolved: true, playedToday: false, placed: true });
     assert(placed.steps.map((x) => x.kind).join(",") === "game,lesson", "T1:定级之后,第一件事是和配好的对手下一盘", JSON.stringify(placed.steps));
@@ -1207,11 +1336,13 @@ export async function run() {
     // 7.1 A3: the coach and the progress page can see the library
     assert(/playedToday: games\.some[\s\S]{0,200}store\.session\.library\.some\(\(g\) => g\.side && Progress\.dayKey\(libPlayedAt\(g\)\) === today\)/.test(appSrc),
       "在别处下的棋也是今天下过棋 —— 7.0 只读本地战绩，导进来今早的快棋还被劝去下一盘");
-    assert(/libMotif: libWeakMotif\(\)/.test(appSrc) && /libQueued: Library\.pending\(/.test(appSrc),
-      "日课读得到棋谱库说的弱项和还欠着的分析");
+    // 27.0 §5.3: the weakness from the games is trainer/coach.js's (a chunk)
+    assert(/gameMotif: w2\.gameMotif \|\| null,\s*libMotif: w2\.libMotif \|\| null/.test(appSrc) && /libQueued: Library\.pending\(/.test(appSrc),
+      "日课读得到你的棋说的弱项（学习者模型，棋不够时诊断）和还欠着的分析");
     // 25.4 (一本账): the same floor, over the same games — imported and 本机 alike
-    assert(/if \(analysedAll\(\) < LIB_MIN_GAMES\) return null;\s*const d = Library\.diagnose\(diagAll\(\), LIB_MIN_GAMES\);\s*return d\.enough/.test(appSrc),
-      "教练用的是诊断页同一个门槛 —— 两个门槛就是两张嘴");
+    assert(/if \(m\.enough\) return \{ gameMotif: Learner\.weakest\(m\), libMotif: null \};\s*if \(analysedAll\(\) < LIB_MIN_GAMES\) return \{ gameMotif: null, libMotif: null \};\s*const dg = Library\.diagnose\(diagAll\(\), LIB_MIN_GAMES\);\s*return \{ gameMotif: null, libMotif: dg\.enough/.test(appSrc) &&
+      /memo\.m = Learner\.model\(diagAll\(\), LIB_MIN_GAMES\);/.test(appSrc),
+      "教练用的是诊断页同一个门槛、同一批棋（学习者模型也是） —— 两个门槛就是两张嘴");
     assert(/Library\.diagnose\(diagAll\(\), LIB_MIN_GAMES\),/.test(appSrc) && /const have = diagCount\(\);/.test(appSrc),
       "25.4 本周重点和诊断读同一本账：本机复盘过的棋也算进 20 局");
     // 27.0 (W3): the library card's 「还差 N 局」 counts what the diagnosis counts

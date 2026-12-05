@@ -13,7 +13,8 @@
  *      (the picker's own first rule, applied to the session).
  *   2. mine   — your own blunders next: the highest-value content the app
  *      holds, and the whole point of banking them.
- *   3. weak   — two puzzles in the tally's worst category.
+ *   3. weak   — two puzzles in the tally's worst category; since 27.0 §5.3
+ *      first the motif the player's recent games still miss (learner.js).
  *   4. lib    — analyse what the library still owes. 7.1 added it because
  *      the library is where steps 2 and 3 get their content from: an
  *      imported archive nobody ever presses 分析 on is a folder, not a
@@ -53,7 +54,8 @@ const MAX_STEPS = 3;
  *   mineUnsolved: number,  // unsolved personal drills
  *   weakCat: string|null,  // Picker.weakest().cat, if any
  *   weakMotif: string|null,// Picker.weakestMotif().motif, if any (5.2)
- *   libMotif: string|null, // what the library diagnosis says catches you (7.1)
+ *   gameMotif: object|null,// {motif, games, n}: missed lately, not going down (27.0 §5.3, learner.js weakest)
+ *   libMotif: string|null, // what the library diagnosis says catches you (7.1), while the model has too few games
  *   libQueued: number,     // imported games still waiting to be analysed (7.1)
  *   lessonNext: number,    // index of first unfinished lesson, or -1
  *   opUnsolved: boolean,   // any unsolved opening line (either chair)
@@ -80,6 +82,11 @@ function plan(sig) {
   // the player's own games say, made into a week's work — and takes the
   // weakness step's place; a sitting does a dose of it, not the whole week
   if (sig.focus) steps.push({ kind: "focus", item: sig.focus, n: Math.min(DOSE[sig.focus.kind === "motif" ? "weak" : "focusOne"], sig.focus.n - (sig.focus.at || 0)) });
+  // 27.0 §5.3: first what the player's recent games still miss and are not
+  // missing less (learner.js weakest) — a fork missed three months ago no
+  // longer weighs what yesterday's does; the puzzle record and the all-time
+  // diagnosis below speak only while the games are too few to say it
+  else if (sig.gameMotif) steps.push({ kind: "motif", motif: sig.gameMotif.motif, n: DOSE.weak, from: "games", seen: [sig.gameMotif.games, sig.gameMotif.n] });
   // 5.2: a motif the player keeps missing is the sharper statement of the
   // same weakness — it replaces the shelf step rather than joining it, so
   // the sitting still says one thing about weakness

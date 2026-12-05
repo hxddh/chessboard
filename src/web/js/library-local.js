@@ -72,6 +72,10 @@ function localAnalysis(e, rec, kept) {
     an.scalars = kept.scalars.slice();
     an.losses = new Array(kept.tags.length).fill(null);
   }
+  // 27.0 §5.3: the record's own mistakes and their motifs, so the diagnosis
+  // and the learner model read them through game-misses.js — with or without
+  // the pass on file
+  if (Array.isArray(rec.mx)) an.mx = rec.mx.slice();
   return an;
 }
 
