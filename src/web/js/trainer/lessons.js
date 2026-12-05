@@ -314,7 +314,8 @@ export function createLessonsUI(d) {
 
   function startLearnTask() {
     if (store.session.learn.gs) { Gs.m.restart(); return; }
-    const task = curTask();
+    const task = curTask(), held = store.session.learn.held;
+    store.session.learn.held = null;
     store.session.learn.token++;
     BoardView.cancelAnim();
     store.session.learn.g = new Chess(task.fen);
@@ -344,6 +345,8 @@ export function createLessonsUI(d) {
       return;
     }
     sync();
+    // W4: a square tapped in the pause before this task counts for it
+    if (held && task.type === "tap") learnClick(held);
   }
 
   function canDemo(task) { return !!task.solution && (task.type === "stars" || task.type === "move"); }
@@ -514,6 +517,9 @@ export function createLessonsUI(d) {
   function learnClick(sq) {
     if (store.session.learn && store.session.learn.gs) { Gs.m.click(sq); return; }
     if (!store.session.learn || store.session.learn.done) return;
+    // 27.0 (review-26.0 W4): between tasks the board is the last one's — a
+    // click is held for the next task, not judged against this picture
+    if (store.session.learn.held != null) { store.session.learn.held = sq; return; }
     if (store.session.learn.demoing) { skipLessonDemo(); return; }
     const task = curTask();
     if (task.type === "tap") {
@@ -813,7 +819,7 @@ export function createLessonsUI(d) {
 
   /** Drill-only: take back the last white move (and the engine reply with it). */
   function learnUndo() {
-    if (!store.session.learn || store.session.learn.done || curTask().type !== "drill") return;
+    if (!store.session.learn || store.session.learn.done || store.session.learn.held != null || curTask().type !== "drill") return;
     const g = store.session.learn.g;
     if (!g.history().length) return;
     store.session.learn.token++; // drop any in-flight engine reply
@@ -864,6 +870,7 @@ export function createLessonsUI(d) {
       // another tap task would spend that gap reading step[3] of a 1-step task.
       store.session.learn.tapStep = 0;
       store.session.learn.helpOn = false;
+      store.session.learn.held = "";
       const token = ++store.session.learn.token;
       setTimeout(() => { if (store.session.learn && store.session.learn.token === token) startLearnTask(); }, 900);
       sync();
