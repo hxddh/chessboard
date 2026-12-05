@@ -190,7 +190,9 @@ export function createRetry(d) {
     const ex = i >= 0 && !store.session.retry && !inModal() && !card ? mistakeFacts(i) : null;
     // the facts themselves, not the game's signature: 分析 again or 精析
     // replaces the record for the same game, and its reason may differ (Codex, #83)
-    const key = ex ? JSON.stringify([i, store.ui.langId, sanHistory()[i], ex]) : "";
+    // 27.0 (W9, review-24.0): 再试一次 once on screen — the card's own, on another move, is there
+    const cardRetry = !!document.querySelector('#rv-km:not([hidden]) [data-act="retry"]:not([hidden])');
+    const key = ex ? JSON.stringify([i, store.ui.langId, sanHistory()[i], ex, cardRetry]) : "";
     box.hidden = !ex;
     if (box.dataset.key === key) return;
     box.dataset.key = key;
@@ -205,7 +207,8 @@ export function createRetry(d) {
     retry.id = "why-retry";
     retry.textContent = t("rv.retry");
     retry.onclick = () => startRetry(i);
-    box.append(why, retry);
+    box.append(why);
+    if (!cardRetry) box.append(retry);
   }
 
   /**
@@ -284,7 +287,7 @@ export function createRetry(d) {
   function resetRetry() {
     const r = store.session.retry;
     if (!r || r.verdict === "checking") return;
-    Object.assign(r, { g: new Chess(r.fen), last: null, verdict: null, tried: null, reply: null });
+    Object.assign(r, { g: new Chess(r.fen), last: null, verdict: null, tried: null, reply: null, cost: null });
     store.game.selection = null;
     sync();
   }
@@ -342,6 +345,9 @@ export function createRetry(d) {
     BoardView.cancelAnim();
     moveSound(mv, r.g);
     const quick = ChessExplain.retryQuick(mv.san, r.ex);
+    // 27.0 (§5.5): the same mistake again costs what the pass measured it at
+    const sc = r.a.scalars || [];
+    if (quick === "wrong" && sc[r.ply] != null && sc[r.ply + 1] != null) r.cost = ChessMistakes.costOf(sc[r.ply], sc[r.ply + 1], r.side, Review);
     if (quick) { settle(r, quick); missed(r); sync(); return; }
     // 25.1 (review-25.0 §5): analyze() boots an engine nothing has started
     // yet (a review opened from the library); only a failed boot is 「判断不了」
@@ -363,7 +369,9 @@ export function createRetry(d) {
     // win-percentage it gave away, as the move it retries was marked. In
     // centipawns, +5.85 against a best of +7.15 was 「不对」 in a won game.
     // 25.1: the drills' rule, Mistakes.judgeAlt, is that scale too now — one rule
-    settle(r, ChessMistakes.judgeAlt(cpBest, cpAlt, r.side, Review).ok ? "right" : "wrong");
+    const v = ChessMistakes.judgeAlt(cpBest, cpAlt, r.side, Review);
+    r.cost = v;
+    settle(r, v.ok ? "right" : "wrong");
     missed(r, eAlt);
     sync();
   }
@@ -411,7 +419,7 @@ export function createRetry(d) {
       store.game.selection = null;
       draw();
     }
-    const key = r ? JSON.stringify([r.ply, r.verdict, r.tried, r.shown, r.reply, store.ui.langId, r.run && [r.run.k, r.run.plies.length]]) : "";
+    const key = r ? JSON.stringify([r.ply, r.verdict, r.tried, r.shown, r.reply, r.cost, store.ui.langId, r.run && [r.run.k, r.run.plies.length]]) : "";
     box.hidden = !r;
     if (box.dataset.key === key) return;
     box.dataset.key = key;
@@ -436,27 +444,29 @@ export function createRetry(d) {
       status.classList.add("is-" + r.verdict);
       status.append(tried, document.createTextNode(" · " + word));
     }
-    if (r.verdict === "wrong" && !r.shown && r.reply) {
-      const after = p("rt-reply");
-      const tpl = t("rt.reply").split(/\{[01]\}/);
-      const a1 = document.createElement("span"), a2 = document.createElement("span");
-      a1.className = a2.className = "why-san";
-      writeSan(a1, r.tried, r.side);
-      writeSan(a2, r.reply, r.side === "w" ? "b" : "w");
-      after.append(document.createTextNode(tpl[0]), a1, document.createTextNode(tpl[1] || ""), a2, document.createTextNode(tpl[2] || ""));
-    }
+    // 27.0 (review-26.0 §5.5): a bare 「不对」 says what the move cost, in win
+    // chance — unless the line under it names the reply that refutes it
+    const c = r.verdict === "wrong" && !(r.reply && !r.shown) && r.cost;
+    if (c) p("rt-cost", c.mate ? t("rt.mate") : tf("rt.cost", [c.from, c.to]));
+    /** A sentence with moves in it, drawn the way the move list draws them: `moves` [san, side] fill {0}, {1} */
+    const withMoves = (cls, key, moves) => {
+      const d = p(cls), tpl = t(key).split(/\{\d\}/);
+      moves.forEach(([san, side], k) => {
+        const s = document.createElement("span");
+        s.className = "why-san";
+        writeSan(s, san, side);
+        d.append(tpl[k], s);
+      });
+      d.append(tpl[moves.length] || "");
+    };
+    if (r.verdict === "wrong" && !r.shown && r.reply) withMoves("rt-reply", "rt.reply", [[r.tried, r.side], [r.reply, r.side === "w" ? "b" : "w"]]);
     // 24.0 (review-23.0 W10): a right answer is not followed by the old
     // mistake's 「why」 again — the engine's move stays, as confirmation
     // — unless it is the very move you played (25.0, review-24.0: 「Bg5 · 走对了 /
     // 引擎的最佳：Bg5」 said it twice)
     const right = r.verdict === "right";
     if (answerShown(r) && !(right && r.tried === r.ex.better.san)) {
-      const best = p("rt-best");
-      const tpl = t("rt.best").split("{0}");
-      const bs = document.createElement("span");
-      bs.className = "why-san";
-      writeSan(bs, r.ex.better.san, r.side);
-      best.append(document.createTextNode(tpl[0]), bs, document.createTextNode(tpl[1] || ""));
+      withMoves("rt-best", "rt.best", [[r.ex.better.san, r.side]]);
       // a move that was the engine's own choice (a !! or ! key moment) has no
       // reason: explain.js would only say 「更好的是」 the move itself (#89 review)
       if (r.ex.played != null && !right) writeWhy(p("rt-why"), r.ex);

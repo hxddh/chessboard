@@ -49,10 +49,17 @@ export function createHumanLine(d) {
   /** the positions up to the cursor, memoised on the cursor */
   let chain = { key: "", fens: [] };
 
-  function band() {
+  function rating() {
     const s = loadStats();
-    return bandOf(s && s.rating ? s.rating.r : NaN);
+    return s && s.rating ? s.rating.r : NaN;
   }
+  const band = () => bandOf(rating());
+  /**
+   * 27.0 (review-26.0 W7): 「和你水平相近的人（约 1100 分）」 only when it is
+   * — a rating within 100 of the band. A 797 (below the lowest net), a 2300
+   * or no rating at all hears the band named for what it is.
+   */
+  const near = () => Math.abs(rating() - band()) <= 100;
   function wanted() {
     return !dead && store.ui.humanLine !== false && !inModal() && !store.session.retry && !store.session.editor &&
       (store.session.mode === "ai" || store.session.mode === "pvp") &&
@@ -153,14 +160,14 @@ export function createHumanLine(d) {
     const prevFens = (tag === "?" || tag === "??") && mine(vi - 1) ? fensTo(vi - 1) : null;
     const prevPol = prevFens ? answer(b, prevFens) : null;
     const prevUci = prevFens ? uciAt(vi - 1) : null;
-    const key = JSON.stringify([b, fen, pol && pol.slice(0, 3), next, prevPol && prevUci, store.ui.langId]);
+    const key = JSON.stringify([b, near(), fen, pol && pol.slice(0, 3), next, prevPol && prevUci, store.ui.langId]);
     box.hidden = false;
     if (box.dataset.key === key) return;
     box.dataset.key = key;
     box.replaceChildren();
     const head = document.createElement("span");
     head.className = "hl-k";
-    head.textContent = tf("hl.head", [b]);
+    head.textContent = tf(near() ? "hl.head" : "hl.headBand", [b]);
     box.appendChild(head);
     if (!pol) { box.appendChild(document.createTextNode("…")); box.setAttribute("aria-busy", "true"); return; }
     box.removeAttribute("aria-busy");

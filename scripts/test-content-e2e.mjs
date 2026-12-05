@@ -981,8 +981,9 @@ if (hasTab && REAL.length) {
     tile: !!document.querySelector('#pz-groups button[data-group="mine"]') }));
   assert(seg.active && !seg.tile, "有错题时做的是「复习」里的错题（复习亮着，没有单独的「我的错题」）", JSON.stringify(seg));
   const goal = await pg.evaluate(() => document.getElementById("puzzle-task").textContent || "");
-  assert(/e4/.test(goal) && /更强/.test(goal) && /3\.5/.test(goal),
-    "题面写明实战走了 e4、当时亏 3.5 分", goal.trim());
+  // 27.0 (review-26.0 W8): no 「当时亏 3.5 分」 — pawns, on the card that says a rating's 分
+  assert(/e4/.test(goal) && /更强/.test(goal) && !/3\.5|亏/.test(goal),
+    "题面写明实战走了 e4，不再写「当时亏 3.5 分」", goal.trim());
   await openPuzzleList(pg);
   const listNames = await pg.evaluate(() => {
     return document.getElementById("puzzle-list").textContent;
@@ -991,7 +992,7 @@ if (hasTab && REAL.length) {
 
   // repeating the game's move gets its own message; another wrong move the generic one
   await mv2("e2", "e4");
-  assert(/实战里丢分的那一手/.test(await toastText()), "重蹈覆辙被单独点名", await toastText());
+  assert(/实战里走坏的那一手/.test(await toastText()), "重蹈覆辙被单独点名", await toastText());
   // 25.1 (review-25.0 §5): this page's engine is a stub that never boots, so
   // another move cannot be judged — it is taken back and not counted wrong
   // (through 25.0 it was 「更强的一手」, a miss and a rating loss, untried)

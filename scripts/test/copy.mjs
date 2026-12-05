@@ -8,6 +8,23 @@ import path from "path";
 import { assert, root, webJsFiles } from "./harness.mjs";
 
 export async function run() {
+  // 27.0 (review-26.0 §5.5, owner): one language for how good a move was — win
+  // chance. 「分」 is a rating's; no message says a move 「亏 3.2 分」 or the
+  // position 「领先 5 分」 in pawns. The register is what still speaks centipawns
+  // and why; it only shrinks.
+  {
+    const CP_REGISTER = new Set([
+      // 诊断的分阶段：每手平均亏几厘兵，没有一个按阶段的精准度可以替它（27.0 M3 的学习者模型接手）
+      "diag.acpl", "diag.weakest", "diag.chartPhase",
+    ]);
+    const zh = fs.readFileSync(path.join(root, "src/web/js/i18n.js"), "utf8");
+    const entries = [...zh.matchAll(/"([\w.]+)": "((?:[^"\\]|\\.)*)"/g)];
+    const pawny = entries.filter((m) => /(亏|领先|丢)[^"，。]{0,8}分|厘兵/.test(m[2]) && !CP_REGISTER.has(m[1])).map((m) => m[1] + " 「" + m[2] + "」");
+    for (const p of pawny) console.error("  pawns as 分: " + p);
+    assert(pawny.length === 0, "27.0 §5.5: no message weighs a move or a position in pawns-as-分 (" + pawny.length + ")");
+    const stale = [...CP_REGISTER].filter((k) => !entries.some((m) => m[1] === k && /厘兵|分/.test(m[2])));
+    assert(stale.length === 0, "27.0 §5.5: every centipawn entry in the register is still there" + (stale.length ? " — " + stale.join(", ") : ""));
+  }
   // 7.7 (v7-7-plan §7): no emoji in the interface. Emoji are the one kind of
   // glyph each platform draws in its own house style — the same badge was a
   // glossy picture on macOS and a flat one on Windows — so the achievements,

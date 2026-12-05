@@ -877,7 +877,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
       if (typeof s.coordsIn === "boolean") store.ui.coordsInside = s.coordsIn;
       if (typeof s.showSoftMark === "boolean") store.ui.showSoftMark = s.showSoftMark;
       if (typeof s.engineArrows === "boolean") store.ui.engineArrows = s.engineArrows;
-      if (typeof s.humanLine === "boolean") store.ui.humanLine = s.humanLine;
+      if (typeof s.humanLine === "boolean") store.ui.humanLine = s.humanLine; store.ui.autoReview = s.autoReview !== false;
       if (typeof s.blindfold === "boolean") store.ui.blindfold = s.blindfold; if (s.ob && typeof s.ob === "object") store.ui.ob = { n: Number(s.ob.n) || 0, done: s.ob.done === true }; // 14.0 A3: the first-run question
       // 19.0 S4: no 引擎内存 control any more — the default, whatever an old file says
       if ([1, 2, 3, 5].includes(s.multipv)) store.ui.multipv = s.multipv;
@@ -911,7 +911,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   function saveSettings() {
     try {
       Persist.setJson("settings", ({ soundOn: store.ui.soundOn, flipped: store.game.flipped, mode: store.session.mode, difficulty: store.session.difficulty, humanColor: store.session.humanColor, colorRandom: store.session.colorRandom, timeControl: store.game.timeControl, coachOn: store.session.coachOn, autoFlipPvp: store.ui.autoFlipPvp, haptics: store.ui.haptics, langId: store.ui.langId, setCat: store.ui.setCat, liveOn: store.session.liveOn, trainSeg: store.ui.trainSeg, classicMode: store.ui.classicMode, view: store.ui.view, playMode: store.ui.playMode, personaId: store.session.personaId, oppAuto: store.session.oppAuto,
-        volume: store.ui.volume, coordsOn: store.ui.coordsOn, coordsIn: store.ui.coordsInside, showSoftMark: store.ui.showSoftMark, engineArrows: store.ui.engineArrows, humanLine: store.ui.humanLine, blindfold: store.ui.blindfold, hash: store.ui.hash, multipv: store.ui.multipv, bgWorker: store.ui.bgWorker === true,
+        volume: store.ui.volume, coordsOn: store.ui.coordsOn, coordsIn: store.ui.coordsInside, showSoftMark: store.ui.showSoftMark, engineArrows: store.ui.engineArrows, humanLine: store.ui.humanLine, autoReview: store.ui.autoReview, blindfold: store.ui.blindfold, hash: store.ui.hash, multipv: store.ui.multipv, bgWorker: store.ui.bgWorker === true,
         textSize: store.ui.textSize, pieceSet: store.ui.pieceSet, pieceSetPicked: store.ui.pieceSetPicked === true || undefined, // 16.0 V: look.js readLook
         // v8-0-plan A3: the look
         appearance: store.ui.appearance, boardId: store.ui.boardId, boardFrame: store.ui.boardFrame,
@@ -2409,7 +2409,8 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
       strip.classList.toggle("thinking", thinking && side === engineSide);
       const res = el("result-" + side);
       if (res) {
-        res.hidden = !score;
+        // 27.0 (W9, 24.0 W16): the score is the final position's, like the kings' badges — not beside a move of the replay
+        res.hidden = !score || !isLive();
         if (score) {
           setText(res, score[side]);
           res.title = tf("ps.score", [score[side]]);
@@ -3064,7 +3065,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     engineOut, engineDownToast, maybeEngineTurn, tcTag, resetClocks, learnUndo, evalScalar, newRecordId,
     saveStats, loadStats, renderStats, checkNewAchievements, timeoutIsDraw, ruleTerminated,
     claimableDrawReason, naturalGameOver, appGameOver, el, playEnding, sync, syncSettingsUI, syncAutoFlip,
-    goLive, stopEditor, refusePgnEdit, Shell: { toBoard: () => Shell.toBoard() }, switchMode, Turn,
+    goLive, stopEditor, refusePgnEdit, Shell: { toBoard: () => Shell.toBoard() }, switchMode, Turn, autoReview: Analysis.autoReview,
   });
   const {
     canTakeBack, undo, requestNewGame, openNewGame, closeNewGame, startFromDialog, retryFromHere, doResign,
@@ -3777,7 +3778,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   // the result card (7.7 §4)
   // v11-0-plan U2: one click to the moment that mattered — the review opens on
   // the player's worst move, unless they have moved the cursor meanwhile
-  document.getElementById("go-analyse").onclick = () => { analyzeGame(SCAN_BUDGET).then(() => {
+  document.getElementById("go-analyse").onclick = () => { (analysisFor() ? Promise.resolve() : analyzeGame(SCAN_BUDGET)).then(() => { // 27.0 §5.1: reviewed already, it opens
     const k = Analysis.keyMoment();
     if (k != null && store.game.viewIndex === sanHistory().length) { store.ui.reviewOpen = true; setViewIndex(k); }
   }); };

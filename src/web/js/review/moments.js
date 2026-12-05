@@ -194,7 +194,9 @@ export function createMoments(d) {
     // 21.0 T1: 再试一次 first, and the card's main action
     const retry = act("retry", "rv.retry", () => Retry.startRetry(m.ply));
     retry.hidden = !canRetry;
-    retry.classList.add("primary");
+    // 27.0 (W9): the main action only where there is a mistake to put right —
+    // a best / only move or a brilliancy can be found again, not 「再试」 first
+    retry.classList.toggle("primary", !good0);
     const whyBtn = act("why", "rv.km.why", () => { v.whyOpen = !whyOpen; render(); });
     whyBtn.setAttribute("aria-expanded", whyOpen ? "true" : "false");
     // 19.0 T2: no reason in words, no 为什么 — it only said the win chance again
