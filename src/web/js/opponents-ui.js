@@ -151,7 +151,14 @@ export function createOpponentsUI(d) {
     f.advice = null;
     if (rec.diff !== store.session.difficulty) return f;
     const games = (stats.games || []).includes(rec) ? stats.games : (stats.games || []).concat([rec]);
-    const step = Opponents.autoStep(games, rec.diff);
+    let step = Opponents.autoStep(games, rec.diff);
+    // 28.0 M0: while provisional, a large mismatch (2+ rungs away from the
+    // matched rating) steps one rung at once instead of waiting three games
+    if (!step && f.after && ChessRating.isProvisional(f.after)) {
+      const want = Opponents.autoLevel(f.after.r);
+      const cur = Opponents.LEVELS.indexOf(rec.diff), idx = want ? Opponents.LEVELS.indexOf(want) : -1;
+      if (cur >= 0 && idx >= 0 && Math.abs(idx - cur) >= 2) step = idx > cur ? "up" : "down";
+    }
     const p = step && Opponents.neighbour(rec.diff, step);
     if (p) {
       store.session.difficulty = p.level;

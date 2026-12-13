@@ -395,7 +395,7 @@ await scenario("人机", async () => {
   await page.keyboard.press("h");
   const hint = await until(() => page.evaluate((k) =>
     window.__toasts.slice(k).find((s) => /^提示 · /.test(s)) || null, before), 10000);
-  const san = hint ? hint.replace(/^提示 · /, "").trim() : "";
+  const san = hint ? hint.replace(/^提示 · /, "").split(" · ")[0].trim() : "";
   const legal = g ? g.moves() : [];
   assert(!!hint && legal.includes(san), "按 H：第二下给出当前局面里一手合法的棋", hint + " / " + (g && g.fen()));
   // 22.0 F3: a third press says it again — it used to search afresh and put the ring back

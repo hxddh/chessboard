@@ -28,6 +28,7 @@ import { createLessonBodies } from "./lessons-body.js";
 import { createMoreClassics } from "./classics-more.js";
 import { tdot } from "../tdot.js";
 import { ChessPlanner } from "../planner.js";
+import { hintReason } from "../play-hint.js";
 
 /**
  * @param {object} d everything this module borrows from app.js
@@ -38,7 +39,7 @@ export function createLessonsUI(d) {
     checkNewAchievements, choosePromotion, clearPreview, clearSelection, contentField, cursorSquare,
     draw, el, gameLoadPgn, invalidateEngine, kingSquare, lessonText, moveSound, practiceLeft,
     resetClocks, sanHistory, selectSquare, setSideTab, store, sync, t, taskText, tf, toast,
-    confirmNative, maybeEngineTurn, puzzleMotif, puzzlesInCat, saveSettings, startPuzzleAt, syncAutoFlip,
+    confirmNative, maybeEngineTurn, puzzleMotif, puzzlesInCat, saveSettings, startPuzzleAt, syncAutoFlip, goTheme,
   } = d;
 
   // --- learn mode: zero-basis interactive lessons (data in lessons.js) ---
@@ -293,7 +294,7 @@ export function createLessonsUI(d) {
     if (!Body.ready()) { Body.want(() => { if (my === store.session.learnRuns && store.session.mode === "learn") { startLesson(i, stand); sync(); } }); return; }
     // 14.0 A3: the step it was left at, when it is this lesson's (a relaunch, or the lesson opened again)
     const at = store.session.learnState.at, ti0 = at && at.id === LESSONS[i].id && at.ti < LESSONS[i].tasks.length ? at.ti : 0;
-    store.session.learn = { li: i, ti: ti0, g: null, stars: new Set(), tapStep: 0, last: null, done: false, engineBusy: false, token: carryToken(), misses: 0, helpOn: false, helpArrow: null, flash: null, demoing: false, wantDemo: false };
+    store.session.learn = { li: i, ti: ti0, g: null, stars: new Set(), tapStep: 0, last: null, done: false, engineBusy: false, token: carryToken(), misses: 0, helpOn: false, helpArrow: null, helpPiece: null, flash: null, demoing: false, wantDemo: false };
     startLearnTask();
   }
 
@@ -308,7 +309,7 @@ export function createLessonsUI(d) {
     store.session.study = null;
     // the token carries on from the run being left: an engine reply still in
     // flight for it must not match the new run's first token
-    store.session.learn = { li, eg: id, ti: 0, g: null, stars: new Set(), tapStep: 0, last: null, done: false, engineBusy: false, token: carryToken(), misses: 0, helpOn: false, helpArrow: null, flash: null, demoing: false, wantDemo: false };
+    store.session.learn = { li, eg: id, ti: 0, g: null, stars: new Set(), tapStep: 0, last: null, done: false, engineBusy: false, token: carryToken(), misses: 0, helpOn: false, helpArrow: null, helpPiece: null, flash: null, demoing: false, wantDemo: false };
     startLearnTask();
   }
 
@@ -327,6 +328,7 @@ export function createLessonsUI(d) {
     store.session.learn.misses = 0;
     store.session.learn.helpOn = false;
     store.session.learn.helpArrow = null;
+    store.session.learn.helpPiece = null;
     store.session.learn.flash = null;
     store.session.learn.demoing = false;
     // T2: what the engine starts with (a new queen is the defence failing),
@@ -414,6 +416,9 @@ export function createLessonsUI(d) {
     if (store.session.learn.helpOn && task.type === "tap" && store.session.learn.tapStep < task.steps.length) {
       stars = task.steps[store.session.learn.tapStep].squares;
     }
+    const hp = store.session.learn.helpPiece;
+    const shapes = hp && !store.session.learn.helpArrow && hp.fen === g.fen()
+      ? { arrows: [], circles: [{ sq: hp.from, color: "G" }] } : undefined;
     return {
       position: g.board(),
       flipped: false, // lessons are authored from the white side
@@ -426,6 +431,7 @@ export function createLessonsUI(d) {
       // a mate that completed the task is not lit in the check's red
       success: !!(store.session.learn.flash || store.session.learn.done),
       hintMove: store.session.learn.helpArrow,
+      shapes,
       flashSquare: store.session.learn.flash,
       stars,
       cursor: cursorSquare(),
@@ -587,6 +593,7 @@ export function createLessonsUI(d) {
     store.game.selection = null;
     store.session.learn.last = { from: mv.from, to: mv.to };
     store.session.learn.helpArrow = null;
+    store.session.learn.helpPiece = null;
     BoardView.cancelAnim(); // the student's own move — see animateReply
     moveSound(mv, g);
     if (task.type === "stars") {
@@ -630,11 +637,13 @@ export function createLessonsUI(d) {
       const why = moveFact(g, mv, task); // read before the move is taken back
       g.undo();
       store.session.learn.last = null;
-      // the translated retry hint, not the raw Chinese one on the task
-      // a lesson retry is a correction, not a receipt — 25.0 (review-24.0 N4):
-      // a capture task's hint is about a wrong capture (「b7 兵有 b8 车保护！吃它…」);
-      // to a move that took nothing it describes a move you did not make
-      const own = (task.goal === "capture" && !mv.captured ? null : taskText(curLesson(), store.session.learn.ti).retry) || t("lm.retry");
+      // 28.0 M2 (Option A): on the first miss, state only board facts plus a
+      // non-spoiling direction nudge; hold the authored retry hint (which
+      // often names the exact square/move) until the second miss / reveal.
+      // A capture task's hint still only applies when the move captured (25.0 N4).
+      const firstMiss = store.session.learn.misses === 0;
+      const authored = (task.goal === "capture" && !mv.captured ? null : taskText(curLesson(), store.session.learn.ti).retry) || t("lm.retry");
+      const own = firstMiss ? nonSpoilerNudge(task) : authored;
       nudge(tdot(why, own));
       learnRegisterMiss();
       // 25.4 (design-constraints §8): where the goal says nothing about the
@@ -656,6 +665,19 @@ export function createLessonsUI(d) {
       if (task.eg && task.goal !== "draw") { egSlipCheck(g, task); return; }
       learnEngineReply();
     }
+  }
+
+  /** 28.0 M2: non-spoiling direction nudge by task goal for the first miss. */
+  function nonSpoilerNudge(task) {
+    const g = task && task.goal;
+    if (g === "check") return t("lm.nudge.check");
+    if (g === "mate") return t("lm.nudge.mate");
+    if (g === "castle-k" || g === "castle-q") return t("lm.nudge.castle");
+    if (g === "ep") return t("lm.nudge.ep");
+    if (g === "promote") return t("lm.nudge.promote");
+    if (g === "capture") return t("lm.nudge.capture");
+    if (g === "safe") return t("lm.nudge.safe");
+    return t("lm.retry");
   }
 
   /**
@@ -836,19 +858,28 @@ export function createLessonsUI(d) {
     if (g.history().length && g.turn() !== "w") g.undo();
     store.session.learn.last = null;
     store.session.learn.helpArrow = null;
+    store.session.learn.helpPiece = null;
     store.game.selection = null;
     sync();
   }
 
-  /** Drill-only engine hint, drawn as an arrow (full strength, brief think). */
+  /** Drill-only engine hint: two-step (28.0 M1), matching play-hint & puzzle-hint. */
   async function learnHint() {
     if (!store.session.learn || store.session.learn.done || curTask().type !== "drill" || store.session.learn.engineBusy) return;
     if (!ChessEngine) { toast(t("msg.engine.unavailable"), "fault"); return; }
     const g = store.session.learn.g;
     if (g.game_over() || g.turn() !== "w") return;
     if (store.session.hintPending) return;
-    const token = store.session.learn.token;
-    const sig = g.fen();
+    const lr = store.session.learn, sig = g.fen();
+    if (lr.helpPiece && lr.helpPiece.fen === sig && !lr.helpArrow) {
+      const p = lr.helpPiece;
+      lr.helpPiece = null;
+      lr.helpArrow = { from: p.from, to: p.to };
+      store.commit("session", "sync");
+      toast(tdot(t("chrome.hint"), p.san, p.why2));
+      return;
+    }
+    const token = lr.token;
     store.session.hintPending = true;
     store.commit("session", "sync");
     let e = null;
@@ -856,9 +887,15 @@ export function createLessonsUI(d) {
     store.session.hintPending = false;
     if (!store.session.learn || token !== store.session.learn.token || store.session.learn.g.fen() !== sig) { sync(); return; }
     if (!e || !e.best) { sync(); toast(t("msg.engine.noHint"), "fault"); return; }
+    const from = e.best.slice(0, 2), to = e.best.slice(2, 4);
+    const probe = new Chess(sig);
+    const mv = probe.move({ from, to, promotion: e.best[4] || "q" });
+    const why = hintReason(sig, e.best, e.pv, t, tf);
     store.session.learn.egHelped = true;
-    store.session.learn.helpArrow = { from: e.best.slice(0, 2), to: e.best.slice(2, 4) };
+    store.session.learn.helpArrow = null;
+    store.session.learn.helpPiece = { fen: sig, from, to, san: mv ? mv.san : e.best, why2: why.second };
     store.commit("session", "sync");
+    toast(why.first);
   }
 
   function learnTaskDone() {
@@ -1026,7 +1063,7 @@ export function createLessonsUI(d) {
       practice.hidden = !rest.total;
       practice.disabled = false;
       if (rest.total) {
-        practice.textContent = tf("act.practice", [rest.left || rest.total]);
+        practice.textContent = rest.theme ? tf("act.practiceTheme", [t("pzt." + rest.theme)]) : tf("act.practice", [rest.left || rest.total]);
         // Never the filled one (7.7 §3): once the lesson is done that is
         // 下一课, and two filled buttons in one row say nothing about which
         // to press. 接着练 stays one click away beside it.
@@ -1231,9 +1268,14 @@ export function createLessonsUI(d) {
     };
     document.getElementById("lesson-practice").onclick = () => {
       if (!store.session.learn) return;
-      const L = LESSONS[store.session.learn.li];
+      const L = curLesson();
       const rest = practiceLeft(L);
       if (!rest.total) return;
+      if (rest.theme && goTheme) {
+        goTheme(rest.theme);
+        toast(tf("pz.fromLesson", [t("pzt." + rest.theme)]));
+        return;
+      }
       const want = rest.all.find((p) => !store.session.puzzleState.solved[p.id]) || rest.all[0];
       invalidateEngine();
       stopLearn();

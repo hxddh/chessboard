@@ -29,7 +29,7 @@
  *
  * @module explain
  */
-import { lineMotif, mateMotif, threatOf } from "./motif.js";
+import { lineMotif, mateMotif, threatOf, motifOf } from "./motif.js";
 
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
@@ -403,4 +403,89 @@ export function retryQuick(san, ex) {
   return null;
 }
 
-export const ChessExplain = { MATERIAL_ONLY, explainMistake, explainParts, explainText, explainKey, explainMotif, figurine, retryQuick, lineAfter, LOSS_PLIES };
+/**
+ * 28.0 M0: the single motif rule for every mistake — review, 本机 `mx`,
+ * library diagnosis, learner model and weekly focus. Reads the same verified
+ * `explainMistake` + `explainMotif` (opponent refutation first: hanging,
+ * backRank, mateThreat, fork, pin, trapped, …; then missed tactic on bestLine)
+ * instead of 1-ply offensive `motifOf(fen, best)`. Falls back to 1-ply
+ * `motifOf` only when no refutation line was available (legacy callers).
+ */
+export function mistakeMotifOf(x, Chess) {
+  if (!x || !x.fen || !x.played) return null;
+  let m = null;
+  try { m = explainMotif(explainMistake(x, Chess)); } catch (_) { m = null; }
+  if (m) return m;
+  const hasLine = Array.isArray(x.line) ? x.line.length > 0 : typeof x.line === "string" && !!x.line.trim();
+  if (!hasLine && x.best) {
+    try {
+      const b = play(new Chess(x.fen), x.best);
+      if (b) return motifOf(x.fen, b.san, Chess);
+    } catch (_) { /* ignore */ }
+  }
+  return null;
+}
+
+/** Squares attacked by the forking piece after `mv` (king + pieces worth >= 3). */
+function forkSquares(Chess, fenBefore, mv) {
+  const g = new Chess(fenBefore);
+  if (!play(g, mv.san)) return [];
+  const parts = g.fen().split(" ");
+  parts[1] = mv.color;
+  parts[3] = "-";
+  let moves = [];
+  try { moves = new Chess(parts.join(" ")).moves({ square: mv.to, verbose: true }) || []; } catch (_) { return []; }
+  const out = [];
+  if (g.in_check()) {
+    const k = kingSquareOf(g, mv.color === "w" ? "b" : "w");
+    if (k) out.push(k);
+  }
+  for (const m of moves) {
+    const p = g.get(m.to);
+    if (p && p.color !== mv.color && p.type !== "k" && VALUE[p.type] >= 3 && !out.includes(m.to)) out.push(m.to);
+  }
+  return out;
+}
+function kingSquareOf(g, color) {
+  const b = g.board();
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+    const p = b[r][c];
+    if (p && p.type === "k" && p.color === color) return "abcdefgh"[c] + (8 - r);
+  }
+  return null;
+}
+
+/**
+ * 28.0 M1/M2: visual cause shapes on the board AFTER `ex.played` — the
+ * opponent's refutation arrow in red, plus red circles on the threatened
+ * squares (hanging piece, forked targets, or king under mate threat). Never
+ * reveals the player's own best move, so both the live blunder guard and the
+ * review's 「为什么」 share one pure visual grammar.
+ * @returns {{arrows: Array<{from:string,to:string,color:string}>, circles: Array<{sq:string,color:string}>}}
+ */
+export function causeShapes(ex, fenBefore, Chess) {
+  const out = { arrows: [], circles: [] };
+  if (!ex || !fenBefore || !ex.played || !ex.refute || !ex.refute.san) return out;
+  let g;
+  try { g = new Chess(fenBefore); } catch (_) { return out; }
+  if (!play(g, ex.played)) return out;
+  const afterPlayed = g.fen();
+  const rm = play(g, ex.refute.san);
+  if (!rm) return out;
+  out.arrows.push({ from: rm.from, to: rm.to, color: "R" });
+  const addC = (sq) => { if (sq && !out.circles.some((c) => c.sq === sq)) out.circles.push({ sq, color: "R" }); };
+  const r = ex.refute, th = ex.threat;
+  if (r.mate != null || (th && th.motif === "mateThreat")) {
+    addC(kingSquareOf(g, ex.side));
+  } else if (r.motif === "fork") {
+    for (const sq of forkSquares(Chess, afterPlayed, rm)) addC(sq);
+  } else if (r.motif === "hanging" || (th && th.motif === "hanging") || rm.captured) {
+    addC(rm.to);
+  }
+  return out;
+}
+
+export const ChessExplain = {
+  MATERIAL_ONLY, explainMistake, explainParts, explainText, explainKey, explainMotif,
+  mistakeMotifOf, causeShapes, figurine, retryQuick, lineAfter, LOSS_PLIES,
+};

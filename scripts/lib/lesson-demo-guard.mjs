@@ -26,5 +26,9 @@ export function entryDemoProblems(src) {
   // and a miss's demo waits for the second one
   const miss = /function learnRegisterMiss\(\) \{([\s\S]*?)\n {2}\}/.exec(src);
   if (!miss || !/misses < 2/.test(miss[1])) bad.push("learnRegisterMiss no longer waits for the second miss");
+  // 28.0 M2 (Option A): first miss must give a non-spoiling direction nudge, holding authored retry until second miss
+  if (!/const firstMiss = store\.session\.learn\.misses === 0;/.test(src) || !/firstMiss \? nonSpoilerNudge\(task\) : authored/.test(src)) {
+    bad.push("first miss no longer holds authored retry behind nonSpoilerNudge");
+  }
   return bad;
 }

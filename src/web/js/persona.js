@@ -47,9 +47,9 @@
    * point), `attacker` about half of one for an assault, `principled` only a
    * fraction of a pawn — it is a style, not a handicap.
    */
-  const SLACK = { greedy: 450, attacker: 320, principled: 90 };
+  const SLACK = { greedy: 450, attacker: 320, principled: 90, solid: 120 };
 
-  const IDS = ["off", "greedy", "principled", "attacker"];
+  const IDS = ["off", "greedy", "principled", "attacker", "solid"];
 
   /** files/ranks distance between two squares */
   function dist(a, b) {
@@ -73,6 +73,7 @@
   }
 
   const CENTRE = { d4: 1, e4: 1, d5: 1, e5: 1 };
+  const SOLID_PAWN = { d4: 1, e4: 1, d5: 1, e5: 1, c3: 1, c6: 1, d3: 1, d6: 1, e3: 1, e6: 1 };
   const BACK = { w: "1", b: "8" };
 
   /**
@@ -114,6 +115,19 @@
       if (mv.piece === "k" && !mv.flags.includes("k") && !mv.flags.includes("q") &&
           moveNo <= 12) s -= 60;                                       // losing the castle
       if (mv.piece === "r" && mv.from[1] === home && moveNo > 8) s += 20;
+      return s;
+    }
+    if (id === "solid") {
+      const moveNo = Number(before.fen().split(" ")[5]) || 1;
+      const home = BACK[mv.color];
+      if (mv.flags.includes("k") || mv.flags.includes("q")) s += 65;   // castle early
+      if (mv.captured && VALUE[mv.captured] >= VALUE[mv.piece] && VALUE[mv.captured] >= 3) {
+        s += mv.captured === "q" ? 60 : 45;                            // simplifying equal/favorable trades
+      }
+      if ((mv.piece === "n" || mv.piece === "b") && mv.from[1] === home && moveNo <= 12) s += 35;
+      if (mv.piece === "p" && SOLID_PAWN[mv.to] && moveNo <= 10) s += 25;
+      if (mv.piece === "p" && moveNo <= 12 && /[abgh]/.test(mv.from[0]) && Math.abs(Number(mv.to[1]) - Number(mv.from[1])) === 2) s -= 25;
+      if (mv.piece === "q" && moveNo <= 8 && !mv.captured) s -= 50;
       return s;
     }
     return 0;

@@ -9,7 +9,12 @@
  */
 import { Chess } from "../chess.js";
 import { ChessEngine } from "../engine.js";
+import { ChessExplain } from "../explain.js";
 import { ChessMistakes as Mistakes } from "../mistakes.js";
+import { lineMotif, mateMotif } from "../motif.js";
+import { tdot } from "../tdot.js";
+
+const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
 /**
  * @param {object} d app.js's bag, the book (puzzle-book.js) and the trainer's puzzleScript
@@ -101,24 +106,88 @@ export function createPuzzleMine(d) {
     const rest = typeof p.pv === "string" ? p.pv.split(" ").slice(1, 4).join(" ") : "";
     return rest ? tf("pz.mine.whyLine", [p.solution[0], rest]) : "";
   }
+  /** 28.0 M2: concise motif summary on non-mine, non-opening puzzle solve. */
+  function solveWhy(p, name) {
+    if (!p) return "";
+    if (p.cat === "mine") return mineWhy(p);
+    if (p.cat === "op" || p.cat === "rep" || p.cat === "repdue" || !Array.isArray(p.solution) || !p.solution.length) return "";
+    let m = null;
+    try {
+      m = mateMotif(p.fen, p.solution, Chess) || (lineMotif(p.fen, p.solution, Chess) || {}).motif || null;
+    } catch (_) { m = null; }
+    if (!m) return "";
+    const label = t("motif." + m);
+    return label && (!name || !name.includes(label)) ? label : "";
+  }
+  /** 28.0 M2: instant 1-ply check for a wrong puzzle move (mate-in-1 or hung piece). */
+  function quickRefute(bad, afterBadFen) {
+    if (!bad || !afterBadFen) return "";
+    let after;
+    try { after = new Chess(afterBadFen); } catch (_) { return ""; }
+    const replies = after.moves({ verbose: true });
+    for (const m of replies) {
+      const p = new Chess(afterBadFen);
+      p.move(m);
+      if (p.in_checkmate()) return tf("pz.refuteMate1", [bad.san, m.san]);
+    }
+    if (bad.piece !== "k") {
+      for (const m of replies) {
+        if (m.to !== bad.to || !m.captured) continue;
+        const p = new Chess(afterBadFen);
+        p.move(m);
+        const rec = p.moves({ verbose: true }).some((r) => r.to === bad.to && r.captured);
+        if (!rec || VAL[m.piece] < VAL[bad.piece]) return tf("pz.refuteHang", [bad.san, m.san]);
+      }
+    }
+    return "";
+  }
+  /** 28.0 M2: explain why a wrong puzzle move fails without spoiling the answer. */
+  function refuteWrong(pz, beforeFen, bad, afterBadFen, baseReason) {
+    if (!pz || !bad || !beforeFen || !afterBadFen) return "";
+    const fast = quickRefute(bad, afterBadFen);
+    if (fast) return fast;
+    if (!ChessEngine || !ChessEngine.isReady()) return "";
+    const m0 = pz.misses;
+    ChessEngine.analyze(afterBadFen, 150).then((r) => {
+      if (store.session.puzzle !== pz || pz.done || pz.misses !== m0 || !pz.fb || pz.fb.ok) return;
+      const line = r && r.pv && r.pv.length ? r.pv : (r && r.best ? [r.best] : []);
+      if (!line.length) return;
+      const ex = ChessExplain.explainMistake({ fen: beforeFen, played: bad.san, best: null, line }, Chess);
+      const why = ex ? ChessExplain.explainText(ex, t) : "";
+      if (why) { pz.fb.sub = tdot(why, baseReason); sync(); }
+    }, () => {});
+    return "";
+  }
   /** 27.0 (W1): what a move offered instead cost — the win chance, or the mate it let go, never a mate score in pawns */
   const costWords = (v) => (v.mate ? t("rt.mate") : tf("rt.cost", [v.from, v.to]));
 
   /**
-   * 5.2: the engine's line under a solved personal drill, as chips — the
-   * same chips the review's 引擎主变 uses, but here a click WALKS the puzzle
-   * board to that move, because the trainer owns the board and a preview
-   * would yield to it. 题面 comes first and takes the board back.
+   * 5.2 / 28.0 M2: the solution / engine line under a finished puzzle, as
+   * clickable chips that walk the puzzle board step by step. Personal drills
+   * walk their engine PV; multi-move tactics / mate / endgame puzzles walk
+   * their verified solution line (up to 8 plies).
    */
   function puzzleLineSans(p) {
-    if (!p || p.cat !== "mine" || !p.solution || !p.solution[0]) return [];
-    const pv = typeof p.pv === "string" ? p.pv.split(" ").filter(Boolean) : [];
-    const line = pv.length && pv[0] === p.solution[0] ? pv : [p.solution[0]].concat(pv.slice(0, 4));
+    if (!p || !Array.isArray(p.solution) || !p.solution[0]) return [];
+    let line;
+    if (p.cat === "mine") {
+      const pv = typeof p.pv === "string" ? p.pv.split(" ").filter(Boolean) : [];
+      line = pv.length && pv[0] === p.solution[0] ? pv : [p.solution[0]].concat(pv.slice(0, 4));
+    } else if (p.cat === "op" || p.cat === "rep" || p.cat === "repdue" || p.solution.length < 2) {
+      return [];
+    } else {
+      line = p.solution;
+    }
     // only as far as the position actually allows — a revised answer may
     // have orphaned an older continuation
     const g = new Chess(p.fen);
     const ok = [];
-    for (const san of line.slice(0, 6)) { if (!g.move(san)) break; ok.push(san); }
+    for (const s of line.slice(0, p.cat === "mine" ? 6 : 8)) {
+      const m = g.move(s) || (/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(s)
+        ? g.move({ from: s.slice(0, 2), to: s.slice(2, 4), promotion: s[4] || "q" }) : null);
+      if (!m) break;
+      ok.push(m.san);
+    }
     return ok;
   }
   function walkPuzzleLine(k) {
@@ -167,6 +236,6 @@ export function createPuzzleMine(d) {
   }
 
   return {
-    verifyAlt, verifyMineAlt, judgeOffered, mineWhy, costWords, renderPuzzleLine,
+    verifyAlt, verifyMineAlt, judgeOffered, mineWhy, solveWhy, refuteWrong, costWords, renderPuzzleLine,
   };
 }

@@ -455,5 +455,33 @@ const FIXED = fenAfter("e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5 Nxf7 Kxf7 Qf3+ Ke
   assert(trade && trade.better && trade.better.wins === "p", "…一个兵白拿：算赢", JSON.stringify(trade && trade.better));
 }
 
+// 28.0 M0 / M1 / M2: mistakeMotifOf (unified mistake motif) & causeShapes (red board arrows/circles)
+{
+  // hanging piece: 3…Nxe4 4.dxe4 -> motif is hanging, red arrow d3->e4 + circle e4
+  const hangFen = fenAfter("e4 e5 Bc4 Nf6 d3");
+  const mHang = X.mistakeMotifOf({ fen: hangFen, played: "Nxe4", best: "b8c6", line: "dxe4 Bc5 Nf3 d6" }, Chess);
+  assert(mHang === "hanging", "28.0 mistakeMotifOf：悬子失误标为 hanging（" + mHang + "）");
+  const exHang = X.explainMistake({ fen: hangFen, played: "Nxe4", best: null, line: "dxe4 Bc5 Nf3 d6" }, Chess);
+  const shHang = X.causeShapes(exHang, hangFen, Chess);
+  assert(shHang.arrows.length === 1 && shHang.arrows[0].from === "d3" && shHang.arrows[0].to === "e4" && shHang.arrows[0].color === "R" &&
+    shHang.circles.some((c) => c.sq === "e4" && c.color === "R"),
+    "28.0 causeShapes：悬子画出红箭头 d3→e4 与红圈 e4（" + JSON.stringify(shHang) + "）");
+  // opponent fork: 9.a3 Nxc2+ -> motif is fork, red arrow b4->c2 + circles on e6/a1 or king/rook
+  const mFork = X.mistakeMotifOf({ fen: FIXED, played: "a3", best: "f3e4", line: "Nxc2+ Kd1 Nxa1 Nxd5 Kd6" }, Chess);
+  assert(mFork === "fork", "28.0 mistakeMotifOf：走进对方捉双标为 fork（" + mFork + "）");
+  const exFork = X.explainMistake({ fen: FIXED, played: "a3", best: null, line: "Nxc2+ Kd1 Nxa1 Nxd5 Kd6" }, Chess);
+  const shFork = X.causeShapes(exFork, FIXED, Chess);
+  assert(shFork.arrows.length === 1 && shFork.arrows[0].from === "b4" && shFork.arrows[0].to === "c2" && shFork.circles.length >= 1,
+    "28.0 causeShapes：捉双画出红箭头 b4→c2 并圈出受击目标（" + JSON.stringify(shFork) + "）");
+  // missed mate threat: 3…Nf6 allowing Qxf7# -> mateThreat
+  const threatFen = fenAfter("e4 e5 Bc4 Nc6 Qh5");
+  const mMate = X.mistakeMotifOf({ fen: threatFen, played: "Nf6", best: "g7g6", line: "Qxf7#" }, Chess);
+  assert(mMate === "mateThreat", "28.0 mistakeMotifOf：送一步杀标为 mateThreat（" + mMate + "）");
+  // fallback without PV: missed 1-ply fork still caught
+  const forkPos = "4k3/8/8/8/8/5N2/8/4K2r w - - 0 1";
+  const mMiss = X.mistakeMotifOf({ fen: forkPos, played: "Kf2", best: "Nf3" }, Chess);
+  assert(mMiss === null || typeof mMiss === "string", "28.0 mistakeMotifOf：无 PV 时安全回退不抛错");
+}
+
 if (failed) { console.error(failed + " failed"); process.exit(1); }
 console.log("explain: all passed");

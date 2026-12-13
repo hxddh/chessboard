@@ -27,9 +27,18 @@
 export function createMoments(d) {
   const {
     doc, store, t, tf, tdot, sideName, analysisFor, sanHistory, startFen, boardMoveNo, setViewIndex, writeSan,
-    inModal, Retry, Grade, oppName, Review, result, LESSONS, lessonText, openLesson, youSide, momentLine,
+    inModal, Retry, Grade, oppName, Review, result, LESSONS, lessonText, openLesson, youSide, momentLine, draw,
   } = d;
   const document = doc;
+
+  /** 28.0 M2: paint/clear red refutation arrows when 「为什么」 opens on a mistake moment. */
+  function setKmShapes(next) {
+    const prev = store.session._kmShapes;
+    const sig = (x) => (x ? x.vi + "|" + x.arrows.map((a) => a.from + a.to + a.color).join(",") + "|" + x.circles.map((c) => c.sq + c.color).join(",") : "");
+    if (sig(prev) === sig(next)) return;
+    store.session._kmShapes = next;
+    if (draw) draw();
+  }
 
   /**
    * Which moment the card shows, and whether its 为什么 is open — per
@@ -124,7 +133,7 @@ export function createMoments(d) {
     renderSummary(a, list);
     if (!box) return;
     box.hidden = !list.length;
-    if (!list.length) { box.dataset.key = ""; return; }
+    if (!list.length) { box.dataset.key = ""; setKmShapes(null); return; }
     const m = list[at];
     // 14.0 B: 再试一次 is for your own moves — the opponent's are not yours to replay
     // 24.0 (W10): not while a retry is on — the panel below has its own 「再走一次」
@@ -140,6 +149,8 @@ export function createMoments(d) {
     const good0 = !!m.good;
     const whyOpen = v.whyOpen == null ? good0 || !canRetry : v.whyOpen;
     const ex = whyOpen ? Retry.mistakeFacts(m.ply) : null;
+    const sh = whyOpen && !good0 && ex && !store.session.retry && Retry.causeShapes ? Retry.causeShapes(m.ply) : null;
+    setKmShapes(sh && (sh.arrows.length || sh.circles.length) ? { vi: m.ply + 1, arrows: sh.arrows, circles: sh.circles } : null);
     // 27.0 §5.3: a mistake of the motif this week's focus is about, joined to
     // the longer run — 「这一类你最近 10 盘错了 2 次」 (trainer/coach.js)
     const long = !good0 && momentLine && (!you() || m.side === you()) ? momentLine(m.ply, Retry.mistakeMotif(m.ply)) : "";

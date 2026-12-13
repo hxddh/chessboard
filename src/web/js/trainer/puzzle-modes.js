@@ -482,9 +482,11 @@ export function createPuzzleModes(d) {
     store.game.selection = null;
     Audio2.playWrong();
     Runs.onMiss(run);
+    // 28.0 M0: during placement, show what the move was before advancing so it feels like coaching, not an exam
+    if (run.kind === "place" && d.answerMove) pz.helpArrow = d.answerMove(pz);
     pz.fb = { ok: false, head: t("run.missed"), sub: reason || "" };
     store.commit("session", "sync");
-    advanceLater(pz, 900);
+    advanceLater(pz, run.kind === "place" ? 1200 : 900);
   }
 
   function tick() {
@@ -652,9 +654,10 @@ export function createPuzzleModes(d) {
     const kind = p && !run && isRatedCat(p.cat) ? ALL_PUZZLES.filter((q) => q.cat === p.cat) : [];
     box.hidden = !kind.length;
     // 24.0 (review-23.0 T7): the head's 「已解 x/N」 and this box's 「这一类 x/N」
-    // were one count said twice — with the box up, the head keeps quiet
+    // were one count said twice — with the box up, the head keeps quiet;
+    // 28.0 M0: placement keeps it quiet too (no 「已解 2/25585」)
     const prog = el("puzzle-progress");
-    if (prog) prog.hidden = !box.hidden;
+    if (prog) prog.hidden = !box.hidden || (!!run && run.kind === "place");
     if (box.hidden) return;
     const st = store.session.puzzleState;
     const ids = pz.done || pz.usedAnswer ? themesOf(p, motifKeyOf(p)) : [];

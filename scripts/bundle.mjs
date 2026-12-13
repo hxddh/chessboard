@@ -113,6 +113,8 @@ export const CHUNKS = [
   { entry: "src/web/js/save-slots.js", out: "src/web/js/chunk-slots.js", global: "migrateSlots", min: 500 },
   // 21.0 E: 关于, on its button's first click (about-lazy.js)
   { entry: "src/web/js/about-ui.js", out: "src/web/js/chunk-about.js", global: "wireAbout", min: 1000 },
+  // 28.0: PGN / learning / profile I/O, on first import/export/copy/drop (io-lazy.js)
+  { entry: "src/web/js/io.js", out: "src/web/js/chunk-io.js", global: "createIO", min: 5000 },
   // 25.4: 编辑局面 and 载入 FEN, on either door's first press (editor-ui.js)
   { entry: "src/web/js/editor-ui.js", out: "src/web/js/chunk-editor.js", global: "createEditorUI", min: 2000 },
   // 22.0 C1: the sounds' code — asked for once the page is up (audio-lazy.js)

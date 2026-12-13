@@ -26,16 +26,16 @@ const LEVELS = ["beginner", "casual", "learner", "improver", "steady", "solid", 
  * stop agreeing with it.
  */
 const RATING = {
-  beginner: 692, casual: 776, learner: 852, improver: 943, steady: 1032, solid: 1179, easy: 1264,
-  easyplus: 1376, normalminus: 1480, normal: 1570, normalplus: 1757, hardminus: 1884, hard: 2044,
-  hardplus: 2131, expert: 2236, expertplus: 2356, master: 2440, masterplus: 2558, strong: 2669,
-  strongplus: 2814, extreme: 2888,
+  beginner: 693, casual: 777, learner: 853, improver: 944, steady: 1033, solid: 1180, easy: 1265,
+  easyplus: 1374, normalminus: 1479, normal: 1630, normalplus: 1755, hardminus: 1879, hard: 2041,
+  hardplus: 2128, expert: 2236, expertplus: 2358, master: 2441, masterplus: 2559, strong: 2671,
+  strongplus: 2815, extreme: 2889,
 };
 const RATING_SE = {
-  beginner: 0, casual: 23, learner: 29, improver: 36, steady: 41, solid: 48, easy: 55,
-  easyplus: 60, normalminus: 64, normal: 69, normalplus: 74, hardminus: 78, hard: 82, hardplus: 86,
-  expert: 89, expertplus: 92, master: 95, masterplus: 98, strong: 101, strongplus: 104,
-  extreme: 107,
+  beginner: 0, casual: 23, learner: 29, improver: 36, steady: 41, solid: 49, easy: 55,
+  easyplus: 60, normalminus: 65, normal: 78, normalplus: 85, hardminus: 87, hard: 91, hardplus: 94,
+  expert: 97, expertplus: 100, master: 103, masterplus: 105, strong: 108, strongplus: 111,
+  extreme: 114,
 };
 
 /**
@@ -51,8 +51,11 @@ const RATING_SE = {
  *
  * 19.0 T5 made the five rungs below 1100 Maia too: ladder 4. A game filed
  * with `lad: 3` (13.0 … 18.0) keeps that ladder's numbers.
+ *
+ * 28.0 M3 gave `normal` (`sol`) the new `solid` style and fitted the ladder
+ * again: ladder 5. A game filed with `lad: 4` (19.0 … 27.0) keeps ladder 4's.
  */
-const LADDER = 4;
+const LADDER = 5;
 // (8.0's twelve rungs as a string: a literal naming some of today's rungs
 // would read as a partial copy of the ladder — test-chess holds every such
 // literal to naming all of them)
@@ -66,6 +69,8 @@ const RATING_2 = ofLevels([514, 670, 785, 944, 1059, 1208, 1320, 1420, 1542, 170
 const RATING_SE_2 = ofLevels([0, 18, 19, 21, 22, 25, 38, 43, 47, 53, 57, 60, 63, 66, 70, 72, 75, 79, 82, 85, 91]);
 const RATING_3 = ofLevels([517, 671, 781, 937, 1063, 1191, 1268, 1397, 1509, 1606, 1747, 1908, 1990, 2102, 2240, 2339, 2460, 2573, 2682, 2806, 2875]);
 const RATING_SE_3 = ofLevels([0, 18, 19, 20, 23, 46, 53, 64, 73, 81, 89, 95, 100, 102, 104, 106, 108, 111, 113, 115, 119]);
+const RATING_4 = ofLevels([692, 776, 852, 943, 1032, 1179, 1264, 1376, 1480, 1570, 1757, 1884, 2044, 2131, 2236, 2356, 2440, 2558, 2669, 2814, 2888]);
+const RATING_SE_4 = ofLevels([0, 23, 29, 36, 41, 48, 55, 60, 64, 69, 74, 78, 82, 86, 89, 92, 95, 98, 101, 104, 107]);
 
 /**
  * The personas: one per rung, each with a style from persona.js and an icon
@@ -92,7 +97,7 @@ const PERSONAS = [
   { id: "ben", level: "easy", style: "off", icon: "graduation-cap" },
   { id: "nico", level: "easyplus", style: "off", icon: "coins" },
   { id: "vera", level: "normalminus", style: "off", icon: "swords" },
-  { id: "sol", level: "normal", style: "off", icon: "star" },
+  { id: "sol", level: "normal", style: "solid", icon: "star" },
   { id: "leo", level: "normalplus", style: "off", icon: "zap" },
   { id: "ivy", level: "hardminus", style: "off", icon: "user" },
   { id: "max", level: "hard", style: "off", icon: "crown" },
@@ -248,9 +253,11 @@ function opponentOf(level, lad) {
   const two = lad === 2 && Number.isFinite(RATING_2[level]);
   // …and a ladder-3 game (13.0 … 18.0)
   const three = lad === 3 && Number.isFinite(RATING_3[level]);
-  const r = old ? RATING_80[level] : two ? RATING_2[level] : three ? RATING_3[level] : ratingOf(level);
+  // …and a ladder-4 game (19.0 … 27.0)
+  const four = lad === 4 && Number.isFinite(RATING_4[level]);
+  const r = old ? RATING_80[level] : two ? RATING_2[level] : three ? RATING_3[level] : four ? RATING_4[level] : ratingOf(level);
   if (r == null) return null;
-  return { r, rd: Math.max(30, (old ? RATING_SE_80 : two ? RATING_SE_2 : three ? RATING_SE_3 : RATING_SE)[level] || 0) };
+  return { r, rd: Math.max(30, (old ? RATING_SE_80 : two ? RATING_SE_2 : three ? RATING_SE_3 : four ? RATING_SE_4 : RATING_SE)[level] || 0) };
 }
 
 const SCORE = { win: 1, draw: 0.5, loss: 0 };
