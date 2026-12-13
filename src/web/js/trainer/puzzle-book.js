@@ -345,11 +345,35 @@ export function createPuzzleBook(d) {
    * @param {object} L a lesson
    * @returns {{all: object[], total: number, left: number}}
    */
+  /**
+   * 28.0 M2: verified theme links for lessons beyond the 7 hand-authored `tac`
+   * motif lessons (keeps concept lessons like `values` unmapped so lessons
+   * without a matching drill still hide the button).
+   */
+  const LESSON_THEME = {
+    defend: "def", mate: "m1", castle: "castling", enpassant: "enPassant", promotion: "promotion",
+    ladder: "m1", smother: "smothered", qrladder: "m2", backrank: "backRank", qkiss: "m1", arabian: "arabian", boden: "m2",
+    "op-castle": "castling", "mg-passer": "advancedPawn", "mg-attack": "f2f7",
+    square: "pawnEnding", opposition: "pawnEnding", keysquares: "pawnEnding", wrongbishop: "bishopEnding",
+    rookbehind: "rookEnding", pawntrade: "pawnEnding", majority: "pawnEnding", kingactive: "pawnEnding",
+    "drill-pawn": "pawnEnding", "drill-queen": "queenEnding", "drill-rook": "rookEnding",
+    "drill-bishops": "bishopEnding", "drill-lucena": "rookEnding", "drill-philidor": "rookEnding", "drill-qvr": "queenRookEnding",
+    "tc-smother": "smothered", "tc-skewer": "skewer", "tc-backrank": "backRank",
+    "eg-cutoff": "rookEnding", "eg-qvp": "queenEnding", "eg-nvrp": "knightEnding", "eg-rook7": "rookEnding",
+    "eg-kingact": "pawnEnding", "eg-bvn": "bishopEnding", "eg-rvminor": "rookEnding", "eg-queen": "queenEnding",
+    "cl-checks": "sacrifice", "cl-count": "hanging", "cl-quiet": "quiet", "cl-threat": "def", "cl-race": "advancedPawn", "cl-mate": "m3",
+    "po-badb": "bishopEnding", "po-major": "advancedPawn", "po-behind": "rookEnding", "po-kpend": "pawnEnding", "po-prophy": "def",
+  };
+
   function practiceLeft(L) {
-    const all = L && L.practice
-      ? ALL_PUZZLES.filter((p) => p.cat === "tac" && p.motif === L.practice)
-      : [];
-    return { all, total: all.length, left: all.filter((p) => !store.session.puzzleState.solved[p.id]).length };
+    if (!L) return { all: [], total: 0, left: 0 };
+    if (L.practice) {
+      const all = ALL_PUZZLES.filter((p) => p.cat === "tac" && p.motif === L.practice);
+      return { all, total: all.length, left: all.filter((p) => !store.session.puzzleState.solved[p.id]).length };
+    }
+    const theme = LESSON_THEME[L.id];
+    if (!theme) return { all: [], total: 0, left: 0 };
+    return { all: [], total: 1, left: 1, theme };
   }
 
   /**

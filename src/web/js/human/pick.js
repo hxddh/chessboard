@@ -24,19 +24,27 @@
  *   the draw said — see freeTakes
  * @returns {string|null}
  */
-export function pickHuman(pol, tier, rng, styleOf, free) {
+export function pickHuman(pol, tier, rng, styleOf, free, ply) {
   if (!pol || !pol.length) return null;
   // 25.4: the draw runs first either way, so the generator advances the same
   // and a game without a hung major piece is the game it always was
-  const uci = draw(pol, tier, rng, styleOf);
+  const uci = draw(pol, tier, rng, styleOf, ply);
   if (!free || !free.length || !((tier.temp || 1) > 1) || free.includes(uci)) return uci;
   return free.find((u) => pol.some((r) => r.uci === u)) || uci;
 }
 
-function draw(pol, tier, rng, styleOf) {
+function draw(pol, tier, rng, styleOf, ply) {
   let rows = pol.filter((r) => r.p >= (tier.floor || 0.01));
   if (!rows.length) rows = pol.slice(0, 1);
-  const inv = 1 / Math.max(0.05, tier.temp || 1);
+  // 28.0 M3: natural opening diversity on low-temp Maia rungs during the first
+  // 6 plies, restricted to mainstream human moves (p >= 0.12) so opponents
+  // vary their openings without ever injecting blunders.
+  let temp = tier.temp || 1;
+  if (ply != null && ply >= 0 && ply < 6 && temp < 1.15) {
+    const main = rows.filter((r) => r.p >= 0.12);
+    if (main.length >= 2) { rows = main; temp = 1.15; }
+  }
+  const inv = 1 / Math.max(0.05, temp);
   const w = rows.map((r) => Math.pow(r.p, inv));
   let x = rng() * w.reduce((a, b) => a + b, 0), drawn = rows[rows.length - 1];
   for (let i = 0; i < rows.length; i++) { x -= w[i]; if (x <= 0) { drawn = rows[i]; break; } }

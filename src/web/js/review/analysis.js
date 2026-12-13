@@ -30,6 +30,7 @@ import { ChessReview } from "../review.js";
 import { ChessReviewGrade as Grade } from "../review-grade.js";
 import { ChessReviewPass } from "../review-pass.js";
 import { ChessSrs } from "../srs.js";
+import { ChessExplain } from "../explain.js";
 import { motifOf } from "../motif.js";
 import { tdot } from "../tdot.js";
 import { ownSide, youSide } from "../app-state.js";
@@ -210,13 +211,13 @@ export function createAnalysis(d) {
     // a library game on the board: the deeper look goes back to its entry
     // (7.6 §1c). The miner below only runs where the game has a "you";
     // anywhere else the library's own miner takes this one.
-    LibraryUI.adoptBoardAnalysis({ fens, sans: h, scalars, bests, budget: perMove }, !hasYou);
+    LibraryUI.adoptBoardAnalysis({ fens, sans: h, scalars, bests, pvs, budget: perMove }, !hasYou);
     const rev = { budget: perMove, src: "auto", from: boardDrillSource() };
     const pass = { fens, sans: h, tags, bests, scalars, pvs, losses: plyLosses(fens, scalars) };
     const cands = hasYou ? withMotifs(Mistakes.candidatesFrom(pass, store.session.humanColor, Chess, rev)) : [];
-    // 27.0 §5.1: the player's ? / ?? plies and what each was about, for the record
+    // 27.0 §5.1 / 28.0 M0: the player's ? / ?? plies and their unified motif (refutation first, then missed tactic)
     recordAccuracy(tags.flatMap((tag, i) => (Mistakes.MINED.has(tag) && fens[i].split(" ")[1] === store.session.humanColor
-      ? [[i, (cands.find((c) => c.ply === i) || {}).motif || null]] : [])));
+      ? [[i, (cands.find((c) => c.ply === i) || {}).motif || plyMotif(pass, i)]] : [])));
     // 错题自炼: the pass just judged every move — bank the player's ?? plies
     // as drills before the judgement scrolls away. Only in games where one
     // side is this player (ai mode); a pvp or imported game has no "you".
@@ -378,11 +379,29 @@ export function createAnalysis(d) {
    * motif it is (v7-1-plan §1.2). Unnameable is fine — those share one
    * bucket, which is the honest reading of "not a pattern".
    */
+  /** 28.0 M0: the single motif rule at ply `i` of a pass (refutation first, then missed tactic). */
+  function plyMotif(pass, i) {
+    if (!pass || !pass.fens || !pass.sans || i == null || i < 0 || i >= pass.sans.length) return null;
+    const pvs = pass.pvs;
+    const line = pvs ? ChessExplain.lineAfter(pvs, pass.sans, i) : (pass.bests && pass.bests[i + 1] ? [pass.bests[i + 1]] : null);
+    return ChessExplain.mistakeMotifOf({
+      fen: pass.fens[i], played: pass.sans[i], best: pass.bests && pass.bests[i],
+      bestLine: pvs ? pvs[i] : null, line,
+      evalBefore: pass.scalars && pass.scalars[i], evalAfter: pass.scalars && pass.scalars[i + 1],
+    }, Chess);
+  }
   function withMotifs(cands) {
     for (const c of cands) {
-      if (!c || c.motif || !c.solution || !c.solution[0]) continue;
-      let m = null;
-      try { m = motifOf(c.fen, c.solution[0], Chess); } catch (_) { m = null; }
+      if (!c) continue;
+      const ref = c.ref || null;
+      if ("ref" in c) delete c.ref;
+      if (c.motif) continue;
+      let m = ChessExplain.mistakeMotifOf({
+        fen: c.fen, played: c.played, best: c.solution && c.solution[0], bestLine: c.pv || null, line: ref,
+      }, Chess);
+      if (!m && c.solution && c.solution[0]) {
+        try { m = motifOf(c.fen, c.solution[0], Chess); } catch (_) { m = null; }
+      }
       if (m) c.motif = m;
     }
     return cands;

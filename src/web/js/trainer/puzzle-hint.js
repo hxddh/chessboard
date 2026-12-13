@@ -70,8 +70,9 @@ export function createPuzzleHint(d) {
     return pz && pz.helpPiece && !pz.helpArrow ? { arrows: [], circles: [{ sq: pz.helpPiece, color: "G" }] } : undefined;
   }
 
-  /** What the key says now: 提示 until the piece is shown, then 答案. */
+  /** What the key says now: 跳过 during placement, 提示 until the piece is shown, then 答案. */
   function level(pz) {
+    if (pz && pz.run && pz.run.kind === "place") return "skip";
     return pz && !pz.run && !pz.helpPiece && !pz.helpArrow ? "hint" : "answer";
   }
 

@@ -245,5 +245,21 @@ assert(top(play([], "8/4P1k1/8/8/8/8/5K2/8 w - - 0 1"), 1) === "e7e8q" && top(pl
   assert(!/new Function|\beval\(/.test(src), "the Maia worker is built from source text, nothing eval'd");
 }
 
+// --- 28.0 M3: opening diversity in the first 6 plies on low-temp Maia rungs -----
+{
+  const pol = [{ uci: "e7e5", p: 0.45 }, { uci: "c7c5", p: 0.30 }, { uci: "e7e6", p: 0.15 }, { uci: "a7a6", p: 0.05 }, { uci: "h7h5", p: 0.05 }];
+  const seq = (xs) => { let i = 0; return () => xs[i++ % xs.length]; };
+  const sample = (ply) => {
+    const n = {};
+    const rng = seq([...Array(200).keys()].map((k) => (k + 0.5) / 200));
+    for (let k = 0; k < 200; k++) { const u = pickHuman(pol, { temp: 0.55 }, rng, null, null, ply); n[u] = (n[u] || 0) + 1; }
+    return n;
+  };
+  const open = sample(1), mid = sample(10), legacy = sample(undefined);
+  assert(!open.a7a6 && !open.h7h5, "28.0 M3: opening diversity only widens over mainstream moves (p >= 0.12), never sidelines");
+  assert(open.c7c5 > mid.c7c5 && open.e7e6 > mid.e7e6, "28.0 M3: first 6 plies sample Sicilian/French more often than cold middlegame (" + mid.c7c5 + "→" + open.c7c5 + ", " + mid.e7e6 + "→" + open.e7e6 + ")");
+  assert(JSON.stringify(mid) === JSON.stringify(legacy), "28.0 M3: ply >= 6 matches legacy sampling exactly");
+}
+
 if (failed) { console.error(failed + " test(s) failed"); process.exit(1); }
 console.log("human: all tests passed");

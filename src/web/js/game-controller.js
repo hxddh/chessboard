@@ -19,13 +19,15 @@ import { ChessSound as ChessAudio } from "./audio-lazy.js";
 import { Chess } from "./chess.js";
 import { ChessDialog } from "./dialog.js";
 import { ChessEngine } from "./engine.js";
+import { ChessExplain } from "./explain.js";
+import { ChessReview } from "./review.js";
 
 /**
  * @param {object} d everything this module borrows from app.js
  */
 export function createGameController(d) {
   const {
-    t, tf, sideName, game, store, gameUndo, gameReset, switchLine, sanHistory, isLive, baseGame,
+    t, tf, sideName, game, store, gameUndo, gameReset, gameLoadPgn, switchLine, sanHistory, isLive, baseGame,
     clearPreview, toast, confirmNative, saveSettings, saveGame, OppUI, invalidateEngine, retryEngine,
     engineOut, engineDownToast, maybeEngineTurn, tcTag, resetClocks, learnUndo, evalScalar, newRecordId,
     saveStats, loadStats, renderStats, checkNewAchievements, timeoutIsDraw, ruleTerminated,
@@ -283,35 +285,15 @@ export function createGameController(d) {
     Turn.note({ before: g.fen(), after: game.fen(), san: mv.san, len: h.length });
   }
 
-  const PIECE_VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
-
   /**
-   * Cheap static screen for the coach: did this move plausibly lose material?
-   * Two engine searches per move is real latency on the shared worker, so only
-   * moves that hang something (or that the engine answered with a capture)
-   * are worth checking properly.
+   * 28.0 M1: judge a played move on the same win-rate scale as the review
+   * (Review.WIN_BLUNDER, 20%). No cheap pre-screen: every move is checked when
+   * the blunder guard is on, so hanging mates, positional blunders, and missed
+   * tactics are caught too. Passes `best: null` to explainMistake so the live
+   * warning explains the opponent's refutation without spoiling the player's
+   * best move.
    */
-  function coachWorthChecking(beforeFen, afterFen) {
-    try {
-      const g = new Chess(afterFen);
-      // opponent to move: is there a capture that wins material outright?
-      for (const m of g.moves({ verbose: true })) {
-        if (!m.captured) continue;
-        const probe = new Chess(afterFen);
-        probe.move(m);
-        const recapture = probe.moves({ verbose: true }).some((r) => r.to === m.to);
-        const net = PIECE_VALUE[m.captured] - (recapture ? PIECE_VALUE[m.piece] : 0);
-        if (net >= 2) return true;
-      }
-      // ...or did the move walk into a check that was not there before?
-      return g.in_check() && !new Chess(beforeFen).in_check();
-    } catch (_) {
-      return true; // never suppress the coach because of a probe failure
-    }
-  }
-
-  /** How far the move dropped the mover's eval, in centipawns, or null. */
-  async function coachLoss(p) {
+  async function coachJudge(p) {
     let a = null, b = null;
     try {
       a = await ChessEngine.analyze(p.before, 120);
@@ -319,36 +301,43 @@ export function createGameController(d) {
     } catch (_) { return null; }
     const sa = evalScalar(a), sb = evalScalar(b);
     if (sa == null || sb == null) return null;
-    const moverIsWhite = p.before.split(" ")[1] === "w";
-    return moverIsWhite ? sa - sb : sb - sa;
+    const mover = p.before.split(" ")[1];
+    const drop = ChessReview.winPctDrop(sa, sb, mover);
+    if (drop < ChessReview.WIN_BLUNDER) return { blunder: false, drop };
+    const line = b && b.pv && b.pv.length ? b.pv : (b && b.best ? [b.best] : []);
+    const ex = ChessExplain.explainMistake({ fen: p.before, played: p.san, best: null, line, evalBefore: sa, evalAfter: sb }, Chess);
+    const why = ex ? ChessExplain.explainText(ex, t) : "";
+    const shapes = ex ? ChessExplain.causeShapes(ex, p.before, Chess) : { arrows: [], circles: [] };
+    return { blunder: true, drop, why, shapes };
   }
 
   async function coachAfterEngineReply() {
     const p = Turn.takeNote();
     if (!p || !store.session.coachOn || store.session.mode !== "ai" || appGameOver()) return;
-    if (!coachWorthChecking(p.before, p.after)) return;
-    const loss = await coachLoss(p);
-    if (loss == null) return;
+    const v = await coachJudge(p);
+    if (!v || !v.blunder) return;
     // the move must still be part of the live game (no undo / new game since)
     const h = sanHistory();
     if (h.length < p.len || h[p.len - 1] !== p.san) return;
     // "fix", not the default "ok": it is a warning that asks for Z, and 2.2 s
     // of success-green was gone before it could be read (7.5)
-    if (loss >= 300) toast(tf("mm.blunder", [p.san]), "fix");
+    if (v.why) toast(tf("mm.blunderWhy", [p.san, v.why]), "fix");
+    else toast(tf("mm.blunder", [p.san]), "fix");
   }
 
   /** 21.0 T2: how long the opponent waits after a warned move before it answers. */
   const COACH_HOLD_MS = 4000;
 
   /**
-   * 21.0 T2: the warning comes before the reply. Through 19.x the coach looked
-   * at your move only after the engine had answered it, so 「可按 Z 悔棋」 took
-   * back the reply too, and the warning arrived when the opponent's move had
-   * already drawn your eye. Now, in an untimed game, a move the cheap screen
-   * flags is checked first; if it drops 3 pawns or more the opponent waits
-   * COACH_HOLD_MS with the warning up — Z (or the toast's 悔棋) takes back
-   * just your move — and then plays as usual. A timed game keeps the old
-   * order: holding the reply would run the engine's clock.
+   * 21.0 T2 / 28.0 M1: the warning comes before the reply. Through 19.x the
+   * coach looked at your move only after the engine had answered it, so 「可按 Z
+   * 悔棋」 took back the reply too, and the warning arrived when the opponent's
+   * move had already drawn your eye. Now, in an untimed game, every move is
+   * judged on the review's win-rate scale; if it drops Review.WIN_BLUNDER (20%)
+   * or more the opponent waits COACH_HOLD_MS with the refutation reason and
+   * red threat shapes up — Z (or the toast's 悔棋) takes back just your move —
+   * and then plays as usual. A timed game keeps the old order: holding the
+   * reply would run the engine's clock.
    * @param {object} mv the move just made (chess.js verbose)
    */
   async function replyAfterCoach(mv) {
@@ -357,25 +346,30 @@ export function createGameController(d) {
     // a timed game keeps the note for after the reply (coachAfterEngineReply)
     if (!p || store.game.clock || appGameOver()) { maybeEngineTurn(); return; }
     Turn.takeNote();
-    if (!coachWorthChecking(p.before, p.after)) { maybeEngineTurn(); return; }
-    const hold = { fen: game.fen(), san: p.san };
+    const hold = { fen: game.fen(), san: p.san, shapes: null };
     Turn.hold(hold); // maybeEngineTurn() waits while this stands (turn.js: holding)
-    const loss = await coachLoss(p);
+    const v = await coachJudge(p);
     if (store.session.coachHold !== hold) return; // taken back, or a new game, meanwhile
-    if (loss == null || loss < 300 || game.fen() !== hold.fen) { Turn.hold(null); maybeEngineTurn(); return; }
+    if (!v || !v.blunder || game.fen() !== hold.fen) { Turn.hold(null); maybeEngineTurn(); return; }
+    // 28.0 M1: paint the opponent's refutation arrow & threatened squares during the hold
+    if (v.shapes && (v.shapes.arrows.length || v.shapes.circles.length)) {
+      hold.shapes = v.shapes;
+      sync();
+    }
     // 22.0 F1: the warning lives exactly as long as the wait. Through 21.0 the
     // toast kept its own clock (16.8 s) and nobody closed it, so 「对手先等一下」
     // and a dead 悔棋 button sat over moves the opponent had long since made —
     // and over the end of the game. One owned timer now ends both together,
     // whichever way the wait ends: time, a take-back, a new game, the result.
-    const close = toast(tf("mm.blunderHold", [p.san]), "fix", { label: t("chrome.undo"), onClick: () => { if (store.session.coachHold === hold) undo(); } });
+    const msg = v.why ? tf("mm.blunderHoldWhy", [p.san, v.why]) : tf("mm.blunderHold", [p.san]);
+    const close = toast(msg, "fix", { label: t("chrome.undo"), onClick: () => { if (store.session.coachHold === hold) undo(); } });
     const since = Date.now();
     const tick = setInterval(() => {
       const stands = store.session.coachHold === hold && game.fen() === hold.fen && store.session.mode === "ai" && !appGameOver();
       if (stands && Date.now() - since < COACH_HOLD_MS) return;
       clearInterval(tick);
       close();
-      if (store.session.coachHold === hold) Turn.hold(null);
+      if (store.session.coachHold === hold) { Turn.hold(null); sync(); }
       if (stands) maybeEngineTurn();
     }, 100);
   }
@@ -487,8 +481,47 @@ export function createGameController(d) {
     else if (r === "1/2-1/2") store.game.drawAgreed = true;
   }
 
+  /**
+   * 28.0 M3: carry a review retry position (unrated via `[SetUp]`) or a
+   * repertoire opening line straight into an AI game on the board.
+   */
+  async function playOnFrom(opts) {
+    if (!opts || (!opts.fen && !opts.pgn)) return;
+    if (sanHistory().length && !appGameOver() && !store.game.imported &&
+        !(await confirmNative(t("dlg.newGame"), t("act.playOn"), { ok: t("act.playOn"), cancel: t("act.cancel") }))) {
+      return;
+    }
+    invalidateEngine();
+    if (ChessEngine) ChessEngine.newGame();
+    store.session.retry = null;
+    if (store.session.mode !== "ai") switchMode("ai");
+    invalidateEngine();
+    store.session.analysisBoard = false;
+    Shell.toBoard();
+    const black = opts.side === "b";
+    store.session.humanColor = black ? "b" : "w";
+    clearEndingFlags();
+    store.session.analysis = null;
+    store.game.recordedId = null;
+    store.game.imported = false;
+    OppUI.reset();
+    gameReset();
+    const pgn = opts.pgn || ('[SetUp "1"]\n[FEN "' + opts.fen + '"]\n\n*');
+    if (!gameLoadPgn(pgn, { sloppy: true })) return;
+    store.game.selection = null;
+    store.session.hintMove = null;
+    store.game.viewIndex = sanHistory().length;
+    resetClocks();
+    syncAutoFlip();
+    saveSettings();
+    saveGame();
+    sync();
+    if (opts.note) toast(opts.note);
+    maybeEngineTurn();
+  }
+
   return {
-    canTakeBack, undo, requestNewGame, playNext, openNewGame, closeNewGame, startFromDialog, retryFromHere, doResign,
+    canTakeBack, undo, requestNewGame, playNext, openNewGame, closeNewGame, startFromDialog, retryFromHere, playOnFrom, doResign,
     recordOutcome, coachRemember, coachAfterEngineReply, replyAfterCoach, doOfferDraw, acceptDraw, doClaimDraw,
     gameResultToken, resultFromFile, clearEndingFlags, forgetFileResult, adoptHeaderResult,
   };

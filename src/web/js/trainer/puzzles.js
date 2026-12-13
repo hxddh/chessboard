@@ -84,7 +84,7 @@ export function createPuzzlesUI(d) {
   const { playerRating, puzzleRatingOf, ratePuzzleOnce, markMissed, clearMissed } = Rating;
   const { opCurrent, opTreeMove, gradeCard, seatRepSide, openingWhy, syncOpSideSeg } =
     createPuzzleOpenings({ ...d, ...Book, puzzleWrong, puzzleSolved });
-  const { verifyAlt, verifyMineAlt, judgeOffered, mineWhy, costWords, renderPuzzleLine } = createPuzzleMine({ ...d, ...Book, puzzleScript, onSolved: () => puzzleSolved(), onWrong: (r) => puzzleWrong(r) });
+  const { verifyAlt, verifyMineAlt, judgeOffered, mineWhy, solveWhy, refuteWrong, costWords, renderPuzzleLine } = createPuzzleMine({ ...d, ...Book, puzzleScript, onSolved: () => puzzleSolved(), onWrong: (r) => puzzleWrong(r) });
   // v8-0-plan B1: 冲刺 / 连胜, the themes, the rating on the view (puzzle-modes.js);
   // the book and the ratings go in whole (ALL_PUZZLES, isRatedCat, savePuzzleState,
   // puzzleRating, playerRating are what it reads of them)
@@ -92,7 +92,7 @@ export function createPuzzlesUI(d) {
     ...Book, ...Rating,
     doc: document, store, t, tf, el, avail, setText, sync, toast, Audio2, drawRatingTrend, motifKeyOf,
     saveSettings, switchMode, setSideTab, seatPuzzle, startPuzzles, puzzleHumanSide, makeVis: (k, alive) => Vis.make(k, alive),
-    onPlaced: d.onPlaced, goHome: d.goHome,
+    onPlaced: d.onPlaced, goHome: d.goHome, answerMove: (pz) => Hint.answerMove(pz),
   });
   // v8-2-plan T2: 看 N 步后 and 盲走收官, beside the modes above — the door
   // (trainer/visual.js); the modes themselves are chunk-visual.js
@@ -241,17 +241,18 @@ export function createPuzzlesUI(d) {
     if (isOpeningCat(p.cat)) return tf(p.side === "b" ? "pz.goalOpB" : "pz.goalOp", [puzzleName(p), Math.ceil(p.line.length / 2)]);
     // v8-0-plan B1: a Lichess puzzle keeps its side, and the goal says which
     const b = p.side === "b";
-    if (p.cat === "win") return tf(b ? "pz.goalWinB" : "pz.goalWin", [goalName(p), p.gain]);
-    if (p.cat === "tac") return tf(b ? "pz.goalTacB" : "pz.goalTac", [goalName(p), t("pz.forcing"), p.gain]);
-    if (p.cat === "real") return tf("pz.goalReal", [goalName(p), p.men, p.gain]);
-    if (p.cat === "def") return tf(b ? "pz.goalDefB" : "pz.goalDef", [goalName(p)]);
-    if (p.cat === "draw") return tf("pz.goalDraw", [goalName(p)]);
+    const place = !!(store.session.puzzle.run && store.session.puzzle.run.kind === "place");
+    const label = place ? t("pz.cat." + p.cat) : goalName(p);
+    if (p.cat === "win") return tf(b ? "pz.goalWinB" : "pz.goalWin", [label, p.gain]);
+    if (p.cat === "tac") return tf(b ? "pz.goalTacB" : "pz.goalTac", [label, t("pz.forcing"), p.gain]);
+    if (p.cat === "real") return tf("pz.goalReal", [label, p.men, p.gain]);
+    if (p.cat === "def") return tf(b ? "pz.goalDefB" : "pz.goalDef", [label]);
+    if (p.cat === "draw") return tf("pz.goalDraw", [label]);
     // the count is a word in Chinese ("一步"), a numeral in English — so it
     // goes through the dictionary rather than being interpolated raw
     // 12.0 F: a name that already says 「一步杀」 does not say it twice
-    const named = goalName(p);
-    if (named.startsWith(t("pz.cat." + p.cat))) return tf(b ? "pz.goalSideB" : "pz.goalSide", [named]);
-    return tf(b ? "pz.goalMateB" : "pz.goalMate", [named, t("pz.n." + (PUZZLE_MOVES[p.cat] || 1))]);
+    if (label.startsWith(t("pz.cat." + p.cat))) return tf(b ? "pz.goalSideB" : "pz.goalSide", [label]);
+    return tf(b ? "pz.goalMateB" : "pz.goalMate", [label, t("pz.n." + (PUZZLE_MOVES[p.cat] || 1))]);
   }
 
   /** The chair the solver sits in: white everywhere except black op drills. */
@@ -419,20 +420,26 @@ export function createPuzzlesUI(d) {
   }
 
   function puzzleWrong(reason) {
+    const pz = store.session.puzzle;
+    const afterBadFen = pz.g.fen();
     // the move is taken back; its ✗ stays on the square it went to (A5)
-    const bad = store.session.puzzle.g.undo();
-    store.session.puzzle.mark = bad ? { sq: bad.to, ok: false } : null;
-    if (store.session.puzzle.run) { store.session.puzzle.last = null; Modes.runMissed(reason); return; }
-    store.session.puzzle.last = null;
-    store.session.puzzle.misses++;
+    const bad = pz.g.undo();
+    const beforeFen = pz.g.fen();
+    pz.mark = bad ? { sq: bad.to, ok: false } : null;
+    if (pz.run) { pz.last = null; Modes.runMissed(reason); return; }
+    pz.last = null;
+    pz.misses++;
     store.session.pzStreak = 0;
-    markMissed(store.session.puzzle.p.id); // a missed puzzle joins the review queue
+    markMissed(pz.p.id); // a missed puzzle joins the review queue
     Audio2.playWrong();
+    const base = reason || t("pz.noForcedMate");
+    // 28.0 M2: explain why the tried move fails (never spoiling the solution)
+    const why = !isOpeningCat(pz.p.cat) && bad ? refuteWrong(pz, beforeFen, bad, afterBadFen, base) : "";
     // The correction: this is the app telling you what you got wrong, which
     // in the puzzle and opening modes is the entire product. 7.7 (v7-7-plan
     // §4): on the feedback card beside the board rather than in a toast over
     // it — a cross, 再想想, the reason, and the way to the answer.
-    store.session.puzzle.fb = { ok: false, head: t("pz.fb.retry"), sub: reason || t("pz.noForcedMate") };
+    pz.fb = { ok: false, head: t("pz.fb.retry"), sub: tdot(why, base) };
     store.commit("session", "sync");
   }
 
@@ -529,14 +536,15 @@ export function createPuzzlesUI(d) {
       store.session.puzzle.p.cat === "draw" ? t("pz.doneDraw") :
       store.session.puzzle.p.cat === "real" ? t("pz.doneReal") :
       store.session.puzzle.p.cat === "win" || store.session.puzzle.p.cat === "tac" ? t("pz.doneWin") : t("pz.doneMate");
-    const why = store.session.puzzle.p.cat === "mine" ? mineWhy(store.session.puzzle.p) : "";
+    const name = puzzleName(sp);
+    const why = solveWhy(sp, name);
     if (store.session.puzzle.p.cat === "mine") store.session.puzzle.lineAt = 0;
     // the run of clean first-try solves this sitting, and the card that says
     // so — the tick, the verb, the puzzle's name (7.7 §4; was a toast)
     const clean = unaided;
     store.session.pzStreak = clean ? store.session.pzStreak + 1 : 0;
     store.session.puzzle.fb = { ok: !pz.usedAnswer, seen: !!pz.usedAnswer, head: clean ? t("pz.fb.best") : pz.usedAnswer ? t("pz.fb.answered") : verb,
-      sub: tdot(clean ? verb : "", puzzleName(sp), why) };
+      sub: tdot(clean ? verb : "", name, why) };
     sync();
   }
 

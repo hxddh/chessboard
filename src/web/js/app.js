@@ -16,7 +16,6 @@ import { ChessIcons } from "./icons.js";
 import { setPortrait } from "./portraits.js";
 import { createIdleCard } from "./idle-card.js";
 import { ChessLazy } from "./lazy-content.js";
-import { ChessLearning } from "./learning.js";
 import { ChessPreview } from "./preview.js";
 import { TimeControl } from "./time-control.js";
 import { createOpponentsLazy } from "./opponents-lazy.js";
@@ -57,7 +56,7 @@ import { createExplorerLazy } from "./explorer/lazy.js";
 import { createGameEnd } from "./game-end.js";
 import { createMaterialStrip } from "./material-strip.js";
 import { createGameController } from "./game-controller.js";
-import { createIO } from "./io.js";
+import { createIOLazy } from "./io-lazy.js";
 import { createPersist } from "./persist.js";
 import { reconcile } from "./keyed.js";
 import { watchPlayLayout } from "./play-layout.js";
@@ -851,6 +850,17 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     // the queued premove is drawn as a yellow arrow — the one colour the
     // player's own annotations use least
     s = PlayHint.withRing(s);
+    // 28.0 M1: while the blunder guard holds the opponent's reply, draw the
+    // opponent's threat on the board (red arrow / circles) without spoiling best
+    const hold = store.session.coachHold;
+    if (hold && hold.shapes && isLive() && hold.fen === game.fen()) {
+      s = { arrows: s.arrows.concat(hold.shapes.arrows || []), circles: s.circles.concat(hold.shapes.circles || []) };
+    }
+    // 28.0 M2: in review, when 「为什么」 is open on a key moment, draw its cause shapes
+    const kmShapes = !!analysisFor() && !store.session.retry && store.session._kmShapes;
+    if (kmShapes && kmShapes.vi === store.game.viewIndex) {
+      s = { arrows: s.arrows.concat(kmShapes.arrows || []), circles: s.circles.concat(kmShapes.circles || []) };
+    }
     if (store.session.premove && isLive()) {
       s = { arrows: s.arrows.concat({ from: store.session.premove.from, to: store.session.premove.to, color: "Y" }), circles: s.circles };
     }
@@ -1056,7 +1066,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   // --- engine hint: full-strength best move drawn as an arrow ---
 
   // 21.0 T3: the piece first, the move on the second press (play-hint.js)
-  const PlayHint = createPlayHint({ store, t, toast, game, isLive, appGameOver, engineOut, engineDownToast, stopLiveAnalysis: () => stopLiveAnalysis(),
+  const PlayHint = createPlayHint({ store, t, tf, toast, game, isLive, appGameOver, engineOut, engineDownToast, stopLiveAnalysis: () => stopLiveAnalysis(),
     learnHint: () => learnHint(), showPuzzleAnswer: () => showPuzzleAnswer(), sync: () => sync() });
   const requestHint = () => PlayHint.request();
 
@@ -1276,7 +1286,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     sanHistory, selectSquare, setSideTab, store, sync, t, taskText, tf, toast,
     confirmNative, maybeEngineTurn, puzzleMotif, saveSettings, syncAutoFlip,
     practiceLeft: (L) => practiceLeft(L), evalScalar: (e) => evalScalar(e), scanBudget: () => SCAN_BUDGET, sideName,
-    puzzlesInCat: (cat) => puzzlesInCat(cat), startPuzzleAt: (cat, idx) => startPuzzleAt(cat, idx),
+    puzzlesInCat: (cat) => puzzlesInCat(cat), startPuzzleAt: (cat, idx) => startPuzzleAt(cat, idx), goTheme: (id) => goTheme(id),
   });
   const {
     LESSONS, loadLearnState, saveLearnState, startLearn, stopLearn, syncStudyUI,
@@ -1372,11 +1382,11 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   const Retry = createRetry({
     doc: document, store, t, tf, sideName, analysisFor, sanHistory, gameAt, startFen, boardMoveNo, writeSan,
     setViewIndex, inModal, sync, draw, kingSquare, cursorSquare, bestArrowAt, choosePromotion,
-    selectSquare, clearSelection, moveSound, evalScalar, SCAN_BUDGET, toast,
+    selectSquare, clearSelection, moveSound, evalScalar, SCAN_BUDGET, toast, playOn: (o) => GameCtl.playOnFrom(o),
   });
   const { renderMistakeList, renderWhyLine, retryModel, retryClick, renderRetry } = Retry;
   // v8-0-plan A4: the key moments and 从错误中学 live in review/moments.js, a chunk
-  const Moments = createMomentsLazy({ doc: document, store, youSide, t, tf, tdot, sideName, analysisFor, sanHistory, startFen, boardMoveNo,
+  const Moments = createMomentsLazy({ doc: document, store, youSide, t, tf, tdot, sideName, analysisFor, sanHistory, startFen, boardMoveNo, draw,
     setViewIndex, writeSan, inModal, Retry, Review: ChessReview, result: () => gameResultToken(), LESSONS, lessonText, openLesson: (i) => { store.session.learnState.last = i; Shell.openTrain("course"); if (store.session.learn && store.session.learn.li !== i) startLesson(i); }, // 9.0 M2: the summary speaks as the game's opponent
     oppName: () => { const o = store.game.opp; return OppUI.strip(o ? o.diff : store.session.difficulty, o ? o.style : store.session.personaId).name; }, momentLine: (ply, guess) => TodayUI.momentLine(ply, guess) });
 
@@ -1608,7 +1618,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     saveSettings, setSideTab, setText, startLesson, startPuzzleAt, startPuzzles, store, switchMode,
     sync, t, tf, toast, lessonText, pieceSrc: (k, px) => BoardView.pieceSrc(k, px), game, isOver: () => appGameOver(), isLive: () => isLive(),
     Shell: { go: (id) => Shell.go(id), openTrain: (g) => Shell.openTrain(g) }, rep: { due: () => (RepUI.booted() ? RepUI.dueDrills().length : 0), start: () => startRepDrills(true) }, ecoName: (e, n) => LibraryUI.libEcoName(e, n),
-    diagAll: () => LibraryUI.diagAll(), diagCount: () => LibraryUI.diagCount(), Srs, bookWaits: (f) => PuzzlesUI.bookWaits(f),
+    diagAll: () => LibraryUI.diagAll(), diagCount: () => LibraryUI.diagCount(), Srs, bookWaits: (f) => PuzzlesUI.bookWaits(f), goTheme,
   });
   const {
     libPlayedAt, dailySignals, dailyStepLabel, syncDailyUI,
@@ -1672,7 +1682,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
       if (LibraryUI.fillOpenings()) LibraryUI.saveLibrary();
       return Library.diagnose(store.session.library, LIB_MIN_GAMES);
     },
-    startDrills: (due) => startRepDrills(due),
+    startDrills: (due) => startRepDrills(due), playOn: (o) => GameCtl.playOnFrom(o),
   });
   const renderRepertoire = () => RepUI.render();
 
@@ -1801,11 +1811,13 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     if (recent.length < 3) return null;
     const wins = recent.filter((g) => g.result === "win").length;
     const losses = recent.filter((g) => g.result === "loss").length;
-    if (wins >= recent.length - 1 && idx + 1 < DIFF_IDS.length) {
-      return tf("rec.harder", [diffName(DIFF_IDS[idx + 1])]);
-    }
-    if (losses === recent.length && idx > 0) {
-      return tf("rec.easier", [diffName(DIFF_IDS[idx - 1])]);
+    if (store.session.oppAuto === false) {
+      if (wins >= recent.length - 1 && idx + 1 < DIFF_IDS.length) {
+        return tf("rec.harder", [diffName(DIFF_IDS[idx + 1])]);
+      }
+      if (losses === recent.length && idx > 0) {
+        return tf("rec.easier", [diffName(DIFF_IDS[idx - 1])]);
+      }
     }
     // losing most games but not all: tactics are usually the cheapest fix
     if (losses > wins) {
@@ -2647,13 +2659,12 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
         !!(store.session.learn && store.session.learn.engineBusy) || store.session.engineThinking ||
         !!(store.session.puzzle && store.session.puzzle.verifying);
       hintBtn.disabled = false;
-      // the label is its own span beside the icon (7.7 §7), and it is written
-      // only when it changes: this runs on every commit, under the pointer
-      setText(el("btn-hint-label"), store.session.mode === "puzzle" ? t(hintLevel() === "hint" ? "chrome.hint" : "chrome.answer")
-        : busy ? t("chrome.thinking") : t(PlayHint.ringed() ? "chrome.answer" : "chrome.hint")); // 21.0 T3
+      const hl = store.session.mode === "puzzle" ? hintLevel() : null;
+      setText(el("btn-hint-label"), hl ? t(hl === "hint" ? "chrome.hint" : hl === "skip" ? "chrome.skip" : "chrome.answer")
+        : busy ? t("chrome.thinking") : t(PlayHint.ringed() || !!(store.session.learn && store.session.learn.helpPiece) ? "chrome.answer" : "chrome.hint")); // 21.0 T3 / 28.0 M1
       // on the puzzle page this is the only 「答案」 (the panel's copy went in
       // 7.4), so its tooltip says what it does there, not "engine hint"
-      hintBtn.title = t(store.session.mode === "puzzle" ? (hintLevel() === "hint" ? "tip.puzzle.hint" : "tip.puzzle.answer") : "tip.hint");
+      hintBtn.title = t(hl ? (hl === "hint" ? "tip.puzzle.hint" : hl === "skip" ? "tip.puzzle.skip" : "tip.puzzle.answer") : "tip.hint");
       hintBtn.classList.toggle("busy", busy);
     }
 
@@ -3060,7 +3071,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   // resigning, the blunder coach, draw offers and claims, and the result a
   // file writes and brings — lives in game-controller.js
   const GameCtl = createGameController({
-    t, tf, sideName, game, store, gameUndo, gameReset, switchLine, sanHistory, isLive, baseGame,
+    t, tf, sideName, game, store, gameUndo, gameReset, gameLoadPgn, switchLine, sanHistory, isLive, baseGame,
     clearPreview, toast, confirmNative, saveSettings, saveGame, OppUI, invalidateEngine, retryEngine,
     engineOut, engineDownToast, maybeEngineTurn, tcTag, resetClocks, learnUndo, evalScalar, newRecordId,
     saveStats, loadStats, renderStats, checkNewAchievements, timeoutIsDraw, ruleTerminated,
@@ -3829,7 +3840,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   document.getElementById("fen-copy").onclick = () => copyText(viewGame().fen(), t("msg.copy.fenDone"));
   document.getElementById("pgn-copy").onclick = () => {
     if (!sanHistory().length) { toast(t("msg.copy.noGame"), "fix"); return; }
-    copyText(pgnForExport(), t("msg.copy.pgnDone"));
+    IO.copyPgn(t("msg.copy.pgnDone"));
   };
   const resignEl = document.getElementById("btn-resign");
   if (resignEl) resignEl.onclick = () => { doResign(); };
@@ -4027,7 +4038,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   // v8-1-plan F3: files in and out — the PGN export and import, the clipboard,
   // the text-export fallbacks, the game picker, the learning file and the
   // whole profile — live in io.js
-  const IO = createIO({
+  const IO = createIOLazy({
     doc: document, t, tf, Persist, game, store, gameLoad, gameLoadPgn, sanHistory, startFen, baseGame, toast,
     confirmNative, saveSettings, saveGame, OppUI, invalidateEngine, maybeEngineTurn, tcTag, resetClocks,
     loadLearnState, Mistakes, loadMines, Progress, loadPuzzleState, restoreAnalysis, statsCache, renderStats,
@@ -4035,7 +4046,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     stopEditor, moveCount, Shell, switchMode, appGameOver,
   });
   const {
-    copyText, pgnForExport, pgnFileName, savedToast, exportText, downloadPgn, pickFromList, finishPick,
+    copyText, pgnFileName, savedToast, exportText, downloadPgn, pickFromList, finishPick,
     importPgnText, pastePgn, toastReadFailure, openPgnFile,
   } = IO;
   Host.onDropFiles(IO.openPaths);

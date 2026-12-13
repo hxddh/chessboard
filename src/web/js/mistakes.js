@@ -115,6 +115,8 @@ function candidatesFrom(a, side, Chess, rev) {
     if (d) {
       // the engine's continuation after the answer, for the explanation
       if (a.pvs && typeof a.pvs[i] === "string") d.pv = a.pvs[i];
+      // 28.0 M0: transient opponent refutation line for unified motif classification (stripped by withMotifs)
+      if (a.pvs && typeof a.pvs[i + 1] === "string") d.ref = a.pvs[i + 1];
       out.push(d);
     }
   }

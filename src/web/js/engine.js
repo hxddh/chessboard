@@ -596,7 +596,8 @@ const global = typeof window !== "undefined" ? window : globalThis;
     // Stockfish, so it is drawn first; a quick reply (an only move, a check
     // answered, a recapture: think-time.js quickMs) cuts Stockfish's read to
     // its hold — the read took ~0.5 s and swallowed the quick holds
-    const net = (pol) => human.H.pick(pol, base, Math.random, human.styleOf, human.H.freeTakes && human.H.freeTakes(fen, persona.Chess, base.freeMinor));
+    const ply = persona && Array.isArray(persona.fens) ? persona.fens.length - 1 : null;
+    const net = (pol) => human.H.pick(pol, base, Math.random, human.styleOf, human.H.freeTakes && human.H.freeTakes(fen, persona.Chess, base.freeMinor), ply);
     const got = human && !only && net(human.pol);
     const mean = pace != null ? pace : base.minMs;
     const q = P && P.quick ? P.quick(mean, fen, got, persona) : 0;

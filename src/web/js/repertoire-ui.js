@@ -475,6 +475,25 @@ export function createRepertoireUI(d) {
       line(tf("rep.learnt", [solved, total()]));
       // v8-1-plan T3: what is due, and where your games say otherwise
       if (ctrl) ctrl.renderInto(body);
+      // 28.0 M3: bridge from My Repertoire straight into a sparring game against the engine
+      if (d.playOn) {
+        const playRow = doc.createElement("div");
+        playRow.className = "close-row";
+        const b = doc.createElement("button");
+        b.type = "button";
+        b.className = "act-btn";
+        b.id = "rep-play";
+        b.textContent = t("rep.playLine");
+        b.onclick = () => {
+          const pool = (ctrl && ctrl.dueDrills().length ? ctrl.dueDrills() : allDrills()).filter((p) => Array.isArray(p.line) && p.line.length);
+          if (!pool.length) return;
+          const pick = pool[Math.floor(Math.random() * pool.length)];
+          const pgn = pick.line.map((s, i) => (i % 2 === 0 ? (i / 2 + 1) + ". " + s : s)).join(" ");
+          d.playOn({ pgn, side: pick.side === "b" ? "b" : "w", note: tf("pz.playOn", [pick.name]) });
+        };
+        playRow.appendChild(b);
+        body.appendChild(playRow);
+      }
     }
     // the gaps, whether or not there is a book: with no book at all, every
     // opening you play is a gap, and that is the most useful thing this

@@ -2275,8 +2275,9 @@ if (hasTab && REAL.length) {
             return { said: fb && !fb.hidden ? fb.textContent : "", toasted: toast.classList.contains("show") ? toast.textContent : "",
               gap: fb && task ? Math.round(fb.getBoundingClientRect().top - task.getBoundingClientRect().bottom) : null };
           });
-          assert(said.includes(W.tasks[0].retry), `T1 ${lang}:走错时提示这一步的「${lang === "zh-CN" ? "再想想" : "retry"}」`, said.slice(0, 60));
-          assert(!toasted.includes(W.tasks[0].retry) && gap !== null && gap >= 0 && gap <= 24,
+          // 28.0 M2 (Option A): first miss shows a non-spoiling nudge under the task card instead of spoiling W.tasks[0].retry
+          assert(said.length > 0 && !said.includes(W.tasks[0].retry), `28.0 ${lang}:第一次走错只给不剧透提示，不提前泄题`, said.slice(0, 60));
+          assert(!toasted.includes(said) && gap !== null && gap >= 0 && gap <= 24,
             `22.0 A3 ${lang}:这句话写在任务卡正下方(相距 ${gap} px),不再另出浮条`, toasted.slice(0, 60));
           await skipDemo();
         }

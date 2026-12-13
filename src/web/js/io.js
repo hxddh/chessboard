@@ -15,21 +15,14 @@
  * imports.
  * @module io
  */
-import { Chess } from "./chess.js";
-import { ChessDialog } from "./dialog.js";
-import { ChessEditor } from "./editor.js";
-import { ChessTree } from "./game-tree.js";
-import { ChessHost } from "./host.js";
 import { ChessLearning } from "./learning.js";
-import { ChessPgnParser } from "./pgn-parser.js";
-import { ChessPgn } from "./pgn.js";
-import { tdot } from "./tdot.js";
 
 /**
- * @param {object} d everything this module borrows from app.js
+ * @param {object} d everything this module borrows from app.js (and bundle singletons via io-lazy.js)
  */
 export function createIO(d) {
   const {
+    Chess, ChessDialog, ChessEditor, ChessTree, ChessHost, ChessPgnParser, ChessPgn, tdot,
     doc, t, tf, Persist, game, store, gameLoad, gameLoadPgn, sanHistory, startFen, baseGame, toast,
     confirmNative, saveSettings, saveGame, OppUI, invalidateEngine, maybeEngineTurn, tcTag, resetClocks,
     loadLearnState, Mistakes, loadMines, Progress, loadPuzzleState, restoreAnalysis, statsCache, renderStats,

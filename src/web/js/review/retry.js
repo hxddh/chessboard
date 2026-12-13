@@ -482,6 +482,16 @@ export function createRetry(d) {
       again.onclick = resetRetry;
       row.appendChild(again);
     }
+    // 28.0 M3: carry a right retry move into an unrated sparring game from that position
+    if (right && d.playOn) {
+      const go = document.createElement("button");
+      go.type = "button";
+      go.className = "pv-act";
+      go.id = "rt-play-on";
+      go.textContent = t("rt.playOn");
+      go.onclick = () => d.playOn({ fen: r.g.fen(), side: r.side, note: t("rt.playOnToast") });
+      row.appendChild(go);
+    }
     if (r.verdict && !answerShown(r) && r.verdict !== "checking") {
       const show = document.createElement("button");
       show.type = "button";
@@ -513,6 +523,8 @@ export function createRetry(d) {
 
   return { renderMistakeList, renderWhyLine, startRetry, retryModel, retryClick, renderRetry,
     mistakeFacts, retryFacts, writeWhy, plyLabel, learnPlies, startLearn, mistakePlies,
+    /** 28.0 M2: red refutation arrow & threatened squares for ply `i`, or empty shapes */
+    causeShapes: (i) => { const ex = mistakeFacts(i); return ex ? ChessExplain.causeShapes(ex, gameAt(i).fen(), Chess) : { arrows: [], circles: [] }; },
     /** 19.0 T2: the motif the reason for ply `i` names, or null */
     mistakeMotif: (i) => ChessExplain.explainMotif(mistakeFacts(i)), mistakeKey: (i) => ChessExplain.explainKey(mistakeFacts(i)) };
 }

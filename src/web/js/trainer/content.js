@@ -165,6 +165,7 @@ export function createTrainerContent(d) {
   function motifKeyOf(p) {
     if (!p) return null;
     if (p.cat === "mine") {
+      if (typeof p.motif === "string" && p.motif) return p.motif;
       try { return p.fen && p.solution && p.solution[0] ? motifOf(p.fen, p.solution[0], Chess) : null; } catch (_) { return null; }
     }
     if (p.cat !== "tac" && p.cat !== "real" && p.cat !== "win") return null;

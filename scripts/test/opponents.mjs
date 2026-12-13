@@ -516,7 +516,7 @@ export async function run() {
     const f = ui.filed({ id: "x", level: "easy", advice: "down", after: { r: 1280 } }, stats, rec);
     assert(store.session.difficulty === "easyplus" && saved === 1 && f.next === "nico" && f.advice === null && stats.games.length === 2,
       "27.0: after a rated game, 跟着我的水平 moves one rung (本 → 尼可), saves it, and drops the 5-game advice");
-    assert(ui.adviceLine(f, "easy") === "接下来换成 尼可（1376）", "27.0: …the end-of-game bar says it in one line (" + ui.adviceLine(f, "easy") + ")");
+    assert(ui.adviceLine(f, "easy") === "接下来换成 尼可（" + O.ratingOf("easyplus") + "）", "27.0: …the end-of-game bar says it in one line (" + ui.adviceLine(f, "easy") + ")");
     const f2 = ui.filed({ id: "y", level: "easyplus", advice: null }, { games: stats.games.concat([rec]) }, g("easyplus", "win", { id: "y" }));
     assert(store.session.difficulty === "easyplus" && !f2.next, "27.0: …one game at the new rung moves nothing");
     store.session.oppAuto = false;

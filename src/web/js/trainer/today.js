@@ -392,22 +392,34 @@ export function createTodayUI(d) {
       if (!store.session.libRun) runLibraryPass();
       return true;
     }
-    // 5.2: a motif step lands on a puzzle ABOUT that motif — the player's own
-    // drill if one is unsolved, else the first canned one — wherever it shelves
+    // 5.2 / 28.0 M0: a motif step lands on a puzzle ABOUT that motif — the
+    // player's own drill if one is unsolved, else a canned one, else the
+    // matching Lichess theme (hanging, backRank, mateThreat→def, …) or lesson.
     if (step.kind === "motif") {
       const about = bookNow().filter((p) => !store.session.puzzleState.solved[p.id] && motifKeyOf(p) === step.motif);
       const pick = about.find((p) => p.cat === "mine") || about[0];
-      if (!pick) { toast(t("daily.motifDone")); return false; }
-      store.session.puzzleState.cat = pick.cat;
-      savePuzzleState();
-      const go = () => {
-        const list = puzzlesInCat(pick.cat);
-        startPuzzleAt(pick.cat, Math.max(0, list.findIndex((p) => p.id === pick.id)));
-        setSideTab("play", { top: true });
-      };
-      if (store.session.mode !== "puzzle") { switchMode("puzzle"); go(); }
-      else { go(); saveSettings(); sync(); }
-      return true;
+      if (pick) {
+        store.session.puzzleState.cat = pick.cat;
+        savePuzzleState();
+        const go = () => {
+          const list = puzzlesInCat(pick.cat);
+          startPuzzleAt(pick.cat, Math.max(0, list.findIndex((p) => p.id === pick.id)));
+          setSideTab("play", { top: true });
+        };
+        if (store.session.mode !== "puzzle") { switchMode("puzzle"); go(); }
+        else { go(); saveSettings(); sync(); }
+        return true;
+      }
+      const MOTIF_THEME = { fork: "fork", pin: "pin", skewer: "skewer", discovered: "discovered", double: "double",
+        hanging: "hanging", backRank: "backRank", discoveredAttack: "discoveredAttack", promotion: "promotion", mateThreat: "def" };
+      const MOTIF_LESSON = { hanging: "defend", backRank: "backrank", mateThreat: "mate", removeDefender: "remove",
+        overload: "overload", deflection: "deflect", decoy: "decoy", promotion: "promotion" };
+      const theme = MOTIF_THEME[step.motif];
+      if (theme && d.goTheme) { d.goTheme(theme); return true; }
+      const lid = MOTIF_LESSON[step.motif];
+      const li = lid ? LESSONS.findIndex((L) => L.id === lid) : -1;
+      if (li >= 0) return dailyJump({ kind: "lesson", i: li });
+      toast(t("daily.motifDone")); return false;
     }
     // the puzzle steps: pick the category, then enter (or re-enter) the mode
     const cat = step.kind === "weak" ? step.cat : step.kind;

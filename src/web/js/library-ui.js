@@ -34,7 +34,7 @@ import { ChessPgn } from "./pgn.js";
 import { ChessPgnParser } from "./pgn-parser.js";
 import { ChessProgress } from "./progress.js";
 import { ChessReview } from "./review.js";
-import { motifOf } from "./motif.js";
+import { ChessExplain } from "./explain.js";
 import { reconcile } from "./keyed.js";
 import { prefetchSummary, LIBDB_CHUNK, DB_NAME as LIBDB_NAME } from "./library-sum.js";
 import { tdot } from "./tdot.js";
@@ -303,6 +303,7 @@ export function createLibraryUI(d) {
     }
     const scalars = new Array(fens.length).fill(null);
     const bests = new Array(fens.length).fill(null);
+    const pvs = new Array(fens.length).fill(null);
     const repSeen = new Map();
     for (let i = 0; i < fens.length; i++) {
       if (run.abort) return null;
@@ -325,12 +326,13 @@ export function createLibraryUI(d) {
         if (evalScalar(e) == null) { run.failed = true; return null; }
         scalars[i] = evalScalar(e);
         if (e && typeof e.best === "string" && e.best.length >= 4) bests[i] = e.best;
+        if (e && Array.isArray(e.pv) && e.pv.length) pvs[i] = sansOf(fens[i], e.pv, 6).join(" ");
       }
       run.ply = i + 1;
       run.plies = fens.length;
       renderLibrary();
     }
-    return libRecord(fens, sans, scalars, bests, budget);
+    return libRecord(fens, sans, scalars, bests, budget, pvs);
   }
 
   /**
@@ -340,7 +342,7 @@ export function createLibraryUI(d) {
    * its result into the library entry it came from through the same code —
    * the same tags, motifs and accuracy a library pass would have written.
    */
-  function libRecord(fens, sans, scalars, bests, budget) {
+  function libRecord(fens, sans, scalars, bests, budget, pvs) {
     const tags = sans.map((_, i) => {
       const a = scalars[i], b = scalars[i + 1];
       if (a == null || b == null) return null;
@@ -348,19 +350,18 @@ export function createLibraryUI(d) {
       return Review.classifyByWinPct(Review.winPctDrop(a, b, mover));
     });
     const losses = plyLosses(fens, scalars);
-    // What the player missed, at the plies where they went wrong: the motif of
-    // the engine's OWN move in that position, not of the move they played. A
-    // blunder rarely has a motif; the thing that punished it does, and that is
-    // the name worth putting in front of someone ("你栽在双击上 7 次").
+    // 28.0 M0: unified mistake motif (explain.js mistakeMotifOf) — checks the
+    // opponent's refutation line first (hanging, backRank, mateThreat, fork,
+    // pin, trapped, …), then the missed best move, matching review & mx.
     const motifs = {};
     for (let i = 0; i < tags.length; i++) {
       if (tags[i] !== "?" && tags[i] !== "??") continue;
-      const uci = bests[i];
-      if (!uci) continue;
-      const san = sansOf(fens[i], [uci], 1)[0];
-      if (!san) continue;
-      let m = null;
-      try { m = motifOf(fens[i], san, Chess); } catch (_) { m = null; }
+      const line = pvs ? ChessExplain.lineAfter(pvs, sans, i) : (bests[i + 1] ? [bests[i + 1]] : null);
+      const m = ChessExplain.mistakeMotifOf({
+        fen: fens[i], played: sans[i], best: bests[i],
+        bestLine: pvs ? pvs[i] : null, line,
+        evalBefore: scalars[i], evalAfter: scalars[i + 1],
+      }, Chess);
       if (m) motifs[i] = m;
     }
     const a = libAccuracy(fens, scalars, sans);
@@ -371,7 +372,7 @@ export function createLibraryUI(d) {
     return { an: { acc: a.acc, acpl: a.acpl, tags, losses, scalars, bests, budget },
       // scalars ride along so reviseMines can tell "this ply was fine" from
       // "this ply was never measured" — see its `judged`
-      motifs, pass: { fens, sans, tags, bests, losses, scalars } };
+      motifs, pass: { fens, sans, tags, bests, losses, scalars, pvs } };
   }
 
   /** Start (or stop) the background pass over everything still unanalysed. */
@@ -493,7 +494,7 @@ export function createLibraryUI(d) {
     const entry = store.session.library.find((g) => g && g.sans === text && !g.unplayable &&
       new Chess(g.fen || undefined).fen() === p.fens[0]);
     if (!entry || (entry.an && (entry.an.budget || LIB_BUDGET) >= p.budget)) return false;
-    const r = libRecord(p.fens, p.sans, p.scalars, p.bests, p.budget);
+    const r = libRecord(p.fens, p.sans, p.scalars, p.bests, p.budget, p.pvs);
     entry.an = r.an;
     entry.motifs = r.motifs;
     if (mine) mineLibraryGame(entry, r.pass, p.budget);
@@ -788,6 +789,14 @@ export function createLibraryUI(d) {
       if ((i % 2 === 0 ? first : other) !== g.side) continue;
       if (pick.kind === "motif" && g.motifs && g.motifs[i] === pick.value) return i;
       if (pick.kind === "peak" && (tags[i] === "?" || tags[i] === "??") && libMoveNo(g, i) === pick.value) return i;
+    }
+    // 28.0 M0: 本机 games store their motifs in `an.mx` (27.0 §5.1) — read
+    // them here too, with or without a cached pass, so clicking a motif row in
+    // 诊断 opens every game that was counted in it.
+    if (pick.kind === "motif" && g.an && Array.isArray(g.an.mx)) {
+      const hit = g.an.mx.find((x) => Array.isArray(x) && Number.isInteger(x[0]) && x[1] === pick.value &&
+        (x[0] % 2 === 0 ? first : other) === g.side);
+      if (hit) return hit[0];
     }
     return null;
   }
