@@ -1044,7 +1044,7 @@ import { LANG_IDS, LANG_NAMES, FALLBACK_LANG, detectLang as detectFrom } from ".
       "lm.nudge.promote": "把兵推到底线完成升变",
       "lm.nudge.capture": "找对目标子再吃，留意有没有防守",
       "lm.nudge.safe": "换一个不会被对方白吃的格子",
-      "act.practiceTheme": "练「{0}」题",
+      "act.practiceTheme": "接着练",
       "pz.refuteMate1": "{0} 会被对方 {1} 一步将死",
       "pz.refuteHang": "{0} 之后对方可以直接 {1}",
       "rt.playOn": "从这步接着下",

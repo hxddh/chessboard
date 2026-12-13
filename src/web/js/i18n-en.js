@@ -1011,11 +1011,11 @@
       "lm.nudge.promote": "Push the pawn to the last rank to promote",
       "lm.nudge.capture": "Check which piece is the right target and whether it is defended",
       "lm.nudge.safe": "Pick a square where the piece cannot be captured",
-      "act.practiceTheme": "Practise {0}",
+      "act.practiceTheme": "Practise",
       "pz.refuteMate1": "{0} allows mate in one with {1}",
       "pz.refuteHang": "After {0}, the opponent can play {1}",
       "rt.playOn": "Play on from here",
       "rt.playOnToast": "Playing on against the engine from this move (unrated)",
       "rep.playLine": "Spar from repertoire",
-      "persona.solid": "Solid",
+      "persona.solid": "Solid play",
   };

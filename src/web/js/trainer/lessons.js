@@ -1063,7 +1063,8 @@ export function createLessonsUI(d) {
       practice.hidden = !rest.total;
       practice.disabled = false;
       if (rest.total) {
-        practice.textContent = rest.theme ? tf("act.practiceTheme", [t("pzt." + rest.theme)]) : tf("act.practice", [rest.left || rest.total]);
+        practice.textContent = rest.theme ? t("act.practiceTheme") : tf("act.practice", [rest.left || rest.total]);
+        practice.title = rest.theme ? tf("pz.fromLesson", [t("pzt." + rest.theme)]) : t("tip.lesson.practice");
         // Never the filled one (7.7 §3): once the lesson is done that is
         // 下一课, and two filled buttons in one row say nothing about which
         // to press. 接着练 stays one click away beside it.

@@ -1011,7 +1011,7 @@
       "lm.nudge.promote": "ポーンを最終段まで進めてプロモーションしましょう",
       "lm.nudge.capture": "狙う駒と守りがあるかどうかを確かめましょう",
       "lm.nudge.safe": "相手にただで取られないマスを選びましょう",
-      "act.practiceTheme": "「{0}」を練習",
+      "act.practiceTheme": "続けて練習",
       "pz.refuteMate1": "{0} だと相手に {1} で 1 手メイトされます",
       "pz.refuteHang": "{0} のあと相手に {1} と取られます",
       "rt.playOn": "この手から続けて指す",

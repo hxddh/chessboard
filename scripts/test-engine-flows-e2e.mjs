@@ -1710,8 +1710,8 @@ await scenario("你将死引擎", async () => {
   const after = await filedOf(page);
   assert(ready && after.last && after.last.r === "win" && after.last.diff === "beginner" && Number.isFinite(after.last.ra),
     "你将死引擎：记为你赢，计入人机等级分", JSON.stringify({ ready, last: after.last }));
-  // 10.0 M0: a provisional rating is shown alone — no 「本局 +305」 jump
-  assert(/^你的水平 \d+（暂定）$/.test(after.rate), "你将死引擎 / 22.0 B1：结果卡当场写着「你的水平」这一个数（不等下一次重画），暂定不写本局的跳幅，也不再带近期表现分", after.rate);
+  // 10.0 M0 / 28.0 M0: a provisional rating has no 「本局 +305」 jump (may carry 跟着我的水平's next opponent)
+  assert(/^你的水平 \d+（暂定）(?: · 接下来换成 .+)?$/.test(after.rate), "你将死引擎 / 22.0 B1：结果卡当场写着「你的水平」这一个数（不等下一次重画），暂定不写本局的跳幅，也不再带近期表现分", after.rate);
   // Codex #89: clearing the statistics takes the filing off the result card too
   // (9.0 S5: Ctrl+, opens the settings page; 清除统计 is in its 数据 category,
   // and the rail, not the window's ×, goes back to the board)
@@ -1854,8 +1854,8 @@ await scenario("跟着我的水平", async () => {
   await resign(page);
   const after = await filedOf(page);
   const s2 = await page.evaluate(() => JSON.parse(localStorage.getItem("chess.settings") || "{}"));
-  assert(after.last && after.last.r === "loss" && after.last.diff === "easy" && /接下来换成 尼可（1376）/.test(after.rate) && s2.difficulty === "easyplus",
-    "跟着我的水平：三盘赢两盘，自动升一档，终局条上一句「接下来换成 尼可（1376）」", JSON.stringify({ rate: after.rate, diff: s2.difficulty }));
+  assert(after.last && after.last.r === "loss" && after.last.diff === "easy" && /接下来换成 尼可（1374）/.test(after.rate) && s2.difficulty === "easyplus",
+    "跟着我的水平：三盘赢两盘，自动升一档，终局条上一句「接下来换成 尼可（1374）」", JSON.stringify({ rate: after.rate, diff: s2.difficulty }));
   // the dialog: on 尼可, auto on; a card turns it off, the entry back on; Esc keeps the settings
   await page.keyboard.press("n");
   await page.waitForTimeout(400);

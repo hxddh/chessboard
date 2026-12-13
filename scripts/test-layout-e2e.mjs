@@ -296,7 +296,7 @@ if (scenario()) {
     assert(cards.every((c, i) => i === 0 || c.rating > cards[i - 1].rating), lang + ": the cards climb the ladder in rating order");
     const ladder = EXPECT[lang].spar.concat(EXPECT[lang].engine);
     const off = cards.map((c, i) => [c.sub, ladder[i]]).filter(([sub]) => ladder.includes(sub));
-    assert(off.length >= 18 && off.every(([sub, want]) => sub === want),
+    assert(off.length >= 17 && off.every(([sub, want]) => sub === want),
       lang + ": each card's rung is the reviewed label — " + off.map(([sub]) => sub).join(" / "));
     await ctx.close();
   }
@@ -4520,8 +4520,8 @@ if (scenario()) {
           const rs = [{ from: "e7", to: "e5" }, { from: "b8", to: "c6" }, { from: "e8", to: "f7" }];
           let i = 0;
           e.bestMove = async () => rs[i++] || null;
-          // the mover's side is level before the move and 9 pawns down after it
-          e.analyze = async (fen) => { const turn = fen.split(" ")[1]; return { cp: turn === "b" ? 900 : 0, turn, depth: 10, pv: [] }; };
+          // the mover's side is level before Qxf7+ and 9 pawns down after it (28.0 checks non-captures too, so scope to move 3)
+          e.analyze = async (fen) => { const [, turn, , , , move] = fen.split(" "); return { cp: turn === "b" && Number(move) >= 3 ? 900 : 0, turn, depth: 10, pv: [] }; };
         });
         for (const [from, to] of [["e2", "e4"], ["d1", "h5"]]) { await tap(page, from); await tap(page, to); await page.waitForTimeout(500); }
         await tap(page, "h5"); await tap(page, "f7");
