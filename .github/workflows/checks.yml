@@ -287,7 +287,7 @@ jobs:
       - name: install playwright
         id: pw
         run: |
-          npm install --no-save playwright@1.64.0
+          npm install --no-save playwright@1.66.0
           node scripts/ci-browser-deps.mjs key ${{ matrix.engine }}
       # v8-4-plan V2: the engine's system packages (about 180 for WebKit) come
       # from a cache keyed on this Playwright version and the runner image,
@@ -313,7 +313,7 @@ jobs:
           path: ${{ steps.pw.outputs.dir }}
           key: ${{ steps.pw.outputs.key }}
       - name: install ${{ matrix.engine }}
-        run: npx --yes playwright@1.64.0 install ${{ matrix.engine }}
+        run: npx --yes playwright@1.66.0 install ${{ matrix.engine }}
       - name: resolve the browser Playwright just installed
         run: |
           node -e "
@@ -381,7 +381,7 @@ jobs:
       - name: install playwright
         id: pw
         run: |
-          npm install --no-save playwright@1.64.0
+          npm install --no-save playwright@1.66.0
           node scripts/ci-browser-deps.mjs key ${{ matrix.engine }}
       # v8-4-plan V2: the same system packages from the same cache
       - name: restore ${{ matrix.engine }}'s system packages
@@ -403,7 +403,7 @@ jobs:
           path: ${{ steps.pw.outputs.dir }}
           key: ${{ steps.pw.outputs.key }}
       - name: install ${{ matrix.engine }}
-        run: npx --yes playwright@1.64.0 install ${{ matrix.engine }}
+        run: npx --yes playwright@1.66.0 install ${{ matrix.engine }}
       - name: resolve the browser Playwright just installed
         run: |
           node -e "

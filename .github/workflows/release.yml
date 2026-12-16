@@ -21,7 +21,7 @@ name: release
 # built from the commit this run checked out — the same commit the tag will
 # name — and their packages travel as artifacts, not through the release.
 #
-# Everything this gate depends on is pinned (playwright 1.64.0, zig 0.16.0):
+# Everything this gate depends on is pinned (playwright 1.66.0, zig 0.16.0):
 # the Native SDK was the one dependency that could change under a release
 # with nobody changing anything, until 26.0 B vendored it
 # (third_party/native-sdk, 0.11.1) — the platform builds compile that copy,
@@ -302,7 +302,7 @@ jobs:
       - name: install playwright
         id: pw
         run: |
-          npm install --no-save playwright@1.64.0
+          npm install --no-save playwright@1.66.0
           node scripts/ci-browser-deps.mjs key ${{ matrix.engine }}
       # v8-4-plan V2: the system packages from the cache checks.yml fills (same
       # key: Playwright version, engine, runner image), the apt mirror only as
@@ -327,7 +327,7 @@ jobs:
           key: ${{ steps.pw.outputs.key }}
       - name: install ${{ matrix.engine }}
         run: |
-          npx --yes playwright@1.64.0 install ${{ matrix.engine }}
+          npx --yes playwright@1.66.0 install ${{ matrix.engine }}
           path="$(node -e "console.log(require('playwright')['${{ matrix.engine }}'].executablePath())")"
           if [ "${{ matrix.engine }}" = chromium ]; then echo "CHROME_PATH=$path"; else echo "WEBKIT_PATH=$path"; fi >> "$GITHUB_ENV"
       # every suite in the group runs even when an earlier one fails, so one
