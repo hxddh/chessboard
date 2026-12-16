@@ -23,3 +23,4 @@
 export { MINED_PUZZLES } from "./puzzles-mined.js";
 export { LC_INDEX } from "./puzzles-lc-index.js";
 export { CHESS_OPENINGS, CHESS_OPENING_NAMES } from "./openings.js";
+export { CHESS_PUZZLES, HAND_MOTIF_KEY } from "./puzzles.js";

@@ -16,10 +16,16 @@ import { Chess } from "../chess.js";
 import { loadChunk } from "../chunk.js";
 import { ChessDrills } from "../drills.js";
 import { ChessEngine } from "../engine.js";
-import { explainMistake, explainText } from "../explain.js";
+import { explainMistake, explainText, causeShapes } from "../explain.js";
 import { ChessTree } from "../game-tree.js";
 import { CHESS_LESSONS } from "../lessons.js";
 import { ChessEndgameRules } from "../endgame-rules.js";
+
+/** 29.0 M2: endgame slip detector for winning (≥+250 → ≤+60) and draw (≥-80 → ≤-250) goals. */
+export function egSlipped(before, now, goal) {
+  if (before == null || now == null) return false;
+  return goal === "draw" ? (before >= -80 && now <= -250) : (before >= 250 && now <= 60);
+}
 import { createEndgames } from "./endgames.js";
 import { ChessReview } from "../review.js";
 import { ChessReviewGrade } from "../review-grade.js";
@@ -189,7 +195,7 @@ export function createLessonsUI(d) {
     // meanwhile (its opponent's moves and their timers with it), and a failed
     // load left 学习 empty after the default lesson had been superseded
     deferOpen("classic", (ok, fail) => loadChunk("chunk-guess.js", "createGuess").then((create) => {
-      Gs.m = Gs.m || create(Object.assign({ tdot, Chess, Engine: ChessEngine, Review: ChessReview, Grade: ChessReviewGrade, CLASSICS, classicText, carryToken, startClassic, saveLearnState }, d));
+      Gs.m = Gs.m || create(Object.assign({ tdot, Chess, Engine: ChessEngine, Review: ChessReview, Grade: ChessReviewGrade, CLASSICS, classicText, carryToken, startClassic, saveLearnState, explainMistake, explainText, causeShapes }, d));
       ok();
     }, fail), () => Gs.m.start(ci));
   }
@@ -336,8 +342,9 @@ export function createLessonsUI(d) {
     store.session.learn.egStart = task.eg ? ChessEndgameRules.startOf(store.session.learn.g) : null;
     store.session.learn.egHelped = false;
     store.session.learn.slip = null;
+    store.session.learn.slipShapes = null;
     store.session.learn.egVal = null;
-    if (task.eg && task.goal !== "draw") egValue(store.session.learn.g, store.session.learn.token).then((v) => { if (v != null) store.session.learn.egVal = v; });
+    if (task.eg) egValue(store.session.learn.g, store.session.learn.token).then((v) => { if (v != null) store.session.learn.egVal = v; });
     store.game.selection = null;
     // 27.0 (review-26.0 §5.2): try first — the solution plays only when asked
     // for (演示) or after a second miss (learnRegisterMiss), never on entry
@@ -417,8 +424,11 @@ export function createLessonsUI(d) {
       stars = task.steps[store.session.learn.tapStep].squares;
     }
     const hp = store.session.learn.helpPiece;
-    const shapes = hp && !store.session.learn.helpArrow && hp.fen === g.fen()
-      ? { arrows: [], circles: [{ sq: hp.from, color: "G" }] } : undefined;
+    const ss = store.session.learn.slipShapes;
+    const arrows = ss && ss.arrows ? ss.arrows.slice() : [];
+    const circles = ss && ss.circles ? ss.circles.slice() : [];
+    if (hp && !store.session.learn.helpArrow && hp.fen === g.fen()) circles.push({ sq: hp.from, color: "G" });
+    const shapes = arrows.length || circles.length ? { arrows, circles } : undefined;
     return {
       position: g.board(),
       flipped: false, // lessons are authored from the white side
@@ -648,7 +658,7 @@ export function createLessonsUI(d) {
       learnRegisterMiss();
       // 25.4 (design-constraints §8): where the goal says nothing about the
       // move, the board may — what it walks into, in the review's words
-      if (!why) { const lr = store.session.learn, n = lr.misses; whyOf(g.fen(), mv.san, lr, () => lr.misses === n, (s) => nudge(tdot(s, own))); }
+      if (!why) { const lr = store.session.learn, n = lr.misses; whyOf(g.fen(), mv.san, lr, () => lr.misses === n, (s) => { if (s) nudge(tdot(s, own)); }); }
       sync();
       return;
     }
@@ -662,7 +672,7 @@ export function createLessonsUI(d) {
       const done = drillOutcome(g, task);
       if (done === "win") { learnTaskDone(); return; }
       if (done) { learnRetryTask(done); return; }
-      if (task.eg && task.goal !== "draw") { egSlipCheck(g, task); return; }
+      if (task.eg) { egSlipCheck(g, task); return; }
       learnEngineReply();
     }
   }
@@ -705,12 +715,9 @@ export function createLessonsUI(d) {
   }
 
   /**
-   * 19.0 T3: the move that gives the result away is named when it is made.
-   * Through 18.0 a won king-and-pawn ending turned into a draw at 2.d4 and
-   * the camp played on in silence for a dozen moves, then said 「和棋了，
-   * 重来」. Each of your moves is searched before the reply; a position that
-   * was winning and is now level stops the drill
-   * with the lesson's own rule and the way back (Z / 悔棋).
+   * 19.0 T3 / 29.0 M2: the move that gives the result away is named when it is
+   * made — for both winning and defensive-draw endgames — with red refutation
+   * shapes on the board.
    */
   const EG_BUDGET = 300;
   /** the position before the last move, as a game of its own */
@@ -725,38 +732,51 @@ export function createLessonsUI(d) {
     }, () => null);
   }
   /**
-   * 25.4: why `san` from `fen` went wrong — explain.js's sentence (the
-   * review's), read off the engine's line after it: what it hangs, the
-   * tactic it walks into. Nothing that reveals the answer, and nothing at
-   * all when the line proves nothing. `say` runs only while `lr`'s try is
-   * the one on the board and `still()` holds.
+   * 25.4 / 29.0 M2: why `san` from `fen` went wrong — explain.js's sentence
+   * plus red causeShapes, read off the engine's line after it.
    */
   function whyOf(fen, san, lr, still, say) {
     const g = new Chess(fen), tok = lr.token;
     if (!g.move(san)) return;
     ChessEngine.analyze(g.fen(), EG_BUDGET).then((r) => {
-      const s = r && explainText(explainMistake({ fen, played: san, line: r.pv }, Chess), t);
-      if (s && store.session.learn === lr && lr.token === tok && still()) say(s);
+      const ex = r && explainMistake({ fen, played: san, line: r.pv }, Chess);
+      const s = ex ? explainText(ex, t) : "";
+      const sh = ex ? causeShapes(ex, fen, Chess) : null;
+      if ((s || (sh && (sh.arrows.length || sh.circles.length))) && store.session.learn === lr && lr.token === tok && still()) {
+        say(s, sh);
+      }
     }, () => {});
+  }
+  function immediateDrawRefute(g, start) {
+    for (const m of g.moves({ verbose: true })) {
+      const c = new Chess(g.fen());
+      c.move(m);
+      const o = ChessEndgameRules.outcome(c, "draw", start);
+      if (o && !o.ok) return true;
+    }
+    return false;
   }
   function egSlipCheck(g, task) {
     const lr = store.session.learn, token = lr.token;
-    // the start's search may have run before the engine was up: then the
-    // position before this move is searched now (one more short search)
     const beforeP = lr.egVal != null ? Promise.resolve(lr.egVal) : egValue(undoneCopy(g, task.fen), token);
     Promise.all([beforeP, egValue(g, token)]).then(([before, now]) => {
       if (!store.session.learn || store.session.learn.token !== token) return;
-      // the winning goals only: a short search reads a held defence (knight
-      // against pawn) as lost often enough to stop correct moves
-      const slipped = now != null && before != null && before >= 250 && now <= 60;
+      const slipped = egSlipped(before, now, task.goal) && !(task.goal === "draw" && immediateDrawRefute(g, lr.egStart));
       if (!slipped) { if (now != null) lr.egVal = now; learnEngineReply(); return; }
       const rule = (curLesson().text || [])[0] || "";
-      lr.slip = tf("eg.slip", [t("eg.slipWin"), rule]);
+      const isDraw = task.goal === "draw";
+      const slipKey = isDraw ? "eg.slipDraw" : "eg.slipWin";
+      const whyKey = isDraw ? "eg.slipDrawWhy" : "eg.slipWhy";
+      lr.slip = tf("eg.slip", [t(slipKey), rule]);
+      lr.slipShapes = null;
       lr.egHelped = true; // a try that needed the stop is not a clean one
-      toast(t("eg.slipWin"), "fix");
+      toast(t(slipKey), "fix");
       sync();
-      // 25.4: and why, when the line after it shows a reason
-      whyOf(undoneCopy(g, task.fen).fen(), g.history().pop(), lr, () => !!lr.slip, (s) => { lr.slip = tf("eg.slip", [tf("eg.slipWhy", [s]), rule]); sync(); });
+      whyOf(undoneCopy(g, task.fen).fen(), g.history().pop(), lr, () => !!lr.slip, (s, sh) => {
+        if (s) lr.slip = tf("eg.slip", [tf(whyKey, [s]), rule]);
+        if (sh && (sh.arrows.length || sh.circles.length)) lr.slipShapes = sh;
+        sync();
+      });
     });
   }
 
@@ -853,6 +873,7 @@ export function createLessonsUI(d) {
     store.session.learn.engineBusy = false;
     store.session.learn.egHelped = true; // T2: a taken-back try is not a clean one
     store.session.learn.slip = null;
+    store.session.learn.slipShapes = null;
     if (ChessEngine) ChessEngine.cancel();
     g.undo();
     if (g.history().length && g.turn() !== "w") g.undo();

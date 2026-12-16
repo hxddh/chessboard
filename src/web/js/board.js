@@ -612,6 +612,54 @@ import { easeFromCss } from "./motion.js";
     return flipped ? { sr: 7 - r, sc: 7 - c } : { sr: r, sc: c };
   }
 
+  /**
+   * 29.0 M1: pure arrow geometry — straight arrows or L-shaped rounded-corner
+   * knight arrows (2-square leg first, 1-square leg into destination), with tip
+   * pull-back when multiple arrows share the same target square.
+   */
+  function arrowGeometry(from, to, flipped, step, sharedCount = 1) {
+    const a = screenPos(from, flipped);
+    const b = screenPos(to, flipped);
+    const ax = a.sc * step + step / 2, ay = a.sr * step + step / 2;
+    const bx = b.sc * step + step / 2, by = b.sr * step + step / 2;
+    const dc = b.sc - a.sc, dr = b.sr - a.sr;
+    const knight = (Math.abs(dc) === 1 && Math.abs(dr) === 2) || (Math.abs(dc) === 2 && Math.abs(dr) === 1);
+    const pull = sharedCount > 1 ? step * 0.14 : 0;
+    const head = step * 0.3;
+    if (knight) {
+      const mx = Math.abs(dc) === 2 ? bx : ax;
+      const my = Math.abs(dc) === 2 ? ay : by;
+      const d1 = Math.hypot(mx - ax, my - ay) || 1;
+      const u1x = (mx - ax) / d1, u1y = (my - ay) / d1;
+      const d2 = Math.hypot(bx - mx, by - my) || 1;
+      const u2x = (bx - mx) / d2, u2y = (by - my) / d2;
+      const ang = Math.atan2(u2y, u2x);
+      const tx = bx - u2x * pull, ty = by - u2y * pull;
+      const r = step * 0.24;
+      return {
+        knight: true,
+        start: [ax + u1x * step * 0.24, ay + u1y * step * 0.24],
+        c1: [mx - u1x * r, my - u1y * r],
+        corner: [mx, my],
+        c2: [mx + u2x * r, my + u2y * r],
+        end: [tx - u2x * head * 0.8, ty - u2y * head * 0.8],
+        tip: [tx, ty],
+        ang,
+        head,
+      };
+    }
+    const ang = Math.atan2(by - ay, bx - ax);
+    const tx = bx - Math.cos(ang) * pull, ty = by - Math.sin(ang) * pull;
+    return {
+      knight: false,
+      start: [ax + Math.cos(ang) * step * 0.24, ay + Math.sin(ang) * step * 0.24],
+      end: [tx - Math.cos(ang) * head * 0.8, ty - Math.sin(ang) * head * 0.8],
+      tip: [tx, ty],
+      ang,
+      head,
+    };
+  }
+
   /** canvas-pixel coords → square name | null */
   function cellAt(x, y) {
     if (!_canvas || !_model) return null;
@@ -686,6 +734,15 @@ import { easeFromCss } from "./motion.js";
       const { sr, sc } = screenPos(m.selected, m.flipped);
       ctx.fillStyle = P.sel;
       ctx.fillRect(...cellRect(sr, sc));
+    }
+    // 29.0 M1: highlight legal drop-target square while dragging a piece
+    if (_drag && _drag.over && _drag.legal && _drag.over !== m.selected) {
+      const { sr, sc } = screenPos(_drag.over, m.flipped);
+      ctx.save();
+      ctx.globalAlpha = 0.45;
+      ctx.fillStyle = P.sel;
+      ctx.fillRect(...cellRect(sr, sc));
+      ctx.restore();
     }
     // Check highlight (radial under the king). Checkmate gets the same wash
     // plus a ring: until 1.22.1 the end of the game looked exactly like being
@@ -888,33 +945,35 @@ import { easeFromCss } from "./motion.js";
         ctx.stroke();
       }
     }
-    // one arrow, for the engine's hint and for the player's own: the shaft
-    // is MARK.arrow, and the geometry is the same whoever drew it
-    function paintArrow(from, to, colour) {
-      const a = screenPos(from, m.flipped);
-      const b = screenPos(to, m.flipped);
-      const ax = a.sc * step + step / 2, ay = a.sr * step + step / 2;
-      const bx = b.sc * step + step / 2, by = b.sr * step + step / 2;
-      const ang = Math.atan2(by - ay, bx - ax);
-      const head = step * 0.3;
-      // stop the shaft where the arrowhead begins
-      const sx = bx - Math.cos(ang) * head * 0.8;
-      const sy = by - Math.sin(ang) * head * 0.8;
+    // one arrow, for the engine's hint and for the player's own: straight or
+    // knight L-shaped with rounded corner, pulled back when sharing a target
+    function paintArrow(from, to, colour, sharedCount = 1) {
+      const g = arrowGeometry(from, to, m.flipped, step, sharedCount);
       ctx.strokeStyle = colour;
       ctx.fillStyle = colour;
       ctx.lineWidth = step * MARK.arrow;
       ctx.lineCap = "round";
+      ctx.lineJoin = "round";
       ctx.beginPath();
-      ctx.moveTo(ax + Math.cos(ang) * step * 0.24, ay + Math.sin(ang) * step * 0.24);
-      ctx.lineTo(sx, sy);
+      ctx.moveTo(g.start[0], g.start[1]);
+      if (g.knight) {
+        ctx.lineTo(g.c1[0], g.c1[1]);
+        ctx.quadraticCurveTo(g.corner[0], g.corner[1], g.c2[0], g.c2[1]);
+      }
+      ctx.lineTo(g.end[0], g.end[1]);
       ctx.stroke();
       ctx.beginPath();
-      ctx.moveTo(bx, by);
-      ctx.lineTo(bx - Math.cos(ang - 0.45) * head, by - Math.sin(ang - 0.45) * head);
-      ctx.lineTo(bx - Math.cos(ang + 0.45) * head, by - Math.sin(ang + 0.45) * head);
+      ctx.moveTo(g.tip[0], g.tip[1]);
+      ctx.lineTo(g.tip[0] - Math.cos(g.ang - 0.45) * g.head, g.tip[1] - Math.sin(g.ang - 0.45) * g.head);
+      ctx.lineTo(g.tip[0] - Math.cos(g.ang + 0.45) * g.head, g.tip[1] - Math.sin(g.ang + 0.45) * g.head);
       ctx.closePath();
       ctx.fill();
     }
+    const targetCounts = {};
+    if (m.shapes) {
+      for (const a of m.shapes.arrows || []) targetCounts[a.to] = (targetCounts[a.to] || 0) + 1;
+    }
+    if (m.hintMove) targetCounts[m.hintMove.to] = (targetCounts[m.hintMove.to] || 0) + 1;
     // the player's annotations (v6-plan Q2.4): circles at the one ring
     // radius in the bold weight, arrows as above, colours from the theme
     if (m.shapes) {
@@ -926,10 +985,10 @@ import { easeFromCss } from "./motion.js";
         ctx.lineWidth = step * MARK.bold;
         ctx.stroke();
       }
-      for (const a of m.shapes.arrows || []) paintArrow(a.from, a.to, P[SHAPE_PAINT[a.color] || "shapeG"]);
+      for (const a of m.shapes.arrows || []) paintArrow(a.from, a.to, P[SHAPE_PAINT[a.color] || "shapeG"], targetCounts[a.to] || 1);
     }
     // engine hint arrow on top of pieces
-    if (m.hintMove) paintArrow(m.hintMove.from, m.hintMove.to, P.hint);
+    if (m.hintMove) paintArrow(m.hintMove.from, m.hintMove.to, P.hint, targetCounts[m.hintMove.to] || 1);
     _lastHint = m.hintMove ? m.hintMove.from + m.hintMove.to : null;
     // 7.7 §5: the analysis mark of the move that led here, as a badge in the
     // top-right corner of the square it landed on — where Lichess and
@@ -1090,4 +1149,4 @@ import { easeFromCss } from "./motion.js";
    *              needs to know the board's geometry at all.
    */
   export const ChessBoardView = { draw, cover, attach, resizeCanvas, invalidatePaint,
-    animateMove, reboundDrag, cancelAnim, cellAt, setPieceSet, setSvgs, pieceSrc, screenCell, stats };
+    animateMove, reboundDrag, cancelAnim, cellAt, arrowGeometry, setPieceSet, setSvgs, pieceSrc, screenCell, stats };

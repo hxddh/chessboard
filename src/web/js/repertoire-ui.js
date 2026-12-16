@@ -485,11 +485,12 @@ export function createRepertoireUI(d) {
         b.id = "rep-play";
         b.textContent = t("rep.playLine");
         b.onclick = () => {
-          const pool = (ctrl && ctrl.dueDrills().length ? ctrl.dueDrills() : allDrills()).filter((p) => Array.isArray(p.line) && p.line.length);
-          if (!pool.length) return;
-          const pick = pool[Math.floor(Math.random() * pool.length)];
-          const pgn = pick.line.map((s, i) => (i % 2 === 0 ? (i / 2 + 1) + ". " + s : s)).join(" ");
-          d.playOn({ pgn, side: pick.side === "b" ? "b" : "w", note: tf("pz.playOn", [pick.name]) });
+          const due = ctrl ? ctrl.dueDrills() : [];
+          const side = due.length ? (due[0].side === "b" ? "b" : "w")
+            : linesOf(store.session.puzzleState.opSide).length ? store.session.puzzleState.opSide
+            : linesOf("w").length ? "w" : "b";
+          if (!linesOf(side).length) return;
+          d.playOn({ spar: side, side, note: tf("rep.sparStart", [t(side === "b" ? "color.black" : "color.white")]) });
         };
         playRow.appendChild(b);
         body.appendChild(playRow);

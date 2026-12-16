@@ -111,6 +111,11 @@ export async function run() {
     const BUNDLE_BYTES_260 = 788000;
     assert(bundleBytes <= BUNDLE_BYTES_260,
       "26.0: bundle.js stays within 788,000 bytes (" + bundleBytes + (bundleBytes <= BUNDLE_BYTES_260 ? " ≤ " : " > ") + BUNDLE_BYTES_260 + " bytes)");
+    // 29.0: hand-authored puzzles.js (25 KB) joined chunk-mined.js alongside
+    // the mined set and opening book, paying back M1–M3 and lowering the line.
+    const BUNDLE_BYTES_290 = 776000;
+    assert(bundleBytes <= BUNDLE_BYTES_290,
+      "29.0: bundle.js stays within 776,000 bytes (" + bundleBytes + (bundleBytes <= BUNDLE_BYTES_290 ? " ≤ " : " > ") + BUNDLE_BYTES_290 + " bytes)");
     // …and the line is a ratchet (26.0, plan §5 M2): each release's line is at
     // or under the one before it, and the newest is at least 20 KB under
     // 25.2's. A version that needs room pays it back in the same version —
@@ -119,15 +124,14 @@ export async function run() {
     // history is what the rule is checked against.
     {
       const LINES = [["15.0", BUNDLE_BYTES_150], ["17.0", BUNDLE_BYTES_170], ["19.0", BUNDLE_BYTES_190],
-        ["25.0", BUNDLE_BYTES_250], ["25.2", BUNDLE_BYTES_252], ["26.0", BUNDLE_BYTES_260]];
+        ["25.0", BUNDLE_BYTES_250], ["25.2", BUNDLE_BYTES_252], ["26.0", BUNDLE_BYTES_260], ["29.0", BUNDLE_BYTES_290]];
       const up = LINES.filter((l, i) => i > 0 && l[1] > LINES[i - 1][1]).map((l) => l[0]);
       assert(up.length === 0, "26.0: the first-paint line only comes down, release by release (" + LINES.map((l) => l[0] + " " + l[1]).join(" → ") + ")" + (up.length ? " — raised in " + up.join(", ") : ""));
-      assert(BUNDLE_BYTES_252 - BUNDLE_BYTES_260 >= 20000 && BUNDLE_BUDGET >= BUNDLE_BYTES_150,
-        "26.0: the newest line is at least 20 KB under 25.2's (" + (BUNDLE_BYTES_252 - BUNDLE_BYTES_260) + " bytes), and the backstop budget is above them all");
+      assert(BUNDLE_BYTES_252 - BUNDLE_BYTES_290 >= 20000 && BUNDLE_BUDGET >= BUNDLE_BYTES_150,
+        "26.0: the newest line is at least 20 KB under 25.2's (" + (BUNDLE_BYTES_252 - BUNDLE_BYTES_290) + " bytes), and the backstop budget is above them all");
     }
-    // …and the opening book is not in it: its rows, its names and its symbols
-    // are chunk-mined.js's (the probe above checks a slice of that chunk —
-    // which is the mined set's middle, so the book gets its own probes here)
+    // …and the opening book and hand-authored puzzles are not in bundle.js:
+    // both ride chunk-mined.js (mined-chunk.js)
     {
       const minedSrc = fs.readFileSync(path.join(root, "src/web/js/chunk-mined.js"), "utf8");
       const decl = /(?<![.\w$])CHESS_OPENING(?:S|_NAMES)\d*\s*=(?!=)/;
@@ -135,6 +139,8 @@ export async function run() {
         "26.0 E: openings.js is not in bundle.js — no CHESS_OPENINGS / CHESS_OPENING_NAMES, no book row, no Chinese name");
       assert(decl.test(minedSrc) && minedSrc.includes("polish-sokolsky-opening") && minedSrc.includes("格林菲尔德防御"),
         "26.0 E: …it rides chunk-mined.js, rows and Chinese names (mined-chunk.js)");
+      assert(!bundleSrc.includes("m1-epaulette") && minedSrc.includes("m1-epaulette"),
+        "29.0: puzzles.js rides chunk-mined.js, not bundle.js");
       const importers = [];
       const walk = (dir) => { for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const f = path.join(dir, e.name); if (e.isDirectory()) walk(f); else if (/\.js$/.test(e.name) && !/^(bundle|chunk-.*)\.js$/.test(e.name) && /from "\.{1,2}\/(?:\.\.\/)?openings\.js"/.test(fs.readFileSync(f, "utf8"))) importers.push(path.relative(root, f).split(path.sep).join("/")); } };
       walk(path.join(root, "src/web/js"));

@@ -2018,8 +2018,11 @@ const filedGames = async (page) => {
 async function playBesideThePass(settings) {
   // 21.0 T2: the coach now looks before the reply, and a flagged move holds the
   // reply for a take-back — that is the coach's time, not the scheduler's,
-  // which is what this measures; the coach's own path is 失着提醒's
-  const { ctx, page, errs } = await openPage(Object.assign({ mode: "ai", difficulty: "normal", humanColor: "w", coachOn: false }, settings), null, F4_VIEW);
+  // which is what this measures; the coach's own path is 失着提醒's.
+  // 27.0 §5.1 / 29.0: autoReview runs a wide (multi-worker) pass 1 s after a
+  // game ends; replyWaits plays quiet moves that lose, so leave it off here
+  // lest it fire `go nodes 90000` on worker 0 / lane 2 alongside the library pass.
+  const { ctx, page, errs } = await openPage(Object.assign({ mode: "ai", difficulty: "normal", humanColor: "w", coachOn: false, autoReview: false }, settings), null, F4_VIEW);
   await clickMove(page, "e2", "e4");
   await until(() => plies(page).then((p) => (p >= 2 ? p : 0)), 30000, 150); // the boot
   const quiet = await replyWaits(page, 6);

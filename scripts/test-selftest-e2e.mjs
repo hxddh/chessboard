@@ -85,7 +85,7 @@ async function nativeFetch(p) {
     return r;
   };
   if (p.site === "lichess") {
-    let q = "max=" + p.max + "&perfType=ultraBullet,bullet,blitz,rapid,classical,correspondence&clocks=true&evals=false&opening=false";
+    let q = "max=" + p.max + "&perfType=ultraBullet,bullet,blitz,rapid,classical,correspondence&clocks=true&evals=true&opening=false";
     if (p.since) q += "&since=" + p.since + "&sort=dateAsc";
     progress = 0;
     const r = await get(fake.base + "/api/games/user/" + p.user + "?" + q, "application/x-chess-pgn", (t) => { progress = Math.min(p.max, (t.match(/^\[Event /gm) || []).length); });

@@ -33,12 +33,6 @@
    "title": "会话录制与回放、启动计时：开发者诊断工具，不抄"
   },
   {
-   "id": "R03",
-   "file": "src/runner.zig",
-   "kind": "lag",
-   "title": "平台对象在栈上 initWithOptions / deinit，上游改为堆上 createWithOptions / destroy"
-  },
-  {
    "id": "R04",
    "file": "src/runner.zig",
    "kind": "lag",
@@ -47,8 +41,8 @@
   {
    "id": "R05",
    "file": "src/runner.zig",
-   "kind": "lag",
-   "title": "Runtime 的图片像素预算、gpu_surface 帧诊断开关、退出时 runtime.deinit()：上游后加，未跟"
+   "kind": "unused",
+   "title": "app_assets 导出：这个应用没有 app_assets.zig，不抄（29.0 已采纳 max_image_pixel_bytes / gpu_surface_frame_diagnostics / runtime.deinit）"
   },
   {
    "id": "R06",
@@ -79,12 +73,6 @@
    "file": "src/runner.zig",
    "kind": "unused",
    "title": "场景优先应用的 .shell 启动窗口、RunOptions 里直接给的主窗口默认值、主题包：这个应用的窗口来自 app.zon .windows"
-  },
-  {
-   "id": "R11",
-   "file": "src/runner.zig",
-   "kind": "lag",
-   "title": "窗口 .show 读 app.zon 的 show 键（上游读 initially_hidden）；initial_placement 的注释"
   },
   {
    "id": "R12",
@@ -183,12 +171,6 @@
    "title": "从 app.zon 推断 web 层：自己的精简解析（只读 web 相关字段，@embedFile app.zon）"
   },
   {
-   "id": "B12",
-   "file": "build.zig",
-   "kind": "lag",
-   "title": "x86_64 强制 LLVM 后端的规避（useLlvmWorkaround）没有抄"
-  },
-  {
    "id": "B13",
    "file": "build.zig",
    "kind": "ours",
@@ -229,12 +211,6 @@
    "file": "src/native/webview2_host.cpp",
    "kind": "ours",
    "title": "WebView2：开 ICoreWebView2Settings9::IsNonClientRegionSupportEnabled，页面 CSS 的 app-region: drag / no-drag 决定哪里拖动窗口；旧运行时没有这个接口就跳过（26.0 C）"
-  },
-  {
-   "id": "B19",
-   "file": "src/native/webview2_host.cpp",
-   "kind": "ours",
-   "title": "跨源隔离实验：-Dcross-origin-isolation 时 WebView2 主机给每个应答加 COOP/COEP（macOS 在 mac_chrome.m 里包一层，不改 SDK 文件）；只有 CI 的 automation 构建打开（26.0 D）"
   }
  ],
  "hunks": [
@@ -258,18 +234,12 @@
   {
    "group": "R05",
    "file": "src/runner.zig",
-   "at": 12,
+   "at": 18,
    "before": [
-    "const manifest_windows = if (@hasField(@TypeOf(app_manifest), \"windows\")) app_manifest.windows else .{};",
+    "}",
     ""
    ],
    "up": [
-    "fn manifestImagePixelBudget() usize {",
-    "    if (comptime !@hasField(@TypeOf(app_manifest), \"images\")) return native_sdk.max_registered_canvas_image_pixel_bytes;",
-    "    if (comptime !@hasField(@TypeOf(app_manifest.images), \"max_image_pixel_bytes\")) return native_sdk.max_registered_canvas_image_pixel_bytes;",
-    "    return app_manifest.images.max_image_pixel_bytes;",
-    "}",
-    "",
     "pub const app_assets = @import(\"app_assets.zig\");",
     ""
    ],
@@ -845,52 +815,6 @@
    ]
   },
   {
-   "group": "R11",
-   "file": "src/runner.zig",
-   "at": 290,
-   "before": [
-    "        .restore_state = windowBool(window, \"restore_state\", true),",
-    "        .restore_policy = windowRestorePolicy(window),"
-   ],
-   "up": [],
-   "ours": [
-    "        // 0.10.0 split \"where does a first-run window land\" out of the frame:",
-    "        // a window that authored no x/y wants the host's own placement, not",
-    "        // (0,0). app.zon's window declares width/height only, so this is the",
-    "        // field that keeps a fresh install centred instead of in the corner."
-   ],
-   "after": [
-    "        .initial_placement = if (windowHasExplicitOrigin(window)) .explicit else .default,",
-    "        .titlebar = windowTitlebarStyle(window),"
-   ]
-  },
-  {
-   "group": "R11",
-   "file": "src/runner.zig",
-   "at": 292,
-   "before": [
-    "        .initial_placement = if (windowHasExplicitOrigin(window)) .explicit else .default,",
-    "        .titlebar = windowTitlebarStyle(window),"
-   ],
-   "up": [
-    "        .show = if (windowBool(window, \"initially_hidden\", false)) .hidden else .immediate,"
-   ],
-   "ours": [
-    "        .show = windowShowMode(window),",
-    "        // Added by the SDK in 0.6.2, four days after 1.19.1 caught the fork",
-    "        // lagging on close_policy. app.zon declares none of them, so every one",
-    "        // takes the SDK's own default — but they are wired anyway, because an",
-    "        // unwired field is exactly how `close_policy` sat dead for two",
-    "        // releases. The version is deliberately unpinned, so this WILL happen",
-    "        // again; scripts/manifest-check.mjs is what turns \"again\" into a red",
-    "        // build instead of a silent no-op."
-   ],
-   "after": [
-    "        .transparent = windowBool(window, \"transparent\", false),",
-    "        .always_on_top = windowBool(window, \"always_on_top\", false),"
-   ]
-  },
-  {
    "group": "R13",
    "file": "src/runner.zig",
    "at": 304,
@@ -952,30 +876,9 @@
     "    const shell = app_manifest.shell;",
     "    if (comptime !@hasField(@TypeOf(shell), \"windows\")) return .standard;",
     "    if (comptime shell.windows.len == 0) return .standard;",
-    "    return windowTitlebarStyle(shell.windows[0]);"
-   ],
-   "ours": [
-    "fn windowShowMode(comptime window: anytype) native_sdk.WindowShowMode {",
-    "    if (comptime !@hasField(@TypeOf(window), \"show\")) return .immediate;",
-    "    const value = window.show;",
-    "    if (comptime std.mem.eql(u8, value, \"immediate\")) return .immediate;",
-    "    if (comptime std.mem.eql(u8, value, \"on_first_present\")) return .on_first_present;",
-    "    @compileError(\"unknown app.zon window show mode - supported values: \\\"immediate\\\" (the default) and \\\"on_first_present\\\"\");"
-   ],
-   "after": [
+    "    return windowTitlebarStyle(shell.windows[0]);",
     "}",
-    ""
-   ]
-  },
-  {
-   "group": "R10",
-   "file": "src/runner.zig",
-   "at": 337,
-   "before": [
-    "}",
-    ""
-   ],
-   "up": [
+    "",
     "/// The startup window's resizability for scene-first apps: like the",
     "/// titlebar style, resizable is window chrome fixed at create time.",
     "fn manifestShellStartupResizable() bool {",
@@ -1495,9 +1398,6 @@
     "pub const mac_shell = std.mem.eql(u8, build_options.platform, \"macos\");",
     "/// 12.0 N: the same for the Windows platform's chrome (src/native/win_chrome.c).",
     "pub const win_shell = std.mem.eql(u8, build_options.platform, \"windows\");",
-    "/// 26.0 D: -Dcross-origin-isolation (the COOP/COEP experiment), for main.zig",
-    "/// to switch the Mac shell's answer headers on before the page loads.",
-    "pub const cross_origin_isolation = build_options.cross_origin_isolation;",
     ""
    ],
    "after": [
@@ -1681,28 +1581,24 @@
    ]
   },
   {
-   "group": "R03",
+   "group": "R02",
    "file": "src/runner.zig",
    "at": 792,
    "before": [
+    "fn runNull(app: native_sdk.App, options: RunOptions, init: std.process.Init) !void {",
+    "    var buffers: StateBuffers = undefined;",
     "    var app_info = options.appInfo(&buffers);",
     "    const store = prepareStateStore(init.io, init.environ_map, &app_info, &buffers);"
    ],
    "up": [
-    "    const session_recorder = setupSessionRecorder(init, app_info, app.recording_policy, app.blob_policy);",
+    "    const session_recorder = setupSessionRecorder(init, app_info, app.recording_policy, app.blob_policy);"
+   ],
+   "ours": [],
+   "after": [
     "    // Heap wrapper, latch-gated free: worker threads hold this address",
     "    // as the channel wake context and an abandoned wake call may",
     "    // dereference it after this frame unwinds (see",
-    "    // `NullPlatform.createWithOptions`/`destroy`).",
-    "    const null_platform = try native_sdk.NullPlatform.createWithOptions(.{}, webEngine(), app_info);",
-    "    defer null_platform.destroy();"
-   ],
-   "ours": [
-    "    var null_platform = native_sdk.NullPlatform.initWithOptions(.{}, webEngine(), app_info);"
-   ],
-   "after": [
-    "    var trace_sink = StdoutTraceSink{};",
-    "    var log_buffers: native_sdk.debug.LogPathBuffers = .{};"
+    "    // `NullPlatform.createWithOptions`/`destroy`)."
    ]
   },
   {
@@ -1710,9 +1606,6 @@
    "file": "src/runner.zig",
    "at": 813,
    "before": [
-    "    defer null_platform.destroy();",
-    "    var trace_sink = StdoutTraceSink{};",
-    "    var log_buffers: native_sdk.debug.LogPathBuffers = .{};",
     "    const log_setup = native_sdk.debug.setupLogging(init.io, init.environ_map, app_info.bundle_id, &log_buffers) catch null;",
     "    if (log_setup) |setup| native_sdk.debug.installPanicCapture(init.io, setup.paths);",
     "    var file_trace_sink: native_sdk.debug.FileTraceSink = undefined;",
@@ -1743,114 +1636,15 @@
     "    const runtime = try std.heap.page_allocator.create(native_sdk.Runtime);",
     "    defer std.heap.page_allocator.destroy(runtime);",
     "    // Fonts registered at startup and media-surface texture buffers",
-    "    // adopted during the run are heap-owned by the runtime; return them",
-    "    // (and disarm the producer wake bindings) before the runtime",
-    "    // storage itself goes.",
-    "    defer runtime.deinit();"
-   ]
-  },
-  {
-   "group": "R13",
-   "file": "src/runner.zig",
-   "at": 821,
-   "before": [
-    "    }",
-    "    var filtered_trace_sink: FilteredTraceSink = .{ .child = runtime_trace_sink };",
-    "    runtime_trace_sink = filtered_trace_sink.sink();",
-    "    var shortcut_storage: ShortcutStorage = .{};",
-    "    const shortcuts = options.resolvedShortcuts(&shortcut_storage);",
-    "    var menu_storage: MenuStorage = .{};",
-    "    const menus = options.resolvedMenus(&menu_storage);",
-    "    var command_storage: CommandStorage = .{};",
-    "    const commands = options.resolvedCommands(&command_storage);"
+    "    // adopted during the run are heap-owned by the runtime; return them"
    ],
-   "up": [
-    "    // The Runtime is multi-megabyte; Linux's default 8 MB main-thread",
-    "    // stack overflows on a stack instance, so construct it on the heap."
-   ],
-   "ours": [
-    "    // The Runtime is multi-megabyte; default thread stacks overflow on a",
-    "    // stack instance, so construct it on the heap."
-   ],
-   "after": [
-    "    const runtime = try std.heap.page_allocator.create(native_sdk.Runtime);",
-    "    defer std.heap.page_allocator.destroy(runtime);",
-    "    // Fonts registered at startup and media-surface texture buffers",
-    "    // adopted during the run are heap-owned by the runtime; return them",
-    "    // (and disarm the producer wake bindings) before the runtime",
-    "    // storage itself goes.",
-    "    defer runtime.deinit();",
-    "    native_sdk.Runtime.initAt(runtime, .{",
-    "        .platform = null_platform.platform(),"
-   ]
+   "count": 4,
+   "nth": 0
   },
   {
    "group": "R05",
    "file": "src/runner.zig",
-   "at": 825,
-   "before": [
-    "    const runtime = try std.heap.page_allocator.create(native_sdk.Runtime);",
-    "    defer std.heap.page_allocator.destroy(runtime);"
-   ],
-   "up": [
-    "    // Fonts registered at startup and media-surface texture buffers",
-    "    // adopted during the run are heap-owned by the runtime; return them",
-    "    // (and disarm the producer wake bindings) before the runtime",
-    "    // storage itself goes.",
-    "    defer runtime.deinit();"
-   ],
-   "ours": [],
-   "after": [
-    "    native_sdk.Runtime.initAt(runtime, .{",
-    "        .platform = null_platform.platform(),"
-   ]
-  },
-  {
-   "group": "R05",
-   "file": "src/runner.zig",
-   "at": 832,
-   "before": [
-    "    native_sdk.Runtime.initAt(runtime, .{",
-    "        .platform = null_platform.platform(),"
-   ],
-   "up": [
-    "        .max_image_pixel_bytes = manifestImagePixelBudget(),"
-   ],
-   "ours": [],
-   "after": [
-    "        .trace_sink = runtime_trace_sink,",
-    "        .log_path = if (log_setup) |setup| setup.paths.log_file else null,"
-   ]
-  },
-  {
-   "group": "R06",
-   "file": "src/runner.zig",
-   "at": 837,
-   "before": [
-    "        .platform = null_platform.platform(),",
-    "        .max_image_pixel_bytes = manifestImagePixelBudget(),",
-    "        .trace_sink = runtime_trace_sink,",
-    "        .log_path = if (log_setup) |setup| setup.paths.log_file else null,",
-    "        .bridge = options.bridge,",
-    "        .builtin_bridge = options.builtin_bridge,"
-   ],
-   "up": [],
-   "ours": [
-    "        .security = options.security orelse manifestSecurity(),"
-   ],
-   "after": [
-    "        .js_window_api = options.js_window_api,",
-    "        .web_layer = webLayerEnabled(),",
-    "        .gpu_surface_frame_diagnostics = false,",
-    "        .security = options.security,",
-    "        .commands = commands,",
-    "        .menus = menus,"
-   ]
-  },
-  {
-   "group": "R05",
-   "file": "src/runner.zig",
-   "at": 839,
+   "at": 840,
    "before": [
     "        .platform = null_platform.platform(),",
     "        .max_image_pixel_bytes = manifestImagePixelBudget(),",
@@ -1859,13 +1653,15 @@
     "        .bridge = options.bridge,",
     "        .builtin_bridge = options.builtin_bridge,",
     "        .js_window_api = options.js_window_api,",
-    "        .web_layer = webLayerEnabled(),"
+    "        .web_layer = webLayerEnabled(),",
+    "        .gpu_surface_frame_diagnostics = false,"
    ],
    "up": [
-    "        .gpu_surface_frame_diagnostics = false,",
     "        .security = options.security,"
    ],
-   "ours": [],
+   "ours": [
+    "        .security = options.security orelse manifestSecurity(),"
+   ],
    "after": [
     "        .commands = commands,",
     "        .menus = menus,",
@@ -1874,7 +1670,8 @@
     "        .window_state_store = store,",
     "        .record_store = options.record_store,",
     "        .relational_store = options.relational_store,",
-    "        .credentials_enabled = options.credentials_enabled,"
+    "        .credentials_enabled = options.credentials_enabled,",
+    "        .file_access = options.file_access,"
    ]
   },
   {
@@ -2001,27 +1798,38 @@
    ]
   },
   {
-   "group": "R03",
+   "group": "R02",
    "file": "src/runner.zig",
    "at": 865,
    "before": [
+    "    native_sdk.runtime.launch_timing.lap(\"runner_main\");",
+    "    var buffers: StateBuffers = undefined;",
     "    var app_info = options.appInfo(&buffers);",
     "    const store = prepareStateStore(init.io, init.environ_map, &app_info, &buffers);"
    ],
    "up": [
-    "    const session_recorder = setupSessionRecorder(init, app_info, app.recording_policy, app.blob_policy);",
+    "    const session_recorder = setupSessionRecorder(init, app_info, app.recording_policy, app.blob_policy);"
+   ],
+   "ours": [],
+   "after": [
     "    // Heap wrapper, latch-gated free: worker threads hold this address",
     "    // as the channel wake context and an abandoned wake call may",
     "    // dereference it after this frame unwinds (see",
-    "    // `MacPlatform.createWithOptions`/`destroy`).",
+    "    // `MacPlatform.createWithOptions`/`destroy`)."
+   ]
+  },
+  {
+   "group": "R02",
+   "file": "src/runner.zig",
+   "at": 872,
+   "before": [
     "    const mac_platform = try native_sdk.platform.macos.MacPlatform.createWithOptions(native_sdk.geometry.SizeF.init(720, 480), webEngine(), app_info);",
-    "    defer mac_platform.destroy();",
+    "    defer mac_platform.destroy();"
+   ],
+   "up": [
     "    native_sdk.runtime.launch_timing.lap(\"host_ready\");"
    ],
-   "ours": [
-    "    var mac_platform = try native_sdk.platform.macos.MacPlatform.initWithOptions(native_sdk.geometry.SizeF.init(720, 480), webEngine(), app_info);",
-    "    defer mac_platform.deinit();"
-   ],
+   "ours": [],
    "after": [
     "    var trace_sink = StdoutTraceSink{};",
     "    var log_buffers: native_sdk.debug.LogPathBuffers = .{};"
@@ -2032,9 +1840,6 @@
    "file": "src/runner.zig",
    "at": 887,
    "before": [
-    "    native_sdk.runtime.launch_timing.lap(\"host_ready\");",
-    "    var trace_sink = StdoutTraceSink{};",
-    "    var log_buffers: native_sdk.debug.LogPathBuffers = .{};",
     "    const log_setup = native_sdk.debug.setupLogging(init.io, init.environ_map, app_info.bundle_id, &log_buffers) catch null;",
     "    if (log_setup) |setup| native_sdk.debug.installPanicCapture(init.io, setup.paths);",
     "    var file_trace_sink: native_sdk.debug.FileTraceSink = undefined;",
@@ -2065,114 +1870,15 @@
     "    const runtime = try std.heap.page_allocator.create(native_sdk.Runtime);",
     "    defer std.heap.page_allocator.destroy(runtime);",
     "    // Fonts registered at startup and media-surface texture buffers",
-    "    // adopted during the run are heap-owned by the runtime; return them",
-    "    // (and disarm the producer wake bindings) before the runtime",
-    "    // storage itself goes.",
-    "    defer runtime.deinit();"
-   ]
-  },
-  {
-   "group": "R13",
-   "file": "src/runner.zig",
-   "at": 895,
-   "before": [
-    "    }",
-    "    var filtered_trace_sink: FilteredTraceSink = .{ .child = runtime_trace_sink };",
-    "    runtime_trace_sink = filtered_trace_sink.sink();",
-    "    var shortcut_storage: ShortcutStorage = .{};",
-    "    const shortcuts = options.resolvedShortcuts(&shortcut_storage);",
-    "    var menu_storage: MenuStorage = .{};",
-    "    const menus = options.resolvedMenus(&menu_storage);",
-    "    var command_storage: CommandStorage = .{};",
-    "    const commands = options.resolvedCommands(&command_storage);"
+    "    // adopted during the run are heap-owned by the runtime; return them"
    ],
-   "up": [
-    "    // The Runtime is multi-megabyte; Linux's default 8 MB main-thread",
-    "    // stack overflows on a stack instance, so construct it on the heap."
-   ],
-   "ours": [
-    "    // The Runtime is multi-megabyte; default thread stacks overflow on a",
-    "    // stack instance, so construct it on the heap."
-   ],
-   "after": [
-    "    const runtime = try std.heap.page_allocator.create(native_sdk.Runtime);",
-    "    defer std.heap.page_allocator.destroy(runtime);",
-    "    // Fonts registered at startup and media-surface texture buffers",
-    "    // adopted during the run are heap-owned by the runtime; return them",
-    "    // (and disarm the producer wake bindings) before the runtime",
-    "    // storage itself goes.",
-    "    defer runtime.deinit();",
-    "    native_sdk.Runtime.initAt(runtime, .{",
-    "        .platform = mac_platform.platform(),"
-   ]
+   "count": 4,
+   "nth": 1
   },
   {
    "group": "R05",
    "file": "src/runner.zig",
-   "at": 899,
-   "before": [
-    "    const runtime = try std.heap.page_allocator.create(native_sdk.Runtime);",
-    "    defer std.heap.page_allocator.destroy(runtime);"
-   ],
-   "up": [
-    "    // Fonts registered at startup and media-surface texture buffers",
-    "    // adopted during the run are heap-owned by the runtime; return them",
-    "    // (and disarm the producer wake bindings) before the runtime",
-    "    // storage itself goes.",
-    "    defer runtime.deinit();"
-   ],
-   "ours": [],
-   "after": [
-    "    native_sdk.Runtime.initAt(runtime, .{",
-    "        .platform = mac_platform.platform(),"
-   ]
-  },
-  {
-   "group": "R05",
-   "file": "src/runner.zig",
-   "at": 906,
-   "before": [
-    "    native_sdk.Runtime.initAt(runtime, .{",
-    "        .platform = mac_platform.platform(),"
-   ],
-   "up": [
-    "        .max_image_pixel_bytes = manifestImagePixelBudget(),"
-   ],
-   "ours": [],
-   "after": [
-    "        .trace_sink = runtime_trace_sink,",
-    "        .log_path = if (log_setup) |setup| setup.paths.log_file else null,"
-   ]
-  },
-  {
-   "group": "R06",
-   "file": "src/runner.zig",
-   "at": 911,
-   "before": [
-    "        .platform = mac_platform.platform(),",
-    "        .max_image_pixel_bytes = manifestImagePixelBudget(),",
-    "        .trace_sink = runtime_trace_sink,",
-    "        .log_path = if (log_setup) |setup| setup.paths.log_file else null,",
-    "        .bridge = options.bridge,",
-    "        .builtin_bridge = options.builtin_bridge,"
-   ],
-   "up": [],
-   "ours": [
-    "        .security = options.security orelse manifestSecurity(),"
-   ],
-   "after": [
-    "        .js_window_api = options.js_window_api,",
-    "        .web_layer = webLayerEnabled(),",
-    "        .gpu_surface_frame_diagnostics = false,",
-    "        .security = options.security,",
-    "        .commands = commands,",
-    "        .menus = menus,"
-   ]
-  },
-  {
-   "group": "R05",
-   "file": "src/runner.zig",
-   "at": 913,
+   "at": 914,
    "before": [
     "        .platform = mac_platform.platform(),",
     "        .max_image_pixel_bytes = manifestImagePixelBudget(),",
@@ -2181,13 +1887,15 @@
     "        .bridge = options.bridge,",
     "        .builtin_bridge = options.builtin_bridge,",
     "        .js_window_api = options.js_window_api,",
-    "        .web_layer = webLayerEnabled(),"
+    "        .web_layer = webLayerEnabled(),",
+    "        .gpu_surface_frame_diagnostics = false,"
    ],
    "up": [
-    "        .gpu_surface_frame_diagnostics = false,",
     "        .security = options.security,"
    ],
-   "ours": [],
+   "ours": [
+    "        .security = options.security orelse manifestSecurity(),"
+   ],
    "after": [
     "        .commands = commands,",
     "        .menus = menus,",
@@ -2196,7 +1904,8 @@
     "        .window_state_store = store,",
     "        .record_store = options.record_store,",
     "        .relational_store = options.relational_store,",
-    "        .credentials_enabled = options.credentials_enabled,"
+    "        .credentials_enabled = options.credentials_enabled,",
+    "        .file_access = options.file_access,"
    ]
   },
   {
@@ -2295,29 +2004,24 @@
    ]
   },
   {
-   "group": "R03",
+   "group": "R02",
    "file": "src/runner.zig",
    "at": 937,
    "before": [
+    "fn runLinux(app: native_sdk.App, options: RunOptions, init: std.process.Init) !void {",
+    "    var buffers: StateBuffers = undefined;",
     "    var app_info = options.appInfo(&buffers);",
     "    const store = prepareStateStore(init.io, init.environ_map, &app_info, &buffers);"
    ],
    "up": [
-    "    const session_recorder = setupSessionRecorder(init, app_info, app.recording_policy, app.blob_policy);",
+    "    const session_recorder = setupSessionRecorder(init, app_info, app.recording_policy, app.blob_policy);"
+   ],
+   "ours": [],
+   "after": [
     "    // Heap wrapper, latch-gated free: worker threads hold this address",
     "    // as the channel wake context and an abandoned wake call may",
     "    // dereference it after this frame unwinds (see",
-    "    // `LinuxPlatform.createWithOptions`/`destroy`).",
-    "    const linux_platform = try native_sdk.platform.linux.LinuxPlatform.createWithOptions(native_sdk.geometry.SizeF.init(720, 480), webEngine(), app_info);",
-    "    defer linux_platform.destroy();"
-   ],
-   "ours": [
-    "    var linux_platform = try native_sdk.platform.linux.LinuxPlatform.initWithOptions(native_sdk.geometry.SizeF.init(720, 480), webEngine(), app_info);",
-    "    defer linux_platform.deinit();"
-   ],
-   "after": [
-    "    var trace_sink = StdoutTraceSink{};",
-    "    var log_buffers: native_sdk.debug.LogPathBuffers = .{};"
+    "    // `LinuxPlatform.createWithOptions`/`destroy`)."
    ]
   },
   {
@@ -2325,9 +2029,6 @@
    "file": "src/runner.zig",
    "at": 958,
    "before": [
-    "    defer linux_platform.destroy();",
-    "    var trace_sink = StdoutTraceSink{};",
-    "    var log_buffers: native_sdk.debug.LogPathBuffers = .{};",
     "    const log_setup = native_sdk.debug.setupLogging(init.io, init.environ_map, app_info.bundle_id, &log_buffers) catch null;",
     "    if (log_setup) |setup| native_sdk.debug.installPanicCapture(init.io, setup.paths);",
     "    var file_trace_sink: native_sdk.debug.FileTraceSink = undefined;",
@@ -2358,114 +2059,15 @@
     "    const runtime = try std.heap.page_allocator.create(native_sdk.Runtime);",
     "    defer std.heap.page_allocator.destroy(runtime);",
     "    // Fonts registered at startup and media-surface texture buffers",
-    "    // adopted during the run are heap-owned by the runtime; return them",
-    "    // (and disarm the producer wake bindings) before the runtime",
-    "    // storage itself goes.",
-    "    defer runtime.deinit();"
-   ]
-  },
-  {
-   "group": "R13",
-   "file": "src/runner.zig",
-   "at": 966,
-   "before": [
-    "    }",
-    "    var filtered_trace_sink: FilteredTraceSink = .{ .child = runtime_trace_sink };",
-    "    runtime_trace_sink = filtered_trace_sink.sink();",
-    "    var shortcut_storage: ShortcutStorage = .{};",
-    "    const shortcuts = options.resolvedShortcuts(&shortcut_storage);",
-    "    var menu_storage: MenuStorage = .{};",
-    "    const menus = options.resolvedMenus(&menu_storage);",
-    "    var command_storage: CommandStorage = .{};",
-    "    const commands = options.resolvedCommands(&command_storage);"
+    "    // adopted during the run are heap-owned by the runtime; return them"
    ],
-   "up": [
-    "    // The Runtime is multi-megabyte; Linux's default 8 MB main-thread",
-    "    // stack overflows on a stack instance, so construct it on the heap."
-   ],
-   "ours": [
-    "    // The Runtime is multi-megabyte; default thread stacks overflow on a",
-    "    // stack instance, so construct it on the heap."
-   ],
-   "after": [
-    "    const runtime = try std.heap.page_allocator.create(native_sdk.Runtime);",
-    "    defer std.heap.page_allocator.destroy(runtime);",
-    "    // Fonts registered at startup and media-surface texture buffers",
-    "    // adopted during the run are heap-owned by the runtime; return them",
-    "    // (and disarm the producer wake bindings) before the runtime",
-    "    // storage itself goes.",
-    "    defer runtime.deinit();",
-    "    native_sdk.Runtime.initAt(runtime, .{",
-    "        .platform = linux_platform.platform(),"
-   ]
+   "count": 4,
+   "nth": 2
   },
   {
    "group": "R05",
    "file": "src/runner.zig",
-   "at": 970,
-   "before": [
-    "    const runtime = try std.heap.page_allocator.create(native_sdk.Runtime);",
-    "    defer std.heap.page_allocator.destroy(runtime);"
-   ],
-   "up": [
-    "    // Fonts registered at startup and media-surface texture buffers",
-    "    // adopted during the run are heap-owned by the runtime; return them",
-    "    // (and disarm the producer wake bindings) before the runtime",
-    "    // storage itself goes.",
-    "    defer runtime.deinit();"
-   ],
-   "ours": [],
-   "after": [
-    "    native_sdk.Runtime.initAt(runtime, .{",
-    "        .platform = linux_platform.platform(),"
-   ]
-  },
-  {
-   "group": "R05",
-   "file": "src/runner.zig",
-   "at": 977,
-   "before": [
-    "    native_sdk.Runtime.initAt(runtime, .{",
-    "        .platform = linux_platform.platform(),"
-   ],
-   "up": [
-    "        .max_image_pixel_bytes = manifestImagePixelBudget(),"
-   ],
-   "ours": [],
-   "after": [
-    "        .trace_sink = runtime_trace_sink,",
-    "        .log_path = if (log_setup) |setup| setup.paths.log_file else null,"
-   ]
-  },
-  {
-   "group": "R06",
-   "file": "src/runner.zig",
-   "at": 982,
-   "before": [
-    "        .platform = linux_platform.platform(),",
-    "        .max_image_pixel_bytes = manifestImagePixelBudget(),",
-    "        .trace_sink = runtime_trace_sink,",
-    "        .log_path = if (log_setup) |setup| setup.paths.log_file else null,",
-    "        .bridge = options.bridge,",
-    "        .builtin_bridge = options.builtin_bridge,"
-   ],
-   "up": [],
-   "ours": [
-    "        .security = options.security orelse manifestSecurity(),"
-   ],
-   "after": [
-    "        .js_window_api = options.js_window_api,",
-    "        .web_layer = webLayerEnabled(),",
-    "        .gpu_surface_frame_diagnostics = false,",
-    "        .security = options.security,",
-    "        .commands = commands,",
-    "        .menus = menus,"
-   ]
-  },
-  {
-   "group": "R05",
-   "file": "src/runner.zig",
-   "at": 984,
+   "at": 985,
    "before": [
     "        .platform = linux_platform.platform(),",
     "        .max_image_pixel_bytes = manifestImagePixelBudget(),",
@@ -2474,13 +2076,15 @@
     "        .bridge = options.bridge,",
     "        .builtin_bridge = options.builtin_bridge,",
     "        .js_window_api = options.js_window_api,",
-    "        .web_layer = webLayerEnabled(),"
+    "        .web_layer = webLayerEnabled(),",
+    "        .gpu_surface_frame_diagnostics = false,"
    ],
    "up": [
-    "        .gpu_surface_frame_diagnostics = false,",
     "        .security = options.security,"
    ],
-   "ours": [],
+   "ours": [
+    "        .security = options.security orelse manifestSecurity(),"
+   ],
    "after": [
     "        .commands = commands,",
     "        .menus = menus,",
@@ -2489,7 +2093,8 @@
     "        .window_state_store = store,",
     "        .record_store = options.record_store,",
     "        .relational_store = options.relational_store,",
-    "        .credentials_enabled = options.credentials_enabled,"
+    "        .credentials_enabled = options.credentials_enabled,",
+    "        .file_access = options.file_access,"
    ]
   },
   {
@@ -2597,29 +2202,24 @@
    ]
   },
   {
-   "group": "R03",
+   "group": "R02",
    "file": "src/runner.zig",
    "at": 1007,
    "before": [
+    "fn runWindows(app: native_sdk.App, options: RunOptions, init: std.process.Init) !void {",
+    "    var buffers: StateBuffers = undefined;",
     "    var app_info = options.appInfo(&buffers);",
     "    const store = prepareStateStore(init.io, init.environ_map, &app_info, &buffers);"
    ],
    "up": [
-    "    const session_recorder = setupSessionRecorder(init, app_info, app.recording_policy, app.blob_policy);",
+    "    const session_recorder = setupSessionRecorder(init, app_info, app.recording_policy, app.blob_policy);"
+   ],
+   "ours": [],
+   "after": [
     "    // Heap wrapper, latch-gated free: worker threads hold this address",
     "    // as the channel wake context and an abandoned wake call may",
     "    // dereference it after this frame unwinds (see",
-    "    // `WindowsPlatform.createWithOptions`/`destroy`).",
-    "    const windows_platform = try native_sdk.platform.windows.WindowsPlatform.createWithOptions(native_sdk.geometry.SizeF.init(720, 480), webEngine(), app_info);",
-    "    defer windows_platform.destroy();"
-   ],
-   "ours": [
-    "    var windows_platform = try native_sdk.platform.windows.WindowsPlatform.initWithOptions(native_sdk.geometry.SizeF.init(720, 480), webEngine(), app_info);",
-    "    defer windows_platform.deinit();"
-   ],
-   "after": [
-    "    var trace_sink = StdoutTraceSink{};",
-    "    var log_buffers: native_sdk.debug.LogPathBuffers = .{};"
+    "    // `WindowsPlatform.createWithOptions`/`destroy`)."
    ]
   },
   {
@@ -2627,9 +2227,6 @@
    "file": "src/runner.zig",
    "at": 1028,
    "before": [
-    "    defer windows_platform.destroy();",
-    "    var trace_sink = StdoutTraceSink{};",
-    "    var log_buffers: native_sdk.debug.LogPathBuffers = .{};",
     "    const log_setup = native_sdk.debug.setupLogging(init.io, init.environ_map, app_info.bundle_id, &log_buffers) catch null;",
     "    if (log_setup) |setup| native_sdk.debug.installPanicCapture(init.io, setup.paths);",
     "    var file_trace_sink: native_sdk.debug.FileTraceSink = undefined;",
@@ -2660,114 +2257,15 @@
     "    const runtime = try std.heap.page_allocator.create(native_sdk.Runtime);",
     "    defer std.heap.page_allocator.destroy(runtime);",
     "    // Fonts registered at startup and media-surface texture buffers",
-    "    // adopted during the run are heap-owned by the runtime; return them",
-    "    // (and disarm the producer wake bindings) before the runtime",
-    "    // storage itself goes.",
-    "    defer runtime.deinit();"
-   ]
-  },
-  {
-   "group": "R13",
-   "file": "src/runner.zig",
-   "at": 1036,
-   "before": [
-    "    }",
-    "    var filtered_trace_sink: FilteredTraceSink = .{ .child = runtime_trace_sink };",
-    "    runtime_trace_sink = filtered_trace_sink.sink();",
-    "    var shortcut_storage: ShortcutStorage = .{};",
-    "    const shortcuts = options.resolvedShortcuts(&shortcut_storage);",
-    "    var menu_storage: MenuStorage = .{};",
-    "    const menus = options.resolvedMenus(&menu_storage);",
-    "    var command_storage: CommandStorage = .{};",
-    "    const commands = options.resolvedCommands(&command_storage);"
+    "    // adopted during the run are heap-owned by the runtime; return them"
    ],
-   "up": [
-    "    // The Runtime is multi-megabyte; Linux's default 8 MB main-thread",
-    "    // stack overflows on a stack instance, so construct it on the heap."
-   ],
-   "ours": [
-    "    // The Runtime is multi-megabyte; default thread stacks overflow on a",
-    "    // stack instance, so construct it on the heap."
-   ],
-   "after": [
-    "    const runtime = try std.heap.page_allocator.create(native_sdk.Runtime);",
-    "    defer std.heap.page_allocator.destroy(runtime);",
-    "    // Fonts registered at startup and media-surface texture buffers",
-    "    // adopted during the run are heap-owned by the runtime; return them",
-    "    // (and disarm the producer wake bindings) before the runtime",
-    "    // storage itself goes.",
-    "    defer runtime.deinit();",
-    "    native_sdk.Runtime.initAt(runtime, .{",
-    "        .platform = windows_platform.platform(),"
-   ]
+   "count": 4,
+   "nth": 3
   },
   {
    "group": "R05",
    "file": "src/runner.zig",
-   "at": 1040,
-   "before": [
-    "    const runtime = try std.heap.page_allocator.create(native_sdk.Runtime);",
-    "    defer std.heap.page_allocator.destroy(runtime);"
-   ],
-   "up": [
-    "    // Fonts registered at startup and media-surface texture buffers",
-    "    // adopted during the run are heap-owned by the runtime; return them",
-    "    // (and disarm the producer wake bindings) before the runtime",
-    "    // storage itself goes.",
-    "    defer runtime.deinit();"
-   ],
-   "ours": [],
-   "after": [
-    "    native_sdk.Runtime.initAt(runtime, .{",
-    "        .platform = windows_platform.platform(),"
-   ]
-  },
-  {
-   "group": "R05",
-   "file": "src/runner.zig",
-   "at": 1047,
-   "before": [
-    "    native_sdk.Runtime.initAt(runtime, .{",
-    "        .platform = windows_platform.platform(),"
-   ],
-   "up": [
-    "        .max_image_pixel_bytes = manifestImagePixelBudget(),"
-   ],
-   "ours": [],
-   "after": [
-    "        .trace_sink = runtime_trace_sink,",
-    "        .log_path = if (log_setup) |setup| setup.paths.log_file else null,"
-   ]
-  },
-  {
-   "group": "R06",
-   "file": "src/runner.zig",
-   "at": 1052,
-   "before": [
-    "        .platform = windows_platform.platform(),",
-    "        .max_image_pixel_bytes = manifestImagePixelBudget(),",
-    "        .trace_sink = runtime_trace_sink,",
-    "        .log_path = if (log_setup) |setup| setup.paths.log_file else null,",
-    "        .bridge = options.bridge,",
-    "        .builtin_bridge = options.builtin_bridge,"
-   ],
-   "up": [],
-   "ours": [
-    "        .security = options.security orelse manifestSecurity(),"
-   ],
-   "after": [
-    "        .js_window_api = options.js_window_api,",
-    "        .web_layer = webLayerEnabled(),",
-    "        .gpu_surface_frame_diagnostics = false,",
-    "        .security = options.security,",
-    "        .commands = commands,",
-    "        .menus = menus,"
-   ]
-  },
-  {
-   "group": "R05",
-   "file": "src/runner.zig",
-   "at": 1054,
+   "at": 1055,
    "before": [
     "        .platform = windows_platform.platform(),",
     "        .max_image_pixel_bytes = manifestImagePixelBudget(),",
@@ -2776,13 +2274,15 @@
     "        .bridge = options.bridge,",
     "        .builtin_bridge = options.builtin_bridge,",
     "        .js_window_api = options.js_window_api,",
-    "        .web_layer = webLayerEnabled(),"
+    "        .web_layer = webLayerEnabled(),",
+    "        .gpu_surface_frame_diagnostics = false,"
    ],
    "up": [
-    "        .gpu_surface_frame_diagnostics = false,",
     "        .security = options.security,"
    ],
-   "ours": [],
+   "ours": [
+    "        .security = options.security orelse manifestSecurity(),"
+   ],
    "after": [
     "        .commands = commands,",
     "        .menus = menus,",
@@ -2791,7 +2291,8 @@
     "        .window_state_store = store,",
     "        .record_store = options.record_store,",
     "        .relational_store = options.relational_store,",
-    "        .credentials_enabled = options.credentials_enabled,"
+    "        .credentials_enabled = options.credentials_enabled,",
+    "        .file_access = options.file_access,"
    ]
   },
   {
@@ -5255,7 +4756,7 @@
    ]
   },
   {
-   "group": "B02",
+   "group": "B05",
    "file": "build.zig",
    "at": 1666,
    "before": [
@@ -5563,29 +5064,6 @@
    ]
   },
   {
-   "group": "B19",
-   "file": "build.zig",
-   "at": 1940,
-   "before": [
-    "    const webview_inspection = b.option(bool, \"webview-inspect\", \"Enable macOS system WebView inspection (default: Debug builds only)\");",
-    "    const js_bridge_enabled = b.option(bool, \"js-bridge\", \"Enable optional JavaScript bridge stubs\") orelse false;"
-   ],
-   "up": [],
-   "ours": [
-    "    // 26.0 D (sdk-fork-notes B19): an experiment, off by default. On, every",
-    "    // answer the shell serves the page carries Cross-Origin-Opener-Policy:",
-    "    // same-origin and Cross-Origin-Embedder-Policy: require-corp (Windows:",
-    "    // src/native/webview2_host.cpp; macOS: src/native/mac_chrome.m), to see",
-    "    // whether the page then reports crossOriginIsolated. Only the CI",
-    "    // automation builds turn it on; nothing depends on the answer.",
-    "    const cross_origin_isolation = b.option(bool, \"cross-origin-isolation\", \"Serve the page with COOP/COEP headers (26.0 D experiment)\") orelse false;"
-   ],
-   "after": [
-    "    const web_engine_override = b.option(WebEngineOption, \"web-engine\", \"Override app.zon web engine: system, chromium\");",
-    "    const web_layer_override = b.option(WebLayerOption, \"web-layer\", \"Override app.zon webview_layer: auto, include, exclude\");"
-   ]
-  },
-  {
    "group": "B05",
    "file": "build.zig",
    "at": 1944,
@@ -5717,7 +5195,6 @@
     "        .web_layer = web_layer,",
     "        .dev_origins = dev_origins_request orelse (optimize == .Debug),",
     "        .webview_inspection = webview_inspection,",
-    "        .cross_origin_isolation = cross_origin_isolation,",
     "    };",
     "    const options_mod = buildOptionsModule(b, build_opts);"
    ],
@@ -5790,7 +5267,7 @@
    ]
   },
   {
-   "group": "B12",
+   "group": "B02",
    "file": "build.zig",
    "at": 2024,
    "before": [
@@ -5810,16 +5287,15 @@
     "        // `role` pointer and crashed in `native_sdk_strndup` while the",
     "        // register-passed `label` arrived intact. Every other artifact",
     "        // in this graph already forces LLVM on x86_64; the app exe —",
-    "        // the one binary users actually run — must too.",
-    "        .use_llvm = useLlvmWorkaround(target),"
+    "        // the one binary users actually run — must too."
    ],
    "ours": [
     "        .name = app_exe_name,",
     "        .root_module = app_mod,"
    ],
    "after": [
-    "    });",
-    "    // Windows subsystem posture: release-shaped exes (`native build`,"
+    "        .use_llvm = useLlvmWorkaround(target),",
+    "    });"
    ]
   },
   {
@@ -5869,7 +5345,7 @@
     "    b.getInstallStep().dependOn(&install.step);"
    ],
    "ours": [
-    "    linkPlatform(b, target, app_mod, exe, selected_platform, web_engine, web_layer, native_sdk_path, cef_dir, cef_auto_install, webview_inspection orelse (optimize == .Debug), cross_origin_isolation);",
+    "    linkPlatform(b, target, app_mod, exe, selected_platform, web_engine, web_layer, native_sdk_path, cef_dir, cef_auto_install, webview_inspection orelse (optimize == .Debug));",
     "    b.installArtifact(exe);"
    ],
    "after": [
@@ -6010,13 +5486,14 @@
     "        const built = b.addExecutable(.{",
     "            .name = app_exe_name,",
     "            .root_module = package_app_mod,",
+    "            .use_llvm = useLlvmWorkaround(target),",
     "        });",
     "        // Same subsystem posture as the dev exe above, keyed on this",
     "        // exe's own mode: release-shaped Windows exes are GUI-subsystem.",
     "        if (target.result.os.tag == .windows and package_optimize != .Debug) {",
     "            built.subsystem = .windows;",
     "        }",
-    "        linkPlatform(b, target, package_app_mod, built, selected_platform, web_engine, web_layer, native_sdk_path, cef_dir, cef_auto_install, webview_inspection orelse (package_optimize == .Debug), cross_origin_isolation);",
+    "        linkPlatform(b, target, package_app_mod, built, selected_platform, web_engine, web_layer, native_sdk_path, cef_dir, cef_auto_install, webview_inspection orelse (package_optimize == .Debug));",
     "        break :pkg built;",
     "    };",
     "",
@@ -6058,7 +5535,7 @@
     "    const package_step = b.step(\"package\", \"Create a local package artifact\");",
     "    package_step.dependOn(&package.step);",
     "",
-    "    const tests = b.addTest(.{ .root_module = app_mod });"
+    "    const tests = b.addTest(.{ .root_module = app_mod, .use_llvm = useLlvmWorkaround(target) });"
    ],
    "after": [
     "    const test_step = b.step(\"test\", \"Run tests\");",
@@ -6078,7 +5555,7 @@
     "    // src/runner.zig is a module of its own, so the app's test binary never",
     "    // runs its tests: the window-restore one (v8-2-plan M4, sdk-fork-notes R15)",
     "    // and those of the SDK's window_placement.zig it imports.",
-    "    const runner_tests = b.addTest(.{ .root_module = runner_mod });",
+    "    const runner_tests = b.addTest(.{ .root_module = runner_mod, .use_llvm = useLlvmWorkaround(target) });",
     "    test_step.dependOn(&b.addRunArtifact(runner_tests).step);",
     "}"
    ],
@@ -6141,7 +5618,6 @@
     "    web_layer: bool,",
     "    dev_origins: bool,",
     "    webview_inspection: ?bool,",
-    "    cross_origin_isolation: bool,",
     "};"
    ],
    "after": [
@@ -6301,7 +5777,6 @@
     "    options.addOption(bool, \"js_bridge\", values.js_bridge);",
     "    options.addOption(bool, \"web_layer\", values.web_layer);",
     "    options.addOption(bool, \"dev_origins\", values.dev_origins);",
-    "    options.addOption(bool, \"cross_origin_isolation\", values.cross_origin_isolation);",
     "    return options.createModule();"
    ],
    "after": [
@@ -6310,7 +5785,7 @@
    ]
   },
   {
-   "group": "B12",
+   "group": "B05",
    "file": "build.zig",
    "at": 2255,
    "before": [
@@ -6344,11 +5819,23 @@
     "/// pair: self-hosted Debug corrupts, `-fllvm` is correct.",
     "///",
     "/// Force the LLVM backend on x86_64 until the upstream backend is fixed;",
-    "/// Release modes already default to LLVM, so this only changes Debug.",
+    "/// Release modes already default to LLVM, so this only changes Debug."
+   ],
+   "ours": [],
+   "after": [
     "pub fn useLlvmWorkaround(target: std.Build.ResolvedTarget) ?bool {",
-    "    return if (target.result.cpu.arch == .x86_64) true else null;",
+    "    return if (target.result.cpu.arch == .x86_64) true else null;"
+   ]
+  },
+  {
+   "group": "B05",
+   "file": "build.zig",
+   "at": 2286,
+   "before": [
     "}",
-    "",
+    ""
+   ],
+   "up": [
     "fn exampleOptimizeMode(b: *std.Build, requested: ?std.builtin.OptimizeMode, default_mode: std.builtin.OptimizeMode) std.builtin.OptimizeMode {"
    ],
    "ours": [
@@ -6921,7 +6408,7 @@
     "    addPlatformLinkSearchPaths(b, platform, web_engine, cef_dir, app_mod);"
    ],
    "ours": [
-    "fn linkPlatform(b: *std.Build, target: std.Build.ResolvedTarget, app_mod: *std.Build.Module, exe: *std.Build.Step.Compile, platform: PlatformOption, web_engine: WebEngineOption, web_layer: bool, native_sdk_path: []const u8, cef_dir: []const u8, cef_auto_install: bool, inspect: bool, coi: bool) void {"
+    "fn linkPlatform(b: *std.Build, target: std.Build.ResolvedTarget, app_mod: *std.Build.Module, exe: *std.Build.Step.Compile, platform: PlatformOption, web_engine: WebEngineOption, web_layer: bool, native_sdk_path: []const u8, cef_dir: []const u8, cef_auto_install: bool, inspect: bool) void {"
    ],
    "after": [
     "    if (platform == .macos) {",
@@ -6933,30 +6420,15 @@
    "file": "build.zig",
    "at": 2737,
    "before": [
+    "            .system => {",
     "                const sdk_include = if (b.sysroot) |sysroot| b.fmt(\"-I{s}/usr/include\", .{sysroot}) else \"\";"
    ],
    "up": [
-    "                const flags: []const []const u8 = if (b.sysroot) |sysroot| &.{ \"-fobjc-arc\", \"-fno-sanitize=builtin\", \"-ObjC\", \"-mmacosx-version-min=11.0\", \"-isysroot\", sysroot, sdk_include } else &.{ \"-fobjc-arc\", \"-fno-sanitize=builtin\", \"-ObjC\", \"-mmacosx-version-min=11.0\" };"
-   ],
-   "ours": [
-    "                const flags: []const []const u8 = if (b.sysroot) |sysroot| &.{ \"-fobjc-arc\", \"-fno-sanitize=builtin\", \"-ObjC\", \"-mmacosx-version-min=13.0\", \"-isysroot\", sysroot, sdk_include } else &.{ \"-fobjc-arc\", \"-fno-sanitize=builtin\", \"-ObjC\", \"-mmacosx-version-min=13.0\" };"
-   ],
-   "after": [
-    "                app_mod.addCSourceFile(.{ .file = dep.path(\"src/platform/macos/appkit_host.m\"), .flags = flags });"
-   ]
-  },
-  {
-   "group": "B01",
-   "file": "build.zig",
-   "at": 2738,
-   "before": [
-    "                const sdk_include = if (b.sysroot) |sysroot| b.fmt(\"-I{s}/usr/include\", .{sysroot}) else \"\";",
-    "                const flags: []const []const u8 = if (b.sysroot) |sysroot| &.{ \"-fobjc-arc\", \"-fno-sanitize=builtin\", \"-ObjC\", \"-mmacosx-version-min=11.0\", \"-isysroot\", sysroot, sdk_include } else &.{ \"-fobjc-arc\", \"-fno-sanitize=builtin\", \"-ObjC\", \"-mmacosx-version-min=11.0\" };"
-   ],
-   "up": [
+    "                const flags: []const []const u8 = if (b.sysroot) |sysroot| &.{ \"-fobjc-arc\", \"-fno-sanitize=builtin\", \"-ObjC\", \"-mmacosx-version-min=11.0\", \"-isysroot\", sysroot, sdk_include } else &.{ \"-fobjc-arc\", \"-fno-sanitize=builtin\", \"-ObjC\", \"-mmacosx-version-min=11.0\" };",
     "                app_mod.addCSourceFile(.{ .file = dep.path(\"src/platform/macos/appkit_host.m\"), .flags = flags });"
    ],
    "ours": [
+    "                const flags: []const []const u8 = if (b.sysroot) |sysroot| &.{ \"-fobjc-arc\", \"-fno-sanitize=builtin\", \"-ObjC\", \"-mmacosx-version-min=13.0\", \"-isysroot\", sysroot, sdk_include } else &.{ \"-fobjc-arc\", \"-fno-sanitize=builtin\", \"-ObjC\", \"-mmacosx-version-min=13.0\" };",
     "                app_mod.addCSourceFile(.{ .file = nativeSdkPath(b, native_sdk_path, \"src/platform/macos/appkit_host.m\"), .flags = flags });"
    ],
    "after": [
@@ -6969,30 +6441,15 @@
    "file": "build.zig",
    "at": 2754,
    "before": [
+    "                // wrappers in ObjC++ and surfaces SDK nullability gaps as a diagnostic flood.",
     "                const sdk_include = if (b.sysroot) |sysroot| b.fmt(\"-isystem{s}/usr/include\", .{sysroot}) else \"\";"
    ],
    "up": [
-    "                const flags: []const []const u8 = if (b.sysroot) |sysroot| &.{ \"-fobjc-arc\", \"-fno-sanitize=builtin\", \"-ObjC++\", \"-std=c++17\", \"-stdlib=libc++\", \"-mmacosx-version-min=11.0\", \"-isysroot\", sysroot, sdk_include, include_arg, define_arg } else &.{ \"-fobjc-arc\", \"-fno-sanitize=builtin\", \"-ObjC++\", \"-std=c++17\", \"-stdlib=libc++\", \"-mmacosx-version-min=11.0\", include_arg, define_arg };"
-   ],
-   "ours": [
-    "                const flags: []const []const u8 = if (b.sysroot) |sysroot| &.{ \"-fobjc-arc\", \"-fno-sanitize=builtin\", \"-ObjC++\", \"-std=c++17\", \"-stdlib=libc++\", \"-mmacosx-version-min=13.0\", \"-isysroot\", sysroot, sdk_include, include_arg, define_arg } else &.{ \"-fobjc-arc\", \"-fno-sanitize=builtin\", \"-ObjC++\", \"-std=c++17\", \"-stdlib=libc++\", \"-mmacosx-version-min=13.0\", include_arg, define_arg };"
-   ],
-   "after": [
-    "                app_mod.addCSourceFile(.{ .file = dep.path(\"src/platform/macos/cef_host.mm\"), .flags = flags });"
-   ]
-  },
-  {
-   "group": "B01",
-   "file": "build.zig",
-   "at": 2755,
-   "before": [
-    "                const sdk_include = if (b.sysroot) |sysroot| b.fmt(\"-isystem{s}/usr/include\", .{sysroot}) else \"\";",
-    "                const flags: []const []const u8 = if (b.sysroot) |sysroot| &.{ \"-fobjc-arc\", \"-fno-sanitize=builtin\", \"-ObjC++\", \"-std=c++17\", \"-stdlib=libc++\", \"-mmacosx-version-min=11.0\", \"-isysroot\", sysroot, sdk_include, include_arg, define_arg } else &.{ \"-fobjc-arc\", \"-fno-sanitize=builtin\", \"-ObjC++\", \"-std=c++17\", \"-stdlib=libc++\", \"-mmacosx-version-min=11.0\", include_arg, define_arg };"
-   ],
-   "up": [
+    "                const flags: []const []const u8 = if (b.sysroot) |sysroot| &.{ \"-fobjc-arc\", \"-fno-sanitize=builtin\", \"-ObjC++\", \"-std=c++17\", \"-stdlib=libc++\", \"-mmacosx-version-min=11.0\", \"-isysroot\", sysroot, sdk_include, include_arg, define_arg } else &.{ \"-fobjc-arc\", \"-fno-sanitize=builtin\", \"-ObjC++\", \"-std=c++17\", \"-stdlib=libc++\", \"-mmacosx-version-min=11.0\", include_arg, define_arg };",
     "                app_mod.addCSourceFile(.{ .file = dep.path(\"src/platform/macos/cef_host.mm\"), .flags = flags });"
    ],
    "ours": [
+    "                const flags: []const []const u8 = if (b.sysroot) |sysroot| &.{ \"-fobjc-arc\", \"-fno-sanitize=builtin\", \"-ObjC++\", \"-std=c++17\", \"-stdlib=libc++\", \"-mmacosx-version-min=13.0\", \"-isysroot\", sysroot, sdk_include, include_arg, define_arg } else &.{ \"-fobjc-arc\", \"-fno-sanitize=builtin\", \"-ObjC++\", \"-std=c++17\", \"-stdlib=libc++\", \"-mmacosx-version-min=13.0\", include_arg, define_arg };",
     "                app_mod.addCSourceFile(.{ .file = nativeSdkPath(b, native_sdk_path, \"src/platform/macos/cef_host.mm\"), .flags = flags });"
    ],
    "after": [
@@ -7298,14 +6755,8 @@
     "                // SDK's webview_inspection reaches only the macOS host. Its",
     "                // \"gpu_surface_renderer.h\" still comes from the SDK.",
     "                app_mod.addIncludePath(nativeSdkPath(b, native_sdk_path, \"src/platform/windows\"));",
-    "                // 26.0 D: CHESS_CROSS_ORIGIN_ISOLATION adds COOP/COEP to every",
-    "                // answer the host serves the page (-Dcross-origin-isolation).",
-    "                const host_flags: []const []const u8 = if (inspect and coi)",
-    "                    &.{ \"-std=c++17\", \"-DCHESS_WEBVIEW_INSPECTION=1\", \"-DCHESS_CROSS_ORIGIN_ISOLATION=1\" }",
-    "                else if (inspect)",
+    "                const host_flags: []const []const u8 = if (inspect)",
     "                    &.{ \"-std=c++17\", \"-DCHESS_WEBVIEW_INSPECTION=1\" }",
-    "                else if (coi)",
-    "                    &.{ \"-std=c++17\", \"-DCHESS_CROSS_ORIGIN_ISOLATION=1\" }",
     "                else",
     "                    &.{\"-std=c++17\"};",
     "                app_mod.addCSourceFile(.{ .file = b.path(\"src/native/webview2_host.cpp\"), .flags = host_flags });",
@@ -8175,7 +7626,7 @@
    ]
   },
   {
-   "group": "B16",
+   "group": "B18",
    "file": "src/native/webview2_host.cpp",
    "at": 1,
    "before": [],
@@ -8186,8 +7637,7 @@
     "// by chessboard: one block after get_CoreWebView2 turns WebView2's DevTools",
     "// off in builds without inspection (B16); new-window requests are held to",
     "// the navigation policy and a bridge message without a source is dropped",
-    "// (B17); the page's CSS app-region marks where the window drags, and the",
-    "// COOP/COEP experiment's headers are added when the build asks (26.0, B18, B19).",
+    "// (B17); the page's CSS app-region marks where the window drags (26.0, B18).",
     "// Every difference from upstream is registered in docs/sdk-fork.json",
     "// and checked by scripts/sdk-diff.mjs, like src/runner.zig and build.zig."
    ],
@@ -8197,29 +7647,48 @@
    ]
   },
   {
-   "group": "B19",
+   "group": "B18",
    "file": "src/native/webview2_host.cpp",
-   "at": 5219,
+   "at": 4972,
    "before": [
-    "    if (!stream) return response;",
-    "    std::wstring headers = L\"Content-Type: \" + widen(mime_type) + L\"\\r\\n\";"
+    "static const GUID kNativeSdkIID_WebResourceRequestedHandler = {0xab00b74c, 0x15f1, 0x4646, {0x80, 0xe8, 0xe7, 0x63, 0x41, 0xd2, 0x5d, 0x71}};",
+    "static const GUID kNativeSdkIID_NavigationStartingHandler = {0x9adbe429, 0xf36d, 0x432b, {0x9d, 0xdc, 0xf8, 0x88, 0x1f, 0xbd, 0x76, 0xe3}};"
    ],
    "up": [],
    "ours": [
-    "#ifdef CHESS_CROSS_ORIGIN_ISOLATION",
-    "    // chessboard (26.0 D, B19): the cross-origin isolation experiment",
-    "    // (-Dcross-origin-isolation) — does a page served with these report",
-    "    // crossOriginIsolated? Every answer the host serves carries them.",
-    "    headers += L\"Cross-Origin-Opener-Policy: same-origin\\r\\nCross-Origin-Embedder-Policy: require-corp\\r\\n\";",
-    "#endif"
+    "// chessboard (v25.4, B17): ICoreWebView2NewWindowRequestedEventHandler",
+    "static const GUID kNativeSdkIID_NewWindowRequestedHandler = {0xd4c185fe, 0xc81c, 0x4989, {0x97, 0xaf, 0x2d, 0x3f, 0xa7, 0xab, 0x56, 0x51}};",
+    "// chessboard (26.0, B18): ICoreWebView2Settings9, asked for with QueryInterface",
+    "static const GUID kChessIID_Settings9 = {0x0528a73b, 0xe92d, 0x49f4, {0x92, 0x7a, 0xe5, 0x47, 0xdd, 0xda, 0xa3, 0x7d}};",
+    "// chessboard (29.0, B16): ICoreWebView2Settings3, asked for with QueryInterface",
+    "static const GUID kChessIID_Settings3 = {0xfdb5ab74, 0xaf33, 0x4854, {0x84, 0xf0, 0x0a, 0x63, 0x1d, 0xeb, 0x5e, 0xba}};"
    ],
    "after": [
-    "    environment->CreateWebResourceResponse(stream.Get(), status, reason, headers.c_str(), &response);",
-    "    return response;"
+    "",
+    "template <typename Interface> struct WebView2HandlerIid;"
    ]
   },
   {
-   "group": "B16",
+   "group": "B17",
+   "file": "src/native/webview2_host.cpp",
+   "at": 4995,
+   "before": [
+    "    static const GUID &value() { return kNativeSdkIID_NavigationStartingHandler; }",
+    "};"
+   ],
+   "up": [],
+   "ours": [
+    "template <> struct WebView2HandlerIid<ICoreWebView2NewWindowRequestedEventHandler> {",
+    "    static const GUID &value() { return kNativeSdkIID_NewWindowRequestedHandler; }",
+    "};"
+   ],
+   "after": [
+    "",
+    "/* Every handler interface above declares a two-argument Invoke; this"
+   ]
+  },
+  {
+   "group": "B18",
    "file": "src/native/webview2_host.cpp",
    "at": 5323,
    "before": [
@@ -8238,25 +7707,17 @@
     "                        ComPtr<ICoreWebView2Settings> chess_settings;",
     "                        if (SUCCEEDED(found->second.webview->get_Settings(&chess_settings)) && chess_settings) {",
     "                            chess_settings->put_AreDevToolsEnabled(FALSE);",
+    "                            // chessboard (29.0 M1, B16): keep release builds feeling native —",
+    "                            // no browser right-click menu or Ctrl+P/Ctrl+F/F5/Ctrl+R leaks.",
+    "                            chess_settings->put_AreDefaultContextMenusEnabled(FALSE);",
+    "                            ICoreWebView2Settings3 *chess_settings3 = nullptr;",
+    "                            if (SUCCEEDED(chess_settings->QueryInterface(kChessIID_Settings3, reinterpret_cast<void **>(&chess_settings3))) && chess_settings3) {",
+    "                                chess_settings3->put_AreBrowserAcceleratorKeysEnabled(FALSE);",
+    "                                chess_settings3->Release();",
+    "                            }",
     "                        }",
     "                    }",
-    "#endif"
-   ],
-   "after": [
-    "                    RECT bounds = webViewRect(found->second);",
-    "                    controller->put_Bounds(bounds);"
-   ]
-  },
-  {
-   "group": "B18",
-   "file": "src/native/webview2_host.cpp",
-   "at": 5323,
-   "before": [
-    "                    found->second.controller = controller;",
-    "                    controller->get_CoreWebView2(&found->second.webview);"
-   ],
-   "up": [],
-   "ours": [
+    "#endif",
     "                    // chessboard (26.0 C, B18): the page says where the window",
     "                    // drags — CSS `app-region: drag` / `no-drag` (styles.css) —",
     "                    // and WebView2 answers those points as the caption: the",
@@ -8284,62 +7745,7 @@
    ]
   },
   {
-   "group": "B17",
-   "file": "src/native/webview2_host.cpp",
-   "at": 4972,
-   "before": [
-    "static const GUID kNativeSdkIID_WebResourceRequestedHandler = {0xab00b74c, 0x15f1, 0x4646, {0x80, 0xe8, 0xe7, 0x63, 0x41, 0xd2, 0x5d, 0x71}};",
-    "static const GUID kNativeSdkIID_NavigationStartingHandler = {0x9adbe429, 0xf36d, 0x432b, {0x9d, 0xdc, 0xf8, 0x88, 0x1f, 0xbd, 0x76, 0xe3}};"
-   ],
-   "up": [],
-   "ours": [
-    "// chessboard (v25.4, B17): ICoreWebView2NewWindowRequestedEventHandler",
-    "static const GUID kNativeSdkIID_NewWindowRequestedHandler = {0xd4c185fe, 0xc81c, 0x4989, {0x97, 0xaf, 0x2d, 0x3f, 0xa7, 0xab, 0x56, 0x51}};"
-   ],
-   "after": [
-    "",
-    "template <typename Interface> struct WebView2HandlerIid;"
-   ]
-  },
-  {
-   "group": "B18",
-   "file": "src/native/webview2_host.cpp",
-   "at": 4972,
-   "before": [
-    "static const GUID kNativeSdkIID_WebResourceRequestedHandler = {0xab00b74c, 0x15f1, 0x4646, {0x80, 0xe8, 0xe7, 0x63, 0x41, 0xd2, 0x5d, 0x71}};",
-    "static const GUID kNativeSdkIID_NavigationStartingHandler = {0x9adbe429, 0xf36d, 0x432b, {0x9d, 0xdc, 0xf8, 0x88, 0x1f, 0xbd, 0x76, 0xe3}};"
-   ],
-   "up": [],
-   "ours": [
-    "// chessboard (26.0, B18): ICoreWebView2Settings9, asked for with QueryInterface",
-    "static const GUID kChessIID_Settings9 = {0x0528a73b, 0xe92d, 0x49f4, {0x92, 0x7a, 0xe5, 0x47, 0xdd, 0xda, 0xa3, 0x7d}};"
-   ],
-   "after": [
-    "",
-    "template <typename Interface> struct WebView2HandlerIid;"
-   ]
-  },
-  {
-   "group": "B17",
-   "file": "src/native/webview2_host.cpp",
-   "at": 4995,
-   "before": [
-    "    static const GUID &value() { return kNativeSdkIID_NavigationStartingHandler; }",
-    "};"
-   ],
-   "up": [],
-   "ours": [
-    "template <> struct WebView2HandlerIid<ICoreWebView2NewWindowRequestedEventHandler> {",
-    "    static const GUID &value() { return kNativeSdkIID_NewWindowRequestedHandler; }",
-    "};"
-   ],
-   "after": [
-    "",
-    "/* Every handler interface above declares a two-argument Invoke; this"
-   ]
-  },
-  {
-   "group": "B17",
+   "group": "B16",
    "file": "src/native/webview2_host.cpp",
    "at": 5363,
    "before": [
@@ -8433,6 +7839,43 @@
    "after": [
     "                        loadWebViewSource(found->second);",
     "                    }"
+   ]
+  },
+  {
+   "group": "B18",
+   "file": "src/native/webview2_host.cpp",
+   "at": 5502,
+   "before": [
+    " * all, so both stay out of this. Older builds reject the attribute and",
+    " * keep the system default. */"
+   ],
+   "up": [],
+   "ours": [
+    "extern \"C\" int chess_win_chrome_custom_active(void);",
+    ""
+   ],
+   "after": [
+    "static void applyStandardTitlebarColorScheme(Window &window) {",
+    "    if (!window.hwnd || windowUsesHiddenTitlebar(window) || windowIsChromeless(window)) return;"
+   ]
+  },
+  {
+   "group": "B18",
+   "file": "src/native/webview2_host.cpp",
+   "at": 5504,
+   "before": [
+    "static void applyStandardTitlebarColorScheme(Window &window) {",
+    "    if (!window.hwnd || windowUsesHiddenTitlebar(window) || windowIsChromeless(window)) return;"
+   ],
+   "up": [],
+   "ours": [
+    "    // chessboard (29.0 M1, B18): once win_chrome.c has applied our board theme's",
+    "    // titlebar/Mica attributes, keep OS theme broadcasts from overwriting it.",
+    "    if (chess_win_chrome_custom_active()) return;"
+   ],
+   "after": [
+    "    const DwmApi &dwm = dwmApi();",
+    "    if (!dwm.set_window_attribute) return;"
    ]
   }
  ]

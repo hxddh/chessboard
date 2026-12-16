@@ -825,12 +825,12 @@ fn syncRequest(payload: []const u8) ?SyncRequest {
 
 /// Standard chess only (the perf types are Lichess's names for its speeds;
 /// a variant would not replay in the library), with the clock comments B5's
-/// time-pressure figure reads, and no engine evaluations. `since` (T4) is
+/// time-pressure figure reads, and cloud evaluations when available. `since` (T4) is
 /// Lichess's own parameter — games created at or after it — and with it the
 /// games come oldest first (sort=dateAsc), so `max` cuts off the newest
 /// rather than the ones right after `since` (review P2-3).
 fn lichessUrl(buf: []u8, name: []const u8, max: usize, since: u64) ?[]const u8 {
-    const base = std.fmt.bufPrint(buf, "https://lichess.org/api/games/user/{s}?max={d}&perfType=ultraBullet,bullet,blitz,rapid,classical,correspondence&clocks=true&evals=false&opening=false", .{ name, max }) catch return null;
+    const base = std.fmt.bufPrint(buf, "https://lichess.org/api/games/user/{s}?max={d}&perfType=ultraBullet,bullet,blitz,rapid,classical,correspondence&clocks=true&evals=true&opening=false", .{ name, max }) catch return null;
     if (since == 0) return base;
     const tail = std.fmt.bufPrint(buf[base.len..], "&since={d}&sort=dateAsc", .{since}) catch return null;
     return buf[0 .. base.len + tail.len];
@@ -838,7 +838,7 @@ fn lichessUrl(buf: []u8, name: []const u8, max: usize, since: u64) ?[]const u8 {
 
 /// v10-0-plan A1: one game, as PGN, with the clock comments the library reads.
 fn lichessGameUrl(buf: []u8, id: []const u8) ?[]const u8 {
-    return std.fmt.bufPrint(buf, "https://lichess.org/game/export/{s}?clocks=true&evals=false&opening=false", .{id}) catch null;
+    return std.fmt.bufPrint(buf, "https://lichess.org/game/export/{s}?clocks=true&evals=true&opening=false", .{id}) catch null;
 }
 
 /// Chess.com's paths take the name in lower case.
@@ -1541,13 +1541,13 @@ test "A1: one Lichess game by its id — eight letters and digits, Lichess only"
     try std.testing.expect(syncRequest("{\"site\":\"lichess\",\"game\":\"../../ab\"}") == null);
     try std.testing.expect(syncRequest("{\"site\":\"lichess\",\"game\":\"q7ZvsdUFxyz1\"}") == null);
     var buf: [256]u8 = undefined;
-    try std.testing.expectEqualStrings("https://lichess.org/game/export/q7ZvsdUF?clocks=true&evals=false&opening=false", lichessGameUrl(&buf, "q7ZvsdUF").?);
+    try std.testing.expectEqualStrings("https://lichess.org/game/export/q7ZvsdUF?clocks=true&evals=true&opening=false", lichessGameUrl(&buf, "q7ZvsdUF").?);
 }
 
 test "the sync URLs carry the name and nothing else about the person" {
     var buf: [512]u8 = undefined;
     try std.testing.expectEqualStrings(
-        "https://lichess.org/api/games/user/Sync_Tester?max=20&perfType=ultraBullet,bullet,blitz,rapid,classical,correspondence&clocks=true&evals=false&opening=false",
+        "https://lichess.org/api/games/user/Sync_Tester?max=20&perfType=ultraBullet,bullet,blitz,rapid,classical,correspondence&clocks=true&evals=true&opening=false",
         lichessUrl(&buf, "Sync_Tester", 20, 0).?,
     );
     try std.testing.expectEqualStrings("https://api.chess.com/pub/player/sync_tester/games/archives", chesscomArchivesUrl(&buf, "Sync_Tester").?);
@@ -2234,7 +2234,7 @@ const StubGetter = struct {
     }
 };
 
-const LICHESS_URL_THIBAULT = "https://lichess.org/api/games/user/thibault?max=20&perfType=ultraBullet,bullet,blitz,rapid,classical,correspondence&clocks=true&evals=false&opening=false";
+const LICHESS_URL_THIBAULT = "https://lichess.org/api/games/user/thibault?max=20&perfType=ultraBullet,bullet,blitz,rapid,classical,correspondence&clocks=true&evals=true&opening=false";
 
 /// A game thibault played after the fixture was fetched.
 const LICHESS_NEW_GAME =
@@ -2324,7 +2324,7 @@ fn oldestFirst(alloc: std.mem.Allocator, body: []const u8) ![]u8 {
 /// sync-ui.js's 14-day overlap; `max` is N plus the 5 games the library
 /// already has in that overlap.
 const LICHESS_SINCE = "1789344000000";
-const LICHESS_URL_SINCE = "https://lichess.org/api/games/user/thibault?max=25&perfType=ultraBullet,bullet,blitz,rapid,classical,correspondence&clocks=true&evals=false&opening=false&since=" ++ LICHESS_SINCE ++ "&sort=dateAsc";
+const LICHESS_URL_SINCE = "https://lichess.org/api/games/user/thibault?max=25&perfType=ultraBullet,bullet,blitz,rapid,classical,correspondence&clocks=true&evals=true&opening=false&since=" ++ LICHESS_SINCE ++ "&sort=dateAsc";
 
 test "T4 (review P2-2/P2-3): Lichess, an incremental sync asks oldest first from the library's overlap and misses nothing" {
     const alloc = std.testing.allocator;
@@ -2360,7 +2360,7 @@ test "T4 (review P2-2/P2-3): Lichess, an incremental sync asks oldest first from
     // more new games than asked for: the oldest go, the newest wait for the
     // next sync — which starts inside what this one brought, so no hole
     var stub2: StubGetter = .{ .routes = &.{.{
-        .url = "https://lichess.org/api/games/user/thibault?max=2&perfType=ultraBullet,bullet,blitz,rapid,classical,correspondence&clocks=true&evals=false&opening=false&since=" ++ LICHESS_SINCE ++ "&sort=dateAsc",
+        .url = "https://lichess.org/api/games/user/thibault?max=2&perfType=ultraBullet,bullet,blitz,rapid,classical,correspondence&clocks=true&evals=true&opening=false&since=" ++ LICHESS_SINCE ++ "&sort=dateAsc",
         .body = second_body,
     }} };
     const cut = try std.json.parseFromSliceLeaky(SyncAnswerJson, arena, try syncOnce(stub2.getter(), "{\"site\":\"lichess\",\"user\":\"thibault\",\"max\":2,\"since\":" ++ LICHESS_SINCE ++ "}", out, null), .{});
@@ -2368,7 +2368,7 @@ test "T4 (review P2-2/P2-3): Lichess, an incremental sync asks oldest first from
     try std.testing.expect(has(cut.pgn, "CorrGam1") and has(cut.pgn, "ISnAuvzx") and !has(cut.pgn, "NewGame1"));
     // a game still created before `since` is not passed on (the site's
     // since= reads ms, and a caller's `since` may fall inside a second)
-    var stub4: StubGetter = .{ .routes = &.{.{ .url = "https://lichess.org/api/games/user/thibault?max=25&perfType=ultraBullet,bullet,blitz,rapid,classical,correspondence&clocks=true&evals=false&opening=false&since=1790617958001&sort=dateAsc", .body = second_body }} };
+    var stub4: StubGetter = .{ .routes = &.{.{ .url = "https://lichess.org/api/games/user/thibault?max=25&perfType=ultraBullet,bullet,blitz,rapid,classical,correspondence&clocks=true&evals=true&opening=false&since=1790617958001&sort=dateAsc", .body = second_body }} };
     const newer = try std.json.parseFromSliceLeaky(SyncAnswerJson, arena, try syncOnce(stub4.getter(), "{\"site\":\"lichess\",\"user\":\"thibault\",\"max\":25,\"since\":1790617958001}", out, null), .{});
     try std.testing.expectEqual(@as(usize, 1), newer.count);
     try std.testing.expect(has(newer.pgn, "NewGame1"));
@@ -2632,7 +2632,7 @@ test "T4: progress — Lichess counts games as the stream arrives, Chess.com mon
     p.progress.store(@as(u64, 7) << 32, .release);
     var stub: StubGetter = .{ .pending = &p, .routes = &.{
         .{ .url = LICHESS_URL_THIBAULT, .body = LICHESS_REAL },
-        .{ .url = "https://lichess.org/api/games/user/thibault?max=2&perfType=ultraBullet,bullet,blitz,rapid,classical,correspondence&clocks=true&evals=false&opening=false", .body = LICHESS_REAL },
+        .{ .url = "https://lichess.org/api/games/user/thibault?max=2&perfType=ultraBullet,bullet,blitz,rapid,classical,correspondence&clocks=true&evals=true&opening=false", .body = LICHESS_REAL },
     } };
     _ = try syncOnce(stub.getter(), "{\"site\":\"lichess\",\"user\":\"thibault\",\"max\":20}", out, &job);
     // one step per game, while the body was still coming in

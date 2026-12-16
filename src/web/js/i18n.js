@@ -1049,7 +1049,11 @@ import { LANG_IDS, LANG_NAMES, FALLBACK_LANG, detectLang as detectFrom } from ".
       "pz.refuteHang": "{0} 之后对方可以直接 {1}",
       "rt.playOn": "从这步接着下",
       "rt.playOnToast": "从这一步继续人机对练（不计等级分）",
-      "rep.playLine": "从开局书和电脑下",
+      "rep.playLine": "按谱过招",
+      "rep.sparStart": "按谱过招（执{0}）—— 对手会按你的开局书应着，离谱后由引擎接着下。",
+      "rep.sparOut": "已离开开局书，按你的思路接着下。",
+      "eg.slipDraw": "这一步把和棋走成了败局。",
+      "eg.slipDrawWhy": "这一步把和棋走成了败局：{0}。",
       "persona.solid": "稳健派",
     },
   };

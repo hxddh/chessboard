@@ -22,9 +22,22 @@ typedef HRESULT (WINAPI *DwmSetWindowAttributeFn)(HWND, DWORD, LPCVOID, DWORD);
 enum {
     CHESS_DWMWA_USE_IMMERSIVE_DARK_MODE_OLD = 19,
     CHESS_DWMWA_USE_IMMERSIVE_DARK_MODE = 20,
+    CHESS_DWMWA_BORDER_COLOR = 34,
+    CHESS_DWMWA_CAPTION_COLOR = 35,
+    CHESS_DWMWA_TEXT_COLOR = 36,
     CHESS_DWMWA_SYSTEMBACKDROP_TYPE = 38,
     CHESS_DWMSBT_MAINWINDOW = 2, /* Mica */
 };
+
+static int chess_win_custom_chrome = 0;
+
+int chess_win_chrome_custom_active(void) {
+    return chess_win_custom_chrome;
+}
+
+static COLORREF chess_rgb_to_colorref(int rgb) {
+    return (COLORREF)(((rgb & 0xff) << 16) | (rgb & 0xff00) | ((rgb >> 16) & 0xff));
+}
 
 static DwmSetWindowAttributeFn chess_dwm_set(void) {
     static DwmSetWindowAttributeFn fn = NULL;
@@ -40,6 +53,9 @@ static DwmSetWindowAttributeFn chess_dwm_set(void) {
 typedef struct {
     DwmSetWindowAttributeFn set;
     BOOL dark;
+    int bg_rgb;
+    int fg_rgb;
+    int border_rgb;
     int windows;
     int mica;
 } ChessChromeWalk;
@@ -56,6 +72,20 @@ static BOOL CALLBACK chess_chrome_each(HWND hwnd, LPARAM lp) {
     BOOL dark = w->dark;
     if (FAILED(w->set(hwnd, CHESS_DWMWA_USE_IMMERSIVE_DARK_MODE, &dark, sizeof dark)))
         w->set(hwnd, CHESS_DWMWA_USE_IMMERSIVE_DARK_MODE_OLD, &dark, sizeof dark);
+    /* 29.0 M1: Windows 11 DWM caption, title text, and window border tint from
+       the active theme (silently skipped on Windows 10). */
+    if (w->bg_rgb >= 0) {
+        COLORREF caption = chess_rgb_to_colorref(w->bg_rgb);
+        w->set(hwnd, CHESS_DWMWA_CAPTION_COLOR, &caption, sizeof caption);
+    }
+    if (w->fg_rgb >= 0) {
+        COLORREF text = chess_rgb_to_colorref(w->fg_rgb);
+        w->set(hwnd, CHESS_DWMWA_TEXT_COLOR, &text, sizeof text);
+    }
+    if (w->border_rgb >= 0) {
+        COLORREF border = chess_rgb_to_colorref(w->border_rgb);
+        w->set(hwnd, CHESS_DWMWA_BORDER_COLOR, &border, sizeof border);
+    }
     int backdrop = CHESS_DWMSBT_MAINWINDOW;
     if (SUCCEEDED(w->set(hwnd, CHESS_DWMWA_SYSTEMBACKDROP_TYPE, &backdrop, sizeof backdrop))) w->mica++;
     /* Windows 10 does not repaint the frame for the attribute by itself */
@@ -68,10 +98,11 @@ static BOOL CALLBACK chess_chrome_each(HWND hwnd, LPARAM lp) {
  * Returns how many windows took the theme, with 0x100 added when Mica took
  * too — the Zig side reports both to the page's self-test, nothing else.
  */
-int chess_win_chrome_set(int dark) {
+int chess_win_chrome_set(int dark, int bg_rgb, int fg_rgb, int border_rgb) {
     DwmSetWindowAttributeFn set = chess_dwm_set();
     if (!set) return 0;
-    ChessChromeWalk w = { set, dark ? TRUE : FALSE, 0, 0 };
+    chess_win_custom_chrome = 1;
+    ChessChromeWalk w = { set, dark ? TRUE : FALSE, bg_rgb, fg_rgb, border_rgb, 0, 0 };
     EnumWindows(chess_chrome_each, (LPARAM)&w);
     return w.windows + (w.mica ? 0x100 : 0);
 }

@@ -108,6 +108,7 @@
                         status
        ------------------------------------------------------------------ */
     :root, [data-theme="wood"] {
+      color-scheme: dark;
       /* 1 · raw values — literals, named for the theme they belong to.
          Nothing outside this block names one. */
       /* Measured on 2.1.9: --wood-bg was #14100e and --wood-panel #241c18 —
@@ -185,6 +186,7 @@
       --side-black: #1d1d1b;
     }
     [data-theme="night"] {
+      color-scheme: dark;
       /* 1 · raw values — literals, named for the theme they belong to.
          Nothing outside this block names one. */
       /* Same edit as 木's, one theme over and much smaller: 夜 is meant to be
@@ -243,6 +245,7 @@
       --side-black: #0e1613;
     }
     [data-theme="day"] {
+      color-scheme: light;
       /* 1 · raw values — literals, named for the theme they belong to.
          Nothing outside this block names one. */
       /* warmed the same way and for the same reason as 木's, but by hue only:
@@ -308,6 +311,7 @@
       --side-black: #23231f;
     }
     [data-theme="notebook"] {
+      color-scheme: light;
       /* 1 · raw values — literals, named for the theme they belong to.
          Nothing outside this block names one. */
       --notebook-bg: #e0e7f2;
@@ -1137,6 +1141,7 @@
     .side {
       position: absolute; top: 0; right: 0; bottom: 0;
       width: var(--side-w); z-index: 30;
+      container-type: inline-size; container-name: side;
       /* 9.0 V1: the panel is the page's own surface, not a third one — the
          cards in it are what is raised (two surfaces, v9-0-plan V1). It was
          the raised colour at 94% under a 22px blur, and every card in it a
@@ -2388,7 +2393,7 @@
       --card: var(--bg);
       --btn: var(--bg);
       box-shadow: var(--elev-2);
-      animation: modal-in .22s var(--ease);
+      animation: modal-in var(--dur-base) var(--ease);
       /* 7.6 §3c: no dialog is taller than the window. 「看诊断」 on 24 games
          measured a 1025px card in a 900px window, with no max-height and
          nothing to scroll: the wheel went to the panel behind it, 关闭 sat at
@@ -3083,6 +3088,11 @@
       background: var(--panel); border: 1px solid var(--panel-border);
       border-radius: var(--radius-md);
       box-shadow: var(--elev-2);
+      animation: menu-in var(--dur-quick) var(--ease);
+    }
+    @keyframes menu-in {
+      from { opacity: 0; transform: translateY(-4px) scale(0.98); }
+      to { opacity: 1; transform: none; }
     }
     .move-menu button {
       appearance: none; border: 0; background: transparent;
@@ -3905,43 +3915,32 @@ span[data-icon] { display: inline-grid; place-items: center; }
   transition: background var(--dur-quick) var(--ease), color var(--dur-quick) var(--ease), border-color var(--dur-quick) var(--ease);
 }
 .tool-ic { width: var(--ctl-h); display: grid; place-items: center; font-size: 1rem; }
-/* 7.9 §1d: the icon's name under it, once the panel has the room. Below
-   360px the row is the icons alone, as it was, with the name on hover and
-   in the accessible name. At 360 and up each icon is a cell of the row
-   (equal shares of it, like the action grid above) with an 11px word
-   beneath a smaller glyph — both inside the same --ctl-h, so the row's
-   height does not change and there is still one button height (§1e).
-   导出复盘图, the one worded tool, takes a line of its own at the end:
-   beside five labelled cells it left each of them 24px in Japanese.
-   What the labels ask is the panel's width, not the window's (a column, a
-   sheet, or --side-w by the window's shape), so fit-row.js measures #side
-   and sets .side-wide — not a container query: the bundle targeted Safari 15
-   and those arrived in 16 (Codex, #84). 26.0's floor (Safari 16.4) has them;
-   the class stays until a change of its own replaces it
-   (docs/design-constraints.md §0). */
+/* 7.9 §1d / 29.0 M0: the icon's name under it, once the panel has the room
+   (360px outer width = 311px content width after 2×24px padding + 1px border).
+   Now driven natively by `@container side` (Safari 16.4+ floor). */
 .tool-lbl { display: none; }
-.side-wide .tool-row { column-gap: 2px; row-gap: 4px; }
-/* 10.0 M0: five places that stay put — a tool not available now (复制 and
-   导出 before the first move) keeps its slot, unseen and out of reach, so
-   开局 and 更多 do not stand at the two ends of the row at move 0 and slide
-   inwards with the first move */
-.side-wide .tool-row > .tool-ic[hidden] { display: flex; visibility: hidden; }
-.side-wide .tool-row .tool-ic {
-  flex: 1 1 0; min-width: 0; width: auto;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  padding: 0 2px; font-size: 1rem;
+@container side (min-width: 311px) {
+  .tool-row { column-gap: 2px; row-gap: 4px; }
+  /* 10.0 M0: five places that stay put — a tool not available now (复制 and
+     导出 before the first move) keeps its slot, unseen and out of reach, so
+     开局 and 更多 do not stand at the two ends of the row at move 0 and slide
+     inwards with the first move */
+  .tool-row > .tool-ic[hidden] { display: flex; visibility: hidden; }
+  .tool-row .tool-ic {
+    flex: 1 1 0; min-width: 0; width: auto;
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    padding: 0 2px; font-size: 1rem;
+  }
+  /* 10.1 F4: 12, like every other Chinese word in the interface — 11 is
+     left to coordinates, the move list's ?! and the numbers on charts. */
+  .tool-lbl {
+    display: block; max-width: 100%;
+    font-size: 0.75rem; font-weight: 400; line-height: var(--lh-tight);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .tool-row:has(> .tool-txt:not([hidden]))::after { content: ""; flex-basis: 100%; order: 1; }
+  .tool-row .tool-txt { order: 2; }
 }
-/* 10.1 F4: 12, like every other Chinese word in the interface — 11 is
-   left to coordinates, the move list's ?! and the numbers on charts.
-   (16.0 U tried 13: with five tools on the row, 开局 / 复制 / 导出 / 收起
-   and their English and Japanese no longer fit their cells — it stays 12) */
-.side-wide .tool-lbl {
-  display: block; max-width: 100%;
-  font-size: 0.75rem; font-weight: 400; line-height: var(--lh-tight);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.side-wide .tool-row:has(> .tool-txt:not([hidden]))::after { content: ""; flex-basis: 100%; order: 1; }
-.side-wide .tool-row .tool-txt { order: 2; }
 .tool-txt { padding: 0 12px; font-size: 0.875rem; font-weight: 400; margin-left: auto; }
 /* 10.1 L4: a text button that starts a row lines its words up with the
    text above it — the 12px of padding hangs out into the margin, as the
@@ -4907,3 +4906,66 @@ span[data-icon] { display: inline-grid; place-items: center; }
 /* v8-1-plan T3: where your games and your book disagree (rep-page.js) */
 .rep-cross { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
 .pz-placed .pz-run-stats { display: none; }
+
+/* 29.0 M1 — OS-native craft: themed thin scrollbars, platform dialog order,
+   inactive-window quietening, and lightweight shortcut tooltips on key chrome. */
+.side-pane, .modal, .page {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+.side-pane::-webkit-scrollbar, .modal::-webkit-scrollbar, .page::-webkit-scrollbar {
+  width: 8px; height: 8px;
+}
+.side-pane::-webkit-scrollbar-track, .modal::-webkit-scrollbar-track, .page::-webkit-scrollbar-track {
+  background: transparent;
+}
+.side-pane::-webkit-scrollbar-thumb, .modal::-webkit-scrollbar-thumb, .page::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: var(--radius-sm);
+}
+.side-pane::-webkit-scrollbar-thumb:hover, .modal::-webkit-scrollbar-thumb:hover, .page::-webkit-scrollbar-thumb:hover {
+  background: var(--muted);
+}
+
+/* Windows WinUI dialog convention: primary action on the left, Cancel on the
+   right; macOS keeps Cancel left / Primary right (DOM order). */
+html[data-os="win"] .modal .close-row.end,
+html[data-os="win"] .modal .close-row.split > .btn-pair:has(> .primary) {
+  flex-direction: row-reverse;
+  justify-content: flex-start;
+}
+
+/* Inactive window: softly quieten navigation active accent and strip tools
+   without dimming the board. */
+.rail-btn.active, .ps-tools {
+  transition: opacity var(--dur-quick) var(--ease);
+}
+html[data-inactive] .rail-btn.active,
+html[data-inactive] .ps-tools {
+  opacity: 0.72;
+}
+
+/* Lightweight themed shortcut tooltip (board top chrome & key action buttons). */
+.kbd-tip {
+  position: fixed; z-index: 70; pointer-events: none;
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 4px 8px;
+  background: var(--panel); color: var(--text);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--elev-2);
+  font-size: 0.75rem; font-weight: 400; line-height: var(--lh-tight);
+  white-space: nowrap;
+  animation: menu-in var(--dur-quick) var(--ease);
+}
+.kbd-tip[hidden] { display: none; }
+.kbd-tip kbd {
+  padding: 2px 4px;
+  background: var(--bg); color: var(--muted);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-num); font-variant-numeric: tabular-nums;
+  font-size: 0.75rem; font-weight: 400;
+  line-height: var(--lh-tight);
+}
+

@@ -34,6 +34,7 @@ import { ChessPgn } from "./pgn.js";
 import { ChessPgnParser } from "./pgn-parser.js";
 import { ChessProgress } from "./progress.js";
 import { ChessReview } from "./review.js";
+import { ChessReviewPass } from "./review-pass.js";
 import { ChessExplain } from "./explain.js";
 import { reconcile } from "./keyed.js";
 import { prefetchSummary, LIBDB_CHUNK, DB_NAME as LIBDB_NAME } from "./library-sum.js";
@@ -305,6 +306,7 @@ export function createLibraryUI(d) {
     const bests = new Array(fens.length).fill(null);
     const pvs = new Array(fens.length).fill(null);
     const repSeen = new Map();
+    const skip = budget <= SCAN_BUDGET && Array.isArray(entry.ev) ? ChessReviewPass.cloudSkipMask(fens, entry.ev) : null;
     for (let i = 0; i < fens.length; i++) {
       if (run.abort) return null;
       const probe = new Chess(fens[i]);
@@ -315,6 +317,7 @@ export function createLibraryUI(d) {
       // are claimable, not over, and scoring them 0 flattens the curve
       if (probe.in_checkmate()) scalars[i] = probe.turn() === "w" ? -10000 : 10000;
       else if (Fide.positionFinished(probe, reps)) scalars[i] = 0;
+      else if (skip && skip[i]) scalars[i] = entry.ev[i];
       else {
         let e = null;
         for (let tries = 0; tries < 2 && evalScalar(e) == null; tries++) {

@@ -107,13 +107,13 @@
                  exact pixels 提示 had just vacated — click twice in one place and
                  the second click took back the move you had just been offered help
                  with. At the head of the group it has nothing to push. -->
-            <button type="button" class="tool-btn" id="undo" title="悔棋 (Z)" data-i18n-title="tip.undo"><span data-icon="undo-2" aria-hidden="true"></span><span class="btn-label" data-i18n="chrome.undo">悔棋</span></button>
-            <button type="button" class="tool-btn" id="btn-hint" title="引擎提示 (H)" data-i18n-title="tip.hint"><span data-icon="lightbulb" aria-hidden="true"></span><span class="btn-label" id="btn-hint-label" data-i18n="chrome.hint">提示</span></button>
+            <button type="button" class="tool-btn" id="undo" title="悔棋 (Z)" data-i18n-title="tip.undo" data-key="Z"><span data-icon="undo-2" aria-hidden="true"></span><span class="btn-label" data-i18n="chrome.undo">悔棋</span></button>
+            <button type="button" class="tool-btn" id="btn-hint" title="引擎提示 (H)" data-i18n-title="tip.hint" data-key="H"><span data-icon="lightbulb" aria-hidden="true"></span><span class="btn-label" id="btn-hint-label" data-i18n="chrome.hint">提示</span></button>
             <!-- 9.0 V3: ☰, which opens and shuts the panel, is the strip's
                  last control — it hung outside the board's top-right corner
                  in a bar of its own, the one thing on the play view that
                  belonged to no edge of the board -->
-            <button type="button" class="icon-btn" id="toggle-panel" title="侧栏 (P)" data-i18n-title="tip.panel.toggle" aria-label="侧栏" data-i18n-aria="aria.panel"><span data-icon="menu" aria-hidden="true"></span></button>
+            <button type="button" class="icon-btn" id="toggle-panel" title="侧栏 (P)" data-i18n-title="tip.panel.toggle" data-key="P" aria-label="侧栏" data-i18n-aria="aria.panel"><span data-icon="menu" aria-hidden="true"></span></button>
           </span>
           <span class="ps-result num" id="result-b" hidden></span>
           <span class="ps-clock num" id="clock-b" hidden>5:00</span>
@@ -578,10 +578,10 @@
              the game reached the move being played. A key that leads nowhere
              is drawn disabled now, in its place. -->
         <div class="replay-bar" id="replay-seg">
-          <button type="button" id="rep-start" title="开局 (Home)" data-i18n-title="tip.replay.start"><span data-icon="chevrons-left" aria-hidden="true"></span></button>
-          <button type="button" id="rep-prev" title="上一着 (←)" data-i18n-title="tip.replay.prev"><span data-icon="chevron-left" aria-hidden="true"></span></button>
-          <button type="button" id="rep-next" title="下一着 (→)" data-i18n-title="tip.replay.next"><span data-icon="chevron-right" aria-hidden="true"></span></button>
-          <button type="button" id="rep-end" title="终局 (End)" data-i18n-title="tip.replay.end"><span data-icon="chevrons-right" aria-hidden="true"></span></button>
+          <button type="button" id="rep-start" title="开局 (Home)" data-i18n-title="tip.replay.start" data-key="Home"><span data-icon="chevrons-left" aria-hidden="true"></span></button>
+          <button type="button" id="rep-prev" title="上一着 (←)" data-i18n-title="tip.replay.prev" data-key="←"><span data-icon="chevron-left" aria-hidden="true"></span></button>
+          <button type="button" id="rep-next" title="下一着 (→)" data-i18n-title="tip.replay.next" data-key="→"><span data-icon="chevron-right" aria-hidden="true"></span></button>
+          <button type="button" id="rep-end" title="终局 (End)" data-i18n-title="tip.replay.end" data-key="End"><span data-icon="chevrons-right" aria-hidden="true"></span></button>
         </div>
         <!-- 6.0: the line the notation is following is a variation. Shown
              only then — on the mainline there is nothing to go back to
@@ -669,7 +669,7 @@
                  the board — this UI's word for "the thing to press here" spent
                  on the one action you never want mid-game. It is a way for this
                  game to end, so it stands with the other three. -->
-            <button type="button" class="act-btn" id="btn-new" title="新对局 （N）" data-i18n-title="tip.newGame" data-i18n="chrome.new">新对局</button>
+            <button type="button" class="act-btn" id="btn-new" title="新对局 （N）" data-i18n-title="tip.newGame" data-key="N" data-i18n="chrome.new">新对局</button>
             <button type="button" class="act-btn" id="btn-resign" title="认输并结束本局" data-i18n-title="tip.resign" data-i18n="act.resign">认输</button>
           </div>
         </div>
@@ -1522,6 +1522,7 @@
         </div>
       </div>
     </div>
+    <div class="kbd-tip" id="kbd-tip" role="tooltip" hidden></div>
   </div>
 
   <!-- One classic script.

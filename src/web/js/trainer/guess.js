@@ -45,9 +45,10 @@ export function createGuess(d) {
     store, t, tf, tdot, Chess, Engine, Review, Grade, CLASSICS, classicText, carryToken, saveLearnState,
     sync, BoardView, animateReply, moveSound, selectSquare, clearSelection, choosePromotion,
     kingSquare, cursorSquare, evalScalar, scanBudget, sideName,
+    explainMistake, explainText, causeShapes,
   } = d;
-  /** White-view scalar per position after a move (fen), and loss per (fen, guess) */
-  const scalars = new Map();
+  /** White-view { s, pv } per position after a move (fen), and eval info per (fen, guess) */
+  const evals = new Map();
   const judged = new Map();
   const ui = {};
 
@@ -64,31 +65,36 @@ export function createGuess(d) {
       : loss < Grade.BEST_EPS ? "best" : loss < Grade.EXCELLENT ? "excellent" : "good";
   }
 
-  /** The position after `m` from `fen`, White's view; the ended ones without the engine. */
-  async function scalarAfter(fen, m) {
+  /** The position after `m` from `fen`, White's view `{ s, pv }`; ended ones without the engine. */
+  async function evalAfter(fen, m) {
     const g = new Chess(fen);
     g.move(m);
     const key = g.fen();
-    if (scalars.has(key)) return scalars.get(key);
-    let s = null;
+    if (evals.has(key)) return evals.get(key);
+    let s = null, pv = [];
     if (g.in_checkmate()) s = g.turn() === "w" ? -10000 : 10000;
     else if (g.in_stalemate() || g.insufficient_material()) s = 0;
     else {
-      try { s = evalScalar(await Engine.analyze(key, scanBudget())); } catch (_) { s = null; }
+      try {
+        const res = await Engine.analyze(key, scanBudget());
+        s = evalScalar(res);
+        pv = res && res.pv && res.pv.length ? res.pv : (res && res.best ? [res.best] : []);
+      } catch (_) { s = null; }
     }
-    if (s != null) scalars.set(key, s);
-    return s;
+    const out = s != null ? { s, pv } : null;
+    if (out) evals.set(key, out);
+    return out;
   }
 
-  /** @returns {Promise<number|null>} the guess's loss against the master's move */
-  async function lossOf(fen, master, guess, side) {
+  /** @returns {Promise<{loss: number, sm: number, sg: number, pv: string[]}|null>} */
+  async function evalGuess(fen, master, guess, side) {
     const key = fen + "|" + uci(guess);
     if (judged.has(key)) return judged.get(key);
-    const sm = await scalarAfter(fen, master);
-    const sg = sm == null ? null : await scalarAfter(fen, guess);
-    const loss = sg == null ? null : Review.winPctDrop(sm, sg, side);
-    if (loss != null) judged.set(key, loss);
-    return loss;
+    const em = await evalAfter(fen, master);
+    const eg = em == null ? null : await evalAfter(fen, guess);
+    const info = eg == null ? null : { loss: Review.winPctDrop(em.s, eg.s, side), sm: em.s, sg: eg.s, pv: eg.pv };
+    if (info != null) judged.set(key, info);
+    return info;
   }
 
   /** learnState.gs, made whole: old saves have none, a hand-edited one may be anything */
@@ -112,7 +118,7 @@ export function createGuess(d) {
       li: was ? was.li : store.session.learnState.last || 0, ti: 0, g: new Chess(), stars: new Set(), tapStep: 0,
       last: null, done: false, engineBusy: false, token: carryToken(), misses: 0, helpOn: false, helpArrow: null,
       flash: null, demoing: false, wantDemo: false,
-      gs: { ci, side: s, moves, at: 0, phase: "wait", res: [], arrow: null, mark: null, said: null, view: null,
+      gs: { ci, side: s, moves, at: 0, phase: "wait", res: [], arrow: null, causeShapes: null, mark: null, said: null, view: null,
         total: moves.filter((m) => m.color === s).length },
     };
     store.game.selection = null;
@@ -134,7 +140,7 @@ export function createGuess(d) {
       const L = store.session.learn;
       const played = L.g.move(s.moves[s.at].san);
       s.at++;
-      s.arrow = null; s.mark = null;
+      s.arrow = null; s.causeShapes = null; s.mark = null;
       if (played) { L.last = { from: played.from, to: played.to }; animateReply(played); moveSound(played, L.g); }
       advance(s);
     }, REPLY_MS);
@@ -173,6 +179,7 @@ export function createGuess(d) {
       s.said = { ply, fen, you: mv, master, same: true, loss: 0, grade: "best" };
       s.res.push(s.said);
       s.arrow = null;
+      s.causeShapes = null;
       s.mark = { sq: mv.to, ok: true };
       s.at++;
       advance(s);
@@ -180,6 +187,7 @@ export function createGuess(d) {
     }
     s.phase = "check";
     s.said = null;
+    s.causeShapes = null;
     sync();
     judge(s, { ply, fen, mv, master });
   }
@@ -187,10 +195,21 @@ export function createGuess(d) {
   /** The engine's verdict on guess `p.mv`, then the master's move in its place. */
   async function judge(s, p) {
     const { ply, fen, mv, master } = p;
-    const loss = await lossOf(fen, master, mv, s.side);
+    const info = await evalGuess(fen, master, mv, s.side);
     if (run() !== s) { s.stall = p; return; }
     const L = store.session.learn;
-    const r = { ply, fen, you: mv, master, same: false, loss, grade: loss == null ? null : gradeOf(loss) };
+    const loss = info ? info.loss : null;
+    const grade = loss == null ? null : gradeOf(loss);
+    // 29.0 M2: explain ? / ?? guesses with the refutation PV already computed
+    let ex = null, shapes = null;
+    if ((grade === "mistake" || grade === "blunder") && explainMistake && info && info.pv && info.pv.length) {
+      ex = explainMistake({ fen, played: mv.san, best: master.san, line: info.pv, evalBefore: info.sm, evalAfter: info.sg }, Chess);
+      if (ex && causeShapes) {
+        const sh = causeShapes(ex, fen, Chess);
+        if (sh && (sh.arrows.length || sh.circles.length)) shapes = sh;
+      }
+    }
+    const r = { ply, fen, you: mv, master, same: false, loss, grade, ex, shapes };
     s.res.push(r);
     s.said = r;
     // the master's move replaces the guess, which stays on the board as the arrow
@@ -198,6 +217,7 @@ export function createGuess(d) {
     const played = L.g.move(master.san);
     L.last = { from: master.from, to: master.to };
     s.arrow = { from: mv.from, to: mv.to };
+    s.causeShapes = shapes;
     s.mark = null;
     if (played) animateReply(played);
     s.at++;
@@ -241,6 +261,14 @@ export function createGuess(d) {
     const v = s.view != null ? s.res[s.view] : null;
     const g = s.vg || L.g;
     const guessArrow = v ? { from: v.you.from, to: v.you.to } : s.arrow;
+    const cause = v ? v.shapes : s.causeShapes;
+    const arrows = [];
+    const circles = [];
+    if (guessArrow) arrows.push(Object.assign({ color: "B" }, guessArrow));
+    if (cause) {
+      for (const a of cause.arrows || []) arrows.push(a);
+      for (const c of cause.circles || []) circles.push(c);
+    }
     return {
       position: g.board(), flipped: s.side === "b",
       selected: store.game.selection ? store.game.selection.sq : null,
@@ -250,7 +278,7 @@ export function createGuess(d) {
       mated: g.in_checkmate(),
       success: s.phase === "done" && !v,
       hintMove: v ? { from: v.master.from, to: v.master.to } : null,
-      shapes: guessArrow ? { arrows: [Object.assign({ color: "B" }, guessArrow)], circles: [] } : undefined,
+      shapes: arrows.length || circles.length ? { arrows, circles } : undefined,
       mark: v ? null : s.mark,
       stars: [], cursor: cursorSquare(), drag: store.ui.dragging,
       coords: store.ui.coordsOn, blind: store.ui.blindfold,
@@ -313,8 +341,10 @@ export function createGuess(d) {
   function sayOf(r) {
     if (!r) return "";
     const you = label(r.you, r.ply), m = label(r.master, r.ply);
-    return r.same ? tf("gs.same", [you]) : r.loss == null ? tf("gs.noEval", [you, m])
+    const base = r.same ? tf("gs.same", [you]) : r.loss == null ? tf("gs.noEval", [you, m])
       : tf("gs.diff", [you, m, t(Grade.LABEL[r.grade]), r1(r.loss)]);
+    const why = r.ex && explainText ? explainText(r.ex, t) : "";
+    return why ? tdot(base, why) : base;
   }
   const put = (e, text) => { if (e.textContent !== text) e.textContent = text; };
 
@@ -346,7 +376,9 @@ export function createGuess(d) {
     put(ui.say, sayOf(s.said));
     put(ui.sum, m.n ? tf("gs.sum", [m.same, m.n, r1(m.avg), r1(m.score)]) : "");
     const w = s.phase === "done" ? m.worst : null;
-    put(ui.worst, w ? tf("gs.worst", [label(w.you, w.ply), label(w.master, w.ply), r1(w.loss), t(Grade.LABEL[w.grade])]) : "");
+    const worstBase = w ? tf("gs.worst", [label(w.you, w.ply), label(w.master, w.ply), r1(w.loss), t(Grade.LABEL[w.grade])]) : "";
+    const worstWhy = w && w.ex && explainText ? explainText(w.ex, t) : "";
+    put(ui.worst, worstWhy ? tdot(worstBase, worstWhy) : worstBase);
     ui.worst.hidden = !w;
     ui.jump.hidden = !w;
     put(ui.jump, t("gs.jump"));

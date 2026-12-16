@@ -12,7 +12,7 @@
         "scripts/fetch-native-cli.mjs（NATIVE_CLI_VERSION 与各平台 @native-sdk/cli-<os>-<arch> 的 integrity：打包用的 native 二进制，构建 workflow 只取这一个文件）",
         "src/runner.zig（SDK app_runner 的分叉，随 SDK 手动同步）",
         "build.zig（SDK build/app.zig 的手抄本；默认编 vendor 的副本）",
-        "src/native/webview2_host.cpp（SDK Windows 主机的副本，B16–B19）",
+        "src/native/webview2_host.cpp（SDK Windows 主机的副本，B16–B18）",
         "docs/sdk-fork.json（这些分叉与 vendor 的上游的已登记差异；scripts/sdk-diff.mjs 不带参数就对照 vendor 的副本，test:static 与 checks.yml 的 zig 作业都在跑）"
       ],
       "latest": "0.11.1（npm latest，2026-11-09）；next 0.20.0-next.5（2026-11-25，不再有 WebView 与 wasm，评估 25.4 §3.1）",
@@ -20,22 +20,18 @@
         "npm view @native-sdk/cli dist-tags/time",
         "git ls-remote + clone https://github.com/vercel-labs/native（CHANGELOG.md、docs、src）"
       ],
-      "checkedAt": "2026-12-03",
+      "checkedAt": "2026-12-16",
       "unusedCapabilitiesAlreadyIn0101": [
-        "bridge.AsyncHandler + PlatformServices.wake_fn（异步桥应答，同步不再占住桥线程）",
-        "PlatformServices.showOpenDialog/showSaveDialog（原生侧拿到对话框结果，可去掉对话框路径的 issuePath）",
         "签名更新器（0.10.0，仅 macOS system host；runner.zig 已接好，app.zon 缺 .updates）",
-        "notarytool 公证与 DMG 装订（0.10.1，需要 Developer ID 证书）",
-        "automation server（build.zig -Dautomation，runner.zig 已接线，没有 workflow 用过；v8-2-plan V1）"
+        "notarytool 公证与 DMG 装订（0.10.1，需要 Developer ID 证书）"
       ],
       "stillMissing": [
         "Windows / Linux 的自动更新"
       ],
       "recommendation": "vendored-26.0",
-      "note": "23.0 从 0.10.1 升到 0.11.1（review-22.0-and-v23-plan §2.1）。采纳的只有 webview_inspection（#690）：0.10.1 的 macOS 主机无条件让 WKWebView 可检查，22.0 及以前的发布件都能被打开 Web Inspector；0.11.1 默认关，build.zig 的 -Dwebview-inspect 不给时跟 exe 的构建模式（Debug 开、发布关）。0.11 其余大多是 TypeScript 视图与画布（sdk-fork-notes B03），平台 C/ObjC 源文件、框架、系统库与 0.10.1 相同。runner.zig / build.zig 与 0.11.1 的差异重新登记（31 组 180 块，sdk-diff 为空）。0.11.1 仍钉 Zig 0.16.0（src/tooling/toolchain.zig pinned_zig_version），没有网页拖动区、Windows 由应用指定的标题栏外观、LSHandlerRank、运行时改菜单的接口。最低 macOS 仍是 11.0。 26.0 B（评估 25.4 §3.1、已定第 2 条）：上游 0.11.x 自 11-09 无提交，0.20 换了不带 WebView 的路线，所以原生壳收归自持——0.11.1 里编译到的源码 vendor 进 third_party/native-sdk（482 个文件、23.5 MB，打包后约 4.6 MB），build.zig 默认编它，CI 不再 npm install -g @native-sdk/cli（Windows 上 3–4 分钟）；打包仍要 CLI 的预编译二进制，只按 integrity 取对应平台的那一个（scripts/fetch-native-cli.mjs）。每季度看一次上游。",
+      "note": "23.0 从 0.10.1 升到 0.11.1（review-22.0-and-v23-plan §2.1）。采纳的只有 webview_inspection（#690）：0.10.1 的 macOS 主机无条件让 WKWebView 可检查，22.0 及以前的发布件都能被打开 Web Inspector；0.11.1 默认关，build.zig 的 -Dwebview-inspect 不给时跟 exe 的构建模式（Debug 开、发布关）。0.11 其余大多是 TypeScript 视图与画布（sdk-fork-notes B03），平台 C/ObjC 源文件、框架、系统库与 0.10.1 相同。0.11.1 仍钉 Zig 0.16.0（src/tooling/toolchain.zig pinned_zig_version）。26.0 B 收归自持 vendor 在 third_party/native-sdk。29.0 M0：采纳上游 R03（createWithOptions/destroy）、R05（max_image_pixel_bytes / gpu_surface_frame_diagnostics / runtime.deinit）、R11（initially_hidden）、B12（useLlvmWorkaround），并清理已得出结论的 26.0 D COOP/COEP 实验（B19）。",
       "doneIn26": [
-        "WebView 页面声明可拖区域：Windows 上由我们的 webview2_host.cpp 开 ICoreWebView2Settings9::IsNonClientRegionSupportEnabled，页面用 CSS app-region（26.0 C，sdk-fork-notes B18）；macOS 仍是原生拖动条（B14）",
-        "zero:// 响应头（COOP/COEP）：作为实验接上（-Dcross-origin-isolation，只有 CI 的 automation 构建打开；26.0 D，B19），结论记在 manual-check.md「26.0 真机核对」"
+        "WebView 页面声明可拖区域：Windows 上由我们的 webview2_host.cpp 开 ICoreWebView2Settings9::IsNonClientRegionSupportEnabled，页面用 CSS app-region（26.0 C，sdk-fork-notes B18）；macOS 仍是原生拖动条（B14）"
       ]
     },
     {

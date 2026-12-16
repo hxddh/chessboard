@@ -1,6 +1,8 @@
 import { createTurn } from "./turn.js";
 import { ChessSound as ChessAudio } from "./audio-lazy.js";
 import { ChessBoardView } from "./board.js";
+import { attachBoardInput } from "./board-input.js";
+import { wireKeyTips } from "./tip.js";
 import { Chess } from "./chess.js";
 import { ChessDialog } from "./dialog.js";
 import { ChessEco } from "./eco-lookup.js";
@@ -567,13 +569,6 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     const circles = s.circles.filter((c) => c.sq !== sq);
     if (!same || same.color !== color) circles.push({ sq, color });
     setNodeShapes({ arrows: s.arrows, circles });
-  }
-  /** lichess letters: G default, Shift R, Alt B, Shift+Alt Y */
-  function shapeColor(ev) {
-    if (ev.shiftKey && ev.altKey) return "Y";
-    if (ev.shiftKey) return "R";
-    if (ev.altKey) return "B";
-    return "G";
   }
 
   // The caches those five doors feed. Cleared rather than compared against:
@@ -3257,150 +3252,23 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     sync();
   }
 
-  // --- events: pointer-driven board (click-click AND drag-drop both work) ---
-  function canvasPoint(ev) {
-    const rect = canvas.getBoundingClientRect();
-    return {
-      x: (ev.clientX - rect.left) * (canvas.width / rect.width),
-      y: (ev.clientY - rect.top) * (canvas.height / rect.height),
-    };
-  }
-  /** Would a click on `sq` pick up a piece in the current mode? (cursor hint) */
-  function grabbableAt(sq) {
-    if (store.session.editor) return true; // every square is paintable
-    if (store.session.mode === "learn") {
-      if (!store.session.learn || store.session.learn.done || store.session.learn.demoing) return false;
-      const task = curTask();
-      if (task.type === "tap") return false;
-      const p = store.session.learn.g.get(sq), me = store.session.learn.gs ? store.session.learn.gs.side : "w"; // v8-3-plan T4: 名局猜着 may guess Black
-      return !!p && p.color === me && store.session.learn.g.turn() === me && (!task.only || p.type === task.only);
-    }
-    if (store.session.mode === "puzzle") {
-      if (!store.session.puzzle || store.session.puzzle.done || store.session.puzzle.hidden) return false; // 盲走: no hint of the men
-      const p = store.session.puzzle.g.get(sq);
-      return !!p && p.color === puzzleHumanSide() && store.session.puzzle.g.turn() === p.color; // v8-0-plan B1: a black solver too
-    }
-    if (store.session.retry) {
-      const r = store.session.retry;
-      const p = r.g.get(sq);
-      return !r.verdict && !!p && p.color === r.side && r.g.turn() === r.side;
-    }
-    if (!isLive()) {
-      // replaying: a piece can be picked up wherever a variation may open
-      if (!canBranchHere()) return false;
-      const g = viewGame();
-      const p = g.get(sq);
-      return !!p && p.color === g.turn();
-    }
-    if (appGameOver()) return false;
-    if (store.session.mode === "ai" && game.turn() !== store.session.humanColor) return false;
-    const p = game.get(sq);
-    return !!p && p.color === game.turn();
-  }
-
-// {from} armed on pressing one of our selectable pieces
-
-  // right-click clears a square in the editor (no need to switch to the eraser)
-  canvas.addEventListener("contextmenu", (ev) => {
-    // the right button draws on the board (Q2.4) or clears an editor square;
-    // the browser's own menu never belongs here
-    ev.preventDefault();
-    if (!store.session.editor) return;
-    const p = canvasPoint(ev);
-    const sq = BoardView.cellAt(p.x, p.y);
-    if (!sq) return;
-    EdLazy.ui.erase(sq);
-  });
-  canvas.addEventListener("pointerdown", (ev) => {
-    const p = canvasPoint(ev);
-    const sq = BoardView.cellAt(p.x, p.y);
-    if (!sq) return;
-    // Right button: an arrow (drag) or a circle (click) on this position,
-    // lichess's gesture with lichess's colours — Shift red, Alt blue, both
-    // yellow, plain green. Only on the game board: the editor's right click
-    // clears a square, and the trainers annotate nothing (Q2.4).
-    if (ev.button === 2) {
-      if (inModal()) return;
-      try { canvas.setPointerCapture(ev.pointerId); } catch (_) {}
-      store.ui.shaping = { from: sq, over: sq, color: shapeColor(ev) };
-      return;
-    }
-    if (ev.button !== 0) return;
-    try { canvas.setPointerCapture(ev.pointerId); } catch (_) {}
-    onSquareClick(sq);
-    // in the editor a press starts a paint stroke: placing 16 pawns one click
-    // at a time is exactly the kind of tedium an editor should absorb
-    if (store.session.editor) { store.ui.painting = sq; return; }
-    store.ui.dragging = store.game.selection && store.game.selection.sq === sq ? { from: sq } : null;
-    if (store.ui.dragging) canvas.style.cursor = "grabbing";
-  });
-  canvas.addEventListener("pointermove", (ev) => {
-    const p = canvasPoint(ev);
-    if (store.ui.shaping) {
-      const sq = BoardView.cellAt(p.x, p.y);
-      if (sq && sq !== store.ui.shaping.over) { store.ui.shaping.over = sq; draw(); }
-      return;
-    }
-    if (store.ui.painting) {
-      const sq = BoardView.cellAt(p.x, p.y);
-      if (sq && sq !== store.ui.painting) { store.ui.painting = sq; EdLazy.ui.click(sq); }
-      return;
-    }
-    if (!store.ui.dragging) {
-      const sq = BoardView.cellAt(p.x, p.y);
-      canvas.style.cursor = sq && grabbableAt(sq) ? "grab" : "default";
-      return;
-    }
-    // tell the board which square the drop would land on, and whether the
-    // piece can actually go there — the ring under the pointer is the whole
-    // point of dragging rather than clicking twice
-    const over = BoardView.cellAt(p.x, p.y);
-    const legal = !!(over && store.game.selection && store.game.selection.targets.includes(over));
-    store.ui.dragging = { from: store.ui.dragging.from, x: p.x, y: p.y, over, legal };
-    draw();
-  });
-  canvas.addEventListener("pointerup", (ev) => {
-    store.ui.painting = null;
-    if (store.ui.shaping) {
-      const d = store.ui.shaping;
-      store.ui.shaping = null;
-      const p = canvasPoint(ev);
-      const sq = BoardView.cellAt(p.x, p.y) || d.over;
-      if (!sq || sq === d.from) toggleCircle(d.from, d.color);
-      else toggleArrow(d.from, sq, d.color);
-      return;
-    }
-    const wasDrag = store.ui.dragging;
-    store.ui.dragging = null;
-    canvas.style.cursor = "default";
-    if (!wasDrag) return;
-    const p = canvasPoint(ev);
-    const sq = BoardView.cellAt(p.x, p.y);
-    // A drop that plays nothing sends the piece home rather than letting it
-    // blink back onto its square. Read the piece before the click, since the
-    // click is what may move it.
-    const refused = !sq || sq === wasDrag.from ||
-      !(store.game.selection && store.game.selection.targets.includes(sq));
-    const held = refused ? (store.session.retry ? store.session.retry.g : viewGame()).get(wasDrag.from) : null;
-    draw();
-    // Every other outcome of a drop routes through onSquareClick, which now
-    // says out loud what it did — placed, picked up, or refused. What it never
-    // sees is a drop back onto the square the piece came from: no click, no
-    // sound, and the piece visibly flies home. That one is ours, and only
-    // after a real drag — a plain click-to-select lands here too, and a piece
-    // being picked up is not a piece being refused.
-    // 12.0 N: a piece set down by dragging taps the trackpad once (macOS)
-    if (sq && !refused && wasDrag.x && store.ui.haptics) Host.haptic();
-    if (sq && sq !== wasDrag.from) onSquareClick(sq); // drop = play/reselect
-    else if (held && wasDrag.x) Audio2.playRefused();
-    if (held) BoardView.reboundDrag(held, wasDrag.from, p.x, p.y);
-  });
-  canvas.addEventListener("pointercancel", () => {
-    store.ui.painting = null;
-    store.ui.shaping = null;
-    store.ui.dragging = null;
-    canvas.style.cursor = "default";
-    draw();
+  // --- events: pointer-driven board (click-click, drag-drop, shapes & wheel) ---
+  attachBoardInput({
+    canvas, BoardView, store, game, EdLazy, Host, Audio2,
+    curTask: () => curTask(),
+    puzzleHumanSide: () => puzzleHumanSide(),
+    isLive: () => isLive(),
+    canBranchHere: () => canBranchHere(),
+    viewGame: () => viewGame(),
+    appGameOver: () => appGameOver(),
+    inModal: () => inModal(),
+    onSquareClick: (sq) => onSquareClick(sq),
+    draw: () => draw(),
+    toggleCircle: (sq, color) => toggleCircle(sq, color),
+    toggleArrow: (from, to, color) => toggleArrow(from, to, color),
+    sanHistory: () => sanHistory(),
+    viewIndex: () => store.game.viewIndex,
+    setViewIndex: (n) => setViewIndex(n),
   });
 
   // --- keyboard play: the board is a real focusable control, not just a canvas ---
@@ -4303,6 +4171,11 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     Dlg.register(aboutModal, () => Dlg.close(aboutModal));
   }
   wireDialogs();
+  wireKeyTips(document);
+  // 29.0 M1: quieten non-board chrome when window loses focus (macOS also
+  // drives data-inactive from NSWindowDidBecomeMain/ResignMain).
+  window.addEventListener("blur", () => document.documentElement.setAttribute("data-inactive", ""));
+  window.addEventListener("focus", () => document.documentElement.removeAttribute("data-inactive"));
   // the markup names its icons (<span data-icon="…">); draw them before the
   // first frame (7.7 §7)
   Icons.hydrate(document);
