@@ -65,7 +65,7 @@ pub fn setChrome(context: *anyopaque, invocation: native_sdk.bridge.Invocation, 
     if (comptime runner.win_shell) win = chess_win_chrome_set(@intFromBool(dark), bg_rgb, fg_rgb, border_rgb);
     // 12.0 N / 29.0 M1: report chrome state, Windows DWM/Mica counts, haptic
     // availability, and host OS for native dialog button order & styling.
-    return std.fmt.bufPrint(output, "{{\"ok\":true,\"chrome\":\"{s}\",\"titlebar\":{d},\"mica\":{s},\"haptic\":{s},\"os\":\"{s}\"}}}", .{
+    return std.fmt.bufPrint(output, "{{\"ok\":true,\"chrome\":\"{s}\",\"titlebar\":{d},\"mica\":{s},\"haptic\":{s},\"os\":\"{s}\"}}", .{
         chromeState(code),
         win & 0xff,
         if ((win & 0x100) != 0) "true" else "false",
