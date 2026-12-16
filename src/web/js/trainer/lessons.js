@@ -747,12 +747,21 @@ export function createLessonsUI(d) {
       }
     }, () => {});
   }
+  function immediateDrawRefute(g, start) {
+    for (const m of g.moves({ verbose: true })) {
+      const c = new Chess(g.fen());
+      c.move(m);
+      const o = ChessEndgameRules.outcome(c, "draw", start);
+      if (o && !o.ok) return true;
+    }
+    return false;
+  }
   function egSlipCheck(g, task) {
     const lr = store.session.learn, token = lr.token;
     const beforeP = lr.egVal != null ? Promise.resolve(lr.egVal) : egValue(undoneCopy(g, task.fen), token);
     Promise.all([beforeP, egValue(g, token)]).then(([before, now]) => {
       if (!store.session.learn || store.session.learn.token !== token) return;
-      const slipped = egSlipped(before, now, task.goal);
+      const slipped = egSlipped(before, now, task.goal) && !(task.goal === "draw" && immediateDrawRefute(g, lr.egStart));
       if (!slipped) { if (now != null) lr.egVal = now; learnEngineReply(); return; }
       const rule = (curLesson().text || [])[0] || "";
       const isDraw = task.goal === "draw";

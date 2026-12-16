@@ -352,7 +352,7 @@ export function createPuzzleModes(d) {
       b.type = "button";
       b.className = "pick-item";
       b.dataset.theme = r.id;
-      b.disabled = !r.n;
+      b.disabled = !r.n && Db.indexReady();
       b.textContent = r.name;
       const sub = doc.createElement("span");
       sub.className = "pick-sub";
