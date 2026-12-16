@@ -729,7 +729,37 @@ function serializePgn(game, opts) {
   return (lines.length ? lines.join("\n") + "\n\n" : "") + wrap(out, width) + "\n";
 }
 
+/** Parse a Lichess `[%eval ...]` tag into White-view cp (mate ±10000), or null. */
+function parseEvalTag(text) {
+  if (typeof text !== "string" || !text.includes("[%eval")) return null;
+  const m = /\[%eval\s+([+-]?)(#?)([+-]?\d+(?:\.\d+)?)\s*\]/.exec(text);
+  if (!m) return null;
+  const neg = m[1] === "-" || m[3].startsWith("-");
+  const v = Math.abs(Number(m[3]));
+  if (!Number.isFinite(v)) return null;
+  if (m[2] === "#") {
+    const mag = 10000 - Math.min(Math.round(v), 50) * 10;
+    return neg ? -mag : mag;
+  }
+  const cp = Math.round(v * 100);
+  return cp === 0 ? 0 : (neg ? -cp : cp);
+}
+
+/** Mainline `[%eval ...]` array aligned with fens ([0]=root, [k]=after ply k-1), or null if none. */
+function evalsOf(root) {
+  if (!root) return null;
+  const out = [parseEvalTag(root.comment)];
+  let has = out[0] != null, cur = root;
+  while (cur.children && cur.children.length) {
+    cur = cur.children[0];
+    const v = parseEvalTag(cur.comment);
+    if (v != null) has = true;
+    out.push(v);
+  }
+  return has ? out : null;
+}
+
 export const ChessPgnParser = {
-  START_FEN, STR, SUFFIX_NAG, NULL_SAN, tokenize, parsePgn, splitGames, parseGamesAsync, serializePgn, parseComment, formatComment,
+  START_FEN, STR, SUFFIX_NAG, NULL_SAN, tokenize, parsePgn, splitGames, parseGamesAsync, serializePgn, parseComment, formatComment, parseEvalTag, evalsOf,
 };
-export { START_FEN, STR, SUFFIX_NAG, NULL_SAN, tokenize, parsePgn, splitGames, parseGamesAsync, serializePgn, parseComment, formatComment };
+export { START_FEN, STR, SUFFIX_NAG, NULL_SAN, tokenize, parsePgn, splitGames, parseGamesAsync, serializePgn, parseComment, formatComment, parseEvalTag, evalsOf };

@@ -283,11 +283,6 @@ jobs:
           version: 0.16.0
       - name: sync frontend dist
         run: node scripts/sync-dist.mjs
-      # 26.0 D result (sdk-fork-notes B19): with COOP/COEP the WebView2 page IS
-      # cross-origin isolated (crossOriginIsolated=true, SharedArrayBuffer), but
-      # the relaunch scenario after it (rep-index) then reported nothing for
-      # 180 s, twice in a row (run 47064283805). Off here until that is
-      # understood; the macOS automation build keeps it (no effect there).
       - name: zig build (automation)
         run: zig build -Doptimize=ReleaseFast -Dautomation=true -Dplatform=windows --prefix zig-out-auto
       - name: package (automation build, never uploaded)

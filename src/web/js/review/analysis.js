@@ -29,6 +29,8 @@ import { factsOf } from "../progress-metrics.js";
 import { ChessReview } from "../review.js";
 import { ChessReviewGrade as Grade } from "../review-grade.js";
 import { ChessReviewPass } from "../review-pass.js";
+import { ChessPgnParser } from "../pgn-parser.js";
+import { ChessTree } from "../game-tree.js";
 import { ChessSrs } from "../srs.js";
 import { ChessExplain } from "../explain.js";
 import { motifOf } from "../motif.js";
@@ -154,7 +156,15 @@ export function createAnalysis(d) {
     // of its reproducibility runs this very code
     // 14.0 B: two positions at a time where there is a second engine to run
     // one on (engine.js passWidth) — 20 moves in about half the time, the same numbers
-    const p = await ChessReviewPass.runPass({ fens, sans: h, budget: perMove, lines: store.ui.multipv, evalScalar,
+    let cloudEvals = null;
+    if (perMove <= SCAN_BUDGET && store.game.tree && store.game.line && store.game.line.length === fens.length) {
+      const ce = store.game.line.map((id) => {
+        const n = ChessTree.nodeAt(store.game.tree, id);
+        return n && n.comment ? ChessPgnParser.parseEvalTag(n.comment) : null;
+      });
+      if (ce.some((v) => v != null)) cloudEvals = ce;
+    }
+    const p = await ChessReviewPass.runPass({ fens, sans: h, budget: perMove, lines: store.ui.multipv, evalScalar, cloudEvals,
       width: ChessEngine.passWidth ? ChessEngine.passWidth() : 1,
       // v8-1-plan F4: a pass is background work, below a hint or 持续分析
       analyze: (fen, b, o) => ChessEngine.analyze(fen, b, Object.assign({ bg: true, wide: true }, o)),

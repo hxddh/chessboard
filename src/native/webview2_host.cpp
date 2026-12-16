@@ -3,8 +3,7 @@
 // by chessboard: one block after get_CoreWebView2 turns WebView2's DevTools
 // off in builds without inspection (B16); new-window requests are held to
 // the navigation policy and a bridge message without a source is dropped
-// (B17); the page's CSS app-region marks where the window drags, and the
-// COOP/COEP experiment's headers are added when the build asks (26.0, B18, B19).
+// (B17); the page's CSS app-region marks where the window drags (26.0, B18).
 // Every difference from upstream is registered in docs/sdk-fork.json
 // and checked by scripts/sdk-diff.mjs, like src/runner.zig and build.zig.
 #include <windows.h>
@@ -4982,6 +4981,8 @@ static const GUID kNativeSdkIID_NavigationStartingHandler = {0x9adbe429, 0xf36d,
 static const GUID kNativeSdkIID_NewWindowRequestedHandler = {0xd4c185fe, 0xc81c, 0x4989, {0x97, 0xaf, 0x2d, 0x3f, 0xa7, 0xab, 0x56, 0x51}};
 // chessboard (26.0, B18): ICoreWebView2Settings9, asked for with QueryInterface
 static const GUID kChessIID_Settings9 = {0x0528a73b, 0xe92d, 0x49f4, {0x92, 0x7a, 0xe5, 0x47, 0xdd, 0xda, 0xa3, 0x7d}};
+// chessboard (29.0, B16): ICoreWebView2Settings3, asked for with QueryInterface
+static const GUID kChessIID_Settings3 = {0xfdb5ab74, 0xaf33, 0x4854, {0x84, 0xf0, 0x0a, 0x63, 0x1d, 0xeb, 0x5e, 0xba}};
 
 template <typename Interface> struct WebView2HandlerIid;
 template <> struct WebView2HandlerIid<ICoreWebView2CreateCoreWebView2EnvironmentCompletedHandler> {
@@ -5232,12 +5233,6 @@ static ComPtr<ICoreWebView2WebResourceResponse> webResourceResponse(ICoreWebView
     ComPtr<IStream> stream = streamFromBytes(bytes);
     if (!stream) return response;
     std::wstring headers = L"Content-Type: " + widen(mime_type) + L"\r\n";
-#ifdef CHESS_CROSS_ORIGIN_ISOLATION
-    // chessboard (26.0 D, B19): the cross-origin isolation experiment
-    // (-Dcross-origin-isolation) — does a page served with these report
-    // crossOriginIsolated? Every answer the host serves carries them.
-    headers += L"Cross-Origin-Opener-Policy: same-origin\r\nCross-Origin-Embedder-Policy: require-corp\r\n";
-#endif
     environment->CreateWebResourceResponse(stream.Get(), status, reason, headers.c_str(), &response);
     return response;
 }
@@ -5352,6 +5347,14 @@ static bool createChildWebView(Host *host, const std::string &key) {
                         ComPtr<ICoreWebView2Settings> chess_settings;
                         if (SUCCEEDED(found->second.webview->get_Settings(&chess_settings)) && chess_settings) {
                             chess_settings->put_AreDevToolsEnabled(FALSE);
+                            // chessboard (29.0 M1, B16): keep release builds feeling native —
+                            // no browser right-click menu or Ctrl+P/Ctrl+F/F5/Ctrl+R leaks.
+                            chess_settings->put_AreDefaultContextMenusEnabled(FALSE);
+                            ICoreWebView2Settings3 *chess_settings3 = nullptr;
+                            if (SUCCEEDED(chess_settings->QueryInterface(kChessIID_Settings3, reinterpret_cast<void **>(&chess_settings3))) && chess_settings3) {
+                                chess_settings3->put_AreBrowserAcceleratorKeysEnabled(FALSE);
+                                chess_settings3->Release();
+                            }
                         }
                     }
 #endif
@@ -5581,8 +5584,13 @@ static bool windowsAppsUseDarkTheme() {
  * strictly better signal), and chromeless windows have no caption at
  * all, so both stay out of this. Older builds reject the attribute and
  * keep the system default. */
+extern "C" int chess_win_chrome_custom_active(void);
+
 static void applyStandardTitlebarColorScheme(Window &window) {
     if (!window.hwnd || windowUsesHiddenTitlebar(window) || windowIsChromeless(window)) return;
+    // chessboard (29.0 M1, B18): once win_chrome.c has applied our board theme's
+    // titlebar/Mica attributes, keep OS theme broadcasts from overwriting it.
+    if (chess_win_chrome_custom_active()) return;
     const DwmApi &dwm = dwmApi();
     if (!dwm.set_window_attribute) return;
     const BOOL dark = windowsAppsUseDarkTheme() ? TRUE : FALSE;

@@ -306,7 +306,7 @@ export async function run() {
     // openingDrills / joinMined), no longer at load
     assert(/const b = w\.map\(\(d\) => Object\.assign\(\{\}, d, \{ id: d\.id \+ ":b", side: "b" \}\)\)/.test(appSrc),
       "the Black set is the White set under `:b` ids, nothing re-transcribed");
-    assert(/const ALL_PUZZLES = PUZZLES\.slice\(\)/.test(appSrc) && /ALL_PUZZLES\.push\(\.\.\.drills\.w, \.\.\.drills\.b\)/.test(appSrc),
+    assert(/const ALL_PUZZLES = \[\]/.test(appSrc) && /ALL_PUZZLES\.push\(\.\.\.hand, \.\.\.mined\)/.test(appSrc) && /ALL_PUZZLES\.push\(\.\.\.drills\.w, \.\.\.drills\.b\)/.test(appSrc),
       "both chairs are in the book every rail iterates");
     // one chair shown at a time, picked by the side segment
     assert(/cat === "op" \? ALL_PUZZLES\.filter\(\(p\) => p\.cat === "op" && \(p\.side === "b"\) === \(store\.session\.puzzleState\.opSide === "b"\)\)/.test(appSrc),
@@ -1351,9 +1351,9 @@ export async function run() {
       "27.0 W3：棋谱库卡片的「还差 N 局」和诊断数同一批棋（导入 + 本机）");
     // 27.0 (W5): a piece left hanging is 救受攻的子's lesson, not 吃子前先看保护's
     assert(/hanging: "defend"/.test(appSrc) && !/hanging: "protect"/.test(appSrc), "27.0 W5：挂着的子 → 第 17 课（救受攻的子）");
-    // 27.0 (R1): a due mined / opening drill makes the review wait for its chunk
-    assert(/function reviewWaits\(then\) \{[\s\S]{0,500}if \(!MINED_ORDINAL\.size\) \{[\s\S]{0,250}\/\^\(mn\|op\)-\/[\s\S]{0,120}Srs\.dueCount\(early, Date\.now\(\)\) && bookWaits\(then\)/.test(appSrc),
-      "27.0 R1：块没到时有到期的挖掘题 / 开局题，复习等块，不掉进杀王题");
+    // 27.0 (R1) / 29.0: a due built-in / mined / opening drill makes the review wait for its chunk
+    assert(/function reviewWaits\(then\) \{[\s\S]{0,500}if \(!MINED_ORDINAL\.size\) \{[\s\S]{0,250}!\s*isBankId\(id\) && !\/\^\(mine:\|rep-\)\/\.test\(id\)[\s\S]{0,120}Srs\.dueCount\(early, Date\.now\(\)\) && bookWaits\(then\)/.test(appSrc),
+      "27.0 R1：块没到时有到期的内置题 / 挖掘题 / 开局题，复习等块，不掉进杀王题");
     // 19.0 S3: the accuracy line went with 进步; the calendar is what counts the library's games
     assert(/\.concat\(\(store\.session\.library \|\| \[\]\)\.filter\(\(g\) => g\.side\)\.map\(libPlayedAt\)\)/.test(appSrc),
       "练习日历把棋谱库里的棋并进同一张日历");
@@ -1364,5 +1364,23 @@ export async function run() {
     // 19.0 S3: 进步 left 我的; the blocks that stayed are not drawn until they have data
     assert(/id="today-go"/.test(html) && /id="daily-plan"/.test(html) && !/id="trend-head"/.test(html) && /id="sec-ratings" hidden/.test(html) && /id="sec-cal" hidden/.test(html),
       "训练入口在(今天的主卡),等级分和日历默认不画,有数据才出现(P3)");
+  }
+
+  // 29.0 M2/M3: endgame defensive-draw slip detection and repertoire sparring book replies.
+  {
+    loadModule(ctx, "src/web/js/trainer/lessons.js");
+    const egSlipped = ctx.egSlipped;
+    assert(egSlipped(300, 40, "win") && !egSlipped(300, 200, "win") && !egSlipped(100, 20, "win"),
+      "29.0 M2: egSlipped flags winning endgames thrown to a draw");
+    assert(egSlipped(-30, -280, "draw") && !egSlipped(-30, -120, "draw") && !egSlipped(-260, -400, "draw"),
+      "29.0 M2: egSlipped flags defensive-draw endgames thrown to a loss");
+
+    loadModule(ctx, "src/web/js/repertoire.js");
+    const Rep = ctx.ChessRepertoire;
+    const book = [{ sans: "e4 e5 Nf3 Nc6" }, { sans: "e4 e5 Nf3 Nf6" }, { sans: "e4 c5 Nf3 d6" }];
+    assert(Rep.pickSparReply(book, ["e4"], () => 0.1) === "e5" && Rep.pickSparReply(book, ["e4"], () => 0.9) === "c5",
+      "29.0 M3: pickSparReply selects opponent replies weighted by repertoire line count");
+    assert(Rep.pickSparReply(book, ["d4"]) === null && Rep.pickSparReply([], ["e4"]) === null,
+      "29.0 M3: pickSparReply returns null when off-book or book is empty");
   }
 }

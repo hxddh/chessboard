@@ -25,7 +25,6 @@ import { ChessPicker } from "../picker.js";
 import { ChessPlanner } from "../planner.js";
 import { ChessProgress } from "../progress.js";
 import { ChessPuzzleDb } from "../puzzle-db.js";
-import { CHESS_PUZZLES } from "../puzzles.js";
 import { ChessSrs } from "../srs.js";
 import { createBankReview, isBankId } from "./bank-review.js";
 import { isThemeCat, THEME_CAT, isGroupCat, GROUP_CAT } from "./puzzle-modes.js";
@@ -40,34 +39,17 @@ export function createPuzzleBook(d) {
   } = d;
 
   // --- puzzle mode: tactics trainer (data in puzzles.js, pure chess.js) ---
-  // the hand-written book plus the engine-mined set (scripts/mine-puzzles.mjs):
-  // same categories, same gate, named by category and number rather than by
-  // a translated title (v6-plan Q3.2)
-  //
-  // v8-0-plan F5: the mined set is a chunk. It is joined into ALL_PUZZLES
-  // when it is here — before the bundle runs for a session resuming in puzzle
-  // mode, right after the first paint for every other one — and joined right
-  // behind the hand-written book, ahead of the drills. So a category list
-  // only ever grows at its end: an index taken before the join still names
-  // the same puzzle after it.
-  const PUZZLES = CHESS_PUZZLES || [];
-
-  /**
-   * Join the mined set in, once — and (26.0 E) the opening drills with
-   * it: the curated book rides in the same chunk (mined-chunk.js), so the two
-   * join together or not at all, and `MINED_ORDINAL.size` stays the one
-   * "the lazy book is here" every guard below reads. The drills go at the
-   * end, so the book reads as it did when they were built at load: the
-   * hand-written set, the mined set, then both chairs of the drills.
-   * @returns {boolean} whether it joined now
-   */
+  // 29.0: hand-authored puzzles ride chunk-mined.js alongside the mined set
+  // and curated opening book (mined-chunk.js), joining in joinMined() in the
+  // same order: hand-written, mined, then both chairs of opening drills.
   function joinMined() {
     const mined = ChessLazy.mined();
     const book = ChessLazy.book();
-    if (!mined || !book || MINED_ORDINAL.size) return false;
+    const hand = ChessLazy.handPuzzles();
+    if (!mined || !book || !hand || MINED_ORDINAL.size) return false;
     const perCat = {};
     for (const p of mined) { perCat[p.cat] = (perCat[p.cat] || 0) + 1; MINED_ORDINAL.set(p.id, perCat[p.cat]); }
-    ALL_PUZZLES.splice(PUZZLES.length, 0, ...mined);
+    ALL_PUZZLES.push(...hand, ...mined);
     const drills = openingDrills(book);
     ALL_PUZZLES.push(...drills.w, ...drills.b);
     OPENING.tree = ChessOpeningTree.buildTree(book.rows);
@@ -138,7 +120,7 @@ export function createPuzzleBook(d) {
     const b = w.map((d) => Object.assign({}, d, { id: d.id + ":b", side: "b" }));
     return { w, b };
   }
-  const ALL_PUZZLES = PUZZLES.slice();
+  const ALL_PUZZLES = [];
   joinMined();
   /**
    * 错题自炼 — the personal book, mined from this player's own analysed
@@ -330,7 +312,7 @@ export function createPuzzleBook(d) {
     const book = new Set(bookNow().map((p) => p.id));
     const servable = {};
     for (const id of Object.keys(missed)) {
-      if (book.has(id) || isBankId(id) || (!MINED_ORDINAL.size && /^(mn|op)-/.test(id))) servable[id] = missed[id];
+      if (book.has(id) || isBankId(id) || (!MINED_ORDINAL.size && !/^(mine:|rep-)/.test(id))) servable[id] = missed[id];
     }
     return Srs.dueCount(servable, Date.now());
   }
@@ -381,12 +363,11 @@ export function createPuzzleBook(d) {
    * — the review's withIndex. True when it waits; false, go on now.
    */
   function reviewWaits(then) {
-    // 27.0 (R1): a due mined or opening drill is owed before its chunk joins
-    // (owedNow counts it) — wait for the chunk too, or the review comes up
-    // empty and the empty-tab rule sends the player to the mate puzzles
+    // 27.0 (R1) / 29.0: a due built-in, mined, or opening drill is owed before
+    // chunk-mined joins — wait for the chunk too, or review comes up empty
     if (!MINED_ORDINAL.size) {
       const missed = store.session.puzzleState.missed, early = {};
-      for (const id of Object.keys(missed)) if (/^(mn|op)-/.test(id)) early[id] = missed[id];
+      for (const id of Object.keys(missed)) if (!isBankId(id) && !/^(mine:|rep-)/.test(id)) early[id] = missed[id];
       if (Srs.dueCount(early, Date.now()) && bookWaits(then)) return true;
     }
     // the player may have gone elsewhere while the band loaded (startTheme's rule)

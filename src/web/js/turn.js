@@ -24,6 +24,7 @@
  * @module turn
  */
 import { ChessEngine } from "./engine.js";
+import { ChessRepertoire } from "./repertoire.js";
 
 /**
  * @param {object} d everything this module borrows from app.js
@@ -153,30 +154,48 @@ export function createTurn(d) {
     await stopLiveAnalysis();
     if (token !== store.game.engineToken) return;
     store.commit("session", "sync");
-    const up = ChessEngine.isReady() || await bootEngine();
-    if (token !== store.game.engineToken) return;
-    if (!up) {
-      think(false);
-      store.commit("session", "sync");
-      return;
-    }
-    // clocked AI games: the engine budgets its think time from its clock
-    const engineSide = store.session.humanColor === "w" ? "b" : "w";
-    const budget = OppUI.plan(engineSide); // v8-0-plan B4: scales with the clock, capped at the rung's own
     let mv = null;
-    // Twice, because an engine that fails once has usually just lost its
-    // worker, and the second ask is free. Measured on the shipped 2.1.5: one
-    // failure left the game stopped on the engine's turn forever — the human
-    // could not move, nothing retried, and the three exits the panel offered
-    // were take back your move, start a new game, and resign. The toast named
-    // the problem and stopped there.
-    for (let attempt = 0; attempt < 2 && !mv; attempt++) {
-      if (attempt) await new Promise((r) => setTimeout(r, 250));
-      // the personality only ever colours a real game against the engine; the
-      // lesson drills need the engine defending honestly or the drill is a lie
-      try { mv = await ChessEngine.bestMove(game.fen(), store.session.difficulty, budget, { id: store.session.personaId, Chess, style: OppUI.style(), fens: gameFens() }); }
-      catch (_) { mv = null; }
-      if (token !== store.game.engineToken) return; // game changed while thinking
+    if (store.session.sparBook && store.session.sparBook === store.session.humanColor && !store.game.imported) {
+      const book = (store.session.repertoire || {})[store.session.sparBook];
+      const repSan = ChessRepertoire.pickSparReply(book, sanHistory());
+      if (repSan) {
+        const legal = new Chess(game.fen()).move(repSan, { sloppy: true });
+        if (legal) {
+          await new Promise((r) => setTimeout(r, 240));
+          if (token !== store.game.engineToken) return;
+          mv = { from: legal.from, to: legal.to, promotion: legal.promotion || "" };
+        }
+      }
+      if (!mv) {
+        store.session.sparBook = null;
+        toast(t("rep.sparOut"));
+      }
+    }
+    if (!mv) {
+      const up = ChessEngine.isReady() || await bootEngine();
+      if (token !== store.game.engineToken) return;
+      if (!up) {
+        think(false);
+        store.commit("session", "sync");
+        return;
+      }
+      // clocked AI games: the engine budgets its think time from its clock
+      const engineSide = store.session.humanColor === "w" ? "b" : "w";
+      const budget = OppUI.plan(engineSide); // v8-0-plan B4: scales with the clock, capped at the rung's own
+      // Twice, because an engine that fails once has usually just lost its
+      // worker, and the second ask is free. Measured on the shipped 2.1.5: one
+      // failure left the game stopped on the engine's turn forever — the human
+      // could not move, nothing retried, and the three exits the panel offered
+      // were take back your move, start a new game, and resign. The toast named
+      // the problem and stopped there.
+      for (let attempt = 0; attempt < 2 && !mv; attempt++) {
+        if (attempt) await new Promise((r) => setTimeout(r, 250));
+        // the personality only ever colours a real game against the engine; the
+        // lesson drills need the engine defending honestly or the drill is a lie
+        try { mv = await ChessEngine.bestMove(game.fen(), store.session.difficulty, budget, { id: store.session.personaId, Chess, style: OppUI.style(), fens: gameFens() }); }
+        catch (_) { mv = null; }
+        if (token !== store.game.engineToken) return; // game changed while thinking
+      }
     }
     think(false);
     if (!mv) {

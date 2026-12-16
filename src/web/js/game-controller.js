@@ -18,6 +18,7 @@
 import { ChessSound as ChessAudio } from "./audio-lazy.js";
 import { Chess } from "./chess.js";
 import { ChessDialog } from "./dialog.js";
+import { ChessEco } from "./eco-lookup.js";
 import { ChessEngine } from "./engine.js";
 import { ChessExplain } from "./explain.js";
 import { ChessReview } from "./review.js";
@@ -183,6 +184,7 @@ export function createGameController(d) {
     // never reached the stats, and the first game's analysis would have been
     // filed against it. A new game is a new game.
     store.session.analysis = null;
+    store.session.sparBook = null;
     store.game.recordedId = null;
     resetClocks();
     syncAutoFlip();
@@ -285,19 +287,34 @@ export function createGameController(d) {
     Turn.note({ before: g.fen(), after: game.fen(), san: mv.san, len: h.length });
   }
 
+  const coachCache = new Map();
+  function coachEval(fen) {
+    if (coachCache.has(fen)) return Promise.resolve(coachCache.get(fen));
+    return ChessEngine.analyze(fen, 120).then((r) => {
+      if (r && evalScalar(r) != null) {
+        if (coachCache.size >= 200) coachCache.clear();
+        coachCache.set(fen, r);
+      }
+      return r;
+    });
+  }
+
+  function isBookPosition(fen) {
+    if (!ChessEco || !ChessEco.loaded || !ChessEco.loaded()) return false;
+    try { return !!ChessEco.lookupPosition(new Chess(fen)); } catch (_) { return false; }
+  }
+
   /**
-   * 28.0 M1: judge a played move on the same win-rate scale as the review
-   * (Review.WIN_BLUNDER, 20%). No cheap pre-screen: every move is checked when
-   * the blunder guard is on, so hanging mates, positional blunders, and missed
-   * tactics are caught too. Passes `best: null` to explainMistake so the live
-   * warning explains the opponent's refutation without spoiling the player's
-   * best move.
+   * 28.0 M1 / 29.0 M2: judge a played move on the review's win-rate scale
+   * (Review.WIN_BLUNDER, 20%), skipping known ECO book positions (<= ply 16)
+   * and reusing cached pre-move evals to halve live latency.
    */
   async function coachJudge(p) {
+    if (p.len <= 16 && isBookPosition(p.after)) return { blunder: false, drop: 0, book: true };
     let a = null, b = null;
     try {
-      a = await ChessEngine.analyze(p.before, 120);
-      b = await ChessEngine.analyze(p.after, 120);
+      a = await coachEval(p.before);
+      b = await coachEval(p.after);
     } catch (_) { return null; }
     const sa = evalScalar(a), sb = evalScalar(b);
     if (sa == null || sb == null) return null;
@@ -486,7 +503,7 @@ export function createGameController(d) {
    * repertoire opening line straight into an AI game on the board.
    */
   async function playOnFrom(opts) {
-    if (!opts || (!opts.fen && !opts.pgn)) return;
+    if (!opts || (!opts.fen && !opts.pgn && !opts.spar)) return;
     if (sanHistory().length && !appGameOver() && !store.game.imported &&
         !(await confirmNative(t("dlg.newGame"), t("act.playOn"), { ok: t("act.playOn"), cancel: t("act.cancel") }))) {
       return;
@@ -502,12 +519,15 @@ export function createGameController(d) {
     store.session.humanColor = black ? "b" : "w";
     clearEndingFlags();
     store.session.analysis = null;
+    store.session.sparBook = opts.spar || null;
     store.game.recordedId = null;
     store.game.imported = false;
     OppUI.reset();
     gameReset();
-    const pgn = opts.pgn || ('[SetUp "1"]\n[FEN "' + opts.fen + '"]\n\n*');
-    if (!gameLoadPgn(pgn, { sloppy: true })) return;
+    if (opts.pgn || opts.fen) {
+      const pgn = opts.pgn || ('[SetUp "1"]\n[FEN "' + opts.fen + '"]\n\n*');
+      if (!gameLoadPgn(pgn, { sloppy: true })) return;
+    }
     store.game.selection = null;
     store.session.hintMove = null;
     store.game.viewIndex = sanHistory().length;

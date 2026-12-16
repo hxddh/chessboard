@@ -121,8 +121,9 @@ export function createPuzzlesUI(d) {
     return p.line || p.solution;
   }
 
+  const isBuiltInCat = (c) => c !== "review" && c !== "mine" && c !== "rep" && c !== "repdue";
   function startPuzzleAt(cat, idx) {
-    if ((cat === "review" && reviewWaits(() => startPuzzleAt(cat, idx))) || (cat === "op" && bookWaits(() => startPuzzleAt(cat, idx)))) return; // 26.0 E
+    if ((cat === "review" && reviewWaits(() => startPuzzleAt(cat, idx))) || (isBuiltInCat(cat) && bookWaits(() => startPuzzleAt(cat, idx)))) return; // 26.0 E / 29.0
     const list = puzzlesInCat(cat);
     if (!list.length) {
       // no puzzle survives the filter: clear the board and the counters too,
@@ -192,7 +193,7 @@ export function createPuzzlesUI(d) {
     // v8-1-plan T3: nothing due any more — the book's lines, as 「开始背」 does
     if (cat === "repdue" && !puzzlesInCat(cat).length) cat = "rep";
     if (cat === "rep") seatRepSide();
-    if ((cat === "review" && reviewWaits(startPuzzles)) || (cat === "op" && bookWaits(startPuzzles))) return; // 26.0 E: the first unsolved drill, once the book is here
+    if ((cat === "review" && reviewWaits(startPuzzles)) || (isBuiltInCat(cat) && bookWaits(startPuzzles))) return; // 26.0 E / 29.0
     // don't strand the user on an empty review tab — or an emptied personal
     // book, which retires drills on its own (mistakes.js cap)
     // …or an emptied repertoire, which is a file the player can delete
@@ -952,7 +953,7 @@ export function createPuzzlesUI(d) {
     // 9.0 S3: from a finished run's card, back to practice
     if (store.session.run) { Modes.endRun(); store.session.run = null; }
     // the review rung reads the queue: a due bank puzzle's band first (v8-1-plan T6)
-    if (reviewWaits(smartNext)) return;
+    if (bookWaits(smartNext) || reviewWaits(smartNext)) return;
     // the rating rung only once a first answer has moved the rating — a fresh
     // profile is still sent exploring
     const rated = Array.isArray(store.session.puzzleState.rhist) && store.session.puzzleState.rhist.length > 0;

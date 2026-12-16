@@ -222,11 +222,6 @@ jobs:
   # Claude) to look at before a release. Any judgement or missing shot is red.
   # 25 minutes, not 20: the walk holds each of its pages until the driver has
   # its screenshot (26.0 H) and reviews a game with the real engine.
-  #
-  # 26.0 D: this build served the page with COOP/COEP to find out whether the
-  # page becomes crossOriginIsolated (sdk-fork-notes B19). It does not on
-  # macOS; 27.0 took the flag off so the walk runs what ships. The scenarios
-  # still print the value.
   automation:
     runs-on: macos-26
     timeout-minutes: 25

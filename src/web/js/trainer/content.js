@@ -16,7 +16,6 @@ import { Chess } from "../chess.js";
 import { ChessLazy } from "../lazy-content.js";
 import { loadChunk } from "../chunk.js";
 import { motifOf, puzzleMotifKey } from "../motif.js";
-import { CHESS_PUZZLES, HAND_MOTIF_KEY } from "../puzzles.js";
 import { tdot } from "../tdot.js";
 
 /**
@@ -135,8 +134,8 @@ export function createTrainerContent(d) {
   function goalName(p) {
     if (p.src || p.card || p.cat === "op" || p.cat === "mine" || p.cat === "rep") return puzzleName(p);
     if (!BUILT_IN_NO.size) {
-      const seen = {};
-      for (const q of CHESS_PUZZLES) BUILT_IN_NO.set(q.id, (seen[q.cat] = (seen[q.cat] || 0) + 1));
+      const seen = {}, hand = ChessLazy.handPuzzles() || [];
+      for (const q of hand) BUILT_IN_NO.set(q.id, (seen[q.cat] = (seen[q.cat] || 0) + 1));
     }
     return tf("pz.catNo", [t("pz.cat." + p.cat), BUILT_IN_NO.get(p.id) || ""]);
   }
@@ -173,7 +172,7 @@ export function createTrainerContent(d) {
     // is labelled 引离 and its first move, Re8+, also hits king and rook — so
     // the derivation said fork and the tally counted a fork the player was
     // never shown (7.6). A label outside the five keys counts as no motif.
-    return puzzleMotifKey(p, HAND_MOTIF_KEY, () => derivedMotif(p));
+    return puzzleMotifKey(p, ChessLazy.handMotifKey(), () => derivedMotif(p));
   }
   function puzzleMotif(p) {
     // an imported puzzle's motif is motif.js's key (puzzle-db.js), not a label

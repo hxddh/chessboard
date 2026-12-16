@@ -722,20 +722,40 @@ const global = typeof window !== "undefined" ? window : globalThis;
     } catch (_) { return null; }
   }
 
+  /** 29.0 M1: host OS ("mac" | "win" | "other"), updated from setChrome or navigator. */
+  let hostOs = (() => {
+    try {
+      const p = (global.navigator && (global.navigator.userAgentData && global.navigator.userAgentData.platform || global.navigator.platform || global.navigator.userAgent)) || "";
+      if (/mac/i.test(p)) return "mac";
+      if (/win/i.test(p)) return "win";
+    } catch (_) {}
+    return "other";
+  })();
+  function os() { return hostOs; }
+
   /**
-   * 11.0 W: tell the shell the theme is dark or light (the Mac window's
-   * appearance follows it) and learn whether the Mac's inset window shell is
-   * on — "inset" (leave the top 28 pt for the drag strip), "full" (full
-   * screen: nothing to leave) or "none" (anywhere else). Outside the native
-   * shell, or on any failure, "none": the layout is what it always was.
+   * 11.0 W / 29.0 M1: tell the shell the theme is dark or light plus its
+   * surface/ink/border hex colors (Mac window.backgroundColor; Win11 DWM
+   * caption/text/border colors), and learn the inset shell state, haptic
+   * capability, and native OS tag.
    * @param {boolean} dark
+   * @param {{bg?: string, fg?: string, border?: string}} [colors]
    * @returns {Promise<"inset"|"full"|"none">}
    */
-  async function setChrome(dark) {
+  async function setChrome(dark, colors) {
     if (!hasZero() || typeof global.zero.invoke !== "function") return "none";
     try {
-      const r = await global.zero.invoke("chess.setChrome", { dark: !!dark });
+      const payload = { dark: !!dark };
+      if (colors && typeof colors === "object") {
+        if (typeof colors.bg === "string" && colors.bg) payload.bg = colors.bg;
+        if (typeof colors.fg === "string" && colors.fg) payload.fg = colors.fg;
+        if (typeof colors.border === "string" && colors.border) payload.border = colors.border;
+      }
+      const r = await global.zero.invoke("chess.setChrome", payload);
       canHaptic = !!(r && typeof r === "object" && r.haptic === true);
+      if (r && typeof r === "object" && (r.os === "mac" || r.os === "win" || r.os === "other")) {
+        hostOs = r.os;
+      }
       const c = r && typeof r === "object" ? r.chrome : null;
       return c === "inset" || c === "full" ? c : "none";
     } catch (_) { return "none"; }
@@ -744,10 +764,10 @@ const global = typeof window !== "undefined" ? window : globalThis;
   /** 12.0 N: whether this shell can tap the trackpad — setChrome's answer says (macOS). */
   let canHaptic = false;
   function hasHaptic() { return canHaptic; }
-  /** 12.0 N: one light tap of the trackpad, for a piece set down by dragging. Fire and forget. */
-  function haptic() {
+  /** 12.0 N / 29.0 M1: tiered trackpad tap ("align" | "level" | "generic"). Fire and forget. */
+  function haptic(kind) {
     if (!canHaptic || !hasZero() || typeof global.zero.invoke !== "function") return;
-    try { Promise.resolve(global.zero.invoke("chess.haptic", {})).catch(() => {}); } catch (_) {}
+    try { Promise.resolve(global.zero.invoke("chess.haptic", kind ? { kind: String(kind) } : {})).catch(() => {}); } catch (_) {}
   }
 
   /**
@@ -916,6 +936,7 @@ const global = typeof window !== "undefined" ? window : globalThis;
     appdataPath,
     setMenuLanguage,
     setChrome,
+    os,
     hasHaptic,
     haptic,
     checkUpdate,

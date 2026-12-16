@@ -433,14 +433,10 @@ export async function run() {
       assert(out && out.equals(bin) && cli.fileFromTgz(tgz, "package/bin/native.exe") === null && cli.integrityOf(tgz) !== cli.integrityOf(Buffer.concat([tgz, Buffer.from([0])])),
         "fetch-native-cli.mjs takes exactly the binary out of the tarball, and its integrity is the tarball's");
     }
-    const auto = wfs.filter(([, t]) => /-Dautomation=true/.test(t));
-    // 26.0 D: Windows answered (isolated, but the relaunch scenario then hung), so
-    // only the macOS automation build still carries the experiment
-    // 27.0: the experiment answered on both (docs/v26-0-plan.md D) — the
-    // automation builds now match what ships; -Dcross-origin-isolation stays
-    // as a build option for whoever takes up the Windows hang
-    assert(auto.filter(([, t]) => /-Dcross-origin-isolation=true/.test(t)).length === 0 &&
-      wfs.every(([, t]) => !/-Dcross-origin-isolation/.test(t.replace(/[^\n]*-Dautomation=true[^\n]*/g, ""))),
-      "26.0 D：跨源隔离实验已有结论，automation 构建与发布件都不带");
+    // 29.0 M0: the 26.0 D COOP/COEP experiment (B19) concluded and was removed
+    // from build.zig and native shells; no workflow carries the flag.
+    const buildZig = fs.readFileSync(path.join(root, "build.zig"), "utf8");
+    assert(wfs.every(([, t]) => !/-Dcross-origin-isolation/.test(t)) && !/cross-origin-isolation/.test(buildZig),
+      "29.0 M0：26.0 D 跨源隔离实验（B19）已清理，workflow 与 build.zig 均不再携带");
   }
 }

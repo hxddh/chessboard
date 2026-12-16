@@ -34,9 +34,6 @@
  * @module fit-row
  */
 
-/** The panel width at which the tool row takes its labels (v7-9-plan §1d). */
-const WIDE = 360;
-
 const shown = (b) => !b.hidden && getComputedStyle(b).display !== "none";
 
 /** The column counts a row may use, widest first. */
@@ -65,19 +62,10 @@ export function fitRow(row) {
 /**
  * Keep every `.fit-row` under `root` fitted from now on.
  * @param {HTMLElement} root
- * @param {{wide?: boolean}} [opts] wide: false for a root that is not the
- *   panel (a page, 偏好设置) — it has no tool row to widen
  */
-export function watchFitRows(root, { wide = true } = {}) {
+export function watchFitRows(root) {
   const rows = [...root.querySelectorAll(".fit-row")];
   const all = () => {
-    // 7.9 §1d: the tool row's labels, once the panel has 360px for them.
-    // A class, not a container query: the bundle targeted Safari 15 and those
-    // are 16 (Codex, #84); 26.0's floor has them, the class stays for now
-    // (design-constraints §0). A panel that is not laid out keeps what it had.
-    // (9.0 V1: the pages and 偏好设置 have action rows too, and no tool row.)
-    const w = root.clientWidth;
-    if (w && wide) root.classList.toggle("side-wide", w >= WIDE);
     for (const r of rows) fitRow(r);
   };
   let frame = 0;
