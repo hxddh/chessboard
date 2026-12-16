@@ -166,11 +166,26 @@ export function createSettingsUI(d) {
     const root = document.documentElement;
     const reframed = root.getAttribute("data-frame") !== at.frame;
     root.setAttribute("data-theme", at.theme);
-    // 11.0 W: the Mac window's appearance follows the theme, and the answer
-    // says whether the inset shell is on (the page then leaves its top 28 pt)
+    if (Host.os) root.setAttribute("data-os", Host.os());
+    // 11.0 W / 29.0 M1: sync native window appearance, Mac backgroundColor,
+    // and Win11 DWM caption/text/border colors with the active theme tokens.
     if (Host.setChrome) {
-      Host.setChrome(at.theme === "wood" || at.theme === "night").then((c) => {
+      const toHex = (raw) => {
+        const s = String(raw || "").trim();
+        if (/^#[0-9a-f]{6}$/i.test(s)) return s;
+        const m = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i.exec(s);
+        if (!m) return "";
+        return "#" + [m[1], m[2], m[3]].map((n) => Math.max(0, Math.min(255, Number(n))).toString(16).padStart(2, "0")).join("");
+      };
+      const cs = typeof getComputedStyle === "function" ? getComputedStyle(root) : null;
+      const colors = cs ? {
+        bg: toHex(cs.getPropertyValue("--surface")),
+        fg: toHex(cs.getPropertyValue("--ink")),
+        border: toHex(cs.getPropertyValue("--line")),
+      } : null;
+      Host.setChrome(at.theme === "wood" || at.theme === "night", colors).then((c) => {
         if (c === "none") root.removeAttribute("data-chrome"); else root.setAttribute("data-chrome", c);
+        if (Host.os) root.setAttribute("data-os", Host.os());
         // the answer also says whether the trackpad can be tapped (12.0 N)
         paintSettings();
       });

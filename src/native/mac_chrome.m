@@ -73,6 +73,15 @@ static void ChessTellPage(NSWindow *window, NSString *state) {
     [web evaluateJavaScript:js completionHandler:nil];
 }
 
+static void ChessTellInactive(NSWindow *window, BOOL inactive) {
+    WKWebView *web = ChessFindWebView(window.contentView);
+    if (web == nil) return;
+    NSString *js = inactive
+        ? @"document.documentElement.setAttribute('data-inactive','');"
+        : @"document.documentElement.removeAttribute('data-inactive');";
+    [web evaluateJavaScript:js completionHandler:nil];
+}
+
 static ChessDragStrip *ChessStripOf(NSWindow *window) {
     for (NSView *sub in window.contentView.subviews) {
         if ([sub isKindOfClass:[ChessDragStrip class]]) return (ChessDragStrip *)sub;
@@ -134,6 +143,12 @@ static void ChessConfigure(NSWindow *window) {
         s.hidden = NO;
         ChessRaiseStrip(w);
         ChessTellPage(w, @"inset");
+    }];
+    [nc addObserverForName:NSWindowDidBecomeMainNotification object:window queue:nil usingBlock:^(NSNotification *note) {
+        ChessTellInactive((NSWindow *)note.object, NO);
+    }];
+    [nc addObserverForName:NSWindowDidResignMainNotification object:window queue:nil usingBlock:^(NSNotification *note) {
+        ChessTellInactive((NSWindow *)note.object, YES);
     }];
 }
 
@@ -241,76 +256,26 @@ void chess_mac_chrome_init(void) {
     [nc addObserverForName:NSWindowDidBecomeMainNotification object:nil queue:nil usingBlock:configure];
 }
 
-// 26.0 D — the COOP/COEP experiment (-Dcross-origin-isolation, off unless a
-// build asks; main.zig calls chess_mac_cross_origin_isolation before the
-// runner opens its window).
-//
-// The SDK's zero:// handler (NativeSdkAssetSchemeHandler in its
-// appkit_host.m) answers with a bare NSURLResponse, which carries no headers
-// at all. Rather than fork that 800 KB file for two headers, its
-// webView:startURLSchemeTask: is wrapped here: the SDK's method runs as it
-// is, handed a stand-in task that turns the response it is given into an
-// NSHTTPURLResponse (status 200, the same type and length) with
-// Cross-Origin-Opener-Policy: same-origin and Cross-Origin-Embedder-Policy:
-// require-corp, and passes everything else to WebKit's task unchanged.
-// Whether the page then reports crossOriginIsolated is what the CI
-// automation run writes down (scripts/automation-scenarios.mjs); nothing
-// depends on it.
-
-@interface ChessIsolatingTask : NSObject <WKURLSchemeTask>
-@property (nonatomic, strong) id<WKURLSchemeTask> inner;
-@end
-
-@implementation ChessIsolatingTask
-- (NSURLRequest *)request { return self.inner.request; }
-- (void)didReceiveResponse:(NSURLResponse *)response {
-    NSURLResponse *out = response;
-    if (response != nil && response.URL != nil && ![response isKindOfClass:[NSHTTPURLResponse class]]) {
-        NSMutableDictionary<NSString *, NSString *> *headers = [NSMutableDictionary dictionary];
-        NSString *type = response.MIMEType.length ? response.MIMEType : @"application/octet-stream";
-        if (response.textEncodingName.length) type = [type stringByAppendingFormat:@"; charset=%@", response.textEncodingName];
-        headers[@"Content-Type"] = type;
-        if (response.expectedContentLength >= 0) headers[@"Content-Length"] = [NSString stringWithFormat:@"%lld", (long long)response.expectedContentLength];
-        headers[@"Cross-Origin-Opener-Policy"] = @"same-origin";
-        headers[@"Cross-Origin-Embedder-Policy"] = @"require-corp";
-        NSHTTPURLResponse *http = [[NSHTTPURLResponse alloc] initWithURL:response.URL statusCode:200 HTTPVersion:@"HTTP/1.1" headerFields:headers];
-        if (http != nil) out = http;
-    }
-    [self.inner didReceiveResponse:out];
-}
-- (void)didReceiveData:(NSData *)data { [self.inner didReceiveData:data]; }
-- (void)didFinish { [self.inner didFinish]; }
-- (void)didFailWithError:(NSError *)error { [self.inner didFailWithError:error]; }
-@end
-
-typedef void (*ChessStartTaskFn)(id, SEL, WKWebView *, id<WKURLSchemeTask>);
-static ChessStartTaskFn ChessSdkStartTask = NULL;
-
-static void ChessStartTaskIsolated(id receiver, SEL cmd, WKWebView *webView, id<WKURLSchemeTask> task) {
-    ChessIsolatingTask *wrapped = [ChessIsolatingTask new];
-    wrapped.inner = task;
-    ChessSdkStartTask(receiver, cmd, webView, wrapped);
-}
-
-/// 1 when the SDK's handler was found and wrapped (or already was), 0 when
-/// this SDK has no such class or method — the page then loads as before.
-int chess_mac_cross_origin_isolation(void) {
-    if (ChessSdkStartTask != NULL) return 1;
-    Class handler = objc_getClass("NativeSdkAssetSchemeHandler");
-    if (handler == Nil) return 0;
-    Method start = class_getInstanceMethod(handler, @selector(webView:startURLSchemeTask:));
-    if (start == NULL) return 0;
-    ChessSdkStartTask = (ChessStartTaskFn)method_setImplementation(start, (IMP)ChessStartTaskIsolated);
-    return 1;
-}
-
 /// chess.setChrome: the window's appearance from the app's theme (dark or
-/// light), and whether the inset shell is on — the page leaves the strip's
-/// 28 pt empty only when it is. Runs on the main thread (bridge handlers do).
-int chess_mac_chrome_set(int dark) {
+/// light), its backgroundColor from the surface RGB (no white/black flash on
+/// launch or resize), and whether the inset shell is on — the page leaves the
+/// strip's 28 pt empty only when it is. Runs on the main thread (bridge handlers do).
+int chess_mac_chrome_set(int dark, int bg_rgb) {
     NSApplication *app = [NSApplication sharedApplication];
     app.appearance = [NSAppearance appearanceNamed:(dark ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua)];
-    for (NSWindow *window in app.windows) ChessConfigure(window);
+    NSColor *bgColor = nil;
+    if (bg_rgb >= 0) {
+        CGFloat r = ((bg_rgb >> 16) & 0xff) / 255.0;
+        CGFloat g = ((bg_rgb >> 8) & 0xff) / 255.0;
+        CGFloat b = (bg_rgb & 0xff) / 255.0;
+        bgColor = [NSColor colorWithSRGBRed:r green:g blue:b alpha:1.0];
+    }
+    for (NSWindow *window in app.windows) {
+        ChessConfigure(window);
+        if (bgColor && ![window isKindOfClass:[NSPanel class]] && window.sheetParent == nil && (window.styleMask & NSWindowStyleMaskTitled)) {
+            window.backgroundColor = bgColor;
+        }
+    }
     if (!ChessAnyConfigured) return 0;
     // The answer is for the page that asked, not for any window that happens
     // to be full screen (Codex on #116): the page asking is in the key window
@@ -327,14 +292,77 @@ int chess_mac_chrome_set(int dark) {
     return (asking && (asking.styleMask & NSWindowStyleMaskFullScreen)) ? 2 : 1;
 }
 
-/// 12.0 N: one light tap of a Force Touch trackpad — a piece set down by
-/// dragging it. NSHapticFeedbackManager plays it only while a finger is on
-/// such a trackpad, and silently does nothing anywhere else (a mouse, an
-/// older trackpad), which is what a drop made with them should feel like.
-int chess_mac_haptic(void) {
-    [[NSHapticFeedbackManager defaultPerformer] performFeedbackPattern:NSHapticFeedbackPatternAlignment
+/// 12.0 N / 29.0 M1: tiered Force Touch trackpad feedback:
+/// 0 = Alignment (quiet move drop), 1 = LevelChange (capture / check / solve),
+/// 2 = Generic (refused drag rebound). Silently no-ops without Force Touch.
+int chess_mac_haptic(int kind) {
+    NSHapticFeedbackPattern pattern = NSHapticFeedbackPatternAlignment;
+    if (kind == 1) pattern = NSHapticFeedbackPatternLevelChange;
+    else if (kind == 2) pattern = NSHapticFeedbackPatternGeneric;
+    [[NSHapticFeedbackManager defaultPerformer] performFeedbackPattern:pattern
                                                       performanceTime:NSHapticFeedbackPerformanceTimeNow];
     return 1;
+}
+
+static NSString *ChessStringFromBytes(const char *bytes, size_t len) {
+    if (!bytes || len == 0) return @"";
+    return [[NSString alloc] initWithBytes:bytes length:len encoding:NSUTF8StringEncoding] ?: @"";
+}
+
+/// 29.0 M1: update document window titles immediately on language switch.
+void chess_mac_set_window_title(const char *title, size_t len) {
+    NSString *text = ChessStringFromBytes(title, len);
+    if (text.length == 0) return;
+    for (NSWindow *window in [NSApplication sharedApplication].windows) {
+        if ([window isKindOfClass:[NSPanel class]] || window.sheetParent != nil) continue;
+        if (window.styleMask & NSWindowStyleMaskTitled) window.title = text;
+    }
+}
+
+/// 29.0 M1: relabel a top-level menu in [NSApp mainMenu] identified by one of
+/// its submenu items' command string (stored by SDK appkit_host.m in
+/// item.representedObject).
+int chess_mac_relabel_top_menu(const char *anchor_cmd, size_t anchor_len, const char *title, size_t title_len) {
+    NSMenu *mainMenu = [NSApplication sharedApplication].mainMenu;
+    if (!mainMenu) return 0;
+    NSString *anchor = ChessStringFromBytes(anchor_cmd, anchor_len);
+    NSString *label = ChessStringFromBytes(title, title_len);
+    if (anchor.length == 0 || label.length == 0) return 0;
+    for (NSMenuItem *top in mainMenu.itemArray) {
+        NSMenu *sub = top.submenu;
+        if (!sub) continue;
+        for (NSMenuItem *item in sub.itemArray) {
+            if ([item.representedObject isKindOfClass:[NSString class]] &&
+                [(NSString *)item.representedObject isEqualToString:anchor]) {
+                top.title = label;
+                sub.title = label;
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+/// 29.0 M1: relabel a command menu item in [NSApp mainMenu] in place.
+int chess_mac_relabel_menu_item(const char *cmd, size_t cmd_len, const char *label, size_t label_len) {
+    NSMenu *mainMenu = [NSApplication sharedApplication].mainMenu;
+    if (!mainMenu) return 0;
+    NSString *target = ChessStringFromBytes(cmd, cmd_len);
+    NSString *text = ChessStringFromBytes(label, label_len);
+    if (target.length == 0 || text.length == 0) return 0;
+    int hits = 0;
+    for (NSMenuItem *top in mainMenu.itemArray) {
+        NSMenu *sub = top.submenu;
+        if (!sub) continue;
+        for (NSMenuItem *item in sub.itemArray) {
+            if ([item.representedObject isKindOfClass:[NSString class]] &&
+                [(NSString *)item.representedObject isEqualToString:target]) {
+                item.title = text;
+                hits++;
+            }
+        }
+    }
+    return hits;
 }
 
 /// 22.0 F5 / 23.0: the language for a first launch that has no saved choice

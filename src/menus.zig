@@ -88,6 +88,33 @@ pub fn windowTitleFor(lang: []const u8) []const u8 {
     return if (std.mem.eql(u8, lang, "zh")) "国际象棋" else "Chessboard";
 }
 
+extern fn chess_mac_set_window_title(title: [*]const u8, len: usize) void;
+extern fn chess_mac_relabel_top_menu(anchor_cmd: [*]const u8, anchor_len: usize, title: [*]const u8, title_len: usize) c_int;
+extern fn chess_mac_relabel_menu_item(cmd: [*]const u8, cmd_len: usize, label: [*]const u8, label_len: usize) c_int;
+
+fn applyMacMenuLanguage(lang: []const u8) bool {
+    var storage: runner.MenuStorage = .{};
+    const menus = storage.fromManifest();
+    const is_zh = std.mem.eql(u8, lang, "zh");
+    const wt = windowTitleFor(lang);
+    chess_mac_set_window_title(wt.ptr, wt.len);
+    var updated: c_int = 0;
+    for (menus) |menu| {
+        const title = if (is_zh) menu.title else menuText(menu.title, lang, menu.title);
+        var top_done = false;
+        for (menu.items) |item| {
+            if (item.command.len == 0) continue;
+            if (!top_done) {
+                updated += chess_mac_relabel_top_menu(item.command.ptr, item.command.len, title.ptr, title.len);
+                top_done = true;
+            }
+            const label = if (is_zh) item.label else menuText(item.command, lang, item.label);
+            updated += chess_mac_relabel_menu_item(item.command.ptr, item.command.len, label.ptr, label.len);
+        }
+    }
+    return updated > 0;
+}
+
 pub fn setMenuLanguage(context: *anyopaque, invocation: native_sdk.bridge.Invocation, output: []u8) anyerror![]const u8 {
     const self: *App = @ptrCast(@alignCast(context));
     var lang_buf: [8]u8 = undefined;
@@ -99,8 +126,14 @@ pub fn setMenuLanguage(context: *anyopaque, invocation: native_sdk.bridge.Invoca
     var file = std.Io.Dir.createFileAbsolute(self.io, path, .{ .truncate = true }) catch return error.HandlerFailed;
     defer file.close(self.io);
     file.writeStreamingAll(self.io, lang) catch return error.HandlerFailed;
-    // applied:false is the honest answer — see the section comment
-    return std.fmt.bufPrint(output, "{{\"ok\":true,\"applied\":false,\"restartRequired\":true}}", .{}) catch return error.HandlerFailed;
+    // 29.0 M1: macOS updates [NSApp mainMenu] and window title immediately;
+    // Windows rebuilds the menu bar on the next launch.
+    var applied = false;
+    if (comptime runner.mac_shell) applied = applyMacMenuLanguage(lang);
+    return std.fmt.bufPrint(output, "{{\"ok\":true,\"applied\":{s},\"restartRequired\":{s}}}", .{
+        if (applied) "true" else "false",
+        if (applied) "false" else "true",
+    }) catch return error.HandlerFailed;
 }
 
 test "the menu table covers every menu and item app.zon declares" {

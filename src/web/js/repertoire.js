@@ -294,8 +294,24 @@ function checkGame(lines, sans, side, maxPly) {
   return { kind: "inBook" };
 }
 
+/** Weighted book reply after `sans`, or null when out of book. */
+function pickSparReply(lines, sans, rng) {
+  if (!lines || !lines.length) return null;
+  const n = (sans || []).length;
+  const next = [];
+  for (const l of lines) {
+    const m = l.sans.split(" ");
+    if (m.length <= n) continue;
+    let ok = true;
+    for (let i = 0; i < n; i++) if (m[i] !== sans[i]) { ok = false; break; }
+    if (ok) next.push(m[n]);
+  }
+  if (!next.length) return null;
+  return next[Math.min(next.length - 1, Math.floor((rng || Math.random)() * next.length))];
+}
+
 export const ChessRepertoire = {
-  checkGame,
+  checkGame, pickSparReply,
   MAX_LINES, MIN_PLIES, MAX_PLIES, START_FEN,
   normalize, pathsOf, linesFrom, addLines, rowsOf, coveredEcos, gaps,
 };

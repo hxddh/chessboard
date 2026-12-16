@@ -22,6 +22,7 @@
  * reads. That split is what lets the whole of it be tested without a browser.
  * @module library
  */
+import { evalsOf } from "./pgn-parser.js";
 import { clocksOf } from "./progress-metrics.js";
 import { OPENING_UNTIL, MIDDLE_UNTIL, phaseOf, startOf, missesOf } from "./game-misses.js";
 
@@ -147,6 +148,8 @@ function entryFrom(game, sans, names, now) {
   // weighs what it did
   const clk = game && game.root ? clocksOf(game.root) : null;
   if (clk) entry.clk = clk;
+  const ev = game && game.root ? evalsOf(game.root) : null;
+  if (ev) entry.ev = ev;
   return entry;
 }
 
@@ -170,7 +173,9 @@ function addGames(list, fresh) {
       // a game imported before its clock was kept gets it now; nothing else
       // of the stored entry changes (v8-0-plan B5)
       const i = have.get(g.id);
-      if (g.clk && !out[i].clk) out[i] = Object.assign({}, out[i], { clk: g.clk });
+      if ((g.clk && !out[i].clk) || (g.ev && !out[i].ev)) {
+        out[i] = Object.assign({}, out[i], g.clk && !out[i].clk ? { clk: g.clk } : null, g.ev && !out[i].ev ? { ev: g.ev } : null);
+      }
       continue;
     }
     have.set(g.id, out.push(g) - 1);

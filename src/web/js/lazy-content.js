@@ -144,4 +144,7 @@ import { readLook } from "./look.js";
     return loadChunk(MINED_CHUNK.file, BOOK_GLOBAL).then(() => book());
   }
 
-  export const ChessLazy = { langReady, ensureLang, langTables, mined, ensureMined, book, openingNameZh, ensureBook };
+  function handPuzzles() { const p = globalThis.CHESS_PUZZLES; return Array.isArray(p) ? p : null; }
+  function handMotifKey() { return globalThis.HAND_MOTIF_KEY || {}; }
+
+  export const ChessLazy = { langReady, ensureLang, langTables, mined, ensureMined, book, openingNameZh, ensureBook, handPuzzles, handMotifKey };

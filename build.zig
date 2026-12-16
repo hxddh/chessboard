@@ -60,13 +60,6 @@ pub fn build(b: *std.Build) void {
     // could be inspected and its page and saved data edited (review-22.0 §2.1).
     const webview_inspection = b.option(bool, "webview-inspect", "Enable macOS system WebView inspection (default: Debug builds only)");
     const js_bridge_enabled = b.option(bool, "js-bridge", "Enable optional JavaScript bridge stubs") orelse false;
-    // 26.0 D (sdk-fork-notes B19): an experiment, off by default. On, every
-    // answer the shell serves the page carries Cross-Origin-Opener-Policy:
-    // same-origin and Cross-Origin-Embedder-Policy: require-corp (Windows:
-    // src/native/webview2_host.cpp; macOS: src/native/mac_chrome.m), to see
-    // whether the page then reports crossOriginIsolated. Only the CI
-    // automation builds turn it on; nothing depends on the answer.
-    const cross_origin_isolation = b.option(bool, "cross-origin-isolation", "Serve the page with COOP/COEP headers (26.0 D experiment)") orelse false;
     const web_engine_override = b.option(WebEngineOption, "web-engine", "Override app.zon web engine: system, chromium");
     const web_layer_override = b.option(WebLayerOption, "web-layer", "Override app.zon webview_layer: auto, include, exclude");
     const cef_dir_override = b.option([]const u8, "cef-dir", "Override CEF root directory for Chromium builds");
@@ -127,7 +120,6 @@ pub fn build(b: *std.Build) void {
         .web_layer = web_layer,
         .dev_origins = dev_origins_request orelse (optimize == .Debug),
         .webview_inspection = webview_inspection,
-        .cross_origin_isolation = cross_origin_isolation,
     };
     const options_mod = buildOptionsModule(b, build_opts);
 
@@ -142,6 +134,7 @@ pub fn build(b: *std.Build) void {
     const exe = b.addExecutable(.{
         .name = app_exe_name,
         .root_module = app_mod,
+        .use_llvm = useLlvmWorkaround(target),
     });
     // Windows subsystem posture (mirrors the Native SDK build graph):
     // release-shaped exes are GUI-subsystem so the app never flashes a
@@ -151,7 +144,7 @@ pub fn build(b: *std.Build) void {
     if (target.result.os.tag == .windows and optimize != .Debug) {
         exe.subsystem = .windows;
     }
-    linkPlatform(b, target, app_mod, exe, selected_platform, web_engine, web_layer, native_sdk_path, cef_dir, cef_auto_install, webview_inspection orelse (optimize == .Debug), cross_origin_isolation);
+    linkPlatform(b, target, app_mod, exe, selected_platform, web_engine, web_layer, native_sdk_path, cef_dir, cef_auto_install, webview_inspection orelse (optimize == .Debug));
     b.installArtifact(exe);
 
     // The web side has no npm project of its own (D12: `frontend/` never
@@ -202,13 +195,14 @@ pub fn build(b: *std.Build) void {
         const built = b.addExecutable(.{
             .name = app_exe_name,
             .root_module = package_app_mod,
+            .use_llvm = useLlvmWorkaround(target),
         });
         // Same subsystem posture as the dev exe above, keyed on this
         // exe's own mode: release-shaped Windows exes are GUI-subsystem.
         if (target.result.os.tag == .windows and package_optimize != .Debug) {
             built.subsystem = .windows;
         }
-        linkPlatform(b, target, package_app_mod, built, selected_platform, web_engine, web_layer, native_sdk_path, cef_dir, cef_auto_install, webview_inspection orelse (package_optimize == .Debug), cross_origin_isolation);
+        linkPlatform(b, target, package_app_mod, built, selected_platform, web_engine, web_layer, native_sdk_path, cef_dir, cef_auto_install, webview_inspection orelse (package_optimize == .Debug));
         break :pkg built;
     };
 
@@ -250,13 +244,13 @@ pub fn build(b: *std.Build) void {
     const package_step = b.step("package", "Create a local package artifact");
     package_step.dependOn(&package.step);
 
-    const tests = b.addTest(.{ .root_module = app_mod });
+    const tests = b.addTest(.{ .root_module = app_mod, .use_llvm = useLlvmWorkaround(target) });
     const test_step = b.step("test", "Run tests");
     test_step.dependOn(&b.addRunArtifact(tests).step);
     // src/runner.zig is a module of its own, so the app's test binary never
     // runs its tests: the window-restore one (v8-2-plan M4, sdk-fork-notes R15)
     // and those of the SDK's window_placement.zig it imports.
-    const runner_tests = b.addTest(.{ .root_module = runner_mod });
+    const runner_tests = b.addTest(.{ .root_module = runner_mod, .use_llvm = useLlvmWorkaround(target) });
     test_step.dependOn(&b.addRunArtifact(runner_tests).step);
 }
 
@@ -272,7 +266,6 @@ const BuildOptionValues = struct {
     web_layer: bool,
     dev_origins: bool,
     webview_inspection: ?bool,
-    cross_origin_isolation: bool,
 };
 
 fn buildOptionsModule(b: *std.Build, values: BuildOptionValues) *std.Build.Module {
@@ -286,8 +279,11 @@ fn buildOptionsModule(b: *std.Build, values: BuildOptionValues) *std.Build.Modul
     options.addOption(bool, "js_bridge", values.js_bridge);
     options.addOption(bool, "web_layer", values.web_layer);
     options.addOption(bool, "dev_origins", values.dev_origins);
-    options.addOption(bool, "cross_origin_isolation", values.cross_origin_isolation);
     return options.createModule();
+}
+
+pub fn useLlvmWorkaround(target: std.Build.ResolvedTarget) ?bool {
+    return if (target.result.cpu.arch == .x86_64) true else null;
 }
 
 // Resolve the optimize mode for one exe role (mirrors the Native SDK
@@ -394,7 +390,7 @@ fn externalModule(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std
     });
 }
 
-fn linkPlatform(b: *std.Build, target: std.Build.ResolvedTarget, app_mod: *std.Build.Module, exe: *std.Build.Step.Compile, platform: PlatformOption, web_engine: WebEngineOption, web_layer: bool, native_sdk_path: []const u8, cef_dir: []const u8, cef_auto_install: bool, inspect: bool, coi: bool) void {
+fn linkPlatform(b: *std.Build, target: std.Build.ResolvedTarget, app_mod: *std.Build.Module, exe: *std.Build.Step.Compile, platform: PlatformOption, web_engine: WebEngineOption, web_layer: bool, native_sdk_path: []const u8, cef_dir: []const u8, cef_auto_install: bool, inspect: bool) void {
     if (platform == .macos) {
         switch (web_engine) {
             .system => {
@@ -518,14 +514,8 @@ fn linkPlatform(b: *std.Build, target: std.Build.ResolvedTarget, app_mod: *std.B
                 // SDK's webview_inspection reaches only the macOS host. Its
                 // "gpu_surface_renderer.h" still comes from the SDK.
                 app_mod.addIncludePath(nativeSdkPath(b, native_sdk_path, "src/platform/windows"));
-                // 26.0 D: CHESS_CROSS_ORIGIN_ISOLATION adds COOP/COEP to every
-                // answer the host serves the page (-Dcross-origin-isolation).
-                const host_flags: []const []const u8 = if (inspect and coi)
-                    &.{ "-std=c++17", "-DCHESS_WEBVIEW_INSPECTION=1", "-DCHESS_CROSS_ORIGIN_ISOLATION=1" }
-                else if (inspect)
+                const host_flags: []const []const u8 = if (inspect)
                     &.{ "-std=c++17", "-DCHESS_WEBVIEW_INSPECTION=1" }
-                else if (coi)
-                    &.{ "-std=c++17", "-DCHESS_CROSS_ORIGIN_ISOLATION=1" }
                 else
                     &.{"-std=c++17"};
                 app_mod.addCSourceFile(.{ .file = b.path("src/native/webview2_host.cpp"), .flags = host_flags });

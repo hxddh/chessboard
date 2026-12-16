@@ -219,15 +219,11 @@ export async function run() {
       assert(small.length === 0, "11px only for coordinates, marks and chart numbers" + (small.length ? " — also: " + small.join(" | ") : ""));
     }
 
-    // Until 25.x the bundle targeted Safari 15 (scripts/bundle.mjs), and
-    // container queries arrived in Safari 16: a rule inside @container was
-    // simply not there on 15, so 7.9 §1d's tool labels never showed (Codex,
-    // #84). Width-dependent rules key on a class the page sets instead. 26.0's
-    // floor (macOS 13.3, Safari 16.4) has them, so that reason is gone; the
-    // rule stays until a change of its own moves fit-row.js's classes over
-    // (docs/design-constraints.md §0).
-    assert(!/@container\b|\bcontainer(?:-type|-name)?\s*:/.test(stripped),
-      "styles.css uses no container queries — fit-row.js's classes say the width (design-constraints §0)");
+    // 29.0 M0: 26.0's floor (macOS 13.3 / Safari 16.4) includes container queries
+    // (Safari 16.0). #side declares an inline-size container (`side`) and drives
+    // .tool-lbl visibility with `@container side` instead of JS `.side-wide`.
+    assert(/container-type:\s*inline-size/.test(stripped) && /@container\s+side\b/.test(stripped) && !/\.side-wide\b/.test(stripped),
+      "styles.css uses @container side instead of JS .side-wide (29.0 M0, design-constraints §0)");
 
     // 9.0 V1 — 设计语言 v2 (docs/design-constraints.md §0, design/v9-m0/v9.css).
     // Measured on 8.4.0: nine button looks, six card looks, five heading

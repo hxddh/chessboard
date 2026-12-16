@@ -341,4 +341,60 @@ export async function run() {
     assert(/bests\[i\] = e && typeof e\.best/.test(fnOf("runPass")), "the analyser keeps the engine's own move");
     assert(/analysis = \{ sig, scalars, tags, pvs, bests,/.test(appSrc), "…and files it with the rest");
   }
+
+  // 29.0 M1/M3: [%eval] parsing, cloud-eval quiet-ply skipping, knight arrow geometry, wheel debounce, tip cleaner.
+  {
+    loadModule(ctx, "src/web/js/pgn-parser.js");
+    const P = ctx.ChessPgnParser;
+    assert(P.parseEvalTag("[%eval 0.35]") === 35 && P.parseEvalTag("[%eval -1.20]") === -120 && P.parseEvalTag("[%eval +0.00]") === 0,
+      "29.0 M3: parseEvalTag decodes White-view centipawns");
+    assert(P.parseEvalTag("[%eval #3]") === 9970 && P.parseEvalTag("[%eval #-2]") === -9980 && P.parseEvalTag("[%eval -#2]") === -9980 && P.parseEvalTag("[%eval bogus]") === null,
+      "29.0 M3: parseEvalTag decodes forced mates and ignores malformed tags");
+    const parsed = P.parsePgn("1. e4 { [%eval 0.2] [%clk 0:03:00] } e5 { [%eval 0.25] } 2. Nf3 { [%eval -2.5] } *").games[0];
+    const ev = P.evalsOf(parsed.root);
+    assert(Array.isArray(ev) && ev.length === 4 && ev[0] === null && ev[1] === 20 && ev[2] === 25 && ev[3] === -250,
+      "29.0 M3: evalsOf aligns mainline [%eval] tags with fens");
+
+    loadModule(ctx, "src/web/js/review-pass.js");
+    const RP = ctx.ChessReviewPass;
+    const g = new ctx.Chess();
+    const fens = [g.fen()];
+    const sans = ["e4", "e5", "Nf3", "Nc6", "Bc4", "Bc5"];
+    for (const s of sans) { g.move(s); fens.push(g.fen()); }
+    // plies 0->1 (null->20): not skipped; 1->2 (20->25), 2->3 (25->20), 3->4 (20->22) quiet; 4->5 (22->-250) big swing; 5->6 (-250->-245) quiet
+    const cloud = [null, 20, 25, 20, 22, -250, -245];
+    const mask = RP.cloudSkipMask(fens, cloud);
+    assert(!mask[0] && !mask[1] && mask[2] && mask[3] && !mask[4] && !mask[5] && mask[6],
+      "29.0 M3: cloudSkipMask skips quiet plies and preserves both sides of swings and null edges (" + JSON.stringify(mask) + ")");
+    const searched = [];
+    const pass = await RP.runPass({
+      fens, sans, budget: 200, cloudEvals: cloud,
+      analyze: async (fen) => { const idx = fens.indexOf(fen); searched.push(idx); return { cp: (cloud[idx] ?? 20) * (fen.split(" ")[1] === "w" ? 1 : -1), turn: fen.split(" ")[1], best: "e2e4", pv: ["e2e4"], lines: [] }; },
+      evalScalar: (e) => (e ? (e.turn === "w" ? e.cp : -e.cp) : null),
+    });
+    assert(!searched.includes(2) && !searched.includes(3) && !searched.includes(6) && searched.includes(4) && searched.includes(5) && pass.scalars[2] === 25 && pass.scalars[6] === -245,
+      "29.0 M3: runPass reuses cloud scalars on quiet plies and searches swing plies locally");
+
+    loadModule(ctx, "src/web/js/board.js");
+    const ag = ctx.ChessBoardView.arrowGeometry;
+    const kn = ag("g1", "f3", false, 80, 1);
+    assert(kn.knight && Math.abs(kn.corner[0] - kn.start[0]) < 1e-6 && Math.abs(kn.corner[1] - kn.tip[1]) < 1e-6,
+      "29.0 M1: knight arrows bend along the two-square leg first");
+    const s1 = ag("e2", "e4", false, 80, 1), s2 = ag("e2", "e4", false, 80, 2);
+    assert(!s1.knight && s2.tip[1] > s1.tip[1],
+      "29.0 M1: shared-destination arrows pull their tip back cleanly");
+
+    loadModule(ctx, "src/web/js/board-input.js");
+    const steps = [];
+    const wheel = ctx.createWheelStepper({ threshold: 50, cooldownMs: 90, step: (dir) => steps.push(dir) });
+    wheel(30, 0, 0); wheel(30, 0, 10); // crosses 50 at t=10 -> +1
+    wheel(80, 0, 50); // inside 90ms cooldown -> suppressed
+    wheel(80, 0, 120); // past cooldown -> +1
+    wheel(-60, 0, 250); // direction reversal past cooldown -> -1
+    assert(steps.join(",") === "1,1,-1", "29.0 M1: wheel stepper debounces trackpad inertia and flips on reversal (" + steps.join(",") + ")");
+
+    loadModule(ctx, "src/web/js/tip.js");
+    assert(ctx.cleanTipLabel("悔棋 (Z)", "Z") === "悔棋" && ctx.cleanTipLabel("Flip board (F)", "F") === "Flip board",
+      "29.0 M1: cleanTipLabel strips inline key suffix so <kbd> never duplicates it");
+  }
 }

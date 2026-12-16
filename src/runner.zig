@@ -8,6 +8,12 @@ const manifest_shortcuts = if (@hasField(@TypeOf(app_manifest), "shortcuts")) ap
 const manifest_menus = if (@hasField(@TypeOf(app_manifest), "menus")) app_manifest.menus else .{};
 const manifest_windows = if (@hasField(@TypeOf(app_manifest), "windows")) app_manifest.windows else .{};
 
+fn manifestImagePixelBudget() usize {
+    if (comptime !@hasField(@TypeOf(app_manifest), "images")) return native_sdk.max_registered_canvas_image_pixel_bytes;
+    if (comptime !@hasField(@TypeOf(app_manifest.images), "max_image_pixel_bytes")) return native_sdk.max_registered_canvas_image_pixel_bytes;
+    return app_manifest.images.max_image_pixel_bytes;
+}
+
 pub const StdoutTraceSink = struct {
     pub fn sink(self: *StdoutTraceSink) native_sdk.trace.Sink {
         return .{ .context = self, .write_fn = write };
@@ -329,20 +335,9 @@ fn manifestWindow(comptime window: anytype, comptime index: usize) native_sdk.Wi
         .resizable = windowBool(window, "resizable", true),
         .restore_state = windowBool(window, "restore_state", true),
         .restore_policy = windowRestorePolicy(window),
-        // 0.10.0 split "where does a first-run window land" out of the frame:
-        // a window that authored no x/y wants the host's own placement, not
-        // (0,0). app.zon's window declares width/height only, so this is the
-        // field that keeps a fresh install centred instead of in the corner.
         .initial_placement = if (windowHasExplicitOrigin(window)) .explicit else .default,
         .titlebar = windowTitlebarStyle(window),
-        .show = windowShowMode(window),
-        // Added by the SDK in 0.6.2, four days after 1.19.1 caught the fork
-        // lagging on close_policy. app.zon declares none of them, so every one
-        // takes the SDK's own default — but they are wired anyway, because an
-        // unwired field is exactly how `close_policy` sat dead for two
-        // releases. The version is deliberately unpinned, so this WILL happen
-        // again; scripts/manifest-check.mjs is what turns "again" into a red
-        // build instead of a silent no-op.
+        .show = if (windowBool(window, "initially_hidden", false)) .hidden else .immediate,
         .transparent = windowBool(window, "transparent", false),
         .always_on_top = windowBool(window, "always_on_top", false),
         .click_through = windowBool(window, "click_through", false),
@@ -394,14 +389,6 @@ fn windowTitlebarStyle(comptime window: anytype) native_sdk.WindowTitlebarStyle 
     if (comptime std.mem.eql(u8, value, "hidden_inset_tall")) return .hidden_inset_tall;
     if (comptime std.mem.eql(u8, value, "chromeless")) return .chromeless;
     @compileError("unknown app.zon window titlebar style");
-}
-
-fn windowShowMode(comptime window: anytype) native_sdk.WindowShowMode {
-    if (comptime !@hasField(@TypeOf(window), "show")) return .immediate;
-    const value = window.show;
-    if (comptime std.mem.eql(u8, value, "immediate")) return .immediate;
-    if (comptime std.mem.eql(u8, value, "on_first_present")) return .on_first_present;
-    @compileError("unknown app.zon window show mode - supported values: \"immediate\" (the default) and \"on_first_present\"");
 }
 
 /// What the window's close affordance does, from app.zon. `.hide` is validated
@@ -540,9 +527,6 @@ pub const automation_build = build_options.automation;
 pub const mac_shell = std.mem.eql(u8, build_options.platform, "macos");
 /// 12.0 N: the same for the Windows platform's chrome (src/native/win_chrome.c).
 pub const win_shell = std.mem.eql(u8, build_options.platform, "windows");
-/// 26.0 D: -Dcross-origin-isolation (the COOP/COEP experiment), for main.zig
-/// to switch the Mac shell's answer headers on before the page loads.
-pub const cross_origin_isolation = build_options.cross_origin_isolation;
 
 pub fn runWithOptions(app: native_sdk.App, options: RunOptions, init: std.process.Init) !void {
     if (build_options.debug_overlay) {
@@ -563,7 +547,12 @@ fn runNull(app: native_sdk.App, options: RunOptions, init: std.process.Init) !vo
     var buffers: StateBuffers = undefined;
     var app_info = options.appInfo(&buffers);
     const store = prepareStateStore(init.io, init.environ_map, &app_info, &buffers);
-    var null_platform = native_sdk.NullPlatform.initWithOptions(.{}, webEngine(), app_info);
+    // Heap wrapper, latch-gated free: worker threads hold this address
+    // as the channel wake context and an abandoned wake call may
+    // dereference it after this frame unwinds (see
+    // `NullPlatform.createWithOptions`/`destroy`).
+    const null_platform = try native_sdk.NullPlatform.createWithOptions(.{}, webEngine(), app_info);
+    defer null_platform.destroy();
     var trace_sink = StdoutTraceSink{};
     var log_buffers: native_sdk.debug.LogPathBuffers = .{};
     const log_setup = native_sdk.debug.setupLogging(init.io, init.environ_map, app_info.bundle_id, &log_buffers) catch null;
@@ -584,19 +573,26 @@ fn runNull(app: native_sdk.App, options: RunOptions, init: std.process.Init) !vo
     const menus = options.resolvedMenus(&menu_storage);
     var command_storage: CommandStorage = .{};
     const commands = options.resolvedCommands(&command_storage);
-    // The Runtime is multi-megabyte; default thread stacks overflow on a
-    // stack instance, so construct it on the heap.
+    // The Runtime is multi-megabyte; Linux's default 8 MB main-thread
+    // stack overflows on a stack instance, so construct it on the heap.
     const runtime = try std.heap.page_allocator.create(native_sdk.Runtime);
     defer std.heap.page_allocator.destroy(runtime);
+    // Fonts registered at startup and media-surface texture buffers
+    // adopted during the run are heap-owned by the runtime; return them
+    // (and disarm the producer wake bindings) before the runtime
+    // storage itself goes.
+    defer runtime.deinit();
     native_sdk.Runtime.initAt(runtime, .{
         .platform = null_platform.platform(),
+        .max_image_pixel_bytes = manifestImagePixelBudget(),
         .trace_sink = runtime_trace_sink,
         .log_path = if (log_setup) |setup| setup.paths.log_file else null,
         .bridge = options.bridge,
         .builtin_bridge = options.builtin_bridge,
-        .security = options.security orelse manifestSecurity(),
         .js_window_api = options.js_window_api,
         .web_layer = webLayerEnabled(),
+        .gpu_surface_frame_diagnostics = false,
+        .security = options.security orelse manifestSecurity(),
         .commands = commands,
         .menus = menus,
         .shortcuts = shortcuts,
@@ -614,8 +610,12 @@ fn runMacos(app: native_sdk.App, options: RunOptions, init: std.process.Init) !v
     var buffers: StateBuffers = undefined;
     var app_info = options.appInfo(&buffers);
     const store = prepareStateStore(init.io, init.environ_map, &app_info, &buffers);
-    var mac_platform = try native_sdk.platform.macos.MacPlatform.initWithOptions(native_sdk.geometry.SizeF.init(720, 480), webEngine(), app_info);
-    defer mac_platform.deinit();
+    // Heap wrapper, latch-gated free: worker threads hold this address
+    // as the channel wake context and an abandoned wake call may
+    // dereference it after this frame unwinds (see
+    // `MacPlatform.createWithOptions`/`destroy`).
+    const mac_platform = try native_sdk.platform.macos.MacPlatform.createWithOptions(native_sdk.geometry.SizeF.init(720, 480), webEngine(), app_info);
+    defer mac_platform.destroy();
     var trace_sink = StdoutTraceSink{};
     var log_buffers: native_sdk.debug.LogPathBuffers = .{};
     const log_setup = native_sdk.debug.setupLogging(init.io, init.environ_map, app_info.bundle_id, &log_buffers) catch null;
@@ -636,19 +636,26 @@ fn runMacos(app: native_sdk.App, options: RunOptions, init: std.process.Init) !v
     const menus = options.resolvedMenus(&menu_storage);
     var command_storage: CommandStorage = .{};
     const commands = options.resolvedCommands(&command_storage);
-    // The Runtime is multi-megabyte; default thread stacks overflow on a
-    // stack instance, so construct it on the heap.
+    // The Runtime is multi-megabyte; Linux's default 8 MB main-thread
+    // stack overflows on a stack instance, so construct it on the heap.
     const runtime = try std.heap.page_allocator.create(native_sdk.Runtime);
     defer std.heap.page_allocator.destroy(runtime);
+    // Fonts registered at startup and media-surface texture buffers
+    // adopted during the run are heap-owned by the runtime; return them
+    // (and disarm the producer wake bindings) before the runtime
+    // storage itself goes.
+    defer runtime.deinit();
     native_sdk.Runtime.initAt(runtime, .{
         .platform = mac_platform.platform(),
+        .max_image_pixel_bytes = manifestImagePixelBudget(),
         .trace_sink = runtime_trace_sink,
         .log_path = if (log_setup) |setup| setup.paths.log_file else null,
         .bridge = options.bridge,
         .builtin_bridge = options.builtin_bridge,
-        .security = options.security orelse manifestSecurity(),
         .js_window_api = options.js_window_api,
         .web_layer = webLayerEnabled(),
+        .gpu_surface_frame_diagnostics = false,
+        .security = options.security orelse manifestSecurity(),
         .commands = commands,
         .menus = menus,
         .shortcuts = shortcuts,
@@ -666,8 +673,12 @@ fn runLinux(app: native_sdk.App, options: RunOptions, init: std.process.Init) !v
     var buffers: StateBuffers = undefined;
     var app_info = options.appInfo(&buffers);
     const store = prepareStateStore(init.io, init.environ_map, &app_info, &buffers);
-    var linux_platform = try native_sdk.platform.linux.LinuxPlatform.initWithOptions(native_sdk.geometry.SizeF.init(720, 480), webEngine(), app_info);
-    defer linux_platform.deinit();
+    // Heap wrapper, latch-gated free: worker threads hold this address
+    // as the channel wake context and an abandoned wake call may
+    // dereference it after this frame unwinds (see
+    // `LinuxPlatform.createWithOptions`/`destroy`).
+    const linux_platform = try native_sdk.platform.linux.LinuxPlatform.createWithOptions(native_sdk.geometry.SizeF.init(720, 480), webEngine(), app_info);
+    defer linux_platform.destroy();
     var trace_sink = StdoutTraceSink{};
     var log_buffers: native_sdk.debug.LogPathBuffers = .{};
     const log_setup = native_sdk.debug.setupLogging(init.io, init.environ_map, app_info.bundle_id, &log_buffers) catch null;
@@ -688,19 +699,26 @@ fn runLinux(app: native_sdk.App, options: RunOptions, init: std.process.Init) !v
     const menus = options.resolvedMenus(&menu_storage);
     var command_storage: CommandStorage = .{};
     const commands = options.resolvedCommands(&command_storage);
-    // The Runtime is multi-megabyte; default thread stacks overflow on a
-    // stack instance, so construct it on the heap.
+    // The Runtime is multi-megabyte; Linux's default 8 MB main-thread
+    // stack overflows on a stack instance, so construct it on the heap.
     const runtime = try std.heap.page_allocator.create(native_sdk.Runtime);
     defer std.heap.page_allocator.destroy(runtime);
+    // Fonts registered at startup and media-surface texture buffers
+    // adopted during the run are heap-owned by the runtime; return them
+    // (and disarm the producer wake bindings) before the runtime
+    // storage itself goes.
+    defer runtime.deinit();
     native_sdk.Runtime.initAt(runtime, .{
         .platform = linux_platform.platform(),
+        .max_image_pixel_bytes = manifestImagePixelBudget(),
         .trace_sink = runtime_trace_sink,
         .log_path = if (log_setup) |setup| setup.paths.log_file else null,
         .bridge = options.bridge,
         .builtin_bridge = options.builtin_bridge,
-        .security = options.security orelse manifestSecurity(),
         .js_window_api = options.js_window_api,
         .web_layer = webLayerEnabled(),
+        .gpu_surface_frame_diagnostics = false,
+        .security = options.security orelse manifestSecurity(),
         .commands = commands,
         .menus = menus,
         .shortcuts = shortcuts,
@@ -718,8 +736,12 @@ fn runWindows(app: native_sdk.App, options: RunOptions, init: std.process.Init) 
     var buffers: StateBuffers = undefined;
     var app_info = options.appInfo(&buffers);
     const store = prepareStateStore(init.io, init.environ_map, &app_info, &buffers);
-    var windows_platform = try native_sdk.platform.windows.WindowsPlatform.initWithOptions(native_sdk.geometry.SizeF.init(720, 480), webEngine(), app_info);
-    defer windows_platform.deinit();
+    // Heap wrapper, latch-gated free: worker threads hold this address
+    // as the channel wake context and an abandoned wake call may
+    // dereference it after this frame unwinds (see
+    // `WindowsPlatform.createWithOptions`/`destroy`).
+    const windows_platform = try native_sdk.platform.windows.WindowsPlatform.createWithOptions(native_sdk.geometry.SizeF.init(720, 480), webEngine(), app_info);
+    defer windows_platform.destroy();
     var trace_sink = StdoutTraceSink{};
     var log_buffers: native_sdk.debug.LogPathBuffers = .{};
     const log_setup = native_sdk.debug.setupLogging(init.io, init.environ_map, app_info.bundle_id, &log_buffers) catch null;
@@ -740,19 +762,26 @@ fn runWindows(app: native_sdk.App, options: RunOptions, init: std.process.Init) 
     const menus = options.resolvedMenus(&menu_storage);
     var command_storage: CommandStorage = .{};
     const commands = options.resolvedCommands(&command_storage);
-    // The Runtime is multi-megabyte; default thread stacks overflow on a
-    // stack instance, so construct it on the heap.
+    // The Runtime is multi-megabyte; Linux's default 8 MB main-thread
+    // stack overflows on a stack instance, so construct it on the heap.
     const runtime = try std.heap.page_allocator.create(native_sdk.Runtime);
     defer std.heap.page_allocator.destroy(runtime);
+    // Fonts registered at startup and media-surface texture buffers
+    // adopted during the run are heap-owned by the runtime; return them
+    // (and disarm the producer wake bindings) before the runtime
+    // storage itself goes.
+    defer runtime.deinit();
     native_sdk.Runtime.initAt(runtime, .{
         .platform = windows_platform.platform(),
+        .max_image_pixel_bytes = manifestImagePixelBudget(),
         .trace_sink = runtime_trace_sink,
         .log_path = if (log_setup) |setup| setup.paths.log_file else null,
         .bridge = options.bridge,
         .builtin_bridge = options.builtin_bridge,
-        .security = options.security orelse manifestSecurity(),
         .js_window_api = options.js_window_api,
         .web_layer = webLayerEnabled(),
+        .gpu_surface_frame_diagnostics = false,
+        .security = options.security orelse manifestSecurity(),
         .commands = commands,
         .menus = menus,
         .shortcuts = shortcuts,

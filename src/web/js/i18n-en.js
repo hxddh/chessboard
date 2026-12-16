@@ -1016,6 +1016,10 @@
       "pz.refuteHang": "After {0}, the opponent can play {1}",
       "rt.playOn": "Play on from here",
       "rt.playOnToast": "Playing on against the engine from this move (unrated)",
-      "rep.playLine": "Spar from repertoire",
+      "rep.playLine": "Spar with book",
+      "rep.sparStart": "Sparring your {0} repertoire — book replies first, then the engine takes over.",
+      "rep.sparOut": "Out of your book — play on from here.",
+      "eg.slipDraw": "That move turns the draw into a loss.",
+      "eg.slipDrawWhy": "That move turns the draw into a loss: {0}.",
       "persona.solid": "Solid play",
   };

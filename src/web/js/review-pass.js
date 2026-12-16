@@ -25,7 +25,32 @@
  */
 import { Chess } from "./chess.js";
 import { ChessFide as Fide } from "./fide.js";
+import { ChessReview as Review } from "./review.js";
 import { ChessReviewGrade as Grade } from "./review-grade.js";
+
+/** Win-% drop threshold below which a cloud-evaluated ply is clearly quiet (below `?!` = 5.0). */
+const CLOUD_QUIET_DROP = 3.5;
+
+/**
+ * Boolean mask per position: true when `cloudEvals[i]` is valid AND both
+ * adjacent plies are clearly quiet (`< 3.5` win% drop), so local quick-scan
+ * can safely reuse the cloud scalar while searching every swing ply locally.
+ */
+function cloudSkipMask(fens, cloudEvals) {
+  const n = fens.length;
+  const skip = new Array(n).fill(false);
+  if (!Array.isArray(cloudEvals) || cloudEvals.length !== n) return skip;
+  const valid = cloudEvals.map((v) => typeof v === "number" && Number.isFinite(v));
+  for (let i = 0; i < n; i++) skip[i] = valid[i];
+  for (let k = 0; k + 1 < n; k++) {
+    const mover = fens[k].split(" ")[1] === "b" ? "b" : "w";
+    if (!valid[k] || !valid[k + 1] || Review.winPctDrop(cloudEvals[k], cloudEvals[k + 1], mover) >= CLOUD_QUIET_DROP) {
+      skip[k] = false;
+      skip[k + 1] = false;
+    }
+  }
+  return skip;
+}
 
 /** SAN for the first `max` moves of a UCI line from `fen`. */
 function sansOf(fen, ucis, max) {
@@ -118,6 +143,7 @@ async function runPass(o) {
   // threefold (art. 9.2, a player may claim and the game otherwise goes on).
   // Walked first, in order, because the count depends on what came before.
   const repSeen = new Map();
+  const skip = o.cloudEvals ? cloudSkipMask(fens, o.cloudEvals) : null;
   const todo = [];
   const done = new Array(n).fill(false);
   for (let i = 0; i < n; i++) {
@@ -132,6 +158,7 @@ async function runPass(o) {
     // it — the accuracy figure included. Same rule as naturalGameOver().
     if (probe.in_checkmate()) { p.scalars[i] = probe.turn() === "w" ? -10000 : 10000; p.terminal[i] = true; }
     else if (Fide.positionFinished(probe, reps)) { p.scalars[i] = 0; p.terminal[i] = true; }
+    else if (skip && skip[i]) { p.scalars[i] = o.cloudEvals[i]; done[i] = true; }
     else todo.push(i);
   }
   const firstMissing = () => { const k = todo.find((i) => !done[i]); return k == null ? n : k; };
@@ -193,4 +220,4 @@ async function runPass(o) {
   return p;
 }
 
-export const ChessReviewPass = { runPass, sansOf };
+export const ChessReviewPass = { runPass, sansOf, cloudSkipMask };
