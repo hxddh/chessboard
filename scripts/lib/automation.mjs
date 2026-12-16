@@ -135,12 +135,22 @@ export function launchApp(exe, { work, env, stdio = "inherit" }) {
     throw new Error(state.exited !== null ? "应用退出了（" + state.exited + "），没有发布 ready=true" : limit / 1000 + " 秒内没有 ready=true");
   }
   async function bridge(req) {
-    fs.rmSync(box.file("bridge-response.txt"), { force: true });
-    await send("bridge " + JSON.stringify(req));
-    for (let i = 0; i < 200; i++) {
-      const raw = box.read("bridge-response.txt");
-      if (raw) { try { return JSON.parse(raw); } catch { /* still being written */ } }
-      await sleep(25);
+    // 29.0: the live WebView's own startup bridge calls (takeOpenFiles,
+    // setChrome, …) share bridge-response.txt — match `req.id` and retry once
+    // if a concurrent page reply overwrote ours between polls.
+    for (let attempt = 0; attempt < 2; attempt++) {
+      fs.rmSync(box.file("bridge-response.txt"), { force: true });
+      await send("bridge " + JSON.stringify(req));
+      for (let i = 0; i < 400; i++) {
+        const raw = box.read("bridge-response.txt");
+        if (raw) {
+          try {
+            const parsed = JSON.parse(raw);
+            if (!req.id || parsed.id === req.id) return parsed;
+          } catch { /* still being written */ }
+        }
+        await sleep(10);
+      }
     }
     return null;
   }
