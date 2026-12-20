@@ -2204,6 +2204,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     else if (cur.scrollIntoView) {
       // within the list only (by the boxes, v8-0-plan A2); past the end is asked for as the end — WebKit clamped `+=` short of it (9.0)
       const want = el.scrollTop + cur.getBoundingClientRect().top - el.getBoundingClientRect().top - el.clientHeight / 2; el.scrollTop = want >= el.scrollHeight - el.clientHeight - 1 ? el.scrollHeight : Math.max(0, want);
+      el.dispatchEvent(new Event("ml-placed")); // play-layout looks again (30.0: WebKit)
     }
   }
 
