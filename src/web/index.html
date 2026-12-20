@@ -335,6 +335,7 @@
           </div>
           <span class="pz-fb-meta num" id="puzzle-fb-meta" hidden></span>
           <button type="button" class="act-btn" id="puzzle-fb-hint" hidden data-i18n="pz.fb.showHint">看提示</button>
+          <button type="button" class="act-btn" id="puzzle-fb-lesson" hidden></button>
         </div>
         <div class="pv-line num" id="puzzle-line" hidden></div>
         <p class="hint" id="puzzle-idea" hidden></p>
@@ -1404,7 +1405,13 @@
       <button type="button" role="menuitem" id="mm-promote" data-i18n="ml.promote">升为主线</button>
       <button type="button" role="menuitem" id="mm-delete" data-i18n="ml.delete">删除分支</button>
       <button type="button" role="menuitem" id="mm-note" data-i18n="ml.editNote">编辑注释</button>
+      <!-- 30.0: what to do with the position the move reaches -->
+      <button type="button" role="menuitem" id="mm-fen" data-i18n="ml.copyFen">复制此处的 FEN</button>
+      <button type="button" role="menuitem" id="mm-pgn" data-i18n="ml.copyPgn">复制到此处的 PGN</button>
+      <button type="button" role="menuitem" id="mm-board" data-i18n="ml.fromHere">从这里开分析盘</button>
     </div>
+    <!-- 30.0: a file dragged over the window — what letting go will do -->
+    <div class="drop-hint" id="drop-hint" aria-hidden="true" hidden><span data-i18n="drop.hint">松开即可导入 PGN</span></div>
     <!-- 30.0 心智减法: right-click on an engine line (copy-menu.js) -->
     <div class="move-menu" id="line-menu" role="menu" aria-label="引擎线" data-i18n-aria="lm.menu" hidden>
       <button type="button" role="menuitem" id="lm-copy" data-i18n="lm.copy">复制这条线</button>

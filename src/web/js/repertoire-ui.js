@@ -594,6 +594,24 @@ export function createRepertoireUI(d) {
     // 学习数据 (v8-2-plan T4): the whole book and the cards' schedules (rep-page.js bag)
     bag: (raw) => (ctrl ? ctrl.bag(raw) : raw),
     dueDrills: () => (ctrl ? ctrl.dueDrills() : []),
+    // 30.0: the book by position (rep-book.js records) for the sparring
+    // reply and the review's book check — null until the chunk is in, and
+    // the callers fall back to the walk by move order
+    bookAt: (side, now) => {
+      if (!ctrl) return null;
+      const recs = ctrl.records();
+      const s = side === "b" ? "b" : "w";
+      const movesAt = (key) => { const r = recs.get(s + "|" + key); return new Set(r ? r.moves.map((m) => m.san) : []); };
+      return {
+        movesAt,
+        weightOf: (key) => (san) => {
+          const r = recs.get(s + "|" + key);
+          const m = r && r.moves.find((x) => x.san === san);
+          const ans = m && recs.get(s + "|" + m.to);
+          return ChessRepertoire.sparWeight(ans && ans.card, now == null ? Date.now() : now);
+        },
+      };
+    },
     // the header's `gen` moves with every write (M3 评审: a session with no IndexedDB is then known to be newer)
     gradeCard: (p, ok) => { if (ctrl) { ctrl.grade(p, ok); saveBook(); render(); } },
   };

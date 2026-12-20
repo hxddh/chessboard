@@ -142,8 +142,12 @@ function grade(card, ok, now) {
   const e = ChessSrs.entry(card) || newCard();
   if (!ok) return ChessSrs.onMiss(e, now);
   const s = e.s + 1;
-  const ivl = LADDER[Math.min(s, LADDER.length) - 1];
-  return { s, n: e.n + 1, due: now + ivl * DAY, ivl };
+  const rung = LADDER[Math.min(s, LADDER.length) - 1];
+  // 30.0: srs.js's difficulty rule — from the second lapse, half the rung
+  const ivl = e.l >= 2 ? Math.max(1, Math.ceil(rung / 2)) : rung;
+  const out = { s, n: e.n + 1, due: now + ivl * DAY, ivl };
+  if (e.l) out.l = e.l;
+  return out;
 }
 
 /** Is this card owed an answer at `now`? A card never answered is (it is new). */
@@ -164,7 +168,8 @@ function dueCards(records, now, side) {
   const list = [...(records instanceof Map ? records.values() : records)]
     .filter((r) => r.card && r.moves.length && (!side || r.side === side) && isDue(r.card, now));
   const depth = (r) => (r.path ? r.path.split(" ").length : 0);
-  return list.sort((a, b) => ChessSrs.entry(a.card).due - ChessSrs.entry(b.card).due ||
+  // 30.0: by the date first owed (srs.js rank), so a deferred card keeps its place
+  return list.sort((a, b) => ChessSrs.rank(a.card) - ChessSrs.rank(b.card) ||
     depth(a) - depth(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
@@ -183,8 +188,7 @@ function dose(records, now, cap) {
   const due = dueCards(records, now);
   const moved = [];
   for (let i = n; i < due.length; i++) {
-    const e = ChessSrs.entry(due[i].card);
-    due[i].card = { s: e.s, n: e.n, ivl: e.ivl, due: now + (Math.floor((i - n) / n) + 1) * DAY };
+    due[i].card = ChessSrs.defer(due[i].card, now + (Math.floor((i - n) / n) + 1) * DAY);
     moved.push(due[i]);
   }
   return { today: due.slice(0, n), moved };

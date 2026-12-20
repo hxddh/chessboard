@@ -366,12 +366,18 @@ export function createReviewPanel(d) {
     const side = youSide(store), sans = sanHistory();
     const sf = startFen(); // null: the standard start
     if (!side || (sf && sf !== START_FEN) || sans.length < 2) return;
-    const c = ChessRepertoire.checkGame(rep.lines(side), sans, side);
+    // 30.0: by position when the book's records are in — a transposition is in the book
+    const by = rep.bookAt ? rep.bookAt(side) : null;
+    const reach = Math.min(sans.length, 24);
+    const keys = by ? Array.from({ length: reach + 1 }, (_, i) => rep.posKey(gameAt(i).fen())) : null;
+    const c = ChessRepertoire.checkGame(rep.lines(side), sans, side, 24, by ? { keys, movesAt: by.movesAt } : null);
     const mv = (p) => Math.floor(p / 2) + 1;
     const upto = c.kind === "empty" ? sans.slice(0, Math.min(sans.length, BOOK_PLIES)) : sans.slice(0, (c.ply || 0) + 1);
+    // 30.0: a game that reached the book by another order says so (…T)
+    const T = !!c.transposed;
     const text = c.kind === "empty" ? tf("rv.rep.empty", [t(side === "b" ? "color.black" : "color.white")])
-      : c.kind === "silent" ? tf("rv.rep.silent", [mv(c.ply), sans[c.ply]])
-      : c.kind === "differs" ? tf("rv.rep.differs", [mv(c.ply), c.book.join(" / "), sans[c.ply]]) : "";
+      : c.kind === "silent" ? tf(T ? "rv.rep.silentT" : "rv.rep.silent", [mv(c.ply), sans[c.ply]])
+      : c.kind === "differs" ? tf(T ? "rv.rep.differsT" : "rv.rep.differs", [mv(c.ply), c.book.join(" / "), sans[c.ply]]) : "";
     if (!text || upto.length < (side === "b" ? 2 : 1)) return;
     const box = line("review-note rv-book");
     const p = document.createElement("span");

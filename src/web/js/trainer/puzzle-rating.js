@@ -163,8 +163,24 @@ export function createPuzzleRating(d) {
     savePuzzleState();
   }
 
+  /**
+   * 30.0: a puzzle missed after being learnt three times (srs.js stubborn) —
+   * the queue alone is not fixing it — points at the course lesson whose
+   * practice is its motif. `btn` hidden otherwise.
+   */
+  function paintLessonDoor(btn, p) {
+    if (!btn) return;
+    const L = d.LESSONS, ok = p && p.motif && L && d.openLesson && Srs.stubborn(store.session.puzzleState.missed[p.id]);
+    const li = ok ? L.findIndex((x) => x.practice === p.motif) : -1;
+    btn.hidden = li < 0;
+    if (li < 0) return;
+    btn.textContent = d.tf("pz.fb.lesson", [d.lessonText(L[li]).title]);
+    btn.title = d.t("tip.pz.fb.lesson");
+    btn.onclick = () => d.openLesson(li);
+  }
+
   return {
     playerRating, puzzleRating, puzzleRatingOf, ratePuzzleOnce, ratingLabel, ratingTip,
-    markMissed, clearMissed,
+    markMissed, clearMissed, paintLessonDoor,
   };
 }

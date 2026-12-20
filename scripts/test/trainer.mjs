@@ -1380,7 +1380,7 @@ export async function run() {
     const Rep = ctx.ChessRepertoire;
     const book = [{ sans: "e4 e5 Nf3 Nc6" }, { sans: "e4 e5 Nf3 Nf6" }, { sans: "e4 c5 Nf3 d6" }];
     assert(Rep.pickSparReply(book, ["e4"], () => 0.1) === "e5" && Rep.pickSparReply(book, ["e4"], () => 0.9) === "c5",
-      "29.0 M3: pickSparReply selects opponent replies weighted by repertoire line count");
+      "29.0 M3 × 30.0: pickSparReply picks among the book's distinct replies (two lines through e5 are one candidate)");
     assert(Rep.pickSparReply(book, ["d4"]) === null && Rep.pickSparReply([], ["e4"]) === null,
       "29.0 M3: pickSparReply returns null when off-book or book is empty");
   }

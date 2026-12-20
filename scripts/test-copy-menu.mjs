@@ -16,7 +16,7 @@ ctx.globalThis = ctx;
 ctx.window = ctx;
 vm.createContext(ctx);
 vm.runInContext(compileModuleSync(path.join(root, "src/web/js/copy-menu.js")), ctx, { filename: "copy-menu.js" });
-const { menuFor, numberLine, READING } = ctx;
+const { menuFor, numberLine, pgnTo, READING } = ctx;
 
 let failed = 0;
 function assert(cond, msg) {
@@ -90,6 +90,16 @@ assert(numberLine("r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 
   "Black to move: 12... Qd7 13. Rfe1 h6");
 assert(numberLine("8/8/8/8/8/8/8/8 w - - 0", ["Kb2"]) === "1. Kb2", "a FEN with no move number counts from 1");
 assert(numberLine("x w - - 0 7", []) === "", "no moves: nothing to copy");
+
+// 30.0: the move list's 「复制到此处的 PGN」
+assert(pgnTo("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", ["e4", "e5", "Nf3"]) === "1. e4 e5 2. Nf3 *",
+  "PGN up to a move from the start: the moves and *, no tags needed");
+{
+  const fen = "8/8/8/4k3/8/8/4K3/4R3 w - - 0 40";
+  const p = pgnTo(fen, ["Re4+"]);
+  assert(p === '[SetUp "1"]\n[FEN "' + fen + '"]\n\n40. Re4+ *', "from a set-up position: SetUp and FEN, then the numbered moves (" + JSON.stringify(p) + ")");
+}
+assert(pgnTo("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", []) === "*", "no moves: an empty game, still PGN");
 
 // the regions the CSS makes selectable are the regions READING names
 {

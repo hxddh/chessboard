@@ -39,6 +39,24 @@
  *
  * Callers that do not pass `now` get the count axis only, `null` on
  * graduation.
+ *
+ * ## Overdue order and lapses (30.0)
+ *
+ * The spread above used to *overwrite* `due`: a card three weeks overdue,
+ * pushed to tomorrow, then tied with — or lost to — one that only came due
+ * tomorrow, so a long absence scrambled exactly the order it was meant to
+ * keep. A deferred entry now remembers its first date in `od`; `due` still
+ * says *whether* it is served today, `rank` (the earlier of the two) says in
+ * what order. Answering it, either way, drops `od`.
+ *
+ * `l` counts lapses — misses after a clean solve. It is the
+ * difficulty half of a stability/difficulty model with the stability half
+ * kept as the ladder: from the second lapse a clean solve climbs at half the
+ * interval (the card has shown it does not hold for a week), and from the
+ * third it is `stubborn` — a blind spot the queue alone is not fixing, which
+ * the trainer answers with the lesson on its theme. Both fields are written
+ * only when non-zero, so an entry that never lapsed or waited is stored as
+ * before, and an older build that reads a newer one simply ignores them.
  * @module srs
  */
   /** consecutive clean solves needed before a puzzle leaves the review queue */
@@ -58,12 +76,43 @@
     const seen = Number(v.n);
     const due = Number(v.due);
     const ivl = Number(v.ivl);
-    return {
+    const out = {
       s: Number.isFinite(s) && s > 0 ? Math.floor(s) : 0,
       n: Number.isFinite(seen) && seen > 0 ? Math.floor(seen) : 0,
       due: Number.isFinite(due) && due > 0 ? due : 0,
       ivl: Number.isFinite(ivl) && ivl > 0 ? ivl : 0,
     };
+    const l = Number(v.l), od = Number(v.od);
+    if (Number.isFinite(l) && l > 0) out.l = Math.floor(l);
+    if (Number.isFinite(od) && od > 0) out.od = od;
+    return out;
+  }
+
+  /** lapses: 0 for an entry that never lapsed */
+  const lapses = (e) => (e && e.l) || 0;
+
+  /** the date an entry has been owed since — `od` when it was deferred (30.0) */
+  function rank(v) {
+    const e = entry(v);
+    if (!e) return Infinity;
+    return e.od ? Math.min(e.od, e.due) : e.due;
+  }
+
+  /**
+   * The entry moved to `due`, keeping the date it was first owed (`od`), so
+   * order survives the move. An undated entry ("overdue since forever")
+   * remembers 1 — still before any real date.
+   */
+  function defer(v, due) {
+    const e = entry(v) || { s: 0, n: 0, due: 0, ivl: 0 };
+    const out = { s: e.s, n: e.n, ivl: e.ivl, due, od: e.od || e.due || 1 };
+    if (e.l) out.l = e.l;
+    return out;
+  }
+
+  /** three lapses: a blind spot the queue alone is not fixing (30.0) */
+  function stubborn(v) {
+    return lapses(entry(v)) >= 3;
   }
 
   /**
@@ -73,8 +122,13 @@
    * @param {number} [now] ms epoch; omitted = due immediately (0)
    */
   function onMiss(v, now) {
-    const e = entry(v) || { s: 0, n: 0 };
-    return { s: 0, n: e.n + 1, due: Number.isFinite(now) ? now : 0, ivl: 0 };
+    const e = entry(v);
+    const out = { s: 0, n: (e ? e.n : 0) + 1, due: Number.isFinite(now) ? now : 0, ivl: 0 };
+    // a lapse is forgetting: a miss after a clean solve. The first miss only
+    // enters the queue, and a retry missed again before any solve (the answer
+    // was just shown) is the same lapse, not another — but the count is kept.
+    if (e && (e.s > 0 || e.l)) out.l = lapses(e) + (e.s > 0 ? 1 : 0);
+    return out;
   }
 
   /**
@@ -89,10 +143,12 @@
     const e = entry(v);
     if (!e) return null; // not in the queue at all
     const s = e.s + 1;
-    if (!Number.isFinite(now)) return s >= GRADUATE ? null : { s, n: e.n + 1, due: e.due, ivl: e.ivl };
+    const keep = (o) => (e.l ? Object.assign(o, { l: e.l }) : o);
+    if (!Number.isFinite(now)) return s >= GRADUATE ? null : keep({ s, n: e.n + 1, due: e.due, ivl: e.ivl });
     if (s > LADDER.length) return null; // walked the whole ladder: retired
-    const ivl = LADDER[s - 1];
-    return { s, n: e.n + 1, due: now + ivl * DAY, ivl };
+    // difficulty: from the second lapse, half the rung (never under a day)
+    const ivl = e.l >= 2 ? Math.max(1, Math.ceil(LADDER[s - 1] / 2)) : LADDER[s - 1];
+    return keep({ s, n: e.n + 1, due: now + ivl * DAY, ivl });
   }
 
   /**
@@ -134,7 +190,10 @@
     return e ? [Math.min(e.s, GRADUATE), GRADUATE] : [GRADUATE, GRADUATE];
   }
 
-  /** ids whose date has come, most overdue first (ties: least-learned first) */
+  /**
+   * ids whose date has come, longest owed first (`rank`: a deferred entry
+   * keeps its place); ties: least-learned, then most lapses, then most seen
+   */
   function dueIds(state, now) {
     const ids = Object.keys(state || {}).filter((id) => {
       const e = entry(state[id]);
@@ -142,7 +201,7 @@
     });
     return ids.sort((a, b) => {
       const ea = entry(state[a]), eb = entry(state[b]);
-      return ea.due - eb.due || ea.s - eb.s || eb.n - ea.n;
+      return rank(ea) - rank(eb) || ea.s - eb.s || lapses(eb) - lapses(ea) || eb.n - ea.n;
     });
   }
 
@@ -170,11 +229,10 @@
     const ids = dueIds(state, now);
     const today = ids.slice(0, n);
     for (let i = n; i < ids.length; i++) {
-      const e = entry(state[ids[i]]);
       const days = Math.floor((i - n) / n) + 1;
-      state[ids[i]] = { s: e.s, n: e.n, ivl: e.ivl, due: now + days * DAY };
+      state[ids[i]] = defer(state[ids[i]], now + days * DAY);
     }
     return today;
   }
 
-  export const ChessSrs = { GRADUATE, LADDER, DAY, entry, onMiss, onSolve, isDue, dueBy, order, progress, dueCount, dueQueue };
+  export const ChessSrs = { GRADUATE, LADDER, DAY, entry, onMiss, onSolve, isDue, dueBy, order, progress, dueCount, dueQueue, rank, defer, stubborn };

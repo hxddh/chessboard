@@ -259,59 +259,120 @@ function gaps(ecos, covered, minGames) {
 }
 
 /**
+ * 30.0: the book's moves from a position, by move order — the fallback for
+ * the two questions below when the book's by-position records (rep-book.js,
+ * in chunk-rep.js) are not in yet. Prefix walk: no chess rules needed.
+ */
+function prefixMoves(lines, sans, n) {
+  const out = new Set();
+  for (const l of lines || []) {
+    const m = l.sans.split(" ");
+    if (m.length <= n) continue;
+    let ok = true;
+    for (let i = 0; i < n; i++) if (m[i] !== sans[i]) { ok = false; break; }
+    if (ok) out.add(m[n]);
+  }
+  return out;
+}
+
+/**
  * v10-0-plan T4: where a game left this side's book, as the review asks it.
  *
- * Walked by move order from the start (a transposition into a book position
- * is not followed — the book is lines, and so is the question). At each of
- * the side's own moves, the book's answers are the moves its lines play
- * there:
+ * 30.0: by position when the caller can say what the book plays from each
+ * position (`pos.movesAt(key)`, rep-book.js's records, and `pos.keys`: the
+ * game's position keys before each move and after the last). A position is
+ * a position whichever order reached it, so 1. Nf3 d5 2. d4 is in a book
+ * that says 1. d4 d5 2. Nf3 — and a game that leaves the book's order but
+ * comes back to one of its positions later has not left it: the walk picks
+ * up from there, and the answer says so (`transposed`). Without `pos`, the
+ * 29.0 walk by move order.
  *
  *   empty    the side has no book at all
- *   silent   the lines that reached this position stop before the side's move
+ *   silent   the book stops here: the side's move (or the one after the
+ *            opponent's reply) is the first it does not answer
  *   differs  the book plays something else here (`book`: what it plays)
- *   left     the opponent played a move no line has — not the player's to fix
- *   inBook   the game followed the book for all of the first `maxPly` plies
+ *   left     the opponent played a move the book does not have here
+ *   inBook   the game stayed in the book for all of the first `maxPly` plies
  *
  * @param {object[]} lines the side's book ({sans})
  * @param {string[]} sans the game's moves from the starting position
  * @param {"w"|"b"} side whose book
  * @param {number} [maxPly] how far the opening reaches (24 plies)
- * @returns {{kind: string, ply?: number, book?: string[]}}
+ * @param {{keys: string[], movesAt: (key: string) => Set<string>|null}} [pos]
+ * @returns {{kind: string, ply?: number, book?: string[], transposed?: boolean}}
  */
-function checkGame(lines, sans, side, maxPly) {
+function checkGame(lines, sans, side, maxPly, pos) {
   if (!lines || !lines.length) return { kind: "empty" };
-  const until = Math.min((sans || []).length, Number.isFinite(maxPly) ? maxPly : 24);
-  let live = lines.map((l) => l.sans.split(" "));
-  for (let i = 0; i < until; i++) {
-    const next = new Set(live.filter((m) => m.length > i).map((m) => m[i]));
+  const want = Math.min((sans || []).length, Number.isFinite(maxPly) ? maxPly : 24);
+  const byPos = !!(pos && pos.movesAt && pos.keys && pos.keys.length > want);
+  const at = (i) => {
+    if (!byPos) return prefixMoves(lines, sans, i);
+    const m = pos.movesAt(pos.keys[i]);
+    return m && m.size ? m : new Set();
+  };
+  let transposed = false;
+  const done = (o) => (transposed ? Object.assign(o, { transposed }) : o);
+  for (let i = 0; i < want;) {
+    const next = at(i);
     const mine = side === "b" ? i % 2 === 1 : i % 2 === 0;
-    // the lines stop here: the side's move now, or the one after the
-    // opponent's reply, is the first the book does not answer
-    if (!next.size) return mine ? { kind: "silent", ply: i } : i + 1 < until ? { kind: "silent", ply: i + 1 } : { kind: "inBook" };
-    if (!next.has(sans[i])) return mine ? { kind: "differs", ply: i, book: [...next] } : { kind: "left", ply: i };
-    live = live.filter((m) => m[i] === sans[i]);
+    if (!next.size) return done(mine ? { kind: "silent", ply: i } : i + 1 < want ? { kind: "silent", ply: i + 1 } : { kind: "inBook" });
+    if (next.has(sans[i])) { i++; continue; }
+    if (byPos) {
+      // off the book's order here — back on one of its positions later?
+      let j = i + 1;
+      while (j < want && !at(j).size) j++;
+      if (j < want) { transposed = true; i = j; continue; }
+    }
+    return done(mine ? { kind: "differs", ply: i, book: [...next] } : { kind: "left", ply: i });
   }
-  return { kind: "inBook" };
+  return done({ kind: "inBook" });
 }
 
-/** Weighted book reply after `sans`, or null when out of book. */
-function pickSparReply(lines, sans, rng) {
+/**
+ * The sparring partner's book reply after `sans`, or null when out of book.
+ *
+ * 30.0: by position when the caller has the book's records (`pos.key`, the
+ * position on the board, and `pos.movesAt`) — so a transposition stays in
+ * the book and a take-back into it finds it again. Each distinct move is one
+ * candidate, weighted by `pos.weightOf(san)` (your answer to it is weak or
+ * overdue: sparWeight), not by how many of the PGN's lines pass through it —
+ * 29.0's rule, which drilled whatever the file happened to repeat.
+ * @param {Array<{sans: string}>} lines the book of the side the player sits on
+ * @param {string[]} sans the game so far
+ * @param {() => number} [rng]
+ * @param {{key: string, movesAt: Function, weightOf?: (san: string) => number}} [pos]
+ * @returns {string|null}
+ */
+function pickSparReply(lines, sans, rng, pos) {
   if (!lines || !lines.length) return null;
-  const n = (sans || []).length;
-  const next = [];
-  for (const l of lines) {
-    const m = l.sans.split(" ");
-    if (m.length <= n) continue;
-    let ok = true;
-    for (let i = 0; i < n; i++) if (m[i] !== sans[i]) { ok = false; break; }
-    if (ok) next.push(m[n]);
-  }
-  if (!next.length) return null;
-  return next[Math.min(next.length - 1, Math.floor((rng || Math.random)() * next.length))];
+  const set = pos && pos.movesAt && pos.key ? pos.movesAt(pos.key) : prefixMoves(lines, sans || [], (sans || []).length);
+  if (!set || !set.size) return null;
+  const moves = [...set];
+  const w = moves.map((san) => Math.max(0, Number(pos && pos.weightOf ? pos.weightOf(san) : 1) || 0));
+  const total = w.reduce((a, x) => a + x, 0);
+  if (!(total > 0)) return moves[0];
+  let r = (rng || Math.random)() * total;
+  for (let i = 0; i < moves.length; i++) { r -= w[i]; if (r < 0) return moves[i]; }
+  return moves[moves.length - 1];
+}
+
+/**
+ * How much a sparring reply is worth drilling: 1, plus 2 when the player's
+ * answer to it is a card they missed last time, plus 1 when it is due. The
+ * card is the player's own move in the position the reply leads to.
+ * @param {object|null} card srs entry {s, n, due} of the player's answer
+ * @param {number} now ms epoch
+ */
+function sparWeight(card, now) {
+  if (!card) return 1;
+  let w = 1;
+  if (card.n > 0 && card.s === 0) w += 2;
+  if (Number(card.due) <= now) w += 1;
+  return w;
 }
 
 export const ChessRepertoire = {
-  checkGame, pickSparReply,
+  checkGame, pickSparReply, sparWeight,
   MAX_LINES, MIN_PLIES, MAX_PLIES, START_FEN,
   normalize, pathsOf, linesFrom, addLines, rowsOf, coveredEcos, gaps,
 };

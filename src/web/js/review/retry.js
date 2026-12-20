@@ -10,18 +10,16 @@
  *
  * Everything it needs from the app arrives in the bag handed to
  * `createRetry()`, createLibraryUI's shape; nothing here reaches back into
- * app.js. The pure modules are imported, not passed, because they are the
- * same objects app.js imports (patching ChessEngine through the test seam
- * patches this file's copy too).
+ * app.js.
+ *
+ * 30.0: it is chunk-retry.js, asked for once a game has an analysis
+ * (retry-lazy.js) — 12 KB off the first paint. So the pure modules come in
+ * the bag too, from retry-lazy.js's imports: a chunk bundles what it imports,
+ * and a second chess.js or engine.js here would be a second engine. They are
+ * still the very objects app.js holds (the test seam's ChessEngine patch
+ * reaches this file as before).
  * @module review/retry
  */
-import { Chess } from "../chess.js";
-import { ChessBoardView } from "../board.js";
-import { ChessEngine } from "../engine.js";
-import { ChessExplain } from "../explain.js";
-import { ChessMistakes } from "../mistakes.js";
-import { ChessReview } from "../review.js";
-import { youSide } from "../app-state.js";
 
 /**
  * @param {object} d everything this module borrows from app.js
@@ -31,6 +29,7 @@ export function createRetry(d) {
     doc, store, t, tf, sideName, analysisFor, sanHistory, gameAt, startFen, boardMoveNo, writeSan,
     setViewIndex, inModal, sync, draw, kingSquare, cursorSquare, bestArrowAt, choosePromotion,
     selectSquare, clearSelection, moveSound, evalScalar, SCAN_BUDGET, toast,
+    Chess, ChessBoardView, ChessEngine, ChessExplain, ChessMistakes, ChessReview, youSide,
   } = d;
   const document = doc;
   const BoardView = ChessBoardView;

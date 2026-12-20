@@ -2372,6 +2372,15 @@
     .app-fault { display: flex; align-items: center; gap: 12px; }
     .app-fault .toast-action { color: inherit; border-color: color-mix(in srgb, currentColor 45%, transparent); }
 
+    /* 30.0: a file dragged over the window — the whole window is the target */
+    .drop-hint {
+      position: absolute; inset: 8px; z-index: 55; pointer-events: none;
+      display: grid; place-items: center;
+      border: 2px dashed var(--line-strong); border-radius: var(--radius-lg);
+      background: color-mix(in srgb, var(--panel) 80%, transparent);
+      color: var(--text); font-size: 1.125rem;
+    }
+    .drop-hint[hidden] { display: none; }
     .modal-bg {
       display: none; position: absolute; inset: 0; z-index: 50;
       background: rgba(0,0,0,.45); place-items: center;

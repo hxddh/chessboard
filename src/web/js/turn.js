@@ -35,6 +35,9 @@ export function createTurn(d) {
     learnEngineReply, curTask, OppUI, gameFens, gameMove, sanHistory, applyIncrement, animateReply, moveSound,
     playEnding, saveGame, recordGameIfOver, coachAfterEngineReply, runPremove,
   } = d;
+  // 30.0: the book by position, when the opening book's chunk is in (RepUI.bookAt)
+  const bookAt = d.bookAt || (() => null);
+  const posKey = d.posKey || null;
   const s = { thinking: false, hold: null, pending: null };
   const think = (on) => { s.thinking = on; };
   // the store keeps its names, read-only: every write goes through the doors below
@@ -156,8 +159,14 @@ export function createTurn(d) {
     store.commit("session", "sync");
     let mv = null;
     if (store.session.sparBook && store.session.sparBook === store.session.humanColor && !store.game.imported) {
-      const book = (store.session.repertoire || {})[store.session.sparBook];
-      const repSan = ChessRepertoire.pickSparReply(book, sanHistory());
+      const side = store.session.sparBook;
+      const book = (store.session.repertoire || {})[side];
+      // 30.0: by position — a transposition stays in the book, and a reply
+      // the player keeps missing comes up more often (repertoire.js sparWeight)
+      const by = posKey && bookAt(side);
+      const key = by ? posKey(game.fen()) : null;
+      const repSan = ChessRepertoire.pickSparReply(book, sanHistory(), null,
+        by ? { key, movesAt: by.movesAt, weightOf: by.weightOf(key) } : null);
       if (repSan) {
         const legal = new Chess(game.fen()).move(repSan, { sloppy: true });
         if (legal) {
@@ -166,10 +175,11 @@ export function createTurn(d) {
           mv = { from: legal.from, to: legal.to, promotion: legal.promotion || "" };
         }
       }
-      if (!mv) {
-        store.session.sparBook = null;
-        toast(t("rep.sparOut"));
-      }
+      // 30.0: out of the book the engine plays on, and the sparring stays
+      // armed — take back into the book and the book answers again. Each
+      // crossing is said once, not every move.
+      if (!mv && !store.session.sparOut) { store.session.sparOut = true; toast(t("rep.sparOut")); }
+      else if (mv && store.session.sparOut) { store.session.sparOut = false; toast(t("rep.sparBack")); }
     }
     if (!mv) {
       const up = ChessEngine.isReady() || await bootEngine();

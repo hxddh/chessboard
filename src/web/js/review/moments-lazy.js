@@ -25,7 +25,8 @@ export function createMomentsLazy(d) {
     if (state.asked || !d.analysisFor()) return;
     state.asked = true;
     const { file, global } = REVIEW_CHUNKS.moments;
-    loadChunk(file, global).then((create) => {
+    // 30.0: the card reads 为什么 / 再试一次 (Retry), a chunk of its own — both, then draw
+    Promise.all([loadChunk(file, global), d.Retry && d.Retry.ensure ? d.Retry.ensure() : null]).then(([create]) => {
       state.real = create(Object.assign({ Grade: ChessReviewGrade }, d));
       state.real.render();
     }, () => { state.asked = false; });

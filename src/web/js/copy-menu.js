@@ -75,6 +75,23 @@ export function numberLine(fen, sans) {
   return out.join(" ");
 }
 
+/** the standard start, as game-tree.js and chess.js write it */
+const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+
+/**
+ * The game up to a move, as PGN another program reads: the moves numbered,
+ * `*` for a game that goes on, and — from a set-up position — the FEN and
+ * SetUp tags it needs to be legal (the move list's 「复制到此处的 PGN」, 30.0).
+ * @param {string} fen the position the game starts from
+ * @param {string[]} sans the moves up to and including the one clicked
+ */
+export function pgnTo(fen, sans) {
+  const moves = numberLine(fen, sans);
+  const body = (moves ? moves + " " : "") + "*";
+  if (!fen || fen === START) return body;
+  return '[SetUp "1"]\n[FEN "' + fen + '"]\n\n' + body;
+}
+
 /**
  * The page's right-click, wired.
  * @param {object} d doc, t, copyText(text, okMsg), lineOf(row) → {fen, sans}|null

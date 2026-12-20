@@ -22,7 +22,7 @@ import { ChessPreview } from "./preview.js";
 import { TimeControl } from "./time-control.js";
 import { createOpponentsLazy } from "./opponents-lazy.js";
 import { ChessPgn } from "./pgn.js";
-import { wireCopyMenu } from "./copy-menu.js";
+import { wireCopyMenu, pgnTo } from "./copy-menu.js";
 import { ChessPgnParser } from "./pgn-parser.js";
 import { figurineSvg } from "./figurines.js";
 import { createA11y } from "./a11y.js";
@@ -53,7 +53,7 @@ import { createLines } from "./review/lines.js";
 import { createHumanLineLazy } from "./human-lazy.js";
 import { BOOT_QUIET_MS } from "./quiet.js";
 import { createReviewPanel } from "./review/panel.js";
-import { createRetry } from "./review/retry.js";
+import { createRetryLazy } from "./review/retry-lazy.js";
 import { createMomentsLazy } from "./review/moments-lazy.js";
 import { createExplorerLazy } from "./explorer/lazy.js";
 import { createGameEnd } from "./game-end.js";
@@ -1055,7 +1055,8 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   const Turn = createTurn({ store, game, Chess, t, toast, sync: () => sync(), showEngineFault, ownSide, appGameOver: () => appGameOver(),
     naturalGameOver: () => naturalGameOver(), stopLiveAnalysis: () => stopLiveAnalysis(), learnEngineReply: () => learnEngineReply(), curTask: () => curTask(),
     OppUI, gameFens, gameMove, sanHistory, applyIncrement, animateReply, moveSound, playEnding, saveGame, recordGameIfOver,
-    coachAfterEngineReply: () => coachAfterEngineReply(), runPremove: () => runPremove() });
+    coachAfterEngineReply: () => coachAfterEngineReply(), runPremove: () => runPremove(),
+    bookAt: (side) => RepUI.bookAt(side), posKey: (fen) => ChessFide.positionKey(fen, null, Chess) });
   const { invalidateEngine, bootEngine, engineBootFailed, retryEngine, engineOut, engineDownToast, maybeEngineTurn } = Turn;
 
   // --- engine hint: full-strength best move drawn as an arrow ---
@@ -1299,6 +1300,8 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     cursorSquare, el, evalScalar: (e) => evalScalar(e), gameLoadPgn, gameReset, invalidateEngine, kingSquare,
     loadHistoryRecord, loadStats, maybeEngineTurn, motifKeyOf, moveSound, puzzleIdea, puzzleMotif,
     puzzleName, goalName, renderAchievements, renderRecordEntry, renderStats, resetClocks, sanHistory,
+    // 30.0: a stubborn blind spot points back at the lesson that teaches it
+    LESSONS, lessonText, openLesson: (i) => { store.session.learnState.last = i; Shell.openTrain("course"); if (store.session.learn && store.session.learn.li !== i) startLesson(i); },
     saveGame, saveSettings, selectSquare, setIcon, setText, setViewIndex, sideName, startLearn,
     stopLearn, store, sync, t, tf, toast, writeSan, switchMode, setSideTab, drawRatingTrend,
     RepUI: { allDrills: () => RepUI.allDrills(), treeFor: (s) => RepUI.treeFor(s), drills: (s) => RepUI.drills(s), total: () => RepUI.total(), due: () => RepUI.dueDrills(), grade: (p, ok) => RepUI.gradeCard(p, ok), ready: () => RepUI.ready(), booted: () => RepUI.booted() },
@@ -1373,8 +1376,9 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   const { engineArrows, bestArrowAt, annotationAt, lineMarks } = BoardMarks;
 
   // v8-0-plan F4: why a ? or ?? was a mistake, and 再试一次 (7.8 §3), live
-  // in review/retry.js
-  const Retry = createRetry({
+  // in review/retry.js — 30.0: chunk-retry.js, once there is an analysis
+  const Retry = createRetryLazy({
+    onReady: () => { renderReview(); draw(); },
     doc: document, store, t, tf, sideName, analysisFor, sanHistory, gameAt, startFen, boardMoveNo, writeSan,
     setViewIndex, inModal, sync, draw, kingSquare, cursorSquare, bestArrowAt, choosePromotion,
     selectSquare, clearSelection, moveSound, evalScalar, SCAN_BUDGET, toast, playOn: (o) => GameCtl.playOnFrom(o),
@@ -1402,7 +1406,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     savedToast: (name, path, revealed) => savedToast(name, path, revealed), pgnFileName: () => pgnFileName(),
     deskHead, lineRows, paintLineRow, reviewLines, savePvAsVariation, lockPgnEdits,
     drawEvalCurve, drawEvalBar, judgeColours, renderWhyLine, renderRetry, renderMistakeList, renderMoments: Moments.render,
-    boardDrillSource, saveMines, savePuzzleState, rep: { lines: (s) => RepUI.linesOf(s), add: (s, sans) => RepUI.edit(s, sans) },
+    boardDrillSource, saveMines, savePuzzleState, rep: { lines: (s) => RepUI.linesOf(s), add: (s, sans) => RepUI.edit(s, sans), bookAt: (s) => RepUI.bookAt(s), posKey: (fen) => ChessFide.positionKey(fen, null, Chess) },
   });
   const { setAnalyzeUI, renderReview, exportReport } = ReviewPanel;
 
@@ -3493,6 +3497,19 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
       closeMoveMenu();
       if (id != null) openNoteModal(id);
     };
+    // 30.0: the position a move reaches — its FEN, the game up to it, a board from it
+    const menuNode = () => { const id = store.ui.moveMenu; closeMoveMenu(); return id != null ? ChessTree.nodeAt(store.game.tree, id) : null; };
+    document.getElementById("mm-fen").onclick = () => { const n = menuNode(); if (n) copyText(n.fen, t("msg.copy.fenDone")); };
+    document.getElementById("mm-pgn").onclick = () => {
+      const id = store.ui.moveMenu, n = menuNode();
+      if (n) copyText(pgnTo(store.game.tree.root.fen, ChessTree.pathTo(store.game.tree, id).map((x) => x.san)), t("msg.copy.pgnDone"));
+    };
+    document.getElementById("mm-board").onclick = async () => {
+      const n = menuNode();
+      if (!n) return;
+      if (sanHistory().length && !appGameOver() && !(await confirmNative(t("an.replaceAsk"), t("an.board"), { ok: t("an.board"), cancel: t("act.cancel") }))) return;
+      switchMode("pvp"); store.session.analysisBoard = true; loadFenAsGame(n.fen, t("an.boardNote")); Shell.toBoard();
+    };
   }
 
   // --- 7.6 §1b: the notation is read-only while an analysis runs ------------
@@ -3783,7 +3800,15 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   // Drop a .pgn onto the window to import it — host bridge in the packaged
   // app (io.js openPaths, with the documents the OS opened), DataTransfer in browsers.
   window.addEventListener("dragover", (ev) => ev.preventDefault());
+  // 30.0: while files are over the window, say what letting go does
+  const dropHint = document.getElementById("drop-hint");
+  let dragDepth = 0;
+  const hasFiles = (ev) => !!(ev.dataTransfer && [...(ev.dataTransfer.types || [])].includes("Files"));
+  window.addEventListener("dragenter", (ev) => { if (hasFiles(ev) && ++dragDepth === 1 && dropHint) dropHint.hidden = false; });
+  window.addEventListener("dragleave", (ev) => { if (hasFiles(ev) && --dragDepth <= 0 && dropHint) { dragDepth = 0; dropHint.hidden = true; } });
   window.addEventListener("drop", (ev) => {
+    dragDepth = 0;
+    if (dropHint) dropHint.hidden = true;
     ev.preventDefault();
     const f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
     if (!f || !/\.(pgn|txt)$/i.test(f.name)) return;

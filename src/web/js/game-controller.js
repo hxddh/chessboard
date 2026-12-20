@@ -214,6 +214,7 @@ export function createGameController(d) {
     // filed against it. A new game is a new game.
     store.session.analysis = null;
     store.session.sparBook = null;
+    store.session.sparOut = false;
     store.game.recordedId = null;
     resetClocks();
     syncAutoFlip();
@@ -557,6 +558,7 @@ export function createGameController(d) {
     clearEndingFlags();
     store.session.analysis = null;
     store.session.sparBook = opts.spar || null;
+    store.session.sparOut = false;
     store.game.recordedId = null;
     store.game.imported = false;
     OppUI.reset();
