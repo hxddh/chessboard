@@ -141,6 +141,7 @@ const rights = (fen, c) => { const s = fen.split(" ")[2] || "-"; return c === "w
  * @param {Function} Chess the rules engine
  * @returns {null|{kind: string, file?: string, sq?: string}}
  *   kind: square | opposition | passer | ownPasser | castle | shield | outpost | isolated | doubled
+ *     | develop | openFile | seventh | kingCentre (31.0)
  */
 export function positionalFact(fen, played, better, Chess) {
   if (!fen || !played || !better || played === better) return null;
@@ -199,6 +200,63 @@ export function positionalFact(fen, played, better, Chess) {
   const np = mp.piece === "n" && P.find((m) => m.type === "n" && m.color === me && FILES[m.f] + m.r === mp.to);
   if (nb && outpost(B, nb) && !(np && outpost(P, np))) return { kind: "outpost", sq: mb.to };
 
+  // 31.0 §5.1: three quiet-only facts, each a predicate on the squares
+  return activity(fen, gp, mp, mb, P, B, me);
+}
+
+/** a minor piece still on the square it started on */
+const HOME = { w: { b1: "n", g1: "n", c1: "b", f1: "b" }, b: { b8: "n", g8: "n", c8: "b", f8: "b" } };
+const homeMinors = (all, c) => all.filter((m) => m.color === c && HOME[c][FILES[m.f] + m.r] === m.type).length;
+/** non-pawn material, both sides (game-misses.js's ending is 26 and under) */
+const npm = (all) => all.reduce((n, m) => n + ({ q: 9, r: 5, b: 3, n: 3 }[m.type] || 0), 0);
+/** a file with no pawn of either colour on it */
+const openFile = (all, f) => !all.some((m) => m.type === "p" && m.f === f);
+/** the king's distance from the four centre squares */
+const fromCentre = (k) => Math.max(Math.min(Math.abs(k.f - 3), Math.abs(k.f - 4)), Math.min(Math.abs(k.r - 4), Math.abs(k.r - 5)));
+
+/**
+ * 31.0 §5.1: piece activity, said only when the predicate holds after the
+ * better move and not after the played one, both quiet:
+ *   develop   — in the opening (move ≤ 12), the better move brings a knight
+ *               or bishop off its starting square, the played one moves a
+ *               piece already out, the queen, the king's rook or a wing pawn
+ *               while two or more minor pieces still stand at home
+ *   openFile  — the better move puts a rook on a file with no pawns, where
+ *               no rook of the player stood; the played move is not a rook
+ *               move to an open file
+ *   seventh   — the better move puts a rook on the 7th (the 2nd for Black)
+ *               with the enemy king on the back rank or an enemy pawn on
+ *               the 7th; the played one does not
+ *   kingCentre — an ending (queens off, non-pawn material ≤ 16): the better
+ *               move is the king's, nearer the centre, the king two or more
+ *               squares from it; the played move is not a king move
+ * Measured on the coach corpus before it was kept (docs/review-31.0-*.md).
+ */
+function activity(fen, gp, mp, mb, P, B, me) {
+  const them = me === "w" ? "b" : "w";
+  const no = Number(fen.split(" ")[5]) || 1;
+  const fromHome = (m) => HOME[me][m.from] === m.piece;
+  if (no <= 12 && fromHome(mb) && !fromHome(mp) && mp.san.indexOf("O-O") < 0 && homeMinors(P, me) >= 2
+    && (mp.piece === "q" || mp.piece === "r" || mp.piece === "k" || (mp.piece === "p" && /^[abgh]/.test(mp.from))
+      || ((mp.piece === "n" || mp.piece === "b") && !HOME[me][mp.from]))) {
+    return { kind: "develop", sq: mb.to };
+  }
+  const myRooks = (all) => all.filter((m) => m.type === "r" && m.color === me);
+  const rel7 = me === "w" ? 7 : 2, back = me === "w" ? 8 : 1;
+  if (mb.piece === "r") {
+    const f = FILES.indexOf(mb.to[0]), r = Number(mb.to[1]);
+    const before = new Set(myRooks(P).filter((m) => !(mp.piece === "r" && FILES[m.f] + m.r === mp.to)).map((m) => m.f));
+    const playedOpen = mp.piece === "r" && openFile(P, FILES.indexOf(mp.to[0]));
+    if (mb.from[0] !== mb.to[0] && openFile(B, f) && !before.has(f) && !playedOpen && npm(B) > 16) return { kind: "openFile", file: FILES[f] };
+    const ek = kingOf(B, them);
+    const target = (ek && ek.r === back) || B.some((m) => m.type === "p" && m.color === them && m.r === rel7);
+    const playedSeventh = mp.piece === "r" && Number(mp.to[1]) === rel7;
+    if (r === rel7 && Number(mb.from[1]) !== rel7 && target && !playedSeventh) return { kind: "seventh" };
+  }
+  if (mb.piece === "k" && mp.piece !== "k" && !P.some((m) => m.type === "q") && npm(P) <= 16) {
+    const kp = kingOf(P, me), kb = kingOf(B, me);
+    if (kp && kb && fromCentre(kp) >= 2 && fromCentre(kb) < fromCentre(kp)) return { kind: "kingCentre" };
+  }
   return null;
 }
 

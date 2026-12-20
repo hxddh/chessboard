@@ -1302,6 +1302,9 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     confirmNative, maybeEngineTurn, puzzleMotif, saveSettings, syncAutoFlip,
     practiceLeft: (L) => practiceLeft(L), evalScalar: (e) => evalScalar(e), scanBudget: () => SCAN_BUDGET, sideName,
     puzzlesInCat: (cat) => puzzlesInCat(cat), startPuzzleAt: (cat, idx) => startPuzzleAt(cat, idx), goTheme: (id) => goTheme(id),
+    // 31.0 §4.3: a classic note's moves — one of the game's, or a line held on the board
+    setViewIndex: (n) => setViewIndex(n),
+    pinLine: (fen, sans, k) => { store.ui.previewPinned = true; store.ui.previewPv = sans.slice(); setBoardPreview(ChessPreview.pvPreview(Chess, fen, sans.join(" "), k)); },
   });
   const {
     LESSONS, loadLearnState, saveLearnState, startLearn, stopLearn, syncStudyUI,
@@ -3007,12 +3010,20 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   function premoveClick(sq) {
     const mine = game.get(sq);
     if (store.game.selection && store.game.selection.premove && store.game.selection.targets.includes(sq)) {
-      store.session.premove = { from: store.game.selection.sq, to: sq };
-      store.game.selection = null;
-      // 23.0: while the coach holds the reply, its 「悔棋」 toast is the one that matters — the yellow arrow says the rest
-      const said = tf("msg.premove.set", [store.session.premove.from + "→" + sq]); // 24.0: said to a screen reader either way (§2.1 P6)
-      if (!Turn.busy()) toast(said); else { const live = document.getElementById("board-live"); if (live) live.textContent = said; }
-      draw();
+      const from = store.game.selection.sq, pc = game.get(from);
+      // 31.0 §4.4: a pawn queued onto the last rank asks what it becomes, as
+      // a move played now does — through 30.0 a premove always made a queen
+      if (pc && pc.type === "p" && (sq[1] === "8" || sq[1] === "1")) {
+        store.game.selection = null;
+        choosePromotion(store.session.humanColor, sq).then((p) => {
+          if (!p) { draw(); return; }
+          queuePremove(from, sq, p);
+          // the reply may have landed while the chooser was open
+          if (!store.session.engineThinking && !Turn.busy()) runPremove();
+        });
+        return;
+      }
+      queuePremove(from, sq, null);
       return;
     }
     if (mine && mine.color === store.session.humanColor) {
@@ -3023,6 +3034,14 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     }
     store.session.premove = null;
     clearSelection();
+  }
+  function queuePremove(from, sq, promotion) {
+    store.session.premove = promotion ? { from, to: sq, promotion } : { from, to: sq };
+    store.game.selection = null;
+    // 23.0: while the coach holds the reply, its 「悔棋」 toast is the one that matters — the yellow arrow says the rest
+    const said = tf("msg.premove.set", [from + "→" + sq + (promotion ? "=" + promotion.toUpperCase() : "")]); // 24.0: said to a screen reader either way (§2.1 P6)
+    if (!Turn.busy()) toast(said); else { const live = document.getElementById("board-live"); if (live) live.textContent = said; }
+    draw();
   }
   /** After the engine's reply: play the queued move if it is still legal. */
   function runPremove() {
@@ -3035,7 +3054,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     requestAnimationFrame(() => {
       if (!isLive() || game.turn() !== store.session.humanColor) return;
       const still = game.moves({ verbose: true }).find((m) => m.from === pm.from && m.to === pm.to);
-      if (still) playHumanMove(pm.from, pm.to, "q");
+      if (still) playHumanMove(pm.from, pm.to, pm.promotion || "q");
     });
   }
 

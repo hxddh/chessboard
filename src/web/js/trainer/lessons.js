@@ -15,6 +15,7 @@
  * @module trainer/lessons
  */
 import { ChessEndgameRules } from "../endgame-rules.js";
+import { noteSegments } from "../note-moves.js";
 
 /** 29.0 M2: endgame slip detector for winning (≥+250 → ≤+60) and draw (≥-80 → ≤-250) goals. */
 export function egSlipped(before, now, goal) {
@@ -34,6 +35,7 @@ export function createLessonsRunner(d) {
     draw, el, gameLoadPgn, invalidateEngine, kingSquare, lessonText, moveSound, practiceLeft,
     resetClocks, sanHistory, selectSquare, setSideTab, store, sync, t, taskText, tf, toast,
     confirmNative, maybeEngineTurn, puzzleMotif, puzzlesInCat, saveSettings, startPuzzleAt, syncAutoFlip, goTheme,
+    setViewIndex, pinLine,
   } = d;
 
   /** 25.4: `seg` is the segment to open (a relaunch into 学习 restores the saved one) */
@@ -89,6 +91,7 @@ export function createLessonsRunner(d) {
     store.commit("game", "action");
     sync();
   }
+  const studyDrawn = { sig: "", p: null };
   function syncStudyUI() {
     const st = store.session.study;
     if (store.session.mode !== "learn" || !st) return;
@@ -103,18 +106,35 @@ export function createLessonsRunner(d) {
     // 10.0 M0: the players are the line over the board; the card's title is
     // where the game was played
     if (title) { title.textContent = tdot(tx.event, c.year); title.dataset.strip = tx.white + " – " + tx.black + " · " + c.year; }
-    if (body) {
+    // 31.0 §4.3: a line being stepped is a pinned preview; anything that let
+    // it go (Esc, a move, ← →) ends the line too
+    const pv = store.ui.preview;
+    if (st.line && !(pv && pv.kind === "pv" && store.ui.previewPinned)) st.line = null;
+    const at = store.game.viewIndex;
+    const sig = [st.ci, at, store.ui.langId, st.line ? st.line.k : -1].join("|");
+    // drawn again only when it changed (a button rebuilt under the pointer
+    // loses the click on WebKit, 7.6) or something else wrote the card
+    if (body && (studyDrawn.sig !== sig || body.firstChild !== studyDrawn.p)) {
       body.replaceChildren();
-      const at = store.game.viewIndex;
       const p = document.createElement("p");
+      studyDrawn.sig = sig;
+      studyDrawn.p = p;
       if (at === 0) p.textContent = tf("study.intro", [tx.event, c.year, c.eco, c.result]);
       else {
         const note = tx.note(at);
-        p.textContent = tf(note ? "study.ofNote" : "study.ofNoNote", [at, sanHistory()[at - 1] || "", note]);
+        const all = tf(note ? "study.ofNote" : "study.ofNoNote", [at, sanHistory()[at - 1] || "", note]);
+        const cut = note ? all.lastIndexOf(note) : -1;
+        if (cut < 0) p.textContent = all;
+        else {
+          p.append(all.slice(0, cut));
+          noteInto(p, note, st);
+          p.append(all.slice(cut + note.length));
+        }
       }
       body.appendChild(p);
       // v8-4-plan T2: a game's own paragraph, before the first move
       if (at === 0 && tx.intro) { const q = document.createElement("p"); q.textContent = tx.intro; body.appendChild(q); }
+      if (st.line) body.appendChild(lineControls(st));
     }
     if (task) { task.hidden = true; task.replaceChildren(); }
     // a classic being read has no tasks, so no progress dots
@@ -125,6 +145,51 @@ export function createLessonsRunner(d) {
       if (b) b.hidden = true;
     }
     renderCatalog();
+  }
+
+  /**
+   * 31.0 §4.3: the note with its moves as buttons (note-moves.js) — the
+   * game's own go to the last of them; a line the game did not take steps
+   * on the board from its first move, a pinned preview, until 回到主线.
+   */
+  function noteInto(p, note, st) {
+    for (const seg of noteSegments(note, sanHistory(), Chess)) {
+      if (seg.sans == null) { p.append(seg.text); continue; }
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "note-move" + (seg.main ? "" : " note-line");
+      b.textContent = seg.text;
+      b.title = t(seg.main ? "study.goMove" : "study.tryLine");
+      if (seg.main) b.onclick = () => setViewIndex(seg.ply0 + seg.sans.length);
+      else b.onclick = () => { st.line = { fen: seg.fen, sans: seg.sans, k: 0 }; pinLine(seg.fen, seg.sans, 0); syncStudyUI(); };
+      p.appendChild(b);
+    }
+  }
+  /** ◀ ▶ through the line, and 回到主线 */
+  function lineControls(st) {
+    const row = document.createElement("div");
+    row.className = "lesson-controls fit-row study-line";
+    const L = st.line;
+    const step = (dk) => {
+      L.k = Math.max(0, Math.min(L.sans.length - 1, L.k + dk));
+      pinLine(L.fen, L.sans, L.k);
+      syncStudyUI();
+    };
+    const mk = (key, fn, off) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "tool-btn";
+      b.textContent = t(key);
+      b.disabled = !!off;
+      b.onclick = fn;
+      return b;
+    };
+    const said = document.createElement("span");
+    said.className = "hint num";
+    said.textContent = L.sans.slice(0, L.k + 1).join(" ");
+    row.append(mk("study.linePrev", () => step(-1), L.k === 0), mk("study.lineNext", () => step(1), L.k >= L.sans.length - 1),
+      mk("study.lineBack", () => { st.line = null; clearPreview(); syncStudyUI(); }), said);
+    return row;
   }
 
   // v8-2-plan T3: 名局猜着 — the runner is a chunk (trainer/guess.js), made on

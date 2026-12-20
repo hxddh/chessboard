@@ -104,6 +104,23 @@ export function createGuess(d) {
     return ls.gs;
   }
 
+  /**
+   * 31.0 §4.1: 关键时刻 — the plies the game's notes are on, of the side being
+   * guessed (0-based, as `at`). Every other move of that side plays itself,
+   * as the other side's do. A side the notes never speak for has none, and
+   * the run is the whole game (null).
+   */
+  function keyPlies(c, moves, side) {
+    const at = new Set();
+    for (const n of c.notes || []) {
+      const i = (Number(n.ply) || 0) - 1;
+      if (moves[i] && moves[i].color === side) at.add(i);
+    }
+    return at.size ? at : null;
+  }
+  /** 31.0 §4.1: the switch, kept with the rest of 学习 (an optional field) */
+  const keyMode = () => !!store.session.learnState.gsKey;
+
   /** Start game `ci` from the top, guessing `side` (default: the winner's). */
   function start(ci, side) {
     const c = CLASSICS[ci];
@@ -113,13 +130,14 @@ export function createGuess(d) {
     const moves = g0.history({ verbose: true });
     const s = side === "w" || side === "b" ? side : c.result === "0-1" ? "b" : "w";
     const was = store.session.learn;
+    const keys = keyMode() ? keyPlies(c, moves, s) : null;
     store.session.study = null;
     store.session.learn = {
       li: was ? was.li : store.session.learnState.last || 0, ti: 0, g: new Chess(), stars: new Set(), tapStep: 0,
       last: null, done: false, engineBusy: false, token: carryToken(), misses: 0, helpOn: false, helpArrow: null,
       flash: null, demoing: false, wantDemo: false,
       gs: { ci, side: s, moves, at: 0, phase: "wait", res: [], arrow: null, causeShapes: null, mark: null, said: null, view: null,
-        total: moves.filter((m) => m.color === s).length },
+        keys, total: keys ? keys.size : moves.filter((m) => m.color === s).length },
     };
     store.game.selection = null;
     // the board faces the side being guessed through the model alone, as a
@@ -132,7 +150,7 @@ export function createGuess(d) {
   function advance(s) {
     if (run() !== s) return;
     if (s.at >= s.moves.length) { finish(s); return; }
-    if (s.moves[s.at].color === s.side) { s.phase = "guess"; sync(); return; }
+    if (s.moves[s.at].color === s.side && (!s.keys || s.keys.has(s.at))) { s.phase = "guess"; sync(); return; }
     s.phase = "wait";
     sync();
     setTimeout(() => {
@@ -221,6 +239,17 @@ export function createGuess(d) {
     s.mark = null;
     if (played) animateReply(played);
     s.at++;
+    // 31.0 §4.2: a ? or ?? stops the game here — the verdict, its why and the
+    // arrows stay until the player goes on (继续), not 700 ms
+    if (grade === "mistake" || grade === "blunder") { s.phase = "paused"; sync(); return; }
+    advance(s);
+  }
+
+  /** 31.0 §4.2: on from a paused verdict. */
+  function resume() {
+    const s = run();
+    if (!s || s.phase !== "paused") return;
+    s.arrow = null; s.causeShapes = null;
     advance(s);
   }
 
@@ -238,8 +267,10 @@ export function createGuess(d) {
     const c = CLASSICS[s.ci];
     // the last result per game and side — the list's ✓, and nothing a reload depends on
     const rec = records();
+    // 31.0 §4.1: a 关键时刻 run is recorded beside the whole game's (wk / bk),
+    // so the list's ✓ still means the whole game was guessed
     rec[c.id] = Object.assign(rec[c.id] && typeof rec[c.id] === "object" ? rec[c.id] : {},
-      { [s.side]: { same: m.same, n: m.n, avg: Math.round(m.avg * 10) / 10, at: Date.now() } });
+      { [s.keys ? s.side + "k" : s.side]: { same: m.same, n: m.n, avg: Math.round(m.avg * 10) / 10, at: Date.now() } });
     saveLearnState();
     sync();
   }
@@ -300,6 +331,7 @@ export function createGuess(d) {
     const s = run();
     if (s.phase === "done") return t("gs.done");
     if (s.phase === "check") return t("gs.check");
+    if (s.phase === "paused") return t("gs.paused");
     if (s.phase === "wait") return t("gs.wait");
     return tf("gs.turn", [Math.floor(s.at / 2) + 1 + (s.at % 2 ? "…" : ".")]);
   }
@@ -332,9 +364,20 @@ export function createGuess(d) {
     row.className = "lesson-controls fit-row fit-fill";
     ui.jump = b("gs-jump", jump);
     ui.swap = b("gs-swap", () => { const s = run(); if (s) start(s.ci, s.side === "w" ? "b" : "w"); });
+    // 31.0 §4.2 / §4.1: 继续 after a ? / ??; 关键时刻 ⇄ 全程 starts the game again
+    ui.next = b("gs-next", resume);
+    ui.next.classList.add("primary");
+    ui.mode = b("gs-mode", () => {
+      const s = run();
+      if (!s) return;
+      store.session.learnState.gsKey = !keyMode() || undefined;
+      if (!store.session.learnState.gsKey) delete store.session.learnState.gsKey;
+      saveLearnState();
+      start(s.ci, s.side);
+    });
     // 9.0 S3: reading the game instead is 名局's switch (读谱 / 猜着), not a
     // third button here that would read it without turning the switch
-    row.append(ui.jump, ui.swap);
+    row.append(ui.next, ui.jump, ui.swap, ui.mode);
     ui.root.append(ui.about, ui.intro, ui.say, ui.sum, ui.worst, row);
   }
   /** The verdict on one guess, in the language of the moment it is read. */
@@ -383,9 +426,14 @@ export function createGuess(d) {
     ui.jump.hidden = !w;
     put(ui.jump, t("gs.jump"));
     put(ui.swap, t("gs.swap"));
+    ui.next.hidden = s.phase !== "paused";
+    put(ui.next, t("gs.next"));
+    put(ui.mode, t(keyMode() ? "gs.modeAll" : "gs.modeKey"));
+    ui.mode.setAttribute("aria-pressed", keyMode() ? "true" : "false");
+    ui.root.dataset.mode = s.keys ? "key" : "all";
   }
 
   const restart = () => { const s = run(); if (s) start(s.ci, s.side); };
 
-  return { start, restart, click, model, lesson, task, progress, render, summary, gradeOf };
+  return { start, restart, resume, click, model, lesson, task, progress, render, summary, gradeOf, keyPlies };
 }

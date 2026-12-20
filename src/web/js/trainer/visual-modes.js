@@ -85,6 +85,10 @@ export const SET = 10;
 export const REVIEW_MAX = 5;
 /** How long the blind position is shown before its men go (ms). */
 export const SHOW_MS = 3000;
+/** 31.0 §4.5: …which the player may set: these, kept as vis.blind.showMs (3000 is not written) */
+export const SHOW_CHOICES = [1500, 3000, 5000, 8000];
+/** 31.0 §4.5: a missed question's line, played back on the board one ply per this (ms) */
+export const REPLAY_MS = 900;
 /** A hidden board is harder than the same puzzle in 做题. */
 const BLIND_PLUS = 150;
 /** The ply counts look asks for. */
@@ -108,7 +112,7 @@ const LANG_AT = { "zh-CN": 0, en: 1, ja: 2 };
 
 const W = {
   ruleLook: ["看 N 步：盘面不动，读完着法再答题 · 共 {0} 题", "Look ahead: the board stays still — read the moves, then answer · {0} questions", "N手先読み：盤は動かない。指し手を読んでから答える · 全 {0} 問"],
-  ruleBlind: ["盲走收官：局面只亮 3 秒，之后凭记忆走出杀着 · 共 {0} 题", "Blind mate: the position shows for 3 seconds, then mate from memory · {0} puzzles", "目隠し詰め：局面は 3 秒だけ表示、あとは記憶で詰ます · 全 {0} 問"],
+  ruleBlind: ["盲走收官：局面只亮 {1} 秒，之后凭记忆走出杀着 · 共 {0} 题", "Blind mate: the position shows for {1} seconds, then mate from memory · {0} puzzles", "目隠し詰め：局面は {1} 秒だけ表示、あとは記憶で詰ます · 全 {0} 問"],
   nth: ["第 {0}/{1} 题", "Question {0} of {1}", "{0}/{1} 問目"],
   lvl: ["看 {0} 步", "{0} plies ahead", "{0} 手先"],
   review: ["复习", "Review", "復習"],
@@ -133,7 +137,10 @@ const W = {
   bad: ["看不懂这个答案：请输入格子（如 e4）或着法（如 Nf3）", "Could not read that: type a square (e4) or a move (Nf3)", "読み取れません：マス（e4）か指し手（Nf3）を入力"],
   illegal: ["这步走不了：{0}", "Not a legal move: {0}", "指せない手です：{0}"],
   pos: ["局面：{0}", "Position: {0}", "局面：{0}"],
-  showing: ["记住局面，3 秒后棋子隐藏", "Memorise the position — the pieces hide in 3 seconds", "局面を覚えて。3 秒後に駒が消えます"],
+  showing: ["记住局面，{0} 秒后棋子隐藏", "Memorise the position — the pieces hide in {0} seconds", "局面を覚えて。{0} 秒後に駒が消えます"],
+  showFor: ["亮 {0} 秒", "Show {0} s", "{0} 秒表示"],
+  showTip: ["换一个亮的时长（下一题起）", "Change how long the position shows (from the next puzzle)", "表示時間を変える（次の問題から）"],
+  replay: ["再看一遍", "Replay", "もう一度見る"],
   hidden: ["棋子已隐藏，凭记忆走：输入着法，或点起点再点终点", "Pieces hidden — play from memory: type the move, or click from and to", "駒を隠しました。記憶で指す：指し手を入力、または元のマス→行き先をクリック"],
   reply: ["对方应 {0}，轮到你", "Reply: {0} — your move", "相手の応手 {0}。あなたの番"],
   played: ["已走：{0}", "Played: {0}", "指した手：{0}"],
@@ -673,8 +680,8 @@ export function createVisualModes(d) {
         if (pz.done) return;
         pz.hidden = true;
         if (store.session.puzzle === pz) { say(w("hidden")); sync(); }
-      }, SHOW_MS);
-      say(tf("ui.pair", [blindGoal(p), tf("ui.pair", [w("pos", [menText(pz.g)]), w("showing")])]));
+      }, showMs());
+      say(tf("ui.pair", [blindGoal(p), tf("ui.pair", [w("pos", [menText(pz.g)]), w("showing", [secs()])])]));
     }
     sync();
     focusIn();
@@ -864,7 +871,7 @@ export function createVisualModes(d) {
     const done = pz ? pz.done : true;
     const q = pz && pz.p.vq;
     const head = run.over ? w("over", [run.score, run.k])
-      : tdot(w(kind === "look" ? "ruleLook" : "ruleBlind", [run.total]), w("nth", [run.k, run.total]),
+      : tdot(w(kind === "look" ? "ruleLook" : "ruleBlind", [run.total, secs()]), w("nth", [run.k, run.total]),
         pz && (pz.review || pz.p.review) ? w("review") : kind === "look" && q ? w("lvl", [q.n]) : "");
     setText(el("pz-run-head"), head);
     setText(el("pz-run-best"), tdot(run.over && run.newBest ? tf("run.newBest", [run.score]) : tf("run.best", [(store.session.puzzleState.runs || {})[kind] ? store.session.puzzleState.runs[kind].best : 0]),
@@ -877,7 +884,7 @@ export function createVisualModes(d) {
     } else if (pz) {
       const h = pz.g.history();
       setText(moves, pz.hidden ? (h.length ? w("played", [lineText(pz.p.fen, h)]) : "") : w("pos", [menText(new Chess(pz.p.fen))]));
-      setText(ask, tf("ui.pair", [blindGoal(pz.p), pz.hidden ? w("hidden") : w("showing")]));
+      setText(ask, tf("ui.pair", [blindGoal(pz.p), pz.hidden ? w("hidden") : w("showing", [secs()])]));
       // the reply to a right first move of a mate in two: said, since it cannot be seen
       if (!pz.done && h.length > pz.said) {
         pz.said = h.length;
@@ -899,6 +906,57 @@ export function createVisualModes(d) {
     const next = el("pz-vis-next");
     setText(next, w("next"));
     avail(next, done && !run.over && !!pz);
+    // 31.0 §4.5: how long blind shows, and a missed line played back
+    const time = el("pz-vis-time");
+    if (time) { setText(time, w("showFor", [secs()])); time.title = w("showTip"); }
+    avail(time, kind === "blind" && !run.over);
+    const again = el("pz-vis-replay");
+    setText(again, w("replay"));
+    avail(again, !!pz && done && !!pz.fb && !pz.fb.ok && !pz.replaying);
+  }
+
+  /** 31.0 §4.5: the flash, as the player set it (vis.blind.showMs), else SHOW_MS */
+  function showMs() {
+    const v = Number(rec("blind").showMs);
+    return SHOW_CHOICES.includes(v) ? v : SHOW_MS;
+  }
+  const secs = () => String(showMs() / 1000);
+  function cycleShow() {
+    const m = rec("blind");
+    const next = SHOW_CHOICES[(SHOW_CHOICES.indexOf(showMs()) + 1) % SHOW_CHOICES.length];
+    if (next === SHOW_MS) delete m.showMs; else m.showMs = next;
+    savePuzzleState();
+    store.commit("session", "sync");
+  }
+  /**
+   * 31.0 §4.5: a missed question, played back where it can be seen — look's
+   * plies from the position the board held, blind's mate from the position
+   * that was hidden — one ply every REPLAY_MS; the puzzle is answered, so the
+   * board is only being shown.
+   */
+  function replay() {
+    const pz = cur();
+    if (!pz || !pz.done || !pz.fb || pz.fb.ok || pz.replaying) return;
+    const q = pz.p.vq;
+    const start = q ? q.start : pz.p.fen, sans = q ? q.sans : pz.p.solution;
+    const token = {};
+    pz.replaying = token;
+    pz.hidden = false;
+    pz.g = new Chess(start);
+    pz.last = null; pz.mark = null; pz.helpArrow = null;
+    store.commit("session", "sync");
+    let i = 0;
+    const step = () => {
+      if (store.session.puzzle !== pz || pz.replaying !== token) return;
+      const mv = i < sans.length ? pz.g.move(sans[i]) : null;
+      if (!mv) { pz.replaying = null; store.commit("session", "sync"); return; }
+      i++;
+      pz.last = { from: mv.from, to: mv.to };
+      say(mv.san);
+      store.commit("session", "sync");
+      setTimeout(step, REPLAY_MS);
+    };
+    setTimeout(step, REPLAY_MS);
   }
 
   // 19.0 S3: 「我的」's 计算专项 section (renderMe, v8-2-plan T2) went with the page's
@@ -912,6 +970,10 @@ export function createVisualModes(d) {
     if (go) go.onclick = () => submit();
     const none = el("pz-vis-none");
     if (none) none.onclick = () => answerLook({ none: true });
+    const time = el("pz-vis-time");
+    if (time) time.onclick = cycleShow;
+    const again = el("pz-vis-replay");
+    if (again) again.onclick = replay;
     const next = el("pz-vis-next");
     if (next) next.onclick = () => {
       const run = store.session.run;
@@ -922,4 +984,4 @@ export function createVisualModes(d) {
   return api;
 }
 
-export const CHESS_VISUAL = { createVisualModes, lookPool, blindPool, lookQuestion, lookNth, fenTag, engPlies, engFrom, buildLook, blindPick, blindNext, bankBand, keyBand, askEngine, parseAnswer, judgeLook, lineText, rng, mix, SET, N_MIN, N_MAX, LOOK_BUDGET, LOOK_HASH };
+export const CHESS_VISUAL = { createVisualModes, lookPool, blindPool, lookQuestion, lookNth, fenTag, engPlies, engFrom, buildLook, blindPick, blindNext, bankBand, keyBand, askEngine, parseAnswer, judgeLook, lineText, rng, mix, SET, N_MIN, N_MAX, LOOK_BUDGET, LOOK_HASH, SHOW_MS, SHOW_CHOICES, REPLAY_MS };

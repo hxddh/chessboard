@@ -1729,6 +1729,25 @@ await scenario("你将死引擎", async () => {
   await ctx.close();
 });
 
+// 31.0 §4.4: a premove onto the last rank asks for the piece; through 30.0
+// it always queened
+await scenario("预走升变", async () => {
+  const fen = "7k/1P4pp/8/8/8/8/6PP/4K3 w - - 0 1";
+  const { ctx, page, errs } = await openPage({ mode: "ai", difficulty: "extreme", humanColor: "w" }, { "chess.save": setupSave(fen) });
+  await until(() => page.evaluate(() => window.__uci.includes("uci")), 30000, 200);
+  await page.waitForTimeout(2500);
+  await clickMove(page, "e1", "d2");
+  await clickMove(page, "b7", "b8");
+  const asked = await until(() => page.evaluate(() => document.getElementById("promo-modal").classList.contains("show")), 2000, 50);
+  await page.click('#promo-modal button[data-p="n"]');
+  const g = await savedAt(page, 3, 15000);
+  const last = g ? g.history({ verbose: true }).slice(-1)[0] : null;
+  assert(!!asked && !!last && last.from === "b7" && last.to === "b8" && last.promotion === "n",
+    "31.0 §4.4 预走到底线的兵先问升什么；选了马，对手应着之后走出 b8=N", JSON.stringify({ asked: !!asked, h: g && g.history() }));
+  assert(!errs.length, "预走升变：页面没有报错", errs.join(" / "));
+  await ctx.close();
+});
+
 await scenario("续下后结果卡", async () => {
   // #89 review: 从这里续下 keeps the game's record (it is the same game, filed
   // once, at its first ending), so the continuation's ending is not rated —

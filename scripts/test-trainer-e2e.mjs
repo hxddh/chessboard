@@ -876,6 +876,7 @@ const BOOK = data.CHESS_PUZZLES.concat(data.MINED_PUZZLES);
 // band does not load; the generator's own checks below run on the local book
 const LOCAL_LOOK = VIS.lookPool(BOOK);
 const LOCAL_BLIND = VIS.blindPool(BOOK);
+const REPLAY = VIS.REPLAY_MS;
 data.LC_INDEX = LC_INDEX;
 const Db = data.ChessPuzzleDb;
 const bandList = (b) => (data["LC_BAND_" + String(b).padStart(4, "0")] || []).map(Db.decodeRow);
@@ -1074,6 +1075,23 @@ for (const [lang, label, head, ask, go] of [["en", "Look ahead", /Look ahead/, /
   const blind = (st.vis || {}).blind || {};
   assert(/答错了/.test(await h.feedback()) && blind.q && blind.q[blindKey(p2)] && blind.solve === 2 && blind.miss === 1,
     "h/盲走: 走错进「盲走」自己的复习队列", JSON.stringify(blind).slice(0, 200));
+  // 31.0 §4.5: a miss can be played back — the mate, on a board that shows
+  const shown = (id) => page.evaluate((x) => { const e = document.getElementById(x); return !!e && !e.hidden; }, id);
+  assert(await shown("pz-vis-replay") && await h.text("#pz-vis-replay") === "再看一遍", "31.0 §4.5 盲走答错：出现「再看一遍」");
+  await page.click("#pz-vis-replay");
+  await page.waitForTimeout(REPLAY + 300);
+  const said1 = await visSaid(page);
+  assert(!(await shown("pz-vis-replay")) && (await h.occupied()).length > 0 && said1.includes(p2.solution[0].replace(/[+#]$/, "")),
+    "31.0 §4.5 回放：棋子露出来，一步一步走出正解（读屏读出 " + p2.solution[0] + "）", said1);
+  await page.waitForTimeout(REPLAY * p2.solution.length + 400);
+  assert(await shown("pz-vis-replay"), "31.0 §4.5 回放走完，可以再看一遍");
+  // 31.0 §4.5: how long the position shows is the player's: 3 → 5 s, saved
+  assert(await h.text("#pz-vis-time") === "亮 3 秒" && /亮 3 秒/.test(await h.text("#pz-run-head")), "31.0 §4.5 盲走默认亮 3 秒", await h.text("#pz-vis-time"));
+  await page.click("#pz-vis-time");
+  await page.waitForTimeout(200);
+  const st2 = await visState(page);
+  assert(await h.text("#pz-vis-time") === "亮 5 秒" && /亮 5 秒/.test(await h.text("#pz-run-head")) && ((st2.vis || {}).blind || {}).showMs === 5000,
+    "31.0 §4.5 点一下换成亮 5 秒，记在盲走自己的记录里", JSON.stringify(((st2.vis || {}).blind || {}).showMs));
   await ctx.close();
 }
 

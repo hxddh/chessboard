@@ -293,6 +293,11 @@ function pick(ex) {
     if (pf.kind === "ownPasser") return ["ex.posOwnPasser", [Bm, pf.file]];
     if (pf.kind === "castle") return ["ex.posCastle", [P, Bm]];
     if (pf.kind === "shield") return ["ex.posShield", [P, Bm]];
+    // 31.0 §5.1: piece activity
+    if (pf.kind === "develop") return ["ex.posDevelop", [P, Bm]];
+    if (pf.kind === "openFile") return ["ex.posOpenFile", [Bm, pf.file]];
+    if (pf.kind === "seventh") return ["ex.posSeventh", [Bm]];
+    if (pf.kind === "kingCentre") return ["ex.posKingCentre", [Bm]];
     const key = { square: "ex.posSquare", passer: "ex.posPasser", isolated: "ex.posIsolated", doubled: "ex.posDoubled" }[pf.kind];
     if (key) return [key, [P, pf.file, Bm]];
   }

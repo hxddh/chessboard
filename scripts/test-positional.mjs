@@ -46,7 +46,8 @@ const show = (f) => JSON.stringify(f);
   const f = fact("r1bq1rk1/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 0 7", "g4", "Bg5");
   assert(f && f.kind === "shield", "shield: g4 pushes a pawn from in front of the king on g1 (" + show(f) + ")");
   // 31.0 (P2): a rook ending — h4 for luft weakens nothing a lone rook can reach
-  assert(fact("1r4k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1", "h4", "Ra7") === null,
+  // (31.0 §5.1: Ra7 is the seventh rank, which is what there is to say)
+  assert((fact("1r4k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1", "h4", "Ra7") || {}).kind !== "shield",
     "31.0: …in a pure rook ending a pawn moved from the king's cover is not a weakened shield");
 }
 // 31.0 (P2): the endings' facts are behind the check guard — after c7+ Black
@@ -90,6 +91,32 @@ const show = (f) => JSON.stringify(f);
 // the same move, or nonsense, says nothing
 assert(fact("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", "e4", "e4") === null, "the same move: nothing");
 assert(fact("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", "Ke2", "e4") === null, "an illegal move: nothing, no throw");
+
+// 31.0 §5.1: piece activity — development, open file, seventh, king to the centre
+{
+  // 2…g5 against 2…Nf6, two minors still at home (the coach corpus's own row)
+  const dev = "rnbqkbnr/p1pppppp/8/1p6/8/5N1P/PPPPPPP1/RNBQKB1R b KQkq - 0 2";
+  assert(show(fact(dev, "g5", "Nf6")) === '{"kind":"develop","sq":"f6"}', "develop: a wing pawn instead of a knight out");
+  assert(fact(dev, "e6", "Nf6") === null, "…a centre pawn (it opens a bishop) is not called a missed development");
+  assert(fact(dev, "Nc6", "Nf6") === null, "…developing another piece is development too");
+  assert(fact("rnbqkbnr/p1pppppp/8/1p6/8/5N1P/PPPPPPP1/RNBQKB1R b KQkq - 0 13", "g5", "Nf6") === null, "…past move 12 it is not the opening any more");
+  const ex = X.explainMistake({ fen: dev, played: "g5", best: "Nf6" }, Chess);
+  assert(X.explainKey(ex) === "ex.posDevelop" && /没出子/.test(X.explainText(ex, zh)), "…and the coach says it: " + X.explainText(ex, zh));
+  // Rad1 onto the open d-file (no pawn on it) against e5
+  const of = "2rr2k1/1bb1qppp/p3pn2/1p6/1P2PP2/P1NB4/1B2Q1PP/R4RK1 w - - 1 19";
+  assert(show(fact(of, "e5", "Rad1")) === '{"kind":"openFile","file":"d"}', "openFile: Rad1 takes the d-file, e5 does not");
+  assert(fact(of, "Rfd1", "Rad1") === null, "…the other rook to the same open file: nothing between them");
+  assert(fact("2r3k1/1bb1qppp/p3pn2/1p6/1P1PPP2/P1NB4/1B2Q1PP/R4RK1 w - - 1 19", "e5", "Rad1") === null, "…a d-pawn on the file: not open");
+  // a rook to the seventh with the king on the back rank
+  const sv = "6k1/pp3ppp/8/8/8/8/PP3PPP/3R2K1 w - - 0 25";
+  assert(show(fact(sv, "a3", "Rd7")) === '{"kind":"seventh"}', "seventh: Rd7 with the king on g8 and pawns on the seventh");
+  assert(fact(sv, "Rc1", "Rd7") === null || fact(sv, "Rc1", "Rd7").kind === "seventh", "…(a rook move elsewhere still misses the seventh)");
+  // the king to the centre in a rook ending
+  const kc = "3r2k1/6pp/8/8/8/8/6PP/3R2K1 w - - 0 30";
+  assert(show(fact(kc, "h3", "Kf2")) === '{"kind":"kingCentre"}', "kingCentre: Kf2 in a rook ending, h3 leaves the king on g1");
+  assert(fact("3q2k1/6pp/8/8/8/8/6PP/3Q2K1 w - - 0 30", "h3", "Kf2") === null, "…queens on: not an ending, no king walk");
+  assert(fact(kc, "Kf1", "Kf2") === null, "…a king move against a king move: nothing to say");
+}
 
 // 30.0: phases by material — the end is what is left on the board, not the move number
 {

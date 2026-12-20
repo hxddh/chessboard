@@ -28,6 +28,7 @@ const ctx = loadAppModules([
   "src/web/js/classics-en.js", "src/web/js/classics-ja.js",
   // v8-4-plan T2: the thirty of the chunk, same rules plus an era and an intro
   "src/web/js/classics-more.js", "src/web/js/classics-more-en.js", "src/web/js/classics-more-ja.js",
+  "src/web/js/note-moves.js",
 ]);
 const Chess = ctx.Chess;
 const TEN = ctx.CHESS_CLASSICS;
@@ -266,6 +267,42 @@ const NOT_NOTED = {
     }
   }
   assert(hits === 0, "classics prose uses full-width punctuation");
+}
+
+// 31.0 §4.3: every move a note quotes, in all three languages, is a button
+// — the game's own, or a legal line from where its number says; none is
+// left as text because it did not parse or was not legal
+{
+  const N = ctx.ChessNoteMoves;
+  const ANY = /\d+\.(?:\.\.|…)?\s?(?:[KQRBN][a-h]?[1-8]?x?[a-h][1-8]|[a-h]x[a-h][1-8]|[a-h][1-8]|O-O-O|O-O)/g;
+  const tabs = { zh: null, en: Object.assign({}, ctx.CHESS_CLASSICS_EN, ctx.CHESS_CLASSICS_MORE_EN), ja: Object.assign({}, ctx.CHESS_CLASSICS_JA, ctx.CHESS_CLASSICS_MORE_JA) };
+  const tally = {};
+  const lost = [];
+  for (const [lang, tab] of Object.entries(tabs)) {
+    const n = tally[lang] = { main: 0, line: 0 };
+    for (const g of games) {
+      const c = new Chess(); c.load_pgn(g.pgn, { sloppy: true }); const sans = c.history();
+      for (const note of g.notes || []) {
+        const text = tab ? tab[g.id] && tab[g.id].notes && tab[g.id].notes[note.ply] : note.text;
+        if (!text) continue;
+        const segs = N.noteSegments(text, sans, Chess);
+        const runs = segs.filter((x) => x.sans);
+        for (const r of runs) n[r.main ? "main" : "line"]++;
+        // each numbered move in the text sits inside some run
+        const inRuns = runs.reduce((k, r) => k + (r.text.match(ANY) || []).length, 0);
+        if ((text.match(ANY) || []).length !== inRuns && lost.length < 6) lost.push(lang + " " + g.id + " @" + note.ply + ": " + text.slice(0, 80));
+        if (segs.map((x) => x.text).join("") !== text) lost.push(lang + " " + g.id + " text changed");
+      }
+    }
+  }
+  assert(lost.length === 0, "31.0 §4.3 名局注释里引用的每一步都能点（三语，全部合法）" + (lost.length ? "：\n" + lost.join("\n") : ""));
+  assert(tally.zh.main >= 200 && tally.zh.line >= 10 && tally.en.main >= 150 && tally.ja.main >= 150,
+    "31.0 §4.3 主线引用与变例都有（zh 主线 " + tally.zh.main + " / 变例 " + tally.zh.line + "；en " + tally.en.main + "/" + tally.en.line + "；ja " + tally.ja.main + "/" + tally.ja.line + "）");
+  const opera = games[0];
+  const c = new Chess(); c.load_pgn(opera.pgn, { sloppy: true });
+  const seg = N.noteSegments("13...Rxd7 之外 13...Nxd7 也可以；17.Rd8# 才是终点。", c.history(), Chess).filter((x) => x.sans);
+  assert(seg.length === 3 && seg[0].main && seg[0].ply0 === 25 && !seg[1].main && seg[1].sans.join() === "Nxd7" && seg[2].main && seg[2].ply0 === 32,
+    "31.0 §4.3 主线一步到它的位置；不是大师走的是变例，从那一手之前的局面走", JSON.stringify(seg.map((x) => [x.ply0, x.main, x.sans])));
 }
 
 if (failed) { console.error(failed + " failure(s)"); process.exit(1); }
