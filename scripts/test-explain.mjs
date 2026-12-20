@@ -403,8 +403,8 @@ const FIXED = fenAfter("e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5 Nxf7 Kxf7 Qf3+ Ke
   // read off explain.js itself, so a sentence added there cannot miss a language
   const src = fs.readFileSync(path.join(root, "src/web/js/explain.js"), "utf8");
   const keys = [...new Set(src.match(/"ex\.[A-Za-z0-9]+"/g).map((k) => k.slice(1, -1)))];
-  // 14.0 B: + ex.betterWins
-  assert(keys.length === 23, "explain.js 用到 23 个句型 (" + keys.length + ")");
+  // 14.0 B: + ex.betterWins; 30.0: + the nine ex.pos* (positional.js)
+  assert(keys.length === 32, "explain.js 用到 32 个句型 (" + keys.length + ")");
   for (const lang of LANGS) {
     const missing = keys.filter((k) => !ChessI18n.DICT[lang][k]);
     assert(missing.length === 0, lang + "：" + keys.length + " 个句型都在" + (missing.length ? " —— 缺 " + missing.join(", ") : ""));
@@ -481,6 +481,21 @@ const FIXED = fenAfter("e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5 Nxf7 Kxf7 Qf3+ Ke
   const forkPos = "4k3/8/8/8/8/5N2/8/4K2r w - - 0 1";
   const mMiss = X.mistakeMotifOf({ fen: forkPos, played: "Kf2", best: "Nf3" }, Chess);
   assert(mMiss === null || typeof mMiss === "string", "28.0 mistakeMotifOf：无 PV 时安全回退不抛错");
+}
+
+// 30.0: motif.js pin/skewer — the pinned rook that slides, the line piece that is simply lost
+{
+  const { motifOf } = ctx;
+  assert(motifOf("4k3/8/4r3/8/1B1P1P2/8/4R3/3K4 w - - 0 1", "d5", Chess) === "pin",
+    "30.0 exploitsPin：钉在王前、只能沿牵制线滑动且处处被吃的车，d5 捉它是牵制");
+  assert(motifOf("4k2r/8/8/4q3/1p6/8/8/4B1K1 w - - 0 1", "Bc3", Chess) === null,
+    "30.0 lineTargets：Bc3 白送（…bxc3 / …Qxc3）不叫串击");
+  assert(motifOf("7r/8/5k2/4q3/8/8/8/4B1K1 w - - 0 1", "Bc3", Chess) === null,
+    "30.0 lineTargets：被「牵制」的后顺线吃掉无保护的象——不叫牵制");
+  assert(motifOf("4k2r/8/8/B3q3/8/8/1P1K4/8 w - - 0 1", "Bc3", Chess) === "skewer",
+    "30.0 lineTargets：象有兵保护、后面的车无保护——仍是串击");
+  assert(motifOf("6kb/8/8/B3q3/8/8/1P1K4/8 w - - 0 1", "Bc3", Chess) === null,
+    "30.0 lineTargets：后面只是有保护的等值象——不是串击");
 }
 
 if (failed) { console.error(failed + " failed"); process.exit(1); }

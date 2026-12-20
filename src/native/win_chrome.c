@@ -206,7 +206,12 @@ void chess_win_raise(void) {
    by the user's own click, so the foreground is still its to hand over.
    Only a window of this very executable (its full path), never another app
    that happens to share the name; not an owned dialog. */
-static WCHAR chess_self_exe[MAX_PATH];
+/* 30.0: long-path sized. At MAX_PATH (260) an install below a deep folder
+   (or one long-path aware Windows let through) failed the query, and a later
+   launch woke nothing; QueryFullProcessImageNameW can return up to 32,767. */
+#define CHESS_EXE_PATH_MAX 32768
+static WCHAR chess_self_exe[CHESS_EXE_PATH_MAX];
+static WCHAR chess_other_exe[CHESS_EXE_PATH_MAX];
 
 static BOOL CALLBACK chess_wake_each(HWND hwnd, LPARAM lp) {
     (void)lp;
@@ -217,9 +222,8 @@ static BOOL CALLBACK chess_wake_each(HWND hwnd, LPARAM lp) {
     if (GetWindow(hwnd, GW_OWNER)) return TRUE;
     HANDLE proc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
     if (!proc) return TRUE;
-    WCHAR exe[MAX_PATH];
-    DWORD n = MAX_PATH;
-    BOOL same = QueryFullProcessImageNameW(proc, 0, exe, &n) && lstrcmpiW(exe, chess_self_exe) == 0;
+    DWORD n = CHESS_EXE_PATH_MAX;
+    BOOL same = QueryFullProcessImageNameW(proc, 0, chess_other_exe, &n) && lstrcmpiW(chess_other_exe, chess_self_exe) == 0;
     CloseHandle(proc);
     if (!same) return TRUE;
     if (IsIconic(hwnd)) ShowWindow(hwnd, SW_RESTORE);
@@ -228,7 +232,7 @@ static BOOL CALLBACK chess_wake_each(HWND hwnd, LPARAM lp) {
 }
 
 void chess_win_wake_instance(void) {
-    DWORD n = MAX_PATH;
+    DWORD n = CHESS_EXE_PATH_MAX;
     if (!QueryFullProcessImageNameW(GetCurrentProcess(), 0, chess_self_exe, &n)) return;
     EnumWindows(chess_wake_each, 0);
 }

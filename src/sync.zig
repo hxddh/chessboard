@@ -445,8 +445,12 @@ fn jobMain(job: *Job) void {
         job.release();
         return;
     };
-    var waited: u64 = 0;
+    // 30.0: the time waited is read off the clock, not added up from the
+    // polls — 3,000 sleeps of 20 ms each overshoot a little, and a 60 s
+    // deadline came out several seconds late
+    const began = std.Io.Timestamp.now(io, .awake);
     while (!job.done.load(.acquire)) {
+        const waited: u64 = @intCast(@max(0, began.durationTo(std.Io.Timestamp.now(io, .awake)).toMilliseconds()));
         if (waited >= job.spec.deadline_ms) {
             if (job.claimed.cmpxchgStrong(false, true, .acq_rel, .acquire) == null) {
                 job.pending.post(.{ .kind = job.kind, .gen = job.gen, .text = "{\"error\":\"timeout\"}" });
@@ -455,7 +459,6 @@ fn jobMain(job: *Job) void {
         }
         if (job.pending.isClosed()) break;
         std.Io.sleep(io, std.Io.Duration.fromMilliseconds(WATCH_POLL_MS), .awake) catch {};
-        waited += WATCH_POLL_MS;
     }
     if (job.done.load(.acquire)) task.await(io) else task.cancel(io);
     job.release();
@@ -583,12 +586,62 @@ const Getter = struct {
 };
 
 /// A Retry-After in its seconds form (RFC 9110 §10.2.3); null for the
-/// HTTP-date form or anything else.
+/// HTTP-date form or anything else (retryAfterOf reads the date form).
 fn retryAfterSeconds(value: []const u8) ?u32 {
     const v = std.mem.trim(u8, value, " \t");
     if (v.len == 0 or v.len > 6) return null;
     for (v) |c| if (!std.ascii.isDigit(c)) return null;
     return std.fmt.parseInt(u32, v, 10) catch null;
+}
+
+/// An IMF-fixdate (RFC 9110 §5.6.7, "Sun, 06 Nov 1994 08:49:37 GMT") as
+/// seconds since 1970, or null for anything else.
+fn httpDateSeconds(value: []const u8) ?i64 {
+    const v = std.mem.trim(u8, value, " \t");
+    if (v.len != 29 or v[3] != ',' or v[4] != ' ' or !std.mem.eql(u8, v[25..29], " GMT")) return null;
+    const months = "JanFebMarAprMayJunJulAugSepOctNovDec";
+    const mon_i = std.mem.indexOf(u8, months, v[8..11]) orelse return null;
+    if (mon_i % 3 != 0) return null;
+    const day = std.fmt.parseInt(u32, v[5..7], 10) catch return null;
+    const year = std.fmt.parseInt(i64, v[12..16], 10) catch return null;
+    if (v[7] != ' ' or v[11] != ' ' or v[16] != ' ' or v[19] != ':' or v[22] != ':') return null;
+    const hh = std.fmt.parseInt(u32, v[17..19], 10) catch return null;
+    const mm = std.fmt.parseInt(u32, v[20..22], 10) catch return null;
+    const ss = std.fmt.parseInt(u32, v[23..25], 10) catch return null;
+    if (day < 1 or day > 31 or hh > 23 or mm > 59 or ss > 60) return null;
+    // days from civil (Howard Hinnant), proleptic Gregorian
+    const m: i64 = @intCast(mon_i / 3 + 1);
+    const y = if (m <= 2) year - 1 else year;
+    const era = @divFloor(y, 400);
+    const yoe = y - era * 400;
+    const mp = @mod(m + 9, 12);
+    const doy = @divFloor(153 * mp + 2, 5) + @as(i64, day) - 1;
+    const doe = yoe * 365 + @divFloor(yoe, 4) - @divFloor(yoe, 100) + doy;
+    const days = era * 146097 + doe - 719468;
+    return days * 86400 + @as(i64, hh) * 3600 + @as(i64, mm) * 60 + @as(i64, ss);
+}
+
+/// 30.0: a 429's wait, from its Retry-After and the response's own Date.
+/// Seconds as given; the HTTP-date form as the distance from the server's
+/// Date (its clock against its clock, never ours). Through 29.0 the date form
+/// read as "none given" and was asked again in 1 s. A date with no Date to
+/// measure it from is taken as longer than any wait sat out.
+fn retryAfterOf(retry_after: []const u8, date: []const u8) ?u32 {
+    if (std.mem.trim(u8, retry_after, " \t").len == 0) return null;
+    if (retryAfterSeconds(retry_after)) |s| return s;
+    const at = httpDateSeconds(retry_after) orelse return null;
+    const now = httpDateSeconds(date) orelse return RETRY_AFTER_MAX_S + 1;
+    const d = at - now;
+    if (d <= 0) return 0;
+    return if (d > 86400) 86400 else @intCast(d);
+}
+
+/// 30.0: what a GET whose body broke off is. A 429 is a 429 whatever its body
+/// did — through 29.0 a reset mid-body lost the status and its Retry-After,
+/// read as "no answer", and was asked again at once on a fresh connection.
+fn bodyBroke(status: u32, retry_after_s: ?u32) Got {
+    if (status == 429) return .{ .status = status, .retry_after_s = retry_after_s };
+    return .{ .status = 0 };
 }
 
 /// One GET into `body`, read as it arrives: the HTTP status (0 when nothing
@@ -622,10 +675,14 @@ fn httpGet(client: *std.http.Client, url: []const u8, accept: []const u8, body: 
     // before the body is read: the head's bytes do not outlive that
     var retry_after_s: ?u32 = null;
     if (status == 429) {
+        var ra: []const u8 = "";
+        var date: []const u8 = "";
         var it = response.head.iterateHeaders();
         while (it.next()) |h| {
-            if (std.ascii.eqlIgnoreCase(h.name, "retry-after")) retry_after_s = retryAfterSeconds(h.value);
+            if (std.ascii.eqlIgnoreCase(h.name, "retry-after")) ra = h.value;
+            if (std.ascii.eqlIgnoreCase(h.name, "date")) date = h.value;
         }
+        retry_after_s = retryAfterOf(ra, date);
     }
     const gpa = client.allocator;
     const decompress_buffer: []u8 = switch (response.head.content_encoding) {
@@ -645,7 +702,7 @@ fn httpGet(client: *std.http.Client, url: []const u8, accept: []const u8, body: 
         if (len > HTTP_BODY_MAX) return .{ .status = status, .truncated = true, .retry_after_s = retry_after_s };
         _ = reader.stream(&body.writer, .limited(@min(16 * 1024, HTTP_BODY_MAX + 1 - len))) catch |err| switch (err) {
             error.EndOfStream => break,
-            else => return no_answer,
+            else => return bodyBroke(status, retry_after_s),
         };
         if (tick) |t| t.tick_fn(t.context, body.written());
     }
@@ -2621,6 +2678,27 @@ test "v25.4: Retry-After's seconds form, and the waits made of it" {
     try std.testing.expectEqual(@as(?u32, 1), retryWait(0, 0));
     try std.testing.expectEqual(@as(?u32, RETRY_AFTER_MAX_S), retryWait(RETRY_AFTER_MAX_S, 0));
     try std.testing.expectEqual(@as(?u32, null), retryWait(RETRY_AFTER_MAX_S + 1, 0));
+}
+
+test "30.0: Retry-After's date form, measured against the server's own Date" {
+    try std.testing.expectEqual(@as(?i64, 784111777), httpDateSeconds("Sun, 06 Nov 1994 08:49:37 GMT"));
+    try std.testing.expectEqual(@as(?i64, null), httpDateSeconds("Sunday, 06-Nov-94 08:49:37 GMT"));
+    try std.testing.expectEqual(@as(?u32, 3), retryAfterOf("3", ""));
+    try std.testing.expectEqual(@as(?u32, 2), retryAfterOf("Wed, 21 Oct 2026 07:28:02 GMT", "Wed, 21 Oct 2026 07:28:00 GMT"));
+    try std.testing.expectEqual(@as(?u32, 0), retryAfterOf("Wed, 21 Oct 2026 07:27:00 GMT", "Wed, 21 Oct 2026 07:28:00 GMT"));
+    // a date an hour out is "not now", not a 1 s retry
+    try std.testing.expectEqual(@as(?u32, null), retryWait(retryAfterOf("Wed, 21 Oct 2026 08:28:00 GMT", "Wed, 21 Oct 2026 07:28:00 GMT"), 0));
+    // no Date to measure from: longer than we sit out
+    try std.testing.expectEqual(@as(?u32, null), retryWait(retryAfterOf("Wed, 21 Oct 2026 07:28:02 GMT", ""), 0));
+    try std.testing.expectEqual(@as(?u32, null), retryAfterOf("", "Wed, 21 Oct 2026 07:28:00 GMT"));
+    try std.testing.expectEqual(@as(?u32, null), retryAfterOf("soon", ""));
+}
+
+test "30.0: a body that breaks off keeps a 429 a 429" {
+    const got = bodyBroke(429, 2);
+    try std.testing.expectEqual(@as(u32, 429), got.status);
+    try std.testing.expectEqual(@as(?u32, 2), got.retry_after_s);
+    try std.testing.expectEqual(@as(u32, 0), bodyBroke(200, null).status);
 }
 
 test "T4: progress — Lichess counts games as the stream arrives, Chess.com month by month" {

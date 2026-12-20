@@ -50,7 +50,9 @@ export const isThemeCat = (cat) => typeof cat === "string" && cat.startsWith(THE
 export const GROUP_CAT = "grp:";
 export const isGroupCat = (cat) => typeof cat === "string" && cat.startsWith(GROUP_CAT);
 // 19.0 S6: 我的错题 went into 复习 (the drills are queued there the moment they are mined)
-export const PUZZLE_GROUPS = ["mate", "tactic", "endgame", "defense", "opening"];
+// 30.0 心智减法: 开局 is 训练's own segment, not a fifth kind here — the
+// opening categories still group as "opening" (groupOfCat) for the drill's light
+export const PUZZLE_GROUPS = ["mate", "tactic", "endgame", "defense"];
 /** The endings the importer verifies (trainer/themes.js): 残局 is these. */
 const ENDINGS = ["knightEnding", "bishopEnding", "queenEnding", "queenRookEnding", "pawnEnding", "rookEnding"];
 /** A pooled group's categories, in both books (a Lichess puzzle has one too). */

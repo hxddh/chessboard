@@ -571,7 +571,7 @@ export async function run() {
       // of a page, the only red on it
       const data = markup.slice(markup.indexOf('id="set-data"'), markup.indexOf('</main>', markup.indexOf('id="set-data"')));
       const dHeads = [...data.matchAll(/data-i18n="((?:side|lib)\.[a-zA-Z]+)"[^>]*>/g)].map((m) => m[1])
-        .filter((k) => ["lib.sync", "side.learning", "side.allData", "side.danger"].includes(k));
+        .filter((k) => ["lib.sync", "side.backup", "side.danger"].includes(k));
       assert(dHeads[dHeads.length - 1] === "side.danger",
         "S5: 数据 ends on 清除数据 (" + dHeads.join(" → ") + ")");
       // the next game's choices are the new-game dialog's, and only there

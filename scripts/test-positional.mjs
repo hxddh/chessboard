@@ -1,0 +1,88 @@
+/**
+ * 30.0: the coach's positional facts (positional.js), each on a position
+ * built for it, and the sentence explain.js makes of them.
+ *
+ * Run: node scripts/test-positional.mjs
+ */
+import { loadAppModules } from "./lib/app-module.mjs";
+
+const ctx = loadAppModules(["src/web/js/chess.js", "src/web/js/positional.js", "src/web/js/explain.js", "src/web/js/i18n.js", "src/web/js/game-misses.js"]);
+const { Chess, ChessPositional: P, ChessExplain: X, ChessI18n, phaseLetter, phaseOf } = ctx;
+const zh = (k) => ChessI18n.DICT["zh-CN"][k] || k;
+
+let failed = 0;
+function assert(cond, msg) {
+  if (cond) console.log("ok   " + msg);
+  else { failed++; console.error("FAIL " + msg); }
+}
+const fact = (fen, played, better) => P.positionalFact(fen, played, better, Chess);
+const show = (f) => JSON.stringify(f);
+
+// the rule of the square: the a-pawn needs three moves, the king must stay within three of a1
+{
+  const fen = "7k/8/8/8/p2K4/8/8/8 w - - 0 1";
+  const f = fact(fen, "Ke5", "Kc3");
+  assert(f && f.kind === "square" && f.file === "a", "square: Ke5 leaves the a-pawn's square, Kc3 stays in it (" + show(f) + ")");
+  assert(fact(fen, "Kc4", "Kc3") === null, "…two moves that both stay in the square: nothing to say");
+  assert(fact("7k/8/8/8/p2K4/8/8/1R6 w - - 0 1", "Ke5", "Kc3") === null, "…a rook on the board can stop the pawn: not a pawn ending, no square rule");
+  const ex = X.explainMistake({ fen, played: "Ke5", best: "Kc3" }, Chess);
+  assert(X.explainKey(ex) === "ex.posSquare" && /方格外/.test(X.explainText(ex, zh)) && /♔c3/.test(X.explainText(ex, zh)),
+    "…and the coach says it: " + X.explainText(ex, zh));
+}
+// the opposition: Ke4 faces the king on e6 with Black to move; Kc4 does not
+{
+  const fen = "8/8/4k3/8/8/3K4/3P4/8 w - - 0 1";
+  const f = fact(fen, "Kc4", "Ke4");
+  assert(f && f.kind === "opposition", "opposition: Ke4 takes it, Kc4 gives it away (" + show(f) + ")");
+  assert(fact(fen, "Ke4", "Ke3") === null, "…the played move holding it is not a loss of it");
+}
+// castling rights thrown away by a king walk
+{
+  const f = fact("rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2", "Ke2", "Nf3");
+  assert(f && f.kind === "castle", "castle: Ke2 gives up castling, Nf3 keeps it (" + show(f) + ")");
+}
+// the pawns in front of a castled king
+{
+  const f = fact("r1bq1rk1/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 0 7", "g4", "Bg5");
+  assert(f && f.kind === "shield", "shield: g4 pushes a pawn from in front of the king on g1 (" + show(f) + ")");
+}
+// a knight's outpost: d5, guarded by e4, and Black has no c-pawn to chase it
+{
+  const fen = "r1bqkb1r/pp3ppp/2np1n2/4p3/4P3/2N5/PPP1BPPP/R1BQK1NR w KQkq - 0 1";
+  const f = fact(fen, "a3", "Nd5");
+  assert(f && f.kind === "outpost" && f.sq === "d5", "outpost: Nd5 lands where no pawn can chase it (" + show(f) + ")");
+  const chased = "r1bqkb1r/pp3ppp/2np1n2/4p3/2p1P3/2N5/PP2BPPP/R1BQK1NR w KQkq - 0 1";
+  assert(!fact(chased.replace("2p1P3", "4P3").replace("pp3ppp", "ppp2ppp"), "a3", "Nd5"), "…with a c7 pawn that can play …c6: no outpost");
+}
+// a passed pawn handed over: b4 steps level with the a4 pawn, which then has nothing in front of it
+{
+  const f = fact("4k3/8/8/8/p7/8/1P6/2K5 w - - 0 1", "b4", "Kb1");
+  assert(f && f.kind === "passer" && f.file === "a", "passer: b4 steps past the a-pawn and leaves it passed (" + show(f) + ")");
+}
+// a capture that leaves a pawn isolated, beside a quiet better move
+{
+  const f = fact("4k3/8/8/8/2p5/2PP4/8/4K3 w - - 0 1", "dxc4", "Kd2");
+  assert(f && f.kind === "isolated" && f.file === "c", "structure: dxc4 leaves c3–c4 alone on their file (" + show(f) + ")");
+}
+// quiet only: beside a capturing or checking better move a structure fact is not said
+{
+  assert(fact("rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2", "Ke2", "Qh5") !== null, "castle beside a quiet queen move is said");
+  assert(fact("rnbqkbnr/ppp2ppp/8/3pp3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 3", "Ke2", "exd5") === null,
+    "…but not beside a capture: the position is about the capture");
+}
+// the same move, or nonsense, says nothing
+assert(fact("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", "e4", "e4") === null, "the same move: nothing");
+assert(fact("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", "Ke2", "e4") === null, "an illegal move: nothing, no throw");
+
+// 30.0: phases by material — the end is what is left on the board, not the move number
+{
+  assert(phaseLetter("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1") === "o", "phase: the start is the opening");
+  assert(phaseLetter("r1b1k2r/pp3ppp/2n2n2/8/8/2N2N2/PP3PPP/R1B1K2R w KQkq - 0 14") === "m", "…queens off, everything else on, move 14: the middle (npm 40)");
+  assert(phaseLetter("4k2r/pp3ppp/2n5/8/8/5N2/PP3PPP/4K2R w - - 0 20") === "e", "…a rook and a knight each at move 20: the end (npm 16)");
+  assert(phaseLetter("r1bqk2r/pp3ppp/2n2n2/8/8/2N2N2/PP3PPP/R1BQK2R w KQkq - 0 41") === "m", "…a full set of pieces at move 41 is still the middle");
+  assert(phaseOf(40, "m") === "middle" && phaseOf(20, "e") === "end" && phaseOf(20, null) === "middle" && phaseOf(40) === "end",
+    "phaseOf: the recorded letter wins; without one, the move number as before");
+}
+
+if (failed) { console.error(failed + " failed"); process.exit(1); }
+console.log("positional: all passed");

@@ -76,6 +76,8 @@ function localAnalysis(e, rec, kept) {
   // and the learner model read them through game-misses.js — with or without
   // the pass on file
   if (Array.isArray(rec.mx)) an.mx = rec.mx.slice();
+  // 30.0: the pass's phases by material, when it recorded them
+  if (kept && typeof kept.ph === "string") an.ph = kept.ph;
   return an;
 }
 

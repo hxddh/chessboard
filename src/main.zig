@@ -333,7 +333,19 @@ pub const App = struct {
         const args = init.minimal.args.toSlice(arena) catch return;
         if (args.len < 2) return;
         const cwd = std.process.currentPathAlloc(self.io, arena) catch "";
-        for (args[1..]) |arg| self.pending_open.add(true, launchPathAbs(arena, cwd, arg, true) orelse continue);
+        for (args[1..]) |arg| {
+            // 30.0: a chessboard: link as an argument (the protocol handler's
+            // "%1"), and --pgn=<file> as a bare file; other flags make a link below
+            if (@import("bridge.zig").isLink(arg)) {
+                self.pending_open.addLink(arg);
+                continue;
+            }
+            if (std.mem.startsWith(u8, arg, "--") and @import("bridge.zig").launchPgnFlag(arg) == null) continue;
+            const file = @import("bridge.zig").launchPgnFlag(arg) orelse arg;
+            self.pending_open.add(true, launchPathAbs(arena, cwd, file, true) orelse continue);
+        }
+        var link_buf: [@import("bridge.zig").LINK_MAX]u8 = undefined;
+        if (@import("bridge.zig").launchLink(&link_buf, plainArgs(arena, args[1..]))) |link| self.pending_open.addLink(link);
     }
 
     /// 25.0 (review-24.0 P5): another instance is open — leave this launch's
@@ -352,10 +364,26 @@ pub const App = struct {
         const args = init.minimal.args.toSlice(arena) catch return;
         const cwd = std.process.currentPathAlloc(self.io, arena) catch "";
         var lines: std.ArrayList(u8) = .empty;
-        for (args[@min(1, args.len)..]) |arg| {
-            const abs = launchPathAbs(arena, cwd, arg, true) orelse continue;
-            if (!@import("bridge.zig").openPathAllowed(true, abs)) continue;
+        const B = @import("bridge.zig");
+        const rest = args[@min(1, args.len)..];
+        for (rest) |arg| {
+            // 30.0: links go through the queue as they are (linkAllowed: no
+            // line break can be in one), and --pgn=<file> as its file
+            if (B.isLink(arg)) {
+                if (!B.linkAllowed(arg)) continue;
+                lines.appendSlice(arena, arg) catch return;
+                lines.append(arena, '\n') catch return;
+                continue;
+            }
+            if (std.mem.startsWith(u8, arg, "--") and B.launchPgnFlag(arg) == null) continue;
+            const abs = launchPathAbs(arena, cwd, B.launchPgnFlag(arg) orelse arg, true) orelse continue;
+            if (!B.openPathAllowed(true, abs)) continue;
             lines.appendSlice(arena, abs) catch return;
+            lines.append(arena, '\n') catch return;
+        }
+        var link_buf: [B.LINK_MAX]u8 = undefined;
+        if (B.launchLink(&link_buf, plainArgs(arena, rest))) |link| {
+            lines.appendSlice(arena, link) catch return;
             lines.append(arena, '\n') catch return;
         }
         if (lines.items.len == 0) lines.append(arena, '\n') catch return;
@@ -456,10 +484,19 @@ pub fn launchPathAbs(alloc: std.mem.Allocator, cwd: []const u8, arg: []const u8,
 
 /// 25.1: the queue's lines into `pending`, while it has room; the lines
 /// left over (a slice of `text`), to be written back for the next take.
+/// 30.0: the launch arguments as plain slices (launchLink's type); empty
+/// when there is no memory for the list, which only costs the link.
+fn plainArgs(alloc: std.mem.Allocator, args: []const [:0]const u8) []const []const u8 {
+    const out = alloc.alloc([]const u8, args.len) catch return &.{};
+    for (args, out) |a, *o| o.* = a;
+    return out;
+}
+
 pub fn takeQueueLines(pending: *PendingOpen, text: []const u8) []const u8 {
     var at: usize = 0;
     while (at < text.len) {
-        if (pending.count >= @import("bridge.zig").PENDING_OPEN_MAX) return text[at..];
+        const B = @import("bridge.zig");
+        if (pending.count >= B.PENDING_OPEN_MAX or pending.link_count >= B.PENDING_LINK_MAX) return text[at..];
         const end = std.mem.indexOfScalarPos(u8, text, at, '\n') orelse text.len;
         const line = std.mem.trim(u8, text[at..end], " \r");
         if (line.len > 0) pending.add(true, line);

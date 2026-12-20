@@ -28,6 +28,7 @@ import { ChessEngine } from "./engine.js";
 import { ChessFide } from "./fide.js";
 import { ChessHost } from "./host.js";
 import { ChessLibrary } from "./library.js";
+import { phaseLetter } from "./game-misses.js";
 import { ChessMistakes } from "./mistakes.js";
 import { ChessSrs } from "./srs.js";
 import { ChessPgn } from "./pgn.js";
@@ -196,6 +197,10 @@ export function createLibraryUI(d) {
     restore: (texts) => libDbReady.then((c) => c && c.restoreShards(texts)),
     clear: () => {
       store.session.library = [];
+      // 30.0: nothing is on its way any more. Left at the header's count, a
+      // clear before the chunk was in kept the 「正在读取」 state on screen —
+      // no empty card, no primary 导入 — until the chunk came
+      store.session.libComing = 0;
       if (libDb) { libDb.clear(); return; }
       // 25.4: before the chunk is in, the database by name (the repertoire's
       // rule) — left alone, the chunk's boot read every game back — and the
@@ -203,6 +208,7 @@ export function createLibraryUI(d) {
       libEarly = null;
       try { indexedDB.deleteDatabase(LIBDB_NAME); } catch (_) { /* no IndexedDB here */ }
       libDbReady.then((c) => c && c.clear());
+      renderLibrary();
     },
   });
   if (typeof window !== "undefined" && window.__chess) {
@@ -372,7 +378,9 @@ export function createLibraryUI(d) {
     // feeds 错题自炼 through exactly one set of rules rather than a second
     // copy of them (v7-1-plan §1.2). Not stored — it is the arrays that are
     // stored, and this is a view of them for the caller's next step.
-    return { an: { acc: a.acc, acpl: a.acpl, tags, losses, scalars, bests, budget },
+    // 30.0: each ply's phase, by material (game-misses.js phaseLetter) — one letter a ply
+    const ph = sans.map((_, i) => phaseLetter(fens[i])).join("");
+    return { an: { acc: a.acc, acpl: a.acpl, tags, losses, scalars, bests, budget, ph },
       // scalars ride along so reviseMines can tell "this ply was fine" from
       // "this ply was never measured" — see its `judged`
       motifs, pass: { fens, sans, tags, bests, losses, scalars, pvs } };
@@ -610,7 +618,10 @@ export function createLibraryUI(d) {
     const queued = queuedGames.length;
     const meta = doc.getElementById("lib-meta");
     // v8-1-plan F3: before the games, the summary knows how many there are
-    const shown = list.length || (!libDb && libEarly ? libEarly.count : 0);
+    // 30.0 心智减法: …and the games played here are the library's too — the
+    // block's 「全部 N 局」 is the one door to every source (对局历史 is gone)
+    const local = (store.session.histCache || []).length;
+    const shown = (list.length || (!libDb && libEarly ? libEarly.count : 0)) + local;
     if (meta) { meta.hidden = !shown; meta.textContent = tf("lib.count", [shown]); }
     const namesRow = doc.getElementById("lib-names-row");
     if (namesRow) namesRow.hidden = !list.length;
@@ -629,7 +640,7 @@ export function createLibraryUI(d) {
     // header knows how many; the empty state would be a lie for a second
     const coming = !libDb && store.session.libComing;
     const block = doc.getElementById("lib-block");
-    if (block) block.classList.toggle("empty", !list.length && !coming);
+    if (block) block.classList.toggle("empty", !list.length && !coming && !local);
     const imp = doc.getElementById("lib-import");
     if (imp) imp.classList.toggle("primary", !list.length && !coming);
     // v8-0-plan §5: the page's own empty state counts the library as well
@@ -929,15 +940,6 @@ export function createLibraryUI(d) {
     if (!charts && !diagWait.charts) { diagWait.charts = true; libDbReady.then(() => { if (charts) redraw(); }); }
   }
 
-  // 14.0 A3: 粘贴 PGN — the clipboard's games into the library, as a file's go
-  const pasteBtn = doc.getElementById("lib-paste");
-  if (pasteBtn) {
-    pasteBtn.onclick = async () => {
-      let text = "";
-      try { text = await Host.readClipboard(); } catch (_) { toast(t("msg.clipboard.readFailed"), "fault"); return; }
-      importPgnToLibrary(text, t("mm.clipboard"));
-    };
-  }
 
   return {
     LIB_MIN_GAMES, fillOpenings,

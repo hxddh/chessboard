@@ -24,6 +24,7 @@ import { REVIEW_CHUNKS } from "../lazy-content.js";
 import { ChessReview } from "../review.js";
 import { ChessReviewGrade as Grade } from "../review-grade.js";
 import { ChessRepertoire } from "../repertoire.js";
+import { ChessExplain } from "../explain.js";
 import { tdot } from "../tdot.js";
 import { youSide } from "../app-state.js";
 
@@ -36,7 +37,7 @@ export function createReviewPanel(d) {
     statusText, openingFor, avail, inModal, setText, toast, savedToast, pgnFileName,
     deskHead, lineRows, paintLineRow, reviewLines, savePvAsVariation, lockPgnEdits,
     drawEvalCurve, drawEvalBar, judgeColours, renderWhyLine, renderRetry, renderMistakeList, renderMoments,
-    boardDrillSource, saveMines, savePuzzleState, rep,
+    boardDrillSource, saveMines, savePuzzleState, rep, io, appVersion,
   } = d;
   const document = doc;
   /** How much of a game's opening goes into an empty book: six moves a side. */
@@ -79,6 +80,8 @@ export function createReviewPanel(d) {
     // the export and the mark legend describe a report — none, and they do
     // not stand there promising one (audit F7)
     avail(document.getElementById("report-export"), !!analysisFor());
+    avail(document.getElementById("report-md"), !!analysisFor());
+    avail(document.getElementById("report-json"), !!analysisFor());
     // v11-0-plan P: the mark legend is a first-time note — it stands under
     // the first analysis kept on this device; after that the curve carries it
     // as its tooltip, and the marks speak for themselves
@@ -163,7 +166,7 @@ export function createReviewPanel(d) {
    */
   function sideRows(sum, side) {
     const c = sum.counts[side];
-    const soft = !!store.ui.showSoftMark;
+    const soft = false; // 30.0: ?! is never shown (app.js softFiltered)
     return [
       [t("rv.acc"), sum.acc[side] == null ? "—" : sum.acc[side] + "%"],
       [t("rv.marks").split(" · ").slice(soft ? 0 : 1).join(" · "),
@@ -200,7 +203,7 @@ export function createReviewPanel(d) {
     // the stored figure where there is one — it is what the statistics filed
     const acc = { w: sum.acc.w, b: sum.acc.b };
     if (a.acc) { if (a.acc.w != null) acc.w = a.acc.w; if (a.acc.b != null) acc.b = a.acc.b; }
-    const soft = !!store.ui.showSoftMark;
+    const soft = false;
     const you = youSide(store), isPlayer = (side) => side === you;
     const worstBest = sum.worst && a.bests ? a.bests[sum.worst.ply] : null;
     const cand = sum.worst && worstBest ? worstDrill(sum.worst, worstBest) : null;
@@ -366,12 +369,18 @@ export function createReviewPanel(d) {
     const side = youSide(store), sans = sanHistory();
     const sf = startFen(); // null: the standard start
     if (!side || (sf && sf !== START_FEN) || sans.length < 2) return;
-    const c = ChessRepertoire.checkGame(rep.lines(side), sans, side);
+    // 30.0: by position when the book's records are in — a transposition is in the book
+    const by = rep.bookAt ? rep.bookAt(side) : null;
+    const reach = Math.min(sans.length, 24);
+    const keys = by ? Array.from({ length: reach + 1 }, (_, i) => rep.posKey(gameAt(i).fen())) : null;
+    const c = ChessRepertoire.checkGame(rep.lines(side), sans, side, 24, by ? { keys, movesAt: by.movesAt } : null);
     const mv = (p) => Math.floor(p / 2) + 1;
     const upto = c.kind === "empty" ? sans.slice(0, Math.min(sans.length, BOOK_PLIES)) : sans.slice(0, (c.ply || 0) + 1);
+    // 30.0: a game that reached the book by another order says so (…T)
+    const T = !!c.transposed;
     const text = c.kind === "empty" ? tf("rv.rep.empty", [t(side === "b" ? "color.black" : "color.white")])
-      : c.kind === "silent" ? tf("rv.rep.silent", [mv(c.ply), sans[c.ply]])
-      : c.kind === "differs" ? tf("rv.rep.differs", [mv(c.ply), c.book.join(" / "), sans[c.ply]]) : "";
+      : c.kind === "silent" ? tf(T ? "rv.rep.silentT" : "rv.rep.silent", [mv(c.ply), sans[c.ply]])
+      : c.kind === "differs" ? tf(T ? "rv.rep.differsT" : "rv.rep.differs", [mv(c.ply), c.book.join(" / "), sans[c.ply]]) : "";
     if (!text || upto.length < (side === "b" ? 2 : 1)) return;
     const box = line("review-note rv-book");
     const p = document.createElement("span");
@@ -440,10 +449,17 @@ export function createReviewPanel(d) {
     return pgnFileName().replace(/\.pgn$/, "") + ".png";
   }
 
-  async function exportReport() {
+  /** chunk-report.js (the picture and, 30.0, the text), or null having said so. */
+  async function reportChunk() {
     let R = null;
     try { R = await loadChunk(REVIEW_CHUNKS.report.file, REVIEW_CHUNKS.report.global); } catch (_) { R = null; }
-    if (!R) { toast(t("msg.file.readFailed"), "fault"); return; }
+    if (!R) toast(t("msg.file.readFailed"), "fault");
+    return R;
+  }
+
+  async function exportReport() {
+    const R = await reportChunk();
+    if (!R) return;
     const cv = renderReportCanvas(R);
     if (!cv) { toast(t("rv.noReport")); return; }
     const name = reportFileName();
@@ -477,5 +493,16 @@ export function createReviewPanel(d) {
     } catch (_) { toast(t("msg.file.readFailed"), "fault"); }
   }
 
-  return { setAnalyzeUI, renderReview, exportReport };
+  // --- 30.0: the review as data (review-export.js, in chunk-report) ---------
+  // JSON for a program, Markdown for a person or an agent; both carry the
+  // training PGN — each mistake as a game from the position before it.
+
+  /** Save the review as `kind` ("json" | "md"). */
+  async function exportReviewText(kind) {
+    const R = await reportChunk();
+    if (R) await R.Export.save(kind, { analysisFor, sanHistory, gameAt, startFen, openingFor, t, tf, toast, pgnFileName, io, appVersion,
+      Chess, ChessExplain, ChessReview, START_FEN });
+  }
+
+  return { setAnalyzeUI, renderReview, exportReport, exportReviewText };
 }

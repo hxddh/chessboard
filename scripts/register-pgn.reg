@@ -5,6 +5,7 @@ Windows Registry Editor Version 5.00
 ; a one-time step after unzipping. EDIT THE PATH on the two lines below to
 ; where chessboard.exe actually is (backslashes doubled), or run
 ; register-pgn.cmd next to the exe instead — it fills the path in for you.
+; 30.0: the last block registers chessboard: links (docs/deep-links.md).
 
 [HKEY_CURRENT_USER\Software\Classes\.pgn]
 @="Chessboard.pgn"
@@ -17,4 +18,11 @@ Windows Registry Editor Version 5.00
 @="\"C:\\Program Files\\Chessboard\\chessboard.exe\",0"
 
 [HKEY_CURRENT_USER\Software\Classes\Chessboard.pgn\shell\open\command]
+@="\"C:\\Program Files\\Chessboard\\chessboard.exe\" \"%1\""
+
+[HKEY_CURRENT_USER\Software\Classes\chessboard]
+@="URL:Chessboard link"
+"URL Protocol"=""
+
+[HKEY_CURRENT_USER\Software\Classes\chessboard\shell\open\command]
 @="\"C:\\Program Files\\Chessboard\\chessboard.exe\" \"%1\""

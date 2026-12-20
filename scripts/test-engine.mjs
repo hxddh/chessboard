@@ -329,6 +329,25 @@ const FEN2 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1";
   assert(cmds().filter((c) => /Hash value/.test(c)).length === n, "…once: a second game search sends no Hash");
 }
 
+// --- 30.0: an infinite analysis sets the player's Hash itself, so it owns the
+// "back to the player's Hash" step too — the next game search sends none
+{
+  const { E, clock, state } = boot();
+  const p = E.init(); await clock.advance(1); await p;
+  E.setOptions({ hash: 128 });
+  const look = E.analyze(FEN, 100, { hash: 32 }); await clock.advance(1); await look;
+  const stop = E.analyzeInfinite(FEN2, { multipv: 1 }, () => {});
+  await clock.advance(50);
+  const cmds = () => state.last().cmds;
+  assert(cmds().filter((c) => /^go infinite/.test(c)).length === 1, "30.0 the live analysis is searching");
+  await stop();
+  await clock.advance(50);
+  const n = cmds().filter((c) => /Hash value/.test(c)).length;
+  const move = E.bestMove(FEN, "extreme"); await clock.advance(2000); await move;
+  assert(cmds().filter((c) => /Hash value/.test(c)).length === n,
+    "30.0 …after the live analysis (already at the player's Hash) a game search sends no second Hash, which would clear the table");
+}
+
 // --- 7.4 (Codex review on #76): a failed boot is sticky, whoever hit it ----
 // A hint or a library pass calls analyze()/bestMove() directly and boots the
 // engine lazily, around app.js's bootEngine(). Each such call used to build a

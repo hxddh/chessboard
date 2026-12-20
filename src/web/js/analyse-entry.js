@@ -13,6 +13,10 @@
  * id), and only when the network has been allowed in 设置 · 数据 — the same
  * switch the library's sync obeys. Chess.com has no single-game export, so a
  * link from there asks for the PGN instead (its 分享 → PGN).
+ *
+ * 30.0 心智减法: it is also the one 粘贴 PGN on 我的. Text holding one game is
+ * reviewed; text holding several is a batch, and goes into the library the way
+ * a file of them does (the library's own 粘贴 PGN button is gone).
  * @module analyse-entry
  */
 import { ChessHost } from "./host.js";
@@ -33,7 +37,8 @@ export function readEntry(text) {
 
 /**
  * @param {object} d doc, t, Persist, Dlg, importPgnText,
- *   openPgnFile, analyse(), blankBoard(), openNetSettings()
+ *   openPgnFile, analyse(), blankBoard(), openNetSettings(),
+ *   countGames(text), toLibrary(text, label)
  */
 export function createAnalyseEntry(d) {
   const { doc, t, Persist, Dlg } = d;
@@ -69,7 +74,11 @@ export function createAnalyseEntry(d) {
     const e = readEntry((el("an-text") || {}).value);
     if (e.kind === "empty") { setNote(t("an.empty")); return; }
     if (e.kind === "chesscom") { setNote(t("an.chesscom")); return; }
-    if (e.kind === "pgn") { await take(e.text, t("an.pasted")); return; }
+    if (e.kind === "pgn") {
+      if (d.countGames && d.toLibrary && d.countGames(e.text) > 1) { close(); d.toLibrary(e.text, t("an.pasted")); return; }
+      await take(e.text, t("an.pasted"));
+      return;
+    }
     // a Lichess link: the network, as the settings allow it
     const sync = Persist.read("sync").value || {};
     if (sync.on !== true || !ChessHost.hasZero()) { setNote(t("an.needNet"), true); return; }

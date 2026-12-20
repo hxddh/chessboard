@@ -7,6 +7,8 @@
  * scripts/test-chess.mjs reads this file rather than app.js.
  * @module report
  */
+import { ChessReviewExport } from "./review-export.js";
+
 export const ChessReport = (() => {
   /**
    * The exported review image.
@@ -187,5 +189,6 @@ export const ChessReport = (() => {
     return cv;
   }
 
-  return { render, REPORT_INK, REPORT_FONT };
+  // 30.0: the same review as JSON and Markdown (review-export.js), in this chunk with the picture
+  return { render, REPORT_INK, REPORT_FONT, Export: ChessReviewExport };
 })();

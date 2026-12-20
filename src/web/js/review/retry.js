@@ -10,18 +10,16 @@
  *
  * Everything it needs from the app arrives in the bag handed to
  * `createRetry()`, createLibraryUI's shape; nothing here reaches back into
- * app.js. The pure modules are imported, not passed, because they are the
- * same objects app.js imports (patching ChessEngine through the test seam
- * patches this file's copy too).
+ * app.js.
+ *
+ * 30.0: it is chunk-retry.js, asked for once a game has an analysis
+ * (retry-lazy.js) — 12 KB off the first paint. So the pure modules come in
+ * the bag too, from retry-lazy.js's imports: a chunk bundles what it imports,
+ * and a second chess.js or engine.js here would be a second engine. They are
+ * still the very objects app.js holds (the test seam's ChessEngine patch
+ * reaches this file as before).
  * @module review/retry
  */
-import { Chess } from "../chess.js";
-import { ChessBoardView } from "../board.js";
-import { ChessEngine } from "../engine.js";
-import { ChessExplain } from "../explain.js";
-import { ChessMistakes } from "../mistakes.js";
-import { ChessReview } from "../review.js";
-import { youSide } from "../app-state.js";
 
 /**
  * @param {object} d everything this module borrows from app.js
@@ -31,6 +29,8 @@ export function createRetry(d) {
     doc, store, t, tf, sideName, analysisFor, sanHistory, gameAt, startFen, boardMoveNo, writeSan,
     setViewIndex, inModal, sync, draw, kingSquare, cursorSquare, bestArrowAt, choosePromotion,
     selectSquare, clearSelection, moveSound, evalScalar, SCAN_BUDGET, toast,
+    Chess, ChessBoardView, ChessEngine, ChessExplain, ChessMistakes, ChessReview, youSide,
+    clockAt, PRESSURE,
   } = d;
   const document = doc;
   const BoardView = ChessBoardView;
@@ -99,8 +99,22 @@ export function createRetry(d) {
     return ex2;
   }
 
-  /** The sentence into `node`, moves drawn the way the move list draws them. */
-  function writeWhy(node, ex) {
+  /**
+   * 30.0: the clock, when the game carried one ([%clk]) and the mover was
+   * short of it — under PRESSURE (progress-metrics.js, the library's own
+   * line: a tenth of the side's first reading). The reading before ply `i`
+   * is the one after the same side's previous move. "m:ss", or null.
+   */
+  function clockNote(i) {
+    if (!clockAt || !Number.isInteger(i) || i < 0) return null;
+    const first = clockAt(i % 2), before = i >= 2 ? clockAt(i - 2) : first;
+    if (!Number.isFinite(first) || !Number.isFinite(before) || !(first > 0) || before >= first * PRESSURE) return null;
+    const s = Math.max(0, Math.round(before));
+    return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+  }
+
+  /** The sentence into `node`, moves drawn the way the move list draws them; `i`: the ply, for the clock. */
+  function writeWhy(node, ex, i) {
     node.replaceChildren();
     for (const p of ChessExplain.explainParts(ex, t)) {
       if (typeof p === "string") { node.appendChild(document.createTextNode(p)); continue; }
@@ -108,6 +122,13 @@ export function createRetry(d) {
       s.className = "why-san";
       writeSan(s, p.san, p.color);
       node.appendChild(s);
+    }
+    const clk = clockNote(i);
+    if (clk) {
+      const c = document.createElement("span");
+      c.className = "why-clock";
+      c.textContent = tf("rv.clockLow", [clk]);
+      node.appendChild(c);
     }
   }
 
@@ -162,7 +183,7 @@ export function createRetry(d) {
       jump.onclick = () => setViewIndex(i + 1);
       const why = document.createElement("span");
       why.className = "rv-mo-why";
-      if (ex) writeWhy(why, ex);
+      if (ex) writeWhy(why, ex, i);
       const retry = document.createElement("button");
       retry.type = "button";
       retry.className = "pv-act rv-mo-retry";
@@ -200,7 +221,7 @@ export function createRetry(d) {
     if (!ex) return;
     const why = document.createElement("span");
     why.className = "why-text";
-    writeWhy(why, ex);
+    writeWhy(why, ex, i);
     const retry = document.createElement("button");
     retry.type = "button";
     retry.className = "pv-act";
@@ -521,7 +542,7 @@ export function createRetry(d) {
     box.appendChild(row);
   }
 
-  return { renderMistakeList, renderWhyLine, startRetry, retryModel, retryClick, renderRetry,
+  return { renderMistakeList, renderWhyLine, startRetry, retryModel, retryClick, renderRetry, clockNote,
     mistakeFacts, retryFacts, writeWhy, plyLabel, learnPlies, startLearn, mistakePlies,
     /** 28.0 M2: red refutation arrow & threatened squares for ply `i`, or empty shapes */
     causeShapes: (i) => { const ex = mistakeFacts(i); return ex ? ChessExplain.causeShapes(ex, gameAt(i).fen(), Chess) : { arrows: [], circles: [] }; },

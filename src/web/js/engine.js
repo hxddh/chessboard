@@ -1149,6 +1149,7 @@ const global = typeof window !== "undefined" ? window : globalThis;
       await drain;
       if (myGen !== gen || stopped || job.preempted) return;
       fullStrengthOptions(multipv);
+      foreignHash = false; // 30.0: the worker is at the player's Hash again
       send("position fen " + fen);
       const slots = new Map();
       const turn = fen.split(" ")[1] === "b" ? "b" : "w";

@@ -198,15 +198,93 @@ pub const PendingOpen = struct {
     paths: [PENDING_OPEN_MAX][ISSUED_PATH_MAX]u8 = undefined,
     lens: [PENDING_OPEN_MAX]usize = [_]usize{0} ** PENDING_OPEN_MAX,
     count: usize = 0,
+    /// 30.0: chessboard: links (a URL the OS handed over, or the launch's
+    /// --fen/--moves/… flags made into one, launchLink). Text for the page,
+    /// never a file: nothing is issued for them.
+    links: [PENDING_LINK_MAX][LINK_MAX]u8 = undefined,
+    link_lens: [PENDING_LINK_MAX]usize = [_]usize{0} ** PENDING_LINK_MAX,
+    link_count: usize = 0,
 
-    /// Kept when it is a .pgn this rule allows and there is room; the rest are dropped.
+    /// Kept when it is a .pgn this rule allows, or a link linkAllowed
+    /// passes, and there is room; the rest are dropped.
     pub fn add(self: *PendingOpen, windows: bool, path: []const u8) void {
+        if (isLink(path)) return self.addLink(path);
         if (self.count >= PENDING_OPEN_MAX or !openPathAllowed(windows, path)) return;
         @memcpy(self.paths[self.count][0..path.len], path);
         self.lens[self.count] = path.len;
         self.count += 1;
     }
+
+    pub fn addLink(self: *PendingOpen, link: []const u8) void {
+        if (self.link_count >= PENDING_LINK_MAX or !linkAllowed(link)) return;
+        @memcpy(self.links[self.link_count][0..link.len], link);
+        self.link_lens[self.link_count] = link.len;
+        self.link_count += 1;
+    }
 };
+
+pub const PENDING_LINK_MAX = 4;
+pub const LINK_MAX = 2048;
+const LINK_SCHEME = "chessboard:";
+
+/// Whether `s` names a link rather than a file (the scheme, any case).
+pub fn isLink(s: []const u8) bool {
+    return std.ascii.startsWithIgnoreCase(s, LINK_SCHEME);
+}
+
+/// 30.0: a link the page may be handed — the scheme, a length that fits,
+/// and printable ASCII only (a URL arrives percent-encoded; anything else
+/// is not one the OS or launchLink wrote). What it asks for is checked by
+/// the page (deeplink.js), which plays every move before it shows one.
+pub fn linkAllowed(s: []const u8) bool {
+    if (s.len <= LINK_SCHEME.len or s.len > LINK_MAX or !isLink(s)) return false;
+    for (s) |c| if (c <= 0x20 or c >= 0x7f) return false;
+    return true;
+}
+
+/// The launch flags a link is made of, in the order they are written.
+pub const LINK_FLAGS = [_][]const u8{ "fen", "moves", "ply", "arrows", "view" };
+
+/// 30.0: `--fen=… --moves=… --ply=… --arrows=… --view=…` into one
+/// `chessboard://open?…` link, each value percent-encoded; null when the
+/// arguments carry none of them (or the link would not fit `buf`).
+/// `--pgn=<file>` is a document, not a link: launchPgnFlag.
+pub fn launchLink(buf: []u8, args: []const []const u8) ?[]const u8 {
+    var n: usize = 0;
+    const head = "chessboard://open";
+    if (buf.len < head.len) return null;
+    @memcpy(buf[0..head.len], head);
+    n = head.len;
+    var any = false;
+    for (args) |arg| {
+        for (LINK_FLAGS) |name| {
+            if (arg.len < name.len + 3 or !std.mem.startsWith(u8, arg, "--") or
+                !std.mem.eql(u8, arg[2..][0..name.len], name) or arg[2 + name.len] != '=') continue;
+            const val = arg[name.len + 3 ..];
+            if (val.len == 0) continue;
+            if (!jsonAppend(buf, &n, if (any) "&" else "?") or !jsonAppend(buf, &n, name) or !jsonAppend(buf, &n, "=")) return null;
+            for (val) |c| {
+                const plain = std.ascii.isAlphanumeric(c) or c == '-' or c == '_' or c == '.' or c == '~' or c == '/';
+                if (plain) {
+                    if (!jsonAppend(buf, &n, &.{c})) return null;
+                } else {
+                    const hex = "0123456789ABCDEF";
+                    if (!jsonAppend(buf, &n, &.{ '%', hex[c >> 4], hex[c & 15] })) return null;
+                }
+            }
+            any = true;
+        }
+    }
+    if (!any or n > LINK_MAX) return null;
+    return buf[0..n];
+}
+
+/// `--pgn=<file>`: the file, as a bare argument would name it; else null.
+pub fn launchPgnFlag(arg: []const u8) ?[]const u8 {
+    const flag = "--pgn=";
+    if (!std.mem.startsWith(u8, arg, flag) or arg.len == flag.len) return null;
+    return arg[flag.len..];
+}
 
 /// Whether an OS-opened path may be handed to the page (see above).
 pub fn openPathAllowed(windows: bool, path: []const u8) bool {
@@ -275,6 +353,8 @@ fn takeOpenFiles(context: *anyopaque, invocation: native_sdk.bridge.Invocation, 
     // that still does not fit is dropped alone, never the whole answer.
     const count = self.pending_open.count;
     self.pending_open.count = 0;
+    const link_count = self.pending_open.link_count;
+    self.pending_open.link_count = 0;
     const room = output[0 .. output.len -| 2]; // "]}"
     var n: usize = 0;
     if (!jsonAppend(room, &n, "{\"paths\":[")) return error.HandlerFailed;
@@ -288,6 +368,19 @@ fn takeOpenFiles(context: *anyopaque, invocation: native_sdk.bridge.Invocation, 
         }
         self.issued.add(p);
         written += 1;
+    }
+    // 30.0: and the links, as text (linkAllowed: printable ASCII, no quote
+    // to escape is possible but jsonAppendName escapes all the same)
+    if (!jsonAppend(room, &n, "],\"links\":[")) return error.HandlerFailed;
+    var links: usize = 0;
+    for (0..link_count) |i| {
+        const l = self.pending_open.links[i][0..self.pending_open.link_lens[i]];
+        const mark = n;
+        if ((links > 0 and !jsonAppend(room, &n, ",")) or !jsonAppendName(room, &n, l)) {
+            n = mark;
+            continue;
+        }
+        links += 1;
     }
     if (!jsonAppend(output, &n, "]}")) return error.HandlerFailed;
     return output[0..n];
@@ -921,7 +1014,17 @@ fn pathAllowed(policy: PathPolicy, path: []const u8) bool {
         const home = trimSep(policy.home, policy.windows);
         const rest = path[home.len + 1 ..];
         var rest_it = std.mem.splitAny(u8, rest, seps);
-        const first = rest_it.next() orelse return false;
+        // 30.0: the first *named* component — `~//Library/x` (or `~\\AppData`)
+        // has an empty one first, and that empty one used to be the one
+        // compared, so a doubled separator walked past the rule
+        var first: []const u8 = "";
+        while (rest_it.next()) |comp| {
+            if (comp.len > 0) {
+                first = comp;
+                break;
+            }
+        }
+        if (first.len == 0) return false;
         const denied = if (policy.windows) "AppData" else "Library";
         if (std.ascii.eqlIgnoreCase(first, denied)) return false;
         return true;
@@ -1163,22 +1266,34 @@ fn appdataCommit(self: *App, key: []const u8, bytes: []const u8) anyerror!void {
     const dir = std.fmt.bufPrint(&dir_buf, "{s}{s}{s}", .{ self.appdata_dir, SEP, STORE_DIR }) catch return error.HandlerFailed;
 
     fsMakePath(self.io, dir);
+    return commitFile(self.io, tmp_path, main_path, bak_path, bytes);
+}
+
+/// The file steps of appdataCommit: tmp written and synced, the old file to
+/// .bak, tmp into place. 30.0: a step that fails takes its tmp file with it.
+/// Through 29.0 a failed write, sync or rename left `<key>.tmp.<addr>.<n>`
+/// behind — a new name every time, so a store that kept failing (a full disk,
+/// a locked .bak) filled the profile folder with them.
+fn commitFile(io: std.Io, tmp_path: []const u8, main_path: []const u8, bak_path: []const u8, bytes: []const u8) anyerror!void {
+    var file = std.Io.Dir.createFileAbsolute(io, tmp_path, .{ .truncate = true }) catch return error.HandlerFailed;
+    var placed = false;
+    defer if (!placed) std.Io.Dir.deleteFileAbsolute(io, tmp_path) catch {};
     {
-        var file = std.Io.Dir.createFileAbsolute(self.io, tmp_path, .{ .truncate = true }) catch return error.HandlerFailed;
-        defer file.close(self.io);
-        file.writeStreamingAll(self.io, bytes) catch return error.HandlerFailed;
+        defer file.close(io);
+        file.writeStreamingAll(io, bytes) catch return error.HandlerFailed;
         // 6.1: rename is atomic, the write behind it is not. Without this a
         // power loss could make the rename durable and the bytes not, which
         // is exactly how a zero-length data file appears.
-        fsSync(self.io, &file) catch return error.HandlerFailed;
+        fsSync(io, &file) catch return error.HandlerFailed;
     }
     // previous file → .bak (there is none on the very first write)
-    fsRename(self.io, main_path, bak_path) catch |err| switch (err) {
+    fsRename(io, main_path, bak_path) catch |err| switch (err) {
         error.FileNotFound => {},
         else => return error.HandlerFailed,
     };
     // tmp → the data file: the one step that makes the new data visible
-    fsRename(self.io, tmp_path, main_path) catch return error.HandlerFailed;
+    fsRename(io, tmp_path, main_path) catch return error.HandlerFailed;
+    placed = true;
 }
 
 // ------------------------------------------------------------ self-test (7.5)
@@ -1779,6 +1894,47 @@ test "an OS-opened document is a .pgn the user asked for, wherever it lives" {
     try std.testing.expectEqual(@as(usize, PENDING_OPEN_MAX), pend.count);
 }
 
+test "30.0: a chessboard: link is text for the page, and launch flags make one" {
+    try std.testing.expect(isLink("chessboard://open?fen=x"));
+    try std.testing.expect(isLink("ChessBoard:open"));
+    try std.testing.expect(!isLink("/Users/me/a.pgn"));
+    try std.testing.expect(linkAllowed("chessboard://open?moves=e4%20e5"));
+    try std.testing.expect(!linkAllowed("chessboard:"));
+    try std.testing.expect(!linkAllowed("chessboard://open?moves=e4 e5"));
+    try std.testing.expect(!linkAllowed("chessboard://open?x=\n"));
+    try std.testing.expect(!linkAllowed("chessboard://open?x=\xe4"));
+    try std.testing.expect(!linkAllowed("https://example.com/"));
+    var big: [LINK_MAX + 1]u8 = undefined;
+    @memcpy(big[0..LINK_SCHEME.len], LINK_SCHEME);
+    @memset(big[LINK_SCHEME.len..], 'a');
+    try std.testing.expect(!linkAllowed(&big));
+    try std.testing.expect(linkAllowed(big[0..LINK_MAX]));
+
+    // links and files share the pending list's add, each to its own side
+    var pend: PendingOpen = .{};
+    pend.add(false, "chessboard://open?ply=3");
+    pend.add(false, "/Users/me/Desktop/a.pgn");
+    pend.add(false, "chessboard://open?bad link");
+    try std.testing.expectEqual(@as(usize, 1), pend.count);
+    try std.testing.expectEqual(@as(usize, 1), pend.link_count);
+    try std.testing.expectEqualStrings("chessboard://open?ply=3", pend.links[0][0..pend.link_lens[0]]);
+    for (0..PENDING_LINK_MAX + 2) |_| pend.addLink("chessboard:x");
+    try std.testing.expectEqual(@as(usize, PENDING_LINK_MAX), pend.link_count);
+
+    var buf: [LINK_MAX]u8 = undefined;
+    const fen = "--fen=rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1";
+    const link = launchLink(&buf, &.{ "chessboard.exe", fen, "--ply=1", "--view=board", "--unknown=1", "game.pgn" }).?;
+    try std.testing.expectEqualStrings("chessboard://open?fen=rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR%20b%20KQkq%20-%200%201&ply=1&view=board", link);
+    try std.testing.expect(linkAllowed(link));
+    try std.testing.expectEqualStrings("chessboard://open?moves=e4%20e5%20Nf3&arrows=g1f3%3Ag", launchLink(&buf, &.{ "--moves=e4 e5 Nf3", "--arrows=g1f3:g" }).?);
+    try std.testing.expect(launchLink(&buf, &.{ "game.pgn", "--pgn=a.pgn", "--fen=" }) == null);
+    var tiny: [24]u8 = undefined;
+    try std.testing.expect(launchLink(&tiny, &.{"--moves=e4 e5 Nf3 Nc6 Bb5"}) == null);
+    try std.testing.expectEqualStrings("C:\\g\\a.pgn", launchPgnFlag("--pgn=C:\\g\\a.pgn").?);
+    try std.testing.expect(launchPgnFlag("--pgn=") == null);
+    try std.testing.expect(launchPgnFlag("a.pgn") == null);
+}
+
 test "a dropped or OS-opened path is issued only when it is a user's file, not the system's" {
     const mac: PathPolicy = .{ .home = "/Users/me", .appdata_dir = "/Users/me/Library/Application Support/Chessboard", .windows = false };
     // the ordinary case, spaces and CJK included
@@ -1798,6 +1954,10 @@ test "a dropped or OS-opened path is issued only when it is a user's file, not t
     // ~/Library, case games included; the app bundle; the system
     try std.testing.expect(!pathAllowed(mac, "/Users/me/Library/Keychains/login.keychain-db"));
     try std.testing.expect(!pathAllowed(mac, "/Users/me/LIBRARY/x"));
+    // 30.0: a doubled separator after home is not a way past ~/Library
+    try std.testing.expect(!pathAllowed(mac, "/Users/me//Library/Keychains/login.keychain-db"));
+    try std.testing.expect(!pathAllowed(mac, "/Users/me///library/x"));
+    try std.testing.expect(pathAllowed(mac, "/Users/me//Documents/a.pgn"));
     try std.testing.expect(!pathAllowed(mac, "/Users/me/Applications/Chessboard.app/Contents/Info.plist"));
     try std.testing.expect(!pathAllowed(mac, "/Applications/Chessboard.app/Contents/Resources/index.html"));
     try std.testing.expect(!pathAllowed(mac, "/etc/passwd"));
@@ -1819,6 +1979,8 @@ test "a dropped or OS-opened path is issued only when it is a user's file, not t
     try std.testing.expect(pathAllowed(win, "C:\\Users\\me\\AppData\\Roaming\\Chessboard\\profile\\save.json"));
     try std.testing.expect(!pathAllowed(win, "C:\\Users\\me\\AppData\\Local\\x"));
     try std.testing.expect(!pathAllowed(win, "C:\\Users\\me\\appdata\\Roaming\\x"));
+    try std.testing.expect(!pathAllowed(win, "C:\\Users\\me\\\\AppData\\Local\\x"));
+    try std.testing.expect(!pathAllowed(win, "C:\\Users\\me/\\AppData\\Local\\x"));
     try std.testing.expect(!pathAllowed(win, "C:\\Windows\\System32\\config\\SAM"));
     try std.testing.expect(!pathAllowed(win, "C:\\Program Files\\x"));
     try std.testing.expect(!pathAllowed(win, "D:\\Windows\\x"));
@@ -1830,4 +1992,33 @@ test "a dropped or OS-opened path is issued only when it is a user's file, not t
     const homeless: PathPolicy = .{ .home = "", .appdata_dir = "", .windows = false };
     try std.testing.expect(!pathAllowed(homeless, "/Users/me/a.pgn"));
     try std.testing.expect(pathAllowed(homeless, "/Volumes/USB/a.pgn"));
+}
+
+test "30.0: a commit that fails leaves no tmp file behind, one that works leaves only the data and .bak" {
+    const io = std.testing.io;
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var root_buf: [1024]u8 = undefined;
+    const root_len = try tmp.dir.realPath(io, &root_buf);
+    const root = root_buf[0..root_len];
+    var b1: [1200]u8 = undefined;
+    var b2: [1200]u8 = undefined;
+    var b3: [1200]u8 = undefined;
+    const main_path = try std.fmt.bufPrint(&b1, "{s}/k.json", .{root});
+    const tmp_path = try std.fmt.bufPrint(&b2, "{s}/k.json.tmp.1.0", .{root});
+    const bak_path = try std.fmt.bufPrint(&b3, "{s}/k.json.bak", .{root});
+
+    try commitFile(io, tmp_path, main_path, bak_path, "one");
+    try commitFile(io, tmp_path, main_path, bak_path, "two");
+    var read_buf: [16]u8 = undefined;
+    try std.testing.expectEqualStrings("two", try tmp.dir.readFile(io, "k.json", &read_buf));
+    try std.testing.expectEqualStrings("one", try tmp.dir.readFile(io, "k.json.bak", &read_buf));
+    try std.testing.expectError(error.FileNotFound, tmp.dir.access(io, "k.json.tmp.1.0", .{}));
+
+    // the .bak step fails: a non-empty directory where the .bak goes
+    try tmp.dir.deleteFile(io, "k.json.bak");
+    try tmp.dir.createDirPath(io, "k.json.bak/held");
+    try std.testing.expectError(error.HandlerFailed, commitFile(io, tmp_path, main_path, bak_path, "three"));
+    try std.testing.expectError(error.FileNotFound, tmp.dir.access(io, "k.json.tmp.1.0", .{}));
+    try std.testing.expectEqualStrings("two", try tmp.dir.readFile(io, "k.json", &read_buf));
 }

@@ -480,6 +480,7 @@ export function createPuzzlesUI(d) {
     if (meta) meta.classList.toggle("up", !!(pz.rating && pz.rating.delta > 0));
     // the way to the answer, after a miss, while there is still a question
     avail(el("puzzle-fb-hint"), !fb.ok && !fb.seen && !pz.done && !pz.helpArrow);
+    Rating.paintLessonDoor(el("puzzle-fb-lesson"), !fb.ok && pz.p); // 30.0: a stubborn one → its lesson
   }
 
   /** Arrow for the correct move at the current stage. */

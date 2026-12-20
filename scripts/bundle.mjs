@@ -103,6 +103,8 @@ export const CHUNKS = [
   // v8-0-plan A4 + F5: the review's picture and its key-moments card (lazy-content.js REVIEW_CHUNKS)
   { entry: "src/web/js/report.js", out: "src/web/js/chunk-report.js", global: "ChessReport", min: 3000 },
   { entry: "src/web/js/review/moments.js", out: "src/web/js/chunk-moments.js", global: "createMoments", min: 3000 },
+  // 30.0: 为什么错 / 再试一次 — once a game has an analysis (review/retry-lazy.js)
+  { entry: "src/web/js/review/retry.js", out: "src/web/js/chunk-retry.js", global: "createRetry", min: 5000 },
   // 27.0 §5.3 / §5.6: 本周重点 and the learner model on 今天 (trainer/today.js asks after the first frame)
   { entry: "src/web/js/trainer/coach.js", out: "src/web/js/chunk-coach.js", global: "createCoach", min: 3000 },
   // v10-0-plan T1: the first-run question and its placement — a fresh install only

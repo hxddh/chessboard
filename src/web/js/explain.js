@@ -20,7 +20,11 @@
  *      its line mates (a checkmate on the board, not a score) or it is itself
  *      a motif.
  *
- * Where none of them says anything, the sentence is only 「更好的是 X」.
+ * Where none of them says anything, 30.0 asks positional.js for a fact on
+ * the board that separates the move played from the better one (a pawn's
+ * square, the opposition, a passed pawn, castling, the king's pawns, an
+ * outpost, an isolated or doubled pawn); only where there is none either is
+ * the sentence 「更好的是 X」.
  * A motif name appears only when motif.js returned one — the 7.6 rule about
  * categories without a basis applies to reasons too.
  *
@@ -30,6 +34,7 @@
  * @module explain
  */
 import { lineMotif, mateMotif, threatOf, motifOf } from "./motif.js";
+import { positionalFact } from "./positional.js";
 
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
@@ -219,7 +224,8 @@ export function explainMistake(x, Chess) {
     const won = along(Chess, x.fen, bLine, them, bLine.length >= LOSS_PLIES ? LOSS_PLIES : 2);
     out.better = { san: b.san, motif: lm ? lm.motif : null, piece: (lm && lm.piece) || null,
       by: (lm && lm.by) || null, free: !!(lm && lm.free), mate, mateMotif: mm ? mm.motif : null,
-      wins: won && startThem - won.bal >= 1 && won.top ? won.top : null };
+      wins: won && startThem - won.bal >= 1 && won.top ? won.top : null,
+      pos: positionalFact(x.fen, mv.san, b.san, Chess) };
   }
 
   // --- 4: a threat the mistake ignored (v8-0-plan B3 §4) ------------------
@@ -278,6 +284,18 @@ function pick(ex) {
   if (b && b.motif === "hanging") return took(b, "ex.betterHanging", "ex.betterCheap", me);
   if (b && b.motif) return ["ex.betterMotif", [san(b.san, me), { motif: b.motif }]];
   if (b && b.wins) return ["ex.betterWins", [san(b.san, me), { piece: b.wins }]];
+  // 30.0: a positional fact the better move keeps and the played one gives up
+  const pf = b && b.pos;
+  if (pf) {
+    const P = san(ex.played, me), Bm = san(b.san, me);
+    if (pf.kind === "opposition") return ["ex.posOpposition", [Bm]];
+    if (pf.kind === "outpost") return ["ex.posOutpost", [Bm, pf.sq]];
+    if (pf.kind === "ownPasser") return ["ex.posOwnPasser", [Bm, pf.file]];
+    if (pf.kind === "castle") return ["ex.posCastle", [P, Bm]];
+    if (pf.kind === "shield") return ["ex.posShield", [P, Bm]];
+    const key = { square: "ex.posSquare", passer: "ex.posPasser", isolated: "ex.posIsolated", doubled: "ex.posDoubled" }[pf.kind];
+    if (key) return [key, [P, pf.file, Bm]];
+  }
   if (b) return ["ex.better", [san(b.san, me)]];
   return null;
 }

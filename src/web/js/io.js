@@ -16,6 +16,7 @@
  * @module io
  */
 import { ChessLearning } from "./learning.js";
+import { ChessDeepLink } from "./deeplink.js";
 
 /**
  * @param {object} d everything this module borrows from app.js (and bundle singletons via io-lazy.js)
@@ -27,7 +28,7 @@ export function createIO(d) {
     confirmNative, saveSettings, saveGame, OppUI, invalidateEngine, maybeEngineTurn, tcTag, resetClocks,
     loadLearnState, Mistakes, loadMines, Progress, loadPuzzleState, restoreAnalysis, statsCache, renderStats,
     LibraryUI, RepUI, loadAchSeen, syncAutoFlip, gameResultToken, clearEndingFlags, adoptHeaderResult,
-    stopEditor, moveCount, Shell, switchMode, appGameOver,
+    stopEditor, moveCount, Shell, switchMode, appGameOver, setViewIndex, analyzeGame, SCAN_BUDGET,
   } = d;
   const document = doc;
   const Host = ChessHost;
@@ -377,7 +378,27 @@ export function createIO(d) {
    * to the library was tried and dropped: two files opened a second apart
    * on purpose are two requests, and the board is where the second one goes.)
    */
+  /**
+   * 30.0: chessboard: links (deeplink.js) — checked whole, then opened as
+   * the PGN they make, through the same import as a file: the game on the
+   * board asks before it is replaced, and the link is undone, saved and
+   * reviewed like any other. A link that fails names the field it failed on.
+   */
+  async function openLinks(links) {
+    for (const link of links) {
+      const p = ChessDeepLink.parseLink(link, Chess);
+      if (!p.ok) { toast(tf("link.bad", [p.field]), "fault"); continue; }
+      if (!(await importPgnText(ChessDeepLink.linkPgn(p), t("link.label"), undefined, true))) continue;
+      // the position it names, and its review when it asks for one
+      setViewIndex(p.ply);
+      if (p.view === "review") analyzeGame(SCAN_BUDGET).then(() => { store.ui.reviewOpen = true; setViewIndex(p.ply); });
+    }
+  }
+
   async function openPaths(payload) {
+    const links = payload && Array.isArray(payload.links) ? payload.links.filter((l) => typeof l === "string" && l) : [];
+    if (links.length) await openLinks(links);
+    if (payload && payload.links && !(payload.paths && payload.paths.length)) return;
     const paths = Host.normalizePaths(payload && payload.paths ? payload.paths : payload);
     const p = paths.find((x) => /\.(pgn|txt)$/i.test(x));
     if (p) {
@@ -464,35 +485,7 @@ export function createIO(d) {
     store.commit("session", "sync");
     toast(tf("msg.learning.imported", [store.session.mines.length]));
   }
-  async function importLearning() {
-    // the question comes before the file picker: what a merge means is worth
-    // reading before choosing a file, and a picker that opens with nothing
-    // said first is a control that appears to do nothing
-    if (!(await confirmNative(t("dlg.importLearning"), t("act.learningImport"),
-      { ok: t("act.learningImport"), cancel: t("act.cancel") }))) return;
-    if (Host.hasZero()) {
-      try {
-        const picked = await Host.openPgn({ title: t("dlg.importLearning") });
-        if (picked) await importLearningText(picked.text);
-        return;
-      } catch (err) {
-        if (!err || err.name !== Host.NO_FILE_DIALOG) { toastReadFailure(err); return; }
-      }
-    }
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = ".json";
-    input.onchange = () => {
-      const f = input.files && input.files[0];
-      if (!f) return;
-      const reader = new FileReader();
-      reader.onload = () => importLearningText(String(reader.result || ""));
-      reader.readAsText(f);
-    };
-    input.click();
-  }
   document.getElementById("learning-export").onclick = () => { exportLearning(); };
-  document.getElementById("learning-import").onclick = () => { importLearning(); };
 
   // --- 6.0: the whole profile, out and back in (v6-plan Q1.1) --------------
   // The learning export is a merge of the things nobody can download again.
@@ -551,35 +544,63 @@ export function createIO(d) {
     // one way to make all of them read the new profile
     setTimeout(() => location.reload(), 900);
   }
-  async function importAllData() {
-    if (!(await confirmNative(t("dlg.importAll"), t("act.allImport"),
-      { ok: t("act.allImport"), cancel: t("act.cancel"), danger: true }))) return;
+  /**
+   * 30.0 心智减法: one 导入… for both files. The file is chosen first and read
+   * for what it is — a learning file is merged (the merge's note, then the
+   * merge), a full backup replaces everything (the same danger question as
+   * before, now with the file in hand), anything else is refused. The two
+   * sections and their twin 导入 buttons asked the user to know beforehand
+   * which kind of file they held; the file knows.
+   */
+  async function pickBackupText() {
     if (Host.hasZero()) {
       try {
-        const picked = await Host.openPgn({ title: t("dlg.importAll"), max: Host.ALL_DATA_MAX });
-        if (picked) await importAllDataText(picked.text);
-        return;
+        const picked = await Host.openPgn({ title: t("dlg.importBackup"), max: Host.ALL_DATA_MAX });
+        return picked ? picked.text : null;
       } catch (err) {
-        if (!err || err.name !== Host.NO_FILE_DIALOG) { toastReadFailure(err); return; }
+        if (!err || err.name !== Host.NO_FILE_DIALOG) { toastReadFailure(err); return null; }
       }
     }
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = ".json";
-    input.onchange = () => {
-      const f = input.files && input.files[0];
-      if (!f) return;
-      const reader = new FileReader();
-      reader.onload = () => importAllDataText(String(reader.result || ""));
-      reader.readAsText(f);
-    };
-    input.click();
+    return new Promise((resolve) => {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = ".json";
+      input.onchange = () => {
+        const f = input.files && input.files[0];
+        if (!f) { resolve(null); return; }
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => resolve(null);
+        reader.readAsText(f);
+      };
+      input.click();
+    });
+  }
+  /** What a backup file is: "learning", "profile" or null. */
+  function backupKind(text) {
+    let doc = null;
+    try { doc = JSON.parse(text); } catch (_) { return null; }
+    if (Learning.isLearningDoc(doc)) return "learning";
+    if (Persist.isProfileDoc(doc)) return "profile";
+    return null;
+  }
+  async function importBackup() {
+    const text = await pickBackupText();
+    if (text == null) return;
+    const kind = backupKind(text);
+    if (kind === "learning") {
+      if (await confirmNative(t("dlg.importLearning"), t("act.learningImport"),
+        { ok: t("act.learningImport"), cancel: t("act.cancel") })) await importLearningText(text);
+    } else if (kind === "profile") {
+      if (await confirmNative(t("dlg.importAll"), t("act.allImport"),
+        { ok: t("act.allImport"), cancel: t("act.cancel"), danger: true })) await importAllDataText(text);
+    } else toast(t("msg.allData.badFile"), "fix");
   }
   document.getElementById("alldata-export").onclick = () => { exportAllData(); };
-  document.getElementById("alldata-import").onclick = () => { importAllData(); };
+  document.getElementById("backup-import").onclick = () => { importBackup(); };
 
   return {
     copyText, pgnForExport, pgnFileName, savedToast, exportText, downloadPgn, pickFromList, finishPick,
-    importPgnText, pastePgn, toastReadFailure, openPgnFile, openPaths,
+    importPgnText, pastePgn, toastReadFailure, openPgnFile, openPaths, openLinks,
   };
 }

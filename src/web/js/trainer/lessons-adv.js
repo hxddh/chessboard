@@ -84,12 +84,17 @@ export function createAdvLessons(onReady, onFail) {
    * runner's learnRuns rule (trainer/lessons.js deferOpen), so a lesson asked
    * for before the player went to 残局 or 名局 does not take the board back
    */
+  // 30.0: one wait at a time. Through 29.0 every want() started its own, so
+  // lesson 3 → lesson 5 → lesson 3 inside ADV_WAIT_MS let the *first* wait
+  // give up on the second ask for 3, seconds before its own time was up
+  let waitTimer = 0;
   const want = (i, alive) => {
     wanted = i;
     still = alive;
+    if (waitTimer) { clearTimeout(waitTimer); waitTimer = 0; }
     if (i < 0) return;
     ensure();
-    setTimeout(() => { if (wanted === i && !byId) give(); }, ADV_WAIT_MS);
+    waitTimer = setTimeout(() => { waitTimer = 0; if (wanted === i && !byId) give(); }, ADV_WAIT_MS);
   };
   return { stubs: ADV_IDS.map(stub), ensure, want, ready: () => !!byId };
 }

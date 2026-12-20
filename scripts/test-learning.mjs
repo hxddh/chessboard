@@ -197,6 +197,42 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
   // most overdue first, least-learned within a day
   const ord = S.dueQueue({ a: { s: 1, n: 1, due: T0 - DAY }, b: { s: 0, n: 1, due: T0 - DAY }, c: { s: 0, n: 1, due: T0 - 3 * DAY } }, T0, 9);
   assert(ord.join() === "c,b,a", "most overdue first, then least-learned (" + ord.join() + ")");
+
+  // 30.0: the spread keeps the order it was meant to keep
+  {
+    const st = { old: { s: 0, n: 1, due: T0 - 20 * DAY }, mid: { s: 0, n: 1, due: T0 - 2 * DAY } };
+    assert(S.dueQueue(st, T0, 1).join() === "old", "30.0 cap 1: the three-week-old debt is today's");
+    // tomorrow, a card that only falls due tomorrow morning must not jump ahead of the one waiting two days
+    st.fresh = { s: 0, n: 1, due: T0 + DAY / 2 };
+    S.onSolve(st.old, T0);
+    delete st.old;
+    const next = S.dueQueue(st, T0 + DAY, 1);
+    assert(next.join() === "mid", "30.0 …tomorrow the deferred card keeps its place before one that fell due since (" + next.join() + ")");
+    assert(st.fresh.od > 0 && st.fresh.od === T0 + DAY / 2 && st.fresh.due === T0 + 2 * DAY, "30.0 …and the one deferred in turn remembers when it was first owed");
+    const solved = S.onSolve(st.mid, T0 + DAY);
+    assert(!("od" in solved), "30.0 …answering drops the remembered date");
+    assert(S.rank({ s: 0, n: 1, due: 0 }) === 0 && S.defer({ s: 0, n: 1, due: 0 }, T0).od === 1, "30.0 an undated debt stays first through a deferral");
+    const plain = S.onSolve(S.onMiss(null, T0), T0);
+    assert(Object.keys(plain).sort().join() === "due,ivl,n,s", "30.0 an entry that never lapsed or waited is stored exactly as before (" + Object.keys(plain) + ")");
+  }
+  // 30.0: lapses — the difficulty half
+  {
+    let e = S.onMiss(null, T0);
+    assert(!e.l, "30.0 the first miss enters the queue, no lapse");
+    e = S.onMiss(S.onSolve(e, T0), T0);
+    assert(e.l === 1 && !S.stubborn(e), "30.0 a miss after a solve is a lapse");
+    assert(S.onMiss(e, T0).l === 1, "30.0 …missed again before a solve (the retry): still one lapse");
+    e = S.onMiss(S.onSolve(e, T0), T0);
+    const climb = S.onSolve(e, T0);
+    assert(e.l === 2 && climb.ivl === 1 && climb.l === 2, "30.0 two lapses: the first rung is still a day");
+    const second = S.onSolve(climb, T0);
+    assert(second.ivl === 2, "30.0 …but the second is half of 3 days, rounded up (" + second.ivl + ")");
+    e = S.onMiss(second, T0);
+    assert(S.stubborn(e) && e.l === 3, "30.0 three lapses: stubborn");
+    assert(S.onSolve(e, T0).l === 3 && S.stubborn(S.onSolve(e, T0)), "30.0 …and a solve does not erase the history");
+    const tie = S.dueQueue({ a: { s: 0, n: 3, due: T0 }, b: { s: 0, n: 3, due: T0, l: 2 } }, T0, 9);
+    assert(tie.join() === "b,a", "30.0 same date, same streak: the card that keeps lapsing first");
+  }
 }
 
 // ---------------------------------------------------------------- opening tree
@@ -877,6 +913,47 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
   const sil = R.checkGame(book, "e4 c5 Nc3 Nc6 g3 g6".split(" "), "b");
   assert(sil.kind === "silent" && sil.ply === 5, "T4 checkGame: the book stops at Nc6; after g3, our g6 is the first it does not answer");
   assert(R.checkGame([{ sans: "e4 e5" }], ["e4", "e5", "Nf3"], "w").kind === "silent", "T4 checkGame: White's next move past the book");
+
+  // 30.0: by position — the book's records (rep-book.js) answer for any move order
+  {
+    const bctx = loadAppModules(["src/web/js/srs.js", "src/web/js/rep-book.js", "src/web/js/explorer/replay.js"]);
+    const B = bctx.ChessRepBook, replay = bctx.createReplay;
+    const keysOf = (sans) => { const p = replay(); const k = [p.key()]; for (const s of sans) { p.move(s); k.push(p.key()); } return k; };
+    const byPos = (lines, side) => {
+      const recs = B.indexLines(side, lines);
+      return (key) => new Set(((recs.get(side + "|" + key) || {}).moves || []).map((m) => m.san));
+    };
+    const qg = [{ sans: "d4 d5 c4 e6 Nc3 Nf6 Bg5" }];
+    const game = "c4 e6 Nc3 d5 d4 Nf6 e3 Be7".split(" ");   // the same QGD, by the English order
+    const old = R.checkGame(qg, game, "w");
+    assert(old.kind === "differs" && old.ply === 0, "30.0 checkGame by move order (29.0): 1. c4 reads as leaving a 1. d4 book (" + JSON.stringify(old) + ")");
+    const now = R.checkGame(qg, game, "w", 24, { keys: keysOf(game), movesAt: byPos(qg, "w") });
+    assert(now.kind === "differs" && now.ply === 6 && now.book.join() === "Bg5" && now.transposed,
+      "30.0 checkGame by position: 1. c4 e6 2. Nc3 d5 3. d4 transposes into the book — the first real question is move 4, where the book plays Bg5 (" + JSON.stringify(now) + ")");
+    const inBook = "c4 e6 Nc3 d5 d4 Nf6 Bg5".split(" ");
+    const r2 = R.checkGame(qg, inBook, "w", 24, { keys: keysOf(inBook), movesAt: byPos(qg, "w") });
+    assert(r2.kind === "silent" || r2.kind === "inBook", "30.0 …the transposed game that plays the book's moves is not flagged (" + JSON.stringify(r2) + ")");
+    const never = "Nf3 d5 g3 Nf6 Bg2 e6".split(" ");
+    const r3 = R.checkGame(qg, never, "w", 24, { keys: keysOf(never), movesAt: byPos(qg, "w") });
+    assert(r3.kind === "differs" && r3.ply === 0 && !r3.transposed, "30.0 …a game that never comes back is off the book at move 1 (" + JSON.stringify(r3) + ")");
+
+    // sparring: by position, a transposition answers; weights follow the player's weak answers
+    const bk = [{ sans: "e4 e5 Nf3 Nc6" }, { sans: "e4 c5 Nf3 d6" }, { sans: "e4 c5 Nf3 Nc6" }];
+    const recs = B.indexLines("w", bk);
+    const movesAt = (key) => new Set(((recs.get("w|" + key) || {}).moves || []).map((m) => m.san));
+    const afterE4 = keysOf(["e4"])[1];
+    const lines3 = (rng, weightOf) => R.pickSparReply(bk, ["e4"], rng, { key: afterE4, movesAt, weightOf });
+    assert(lines3(() => 0.1) === "e5" && lines3(() => 0.9) === "c5", "30.0 pickSparReply by position: e5 and c5 are one candidate each (two lines through c5 do not double it)");
+    const weak = (san) => (san === "e5" ? R.sparWeight({ s: 0, n: 3, due: 0 }, 1e12) : R.sparWeight({ s: 2, n: 2, due: 2e12 }, 1e12));
+    assert(R.sparWeight(null, 0) === 1 && weak("e5") === 4 && weak("c5") === 1, "30.0 sparWeight: a missed, due answer weighs 4; a learnt one 1");
+    let e5 = 0;
+    for (let i = 0; i < 100; i++) if (lines3(() => (i + 0.5) / 100, weak) === "e5") e5++;
+    assert(e5 === 80, "30.0 …so the reply you keep getting wrong comes up four times as often (" + e5 + "/100)");
+    const trans = "Nf3 Nc6 e4".split(" ");   // 1. Nf3 Nc6 2. e4 — not this book's order, not its position either
+    assert(R.pickSparReply(bk, trans, () => 0, { key: keysOf(trans)[3], movesAt }) === null, "30.0 …a position the book never reaches: no book reply");
+    const back = "e4 e5 Nf3".split(" ");   // after a take-back into the book, the book answers again
+    assert(R.pickSparReply(bk, back, () => 0, { key: keysOf(back)[3], movesAt }) === "Nc6", "30.0 …and a take-back into the book is answered from it again");
+  }
 }
 
 // --- v8-0-plan B1: the theme list and the two runs (trainer/themes.js, runs.js)

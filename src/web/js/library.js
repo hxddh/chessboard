@@ -252,7 +252,8 @@ function foldGame(totals, g) {
     // a move number advances on White's ply, so a game opening at "1…" puts
     // Black's ply 0 and White's ply 1 in the same move
     const moveNo = start.moveNo + Math.floor((i + (start.first === "b" ? 1 : 0)) / 2);
-    const ph = totals.phase[phaseOf(moveNo)];
+    // 30.0: the phase the pass recorded (by material), else by move number
+    const ph = totals.phase[phaseOf(moveNo, typeof an.ph === "string" ? an.ph[i] : null)];
     ph.plies++;
     const loss = Number(losses[i]);
     if (Number.isFinite(loss)) { ph.lossSum += loss; ph.lossN++; }

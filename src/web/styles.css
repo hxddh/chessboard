@@ -1389,6 +1389,8 @@
       gap: 12px;
     }
     .side-h-row .side-h { margin: 0; height: auto; }
+    /* 30.0: a heading's own buttons, together at its right (诊断's 导出) */
+    .side-h-acts { display: flex; gap: 8px; }
     .side-h-meta { font-size: 0.75rem; color: var(--muted); }
     /* A section that holds more than one heading — statistics, which stacks
        统计 / 对局历史 / 成就 — needs air above every heading but its first.
@@ -2372,6 +2374,15 @@
     .app-fault { display: flex; align-items: center; gap: 12px; }
     .app-fault .toast-action { color: inherit; border-color: color-mix(in srgb, currentColor 45%, transparent); }
 
+    /* 30.0: a file dragged over the window — the whole window is the target */
+    .drop-hint {
+      position: absolute; inset: 8px; z-index: 55; pointer-events: none;
+      display: grid; place-items: center;
+      border: 2px solid var(--line-strong); border-radius: var(--radius-lg);
+      background: color-mix(in srgb, var(--panel) 80%, transparent);
+      color: var(--text); font-size: 1.125rem;
+    }
+    .drop-hint[hidden] { display: none; }
     .modal-bg {
       display: none; position: absolute; inset: 0; z-index: 50;
       background: rgba(0,0,0,.45); place-items: center;
@@ -3495,6 +3506,8 @@
     }
     .why-text { flex: 1 1 10em; line-height: var(--lh-prose); }
     .why-san { white-space: nowrap; }
+    /* 30.0: the clock beside the reason, when it was short */
+    .why-clock { display: block; color: var(--muted); }
     /* 13.0 I: 「人会怎么走」 — one line, the engine desk's size; the common-
        mistake note under it is prose (review/human-line.js) */
     .human-line {
@@ -3778,6 +3791,10 @@
 .lib-claim-names { display: contents; }
 /* 14.0 A3: drilling an opening, the puzzles' rating, review and kinds step aside */
 #sec-puzzle.is-drill #pz-hero, #sec-puzzle.is-drill #pz-review, #sec-puzzle.is-drill #pz-about { display: none; }
+/* 30.0 心智减法: …and so do the puzzles' kinds, runs and themes inside 更多练法 —
+   under 训练 · 开局 they offered 杀棋 / 战术 / 冲刺, a way out of the segment the
+   user had just chosen. The drill's own list stays. */
+#sec-puzzle.is-drill #pz-groups-sec, #sec-puzzle.is-drill #pz-modes, #sec-puzzle.is-drill #pz-themes-row { display: none; }
 .pz-drill { margin: 4px 0 0; }
 
 /* v8-0-plan §5: the sheet was a 380px card with the list capped at 52vh
@@ -4227,6 +4244,8 @@ span[data-icon] { display: inline-grid; place-items: center; }
 #sec-puzzle > * { margin-top: 0; margin-bottom: 0; }
 #sec-puzzle > .pz-group { margin-top: 12px; }
 /* 9.0 S2 — 分析's menu: 精析 under a ⋯ beside it */
+/* 30.0: 实时引擎 / 箭头 in the 复盘 row — lit like the board tools when on */
+.an-tog[aria-pressed="true"] { color: var(--text); background: var(--accent-soft); border-color: var(--accent-line); }
 .an-more { position: relative; display: inline-flex; }
 .an-more > summary { list-style: none; cursor: pointer; }
 .an-more > summary::-webkit-details-marker { display: none; }
@@ -4300,7 +4319,8 @@ span[data-icon] { display: inline-grid; place-items: center; }
 /* three across where a name and its count fit (the board grew by the top
    bar's 32px in 9.0 V3, and a 1024×700 panel no longer holds three), two
    where they do not */
-.pz-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; }
+/* 30.0: four kinds (开局 is 训练's segment) — two by two, no tile left alone on a row */
+.pz-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .pz-tile > * { min-width: 0; }
 .pz-tile {
   appearance: none; cursor: pointer; font: inherit; color: var(--text); text-align: left;
@@ -4969,3 +4989,21 @@ html[data-inactive] .ps-tools {
   line-height: var(--lh-tight);
 }
 
+/* 30.0 心智减法: the last games played here, inside the library's block */
+.lib-recent { margin: 8px 0 4px; }
+.lib-recent > .side-h { margin: 0 0 8px; }
+/* 30.0 心智减法: text written to be read can be selected and copied out —
+   the coach's and the lessons' sentences, the review's explanations, the
+   opening's name, the hints (copy-menu.js READING lists the same regions:
+   a right-click over a selection there gets the system's Copy). Controls
+   inside them stay unselectable, so a click is never a selection. */
+#lesson-text, #lesson-task, #lesson-fb, #puzzle-task, #pz-about-rows,
+#rv-summary, #review-body, #why-line, #human-line, #opening-line,
+#info-opening, #go-say, #go-reason, #about-modal dd, .hint, .confirm-msg {
+  user-select: text; -webkit-user-select: text;
+}
+:is(#lesson-text, #lesson-task, #lesson-fb, #puzzle-task, #pz-about-rows,
+#rv-summary, #review-body, #why-line, #human-line, #opening-line,
+#info-opening, #go-say, #go-reason, #about-modal dd, .hint, .confirm-msg) :is(button, [role="button"]) {
+  user-select: none; -webkit-user-select: none;
+}

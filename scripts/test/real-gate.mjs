@@ -158,7 +158,9 @@ export async function run() {
     const bundle = read("scripts/bundle.mjs");
     const targets = [...bundle.matchAll(/\btarget:\s*\[([^\]]*)\]/g)].map((m) => [...m[1].matchAll(/"([^"]+)"/g)].map((x) => x[1]));
     const zig = read("build.zig");
-    const mins = [...new Set([...zig.matchAll(/-mmacosx-version-min=([\d.]+)/g)].map((m) => m[1]))];
+    // 30.0: the Zig target's own os_version_min too — it said 11.0 under two 13.0 flags
+    const mins = [...new Set([...zig.matchAll(/-mmacosx-version-min=([\d.]+)/g)].map((m) => m[1])
+      .concat([...zig.matchAll(/os_version_min = \.\{ \.semver = \.\{ \.major = (\d+), \.minor = (\d+)/g)].map((m) => m[1] + "." + m[2])))];
     // the line the system reads: the packaged Info.plist (scripts/add-pgn-doctype.sh writes it after `native package`)
     const plistMin = (/\$PB -c "Add :LSMinimumSystemVersion string ([\d.]+)"/.exec(read("scripts/add-pgn-doctype.sh")) || [])[1];
     assert(targets.length >= 3 && targets.every((t) => JSON.stringify(t) === JSON.stringify(targets[0])),

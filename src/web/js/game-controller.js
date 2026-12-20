@@ -26,6 +26,35 @@ import { ChessReview } from "./review.js";
 /**
  * @param {object} d everything this module borrows from app.js
  */
+/** 30.0: the coach's eval cache — how many positions, and how long a first game waits for the ECO table. */
+const COACH_CACHE_MAX = 200;
+const ECO_WAIT_MS = 1500;
+
+/**
+ * 30.0: a least-recently-used cache. Through 29.0 the coach's Map was
+ * cleared whole on the 201st entry, so the position just judged and the one
+ * about to be judged (the next move's "before") were thrown away together.
+ * @param {number} max
+ */
+export function makeCoachCache(max) {
+  const m = new Map();
+  return {
+    get(k) {
+      if (!m.has(k)) return undefined;
+      const v = m.get(k);
+      m.delete(k);
+      m.set(k, v);
+      return v;
+    },
+    set(k, v) {
+      m.delete(k);
+      m.set(k, v);
+      while (m.size > max) m.delete(m.keys().next().value);
+    },
+    get size() { return m.size; },
+  };
+}
+
 export function createGameController(d) {
   const {
     t, tf, sideName, game, store, gameUndo, gameReset, gameLoadPgn, switchLine, sanHistory, isLive, baseGame,
@@ -185,6 +214,7 @@ export function createGameController(d) {
     // filed against it. A new game is a new game.
     store.session.analysis = null;
     store.session.sparBook = null;
+    store.session.sparOut = false;
     store.game.recordedId = null;
     resetClocks();
     syncAutoFlip();
@@ -287,20 +317,28 @@ export function createGameController(d) {
     Turn.note({ before: g.fen(), after: game.fen(), san: mv.san, len: h.length });
   }
 
-  const coachCache = new Map();
+  const coachCache = makeCoachCache(COACH_CACHE_MAX);
   function coachEval(fen) {
-    if (coachCache.has(fen)) return Promise.resolve(coachCache.get(fen));
+    const hit = coachCache.get(fen);
+    if (hit) return Promise.resolve(hit);
     return ChessEngine.analyze(fen, 120).then((r) => {
-      if (r && evalScalar(r) != null) {
-        if (coachCache.size >= 200) coachCache.clear();
-        coachCache.set(fen, r);
-      }
+      if (r && evalScalar(r) != null) coachCache.set(fen, r);
       return r;
     });
   }
 
-  function isBookPosition(fen) {
-    if (!ChessEco || !ChessEco.loaded || !ChessEco.loaded()) return false;
+  /**
+   * 30.0: is `fen` an ECO book position — waiting a moment for the table when
+   * it has not arrived. Through 29.0 an unloaded chunk-eco read as "not book",
+   * so a first game's 1.e4 e5 2.Nf3 Nc6 3.Bb5 a6 could be judged by a 120 ms
+   * search and the guard fired on a theory move.
+   */
+  async function isBookPosition(fen) {
+    if (!ChessEco || !ChessEco.loaded) return false;
+    if (!ChessEco.loaded() && ChessEco.ready) {
+      await Promise.race([ChessEco.ready().catch(() => {}), new Promise((r) => setTimeout(r, ECO_WAIT_MS))]);
+    }
+    if (!ChessEco.loaded()) return false;
     try { return !!ChessEco.lookupPosition(new Chess(fen)); } catch (_) { return false; }
   }
 
@@ -310,7 +348,7 @@ export function createGameController(d) {
    * and reusing cached pre-move evals to halve live latency.
    */
   async function coachJudge(p) {
-    if (p.len <= 16 && isBookPosition(p.after)) return { blunder: false, drop: 0, book: true };
+    if (p.len <= 16 && await isBookPosition(p.after)) return { blunder: false, drop: 0, book: true };
     let a = null, b = null;
     try {
       a = await coachEval(p.before);
@@ -520,6 +558,7 @@ export function createGameController(d) {
     clearEndingFlags();
     store.session.analysis = null;
     store.session.sparBook = opts.spar || null;
+    store.session.sparOut = false;
     store.game.recordedId = null;
     store.game.imported = false;
     OppUI.reset();

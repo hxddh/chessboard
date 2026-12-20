@@ -134,10 +134,23 @@ export function createHuman(d) {
    * player of `band` plays each, most likely first.
    * @returns {Promise<{pol: Array<{uci: string, p: number}>, ms: number}>}
    */
-  async function policy(band, fens, legal, ms = 4000) {
-    await load(band);
-    const r = await ask({ type: "policy", band, fens, legal }, ms);
-    return { pol: r.pol, ms: r.ms };
+  // 30.0: single flight — the same question asked again while it is being
+  // answered (the hint, the live line and the opponent all asking about the
+  // position on the board) shares the one forward pass rather than queueing
+  // a second identical one behind it in the worker
+  const flying = new Map();
+  function policy(band, fens, legal, ms = 4000) {
+    const key = band + "|" + fens.join("/") + "|" + legal.join(",");
+    if (flying.has(key)) return flying.get(key);
+    const p = (async () => {
+      await load(band);
+      const r = await ask({ type: "policy", band, fens, legal }, ms);
+      return { pol: r.pol, ms: r.ms };
+    })();
+    flying.set(key, p);
+    const done = () => { if (flying.get(key) === p) flying.delete(key); };
+    p.then(done, done);
+    return p;
   }
 
   // the draw rides along: engine.js reaches it here, outside the first paint

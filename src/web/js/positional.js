@@ -1,0 +1,169 @@
+/**
+ * 30.0: what a quiet mistake changed on the board — the coach's reasons
+ * beyond tactics and material.
+ *
+ * Through 29.0 a mistake with no tactic and no material in its line was
+ * explained as 「更好的是 X」 and nothing else — 40% of the coach's sentences
+ * on the measured corpus (docs/measured.json coachCoverage). Most such moves
+ * lose something a player can see once it is named: the square of a pawn,
+ * the opposition, a passed pawn, the right to castle, the pawns in front of
+ * the king, an outpost, a pawn left isolated or doubled.
+ *
+ * **Nothing here guesses either** (explain.js's rule). A fact is said only
+ * when it is true on the board after the move played and *false* after the
+ * engine's better move from the same position — so it is a difference the
+ * choice made, not a feature the position already had. Each is a plain
+ * predicate on the squares (a pawn's square, a passed pawn, castling rights
+ * in the FEN), not an evaluation; where no predicate separates the two moves
+ * the sentence stays 「更好的是 X」. Middlegame structure is said only
+ * between two quiet moves (no capture, no check): beside a capture, a pawn
+ * fact is true and rarely the point. Rook-ending technique (Philidor, Lucena)
+ * is left out on purpose: whether a defence is the drawing one depends on
+ * more than any short predicate here could prove.
+ *
+ * Pure: FENs and SAN in, a record out; no DOM, no engine, no dictionary.
+ * @module positional
+ */
+
+const FILES = "abcdefgh";
+
+/** {type, color, f, r} for every man; f 0–7 = a–h, r 1–8 */
+function men(g) {
+  const out = [];
+  g.board().forEach((row, i) => row.forEach((p, f) => { if (p) out.push({ type: p.type, color: p.color, f, r: 8 - i }); }));
+  return out;
+}
+
+/** a rank counted from `c`'s own side: 1 is its back rank */
+const rel = (c, r) => (c === "w" ? r : 9 - r);
+
+/** Is the pawn `p` passed — no enemy pawn ahead of it on its own or a neighbouring file? */
+function passed(p, all) {
+  return !all.some((q) => q.type === "p" && q.color !== p.color && Math.abs(q.f - p.f) <= 1 && rel(p.color, q.r) > rel(p.color, p.r));
+}
+
+/** The pawn facts of one side: passed pawns' files, isolated and doubled files. */
+function pawnFacts(all, c) {
+  const ps = all.filter((m) => m.type === "p" && m.color === c);
+  const files = new Set(ps.map((p) => p.f));
+  const passers = ps.filter((p) => passed(p, all));
+  const iso = [...files].filter((f) => !files.has(f - 1) && !files.has(f + 1));
+  const dbl = [...files].filter((f) => ps.filter((p) => p.f === f).length > 1);
+  return { passers, iso, dbl };
+}
+
+const kingOf = (all, c) => all.find((m) => m.type === "k" && m.color === c);
+const cheb = (a, f, r) => Math.max(Math.abs(a.f - f), Math.abs(a.r - r));
+
+/**
+ * The enemy passed pawn `c`'s king cannot catch with the pawn's side to move
+ * (the rule of the square), or null. Pure pawn endings only: a piece anywhere
+ * can stop a pawn the king cannot.
+ */
+function outrun(all, c) {
+  if (all.some((m) => m.type !== "k" && m.type !== "p")) return null;
+  const k = kingOf(all, c);
+  if (!k) return null;
+  for (const p of pawnFacts(all, c === "w" ? "b" : "w").passers) {
+    const pr = rel(p.color, p.r);
+    const d = pr === 2 ? 5 : 8 - pr;
+    const promo = p.color === "w" ? 8 : 1;
+    // its own path clear: a pawn blocked by a man is not running anywhere
+    const blocked = all.some((m) => m.f === p.f && (p.color === "w" ? m.r > p.r : m.r < p.r));
+    if (!blocked && cheb(k, p.f, promo) > d) return p;
+  }
+  return null;
+}
+
+/** Does `c` hold the direct opposition, the other side to move? K+P endings with at most two pawns. */
+function opposition(all, c) {
+  if (all.some((m) => m.type !== "k" && m.type !== "p") || all.filter((m) => m.type === "p").length > 2) return false;
+  const a = kingOf(all, c), b = kingOf(all, c === "w" ? "b" : "w");
+  if (!a || !b) return false;
+  return (a.f === b.f && Math.abs(a.r - b.r) === 2) || (a.r === b.r && Math.abs(a.f - b.f) === 2);
+}
+
+/** `c`'s pawns on the three files around its king, on its 2nd and 3rd ranks — when the king sits on a wing of its back rank. */
+function shield(all, c) {
+  const k = kingOf(all, c);
+  if (!k || rel(c, k.r) !== 1 || (k.f > 2 && k.f < 5)) return -1;
+  return all.filter((m) => m.type === "p" && m.color === c && Math.abs(m.f - k.f) <= 1 && rel(c, m.r) >= 2 && rel(c, m.r) <= 3).length;
+}
+
+/** Is the knight on (f, r) on an outpost: in the other half, guarded by a pawn, out of reach of every enemy pawn? */
+function outpost(all, n) {
+  const rr = rel(n.color, n.r);
+  if (rr < 4 || rr > 6) return false;
+  const back = n.color === "w" ? -1 : 1;
+  const guarded = all.some((m) => m.type === "p" && m.color === n.color && Math.abs(m.f - n.f) === 1 && m.r === n.r + back);
+  const chased = all.some((m) => m.type === "p" && m.color !== n.color && Math.abs(m.f - n.f) === 1 && rel(n.color, m.r) > rr);
+  return guarded && !chased;
+}
+
+const rights = (fen, c) => { const s = fen.split(" ")[2] || "-"; return c === "w" ? /[KQ]/.test(s) : /[kq]/.test(s); };
+
+/**
+ * The positional fact that separates the move played from the better one.
+ * @param {string} fen the position before the mistake
+ * @param {string} played the move played (SAN)
+ * @param {string} better the engine's better move (SAN)
+ * @param {Function} Chess the rules engine
+ * @returns {null|{kind: string, file?: string, sq?: string}}
+ *   kind: square | opposition | passer | ownPasser | castle | shield | outpost | isolated | doubled
+ */
+export function positionalFact(fen, played, better, Chess) {
+  if (!fen || !played || !better || played === better) return null;
+  let gp, gb, mp, mb;
+  try {
+    gp = new Chess(fen); gb = new Chess(fen);
+    mp = gp.move(played); mb = gb.move(better);
+  } catch (_) { return null; }
+  if (!mp || !mb) return null;
+  const me = mp.color, them = me === "w" ? "b" : "w";
+  const P = men(gp), B = men(gb);
+  const file = (p) => FILES[p.f];
+
+  // endings first: a king outside the square, the opposition given away
+  const lost = outrun(P, me);
+  if (lost && !outrun(B, me)) return { kind: "square", file: file(lost) };
+  if (opposition(B, me) && !opposition(P, me)) return { kind: "opposition" };
+
+  // the rest are middlegame structure, and a capture or a check makes the
+  // position about something else (measured: every structure fact said
+  // beside a capturing better move was true and not the point) — quiet
+  // moves on both sides only
+  // — except that a pawn's file changes only by a capture, so an isolated or
+  // doubled pawn is said of a played capture beside a quiet better move
+  if (mb.captured || /[+#]/.test(mb.san) || /[+#]/.test(mp.san)) return null;
+  const structure = () => {
+    const mpf = pawnFacts(P, me), mbf = pawnFacts(B, me);
+    const isoNew = mpf.iso.find((f) => !mbf.iso.includes(f));
+    if (isoNew != null && mpf.iso.length > mbf.iso.length) return { kind: "isolated", file: FILES[isoNew] };
+    const dblNew = mpf.dbl.find((f) => !mbf.dbl.includes(f));
+    if (dblNew != null && mpf.dbl.length > mbf.dbl.length) return { kind: "doubled", file: FILES[dblNew] };
+    return null;
+  };
+  if (mp.captured) return structure();
+
+  // passed pawns: one given to the opponent, one not made for yourself
+  const tp = pawnFacts(P, them), tb = pawnFacts(B, them);
+  const given = tp.passers.find((p) => !tb.passers.some((q) => q.f === p.f && q.r === p.r));
+  if (given && tp.passers.length > tb.passers.length) return { kind: "passer", file: file(given) };
+  const mpf = pawnFacts(P, me), mbf = pawnFacts(B, me);
+  const made = mbf.passers.find((p) => !mpf.passers.some((q) => q.f === p.f));
+  if (made && mbf.passers.length > mpf.passers.length && mb.piece === "p") return { kind: "ownPasser", file: file(made) };
+
+  // the king: castling rights thrown away, its pawn cover pushed
+  if (rights(fen, me) && !rights(gp.fen(), me) && rights(gb.fen(), me) && !/O-O/.test(mp.san)) return { kind: "castle" };
+  const sp = shield(P, me), sb = shield(B, me);
+  if (mp.piece === "p" && sp >= 0 && sb >= 0 && sp < sb) return { kind: "shield" };
+
+  // a knight's outpost the better move takes and the played one does not
+  const nb = mb.piece === "n" && B.find((m) => m.type === "n" && m.color === me && FILES[m.f] + m.r === mb.to);
+  const np = mp.piece === "n" && P.find((m) => m.type === "n" && m.color === me && FILES[m.f] + m.r === mp.to);
+  if (nb && outpost(B, nb) && !(np && outpost(P, np))) return { kind: "outpost", sq: mb.to };
+
+  return null;
+}
+
+export const ChessPositional = { positionalFact };

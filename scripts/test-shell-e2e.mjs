@@ -296,7 +296,7 @@ const state = (page) => page.evaluate(() => {
   const s0 = await state(page);
   const here = await page.evaluate(() => ({
     lib: (() => { const e = document.getElementById("sec-library"); return !!e && !!e.closest("#page-me") && e.getClientRects().length > 0; })(),
-    hist: (() => { const e = document.getElementById("sec-history"); return !!e && !!e.closest("#page-me") && e.getClientRects().length > 0; })(),
+    hist: (() => { const e = document.getElementById("hist-body"); return !!e && !!e.closest("#page-me #sec-library"); })(),   // 30.0: inside 棋谱库
     rail: !document.querySelector('#rail button[data-view="library"]'),
   }));
   assert(s0.view === "me" && s0.current === "me" && s0.me && !s0.library,
@@ -749,8 +749,12 @@ const state = (page) => page.evaluate(() => {
       board: ["board-pick-seg", "frame-seg", "piece-pick-seg", "coords-seg", "opt-blind"].every((id) => at("board", id))
         && document.querySelectorAll("#set-board #coords-seg button").length === 3,
       game: at("game", "row-coach") && at("game", "row-autoflip"),
-      data: ["opt-netsync", "alldata-export", "alldata-import", "learning-export", "about-open", "learn-reset", "stats-clear", "clear-save"].every((id) => at("data", id)),
-      engine: ["multipv-seg", "opt-live", "opt-engine-arrows", "opt-softmark"].every((id) => at("game", id)),
+      data: ["opt-netsync", "alldata-export", "backup-import", "learning-export", "about-open", "learn-reset", "stats-clear", "clear-save"].every((id) => at("data", id)),
+      // 30.0 心智减法: 实时引擎 / 箭头 are the review toolbar's toggles now, and
+      // 存疑标注 is gone — the settings page keeps only the line count
+      engine: at("game", "multipv-seg") && ["opt-live", "opt-engine-arrows"].every((id) => !!document.querySelector("#review-actions #" + id))
+        && !document.getElementById("opt-softmark"),
+      backup: document.querySelectorAll("#set-data #learning-import, #set-data #alldata-import").length === 0,
     };
   });
   assert(Object.values(where).every(Boolean),
@@ -876,7 +880,7 @@ const state = (page) => page.evaluate(() => {
   // library, when 棋谱 left the rail; the book went to 训练 · 开局
   const moved = await page.evaluate(() => ({
     ach: !!document.querySelector("#page-me #ach-body"),
-    hist: !!document.querySelector("#page-me #sec-history #hist-body"),
+    hist: !!document.querySelector("#page-me #sec-library #lib-recent #hist-body") && !document.getElementById("sec-history"),   // 30.0
     lib: !!document.querySelector("#page-me #sec-library #lib-body"),
     rep: !!document.querySelector("#sec-puzzle #sec-rep #rep-body"),
     noPage: !document.getElementById("page-library"),
@@ -980,7 +984,7 @@ for (const lang of ["en", "ja"]) {
     await page.click('#rail button[data-view="me"]');
     await page.waitForTimeout(400);
     if (door.startsWith("#lib-list")) {
-      await page.click("#hist-open");
+      await page.click("#lib-open");   // 30.0: the one 「全部 N 局」
       await page.waitForTimeout(600);
     }
     await page.click(door);
@@ -1255,7 +1259,7 @@ for (const v of ["home", "me", "settings"]) {
       pz: vis("trend-rating") || vis("me-pz-head"), sw: vis("me-sw"), metrics: !!m, diag: vis("sec-diag"),
       // the record's blocks, in the page's order, and the five that left it
       blocks: [...document.querySelectorAll("#page-me .page-cols > .page-sec")].filter((e) => !e.hidden && e.getClientRects().length > 0)
-        .map((e) => e.id).filter((id) => !["sec-diag", "sec-library", "sec-history"].includes(id)),
+        .map((e) => e.id).filter((id) => !["sec-diag", "sec-library"].includes(id)),
       gone: ["sec-stats", "stats-body", "puzzle-tally-body", "trend-head", "trend-acc", "me-metrics", "me-phase", "sec-vis", "sec-growth"].filter((id) => document.getElementById(id)),
       calMeta: (document.getElementById("me-cal-meta") || {}).textContent || "",
       ratingMeta: (document.getElementById("me-rating-meta") || {}).textContent || "",

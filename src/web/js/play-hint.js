@@ -71,7 +71,10 @@ export function hintReason(fen, uci, pv, t, tf) {
     return { first: tf("hint.motif", [name]), second: name };
   }
   if (underThreat(fen, mv.from)) {
-    const afterSafe = !g.moves({ verbose: true }).some((r) => r.to === mv.to && r.captured);
+    // 30.0: safe is "not lost there", the same test as the threat it escapes —
+    // a square the queen hits and a pawn guards is safe for a knight; through
+    // 29.0 any capture at all ruled it out and the reason went unsaid
+    const afterSafe = !underThreat(g.fen(), mv.to);
     if (afterSafe) return { first: t("hint.save"), second: t("hint.tagSave") };
   }
   if (/[kq]/.test(mv.flags)) return { first: t("hint.castle"), second: t("hint.tagCastle") };
