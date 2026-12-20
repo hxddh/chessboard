@@ -135,4 +135,17 @@
 
 ## §7 门禁
 
-{GATES}
+| 门禁 | 结果 |
+|---|---|
+| `node scripts/run-static.mjs` | 29 个文件全部通过 |
+| `zig build test -Dplatform=null` | 通过（包括链接长度、路径控制字符、队列分开限额的新测试） |
+| `node scripts/manifest-check.mjs`、`node scripts/sdk-diff.mjs` | 通过 |
+| 浏览器 e2e（本地 Chromium） | 全部套件逐个跑过。改阶梯后 `engine-flows` 有两处断言跟着改：棋钟那一项改查仍是 UCI_Elo 的 `expert`（2570，深度 8），尼可的分数改成 1373 |
+| 浏览器 e2e（WebKit）、两个平台的构建 | CI（`checks.yml`、`build-macos.yml`、`build-windows.yml`） |
+| 发布闸门 `scripts/release-gate.mjs --tag v31.0.0` | 通过：真机清单有 31.0 一节，记录行写明「未走真机，owner 决定照发」 |
+
+一处因改阶梯而失败的单测要说明。`test-engine.mjs` 的假 `<script>` 元素没有 `remove()`：`hard` 换成 Maia 档后，
+引擎会去取 `chunk-human.js`，而测试里的假加载器不提供它的全局，于是走到加载失败那条路径时调用了 `remove()`。
+修的是测试的假元素，不是 `chunk.js`。
+
+降级没有变：取不到 Maia 分块时，`hard` / `hardplus` 和 `hardminus` 一样退回这一档的 Stockfish 行（UCI_Elo 2290 / 2450）。
