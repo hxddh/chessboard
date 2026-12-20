@@ -677,8 +677,11 @@ const PLACEMENT = STUDY.split(" ")[0];
     assert(new RegExp('\\[' + tag + ' "').test(pgn), `棋谱带着 [${tag}] 标签`);
   }
   assert(/\[TimeControl "180\+2"\]/.test(pgn), "……而且棋钟写的是这局真的用的 3+2(180+2)");
-  assert(/1\. e4 e5/.test(pgn) && /O-O/.test(pgn) && /Nxe5/.test(pgn),
+  // 31.0 §3.1: every move carries its clock — read the moves without the comments
+  const plain = pgn.replace(/\{[^}]*\}/g, " ").replace(/\d+\.\.\.\s*/g, "").replace(/\s+/g, " ");
+  assert(/1\. e4 e5/.test(plain) && /O-O/.test(plain) && /Nxe5/.test(plain),
     "……走子文本里易位和吃子都在");
+  assert(/\[%clk \d+:\d\d:\d\d\]/.test(pgn), "31.0 §3.1 ……每一步带着 [%clk h:mm:ss]");
   assert(errs.length === 0, `全程没有页面异常${errs.length ? " — " + errs[0] : ""}`);
   await ctx.close();
 }

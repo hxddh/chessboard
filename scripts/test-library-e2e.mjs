@@ -372,7 +372,9 @@ async function openFilters(page) {
     await page.click('#rail button[data-view="home"]');
     await page.waitForFunction(() => { const n = document.getElementById("today-focus-note"); return !!n && !n.hidden; }, null, { timeout: 5000 }).catch(() => {});
     const today = await page.evaluate(() => ({
-      note: (document.getElementById("today-focus-note") || {}).textContent || "",
+      // 31.0 §3.2: one line a span — the outcome first, the trends under it
+      note: ((n) => (n ? (n.firstElementChild || n).textContent : ""))(document.getElementById("today-focus-note")),
+      trends: [...document.querySelectorAll("#today-focus-note .focus-trend")].slice(1).map((s) => s.textContent),
       shown: !!document.getElementById("today-focus-note") && !document.getElementById("today-focus-note").hidden,
       rows: [...document.querySelectorAll("#today-focus .daily-step")].map((li) => li.textContent),
     }));
