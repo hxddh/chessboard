@@ -106,13 +106,29 @@ function exploitsPin(Chess, before, after, mv, them) {
     if (!p || p.type === "k" || p.type === "p" || !k) continue;
     let moves = [];
     try { moves = g.moves({ square: v.to, verbose: true }) || []; } catch (_) { continue; }
-    if (moves.length) continue;
     if (!hitsFrom(grid, v.to).some((s) => !grid[s] || grid[s].color !== them)) continue; // walled in, not pinned
     const open = Object.assign({}, grid);
     delete open[v.to];
-    if (hittersOf(open, k, mv.color).some((s) => between(s, k, v.to))) return "pin";
+    if (!hittersOf(open, k, mv.color).some((s) => between(s, k, v.to))) continue;
+    // 30.0: a pinned rook or queen still slides along its pin ray; it is held
+    // all the same when every square it can reach is one it is taken on
+    // (taking the pinner included). Through 29.0 any legal move at all let it
+    // off, and a pin used on a rook or queen was never named.
+    if (moves.every((m) => !safeLanding(Chess, g, m, mv.color))) return "pin";
   }
   return null;
+}
+
+/** After the man's move `m` in `g`, is it standing somewhere `color` cannot win it? */
+function safeLanding(Chess, g, m, color) {
+  let next;
+  try { next = new Chess(g.fen()); } catch (_) { return true; }
+  if (!next.move({ from: m.from, to: m.to, promotion: m.promotion })) return true;
+  const after = next.fen();
+  if (!takersOf(Chess, after, m.to, color).length) return true;
+  const piece = m.promotion || m.piece;
+  if (!guarded(Chess, after, m.to, other(color))) return false;
+  return !takersOf(Chess, after, m.to, color).some((t) => VALUE[t.piece] < VALUE[piece]);
 }
 
 /**
@@ -136,7 +152,7 @@ function lineTargets(Chess, fen, from, color) {
   const dirs = p.type === "q" ? RAYS.b.concat(RAYS.r) : RAYS[p.type];
   const f0 = from.charCodeAt(0) - 97, r0 = Number(from[1]) - 1;
   for (const [df, dr] of dirs) {
-    const seen = [];
+    const seen = [], at = [];
     for (let i = 1; i < 8; i++) {
       const f = f0 + df * i, r = r0 + dr * i;
       if (f < 0 || f > 7 || r < 0 || r > 7) break;
@@ -145,19 +161,44 @@ function lineTargets(Chess, fen, from, color) {
       if (!q) continue;
       if (q.color === color) break;        // own piece blocks the ray
       seen.push(q);
+      at.push(sq);
       if (seen.length === 2) break;
     }
     if (seen.length === 2) {
       const front = seen[0], back = seen[1];
       // the king counts as the most valuable thing on the board
       const v = (x) => (x.type === "k" ? 100 : VALUE[x.type]);
+      // 30.0: a line whose own piece is simply lost is no pin and no skewer —
+      // Bc3 with …Qxc3 (the front man takes it down the ray) or …bxc3
+      if (v(back) > v(front) || v(front) > v(back)) {
+        if (loseable(Chess, fen, from, color)) return null;
+      }
       if (v(back) > v(front)) return "pin";
       // 25.4: a skewer wins what is behind — a pawn there is a check, or an
       // attack on a queen, not a skewer; it takes a piece (SKEWER_MIN)
-      if (v(front) > v(back) && v(back) >= SKEWER_MIN) return "skewer";
+      // 30.0: …and it must win it: a man behind that is guarded and worth no
+      // more than the line piece is only an offer to trade
+      if (v(front) > v(back) && v(back) >= SKEWER_MIN) {
+        if (v(back) <= VALUE[p.type] && guarded(Chess, fen, at[1], other(color))) return null;
+        return "skewer";
+      }
     }
   }
   return null;
+}
+
+/**
+ * 30.0: can the other side take the man on `sq` (of `color`) without losing
+ * by it — nothing takes back, or the cheapest taker is worth less?
+ */
+function loseable(Chess, fen, sq, color) {
+  const p = load(Chess, fen) && load(Chess, fen).get(sq);
+  if (!p) return false;
+  const takers = takersOf(Chess, fen, sq, other(color));
+  if (!takers.length) return false;
+  if (!guarded(Chess, fen, sq, color)) return true;
+  const v = (t) => (t === "k" ? 100 : VALUE[t]);
+  return takers.some((m) => v(m.piece) < VALUE[p.type]);
 }
 
 /** The keys motifOf() can return. */

@@ -99,7 +99,7 @@ node scripts/sdk-diff.mjs <SDK 目录> --suggest   # 另外把每个没登记的
 | B13 | ours | **`zig build test` 另跑 runner 模块的测试**（8.2 M4）。<br>`src/runner.zig` 是独立模块（`runner_mod`），应用的测试二进制以 `main.zig` 为根，从来不跑它里面的测试。R15 的测试与 `window_placement.zig` 自带的测试要在 runner 模块里才拿得到 `prepareStateStore`，所以加一个以 `runner_mod` 为根的测试。上游对应的是 `native test` 的分析对象，见 B05。 |
 | B14 | ours | **应用自己的 macOS 窗口外壳**（11.0 W）。<br>SDK 0.10.1 的拖动区只给它自己的画布控件用，WKWebView 盖住标题栏后网页里无法声明可拖动区域。`src/native/mac_chrome.m` 由我们自己编译（只在 macOS 分支，带 `-fobjc-arc`），链 WebKit：标题栏透明、内容通到顶，WebView 上方一条 28 pt 的原生拖动条，窗口外观跟主题（`chess.setChrome`）。<br>上游没有对应的东西；SDK 哪天有了网页拖动区，就整组删掉、改用 SDK 的。 |
 | B15 | ours | **应用自己的 Windows 窗口外壳**（12.0 N）。<br>SDK 的 Windows 主机（0.10.1、0.11.1 相同）只让标准标题栏**跟随系统**的深浅（`applyStandardTitlebarColorScheme` 写 immersive dark mode），应用不能自己指定，也没有 Mica：系统是浅色时，深色主题（木、夜）下标题栏是一条亮边。`src/native/win_chrome.c` 由我们自己编译（只在 Windows 分支），`chess.setChrome` 时把本进程的顶层窗口设成 immersive dark mode（跟主题明暗），并在 Windows 11 上把系统背景设成 Mica 与主题标题栏色；dwmapi 运行时加载，不加链接依赖，Windows 10 上不支持的属性失败就跳过。<br>上游哪天有了窗口外观的接口，就整组删掉、改用 SDK 的。 |
-| B20 | ours | **macOS 底线 13.0**（26.0 A，`review-25.4-and-v26-plan.md` §3.6，owner 已定 1）。<br>`linkPlatform` 里 AppKit 主机（`.system`）与 CEF 主机（`.chromium`）两处编译参数的 `-mmacosx-version-min=11.0` 改成 13.0，与 Zig 0.16 std 的实际底线一致；上游 0.11.1 仍写 11.0。我们自己的 `mac_chrome.m`（B14）同一处参数也是 13.0，算在 B14 里；ScreenCaptureKit 弱链接旁的注释改写算在 B08。启动底线（`LSMinimumSystemVersion` 13.3）不在这份文件里，在 `scripts/add-pgn-doctype.sh`，`real-gate.mjs` G5 把三者绑在一起。 |
+| B20 | ours | **macOS 底线 13.0**（26.0 A，`review-25.4-and-v26-plan.md` §3.6，owner 已定 1）。<br>`linkPlatform` 里 AppKit 主机（`.system`）与 CEF 主机（`.chromium`）两处编译参数的 `-mmacosx-version-min=11.0` 改成 13.0，与 Zig 0.16 std 的实际底线一致；上游 0.11.1 仍写 11.0。30.0 补上第三处：`nativeSdkTarget` 给 Zig 目标的 `os_version_min` 也从 11.0 改成 13.0——此前 Zig 代码按 11.0 编、ObjC 按 13.0 编、`Info.plist` 声明 13.3，三处不一；`real-gate.mjs` G5 现在连这一处一起读。我们自己的 `mac_chrome.m`（B14）同一处参数也是 13.0，算在 B14 里；ScreenCaptureKit 弱链接旁的注释改写算在 B08。启动底线（`LSMinimumSystemVersion` 13.3）不在这份文件里，在 `scripts/add-pgn-doctype.sh`，`real-gate.mjs` G5 把三者绑在一起。 |
 
 ## src/native/webview2_host.cpp ↔ src/platform/windows/webview2_host.cpp
 
@@ -112,7 +112,7 @@ node scripts/sdk-diff.mjs <SDK 目录> --suggest   # 另外把每个没登记的
 
 ## 数字（登记于 0.11.1，29.0 清理与 M1 后）
 
-- **32 组、172 块**：ours 24 组、unused 5 组、lag 3 组（29.0 M0 采纳 R03 / R05 主体 / R11 / B12 并清理 B19；lag 组从 7 减到 3）。块数以 `test-sdk-diff` 的输出为准。
+- **32 组、173 块**（30.0 B20 多一块）：ours 24 组、unused 5 组、lag 3 组（29.0 M0 采纳 R03 / R05 主体 / R11 / B12 并清理 B19；lag 组从 7 减到 3）。块数以 `test-sdk-diff` 的输出为准。
 - **runner.zig**：14 组，上游 1,424 行对我们 916 行。
 - **build.zig**：16 组，上游 3,191 行对我们 799 行。
 - **window_placement.zig**：没有差异。

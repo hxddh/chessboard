@@ -654,6 +654,17 @@ function mainlineSans(root) {
   assert(T.repetitions(vt, v) === 2 && T.repetitions(vt, side.id) === 1, "…and a variation counts only the line it is on");
 }
 
+// 30.0: a tag longer than the old 4096-byte window is still one tag pair
+{
+  const essay = "x".repeat(6000) + " \\\"q\\\" " + "y".repeat(100);
+  const src = '[Event "Long"]\n[Annotator "' + essay + '"]\n[Result "*"]\n\n1. e4 e5 *\n';
+  let g = null;
+  try { g = P.parsePgn(src).games[0]; } catch (e) { console.error("  threw: " + e.message); }
+  const ann = g && (g.headers.find ? (g.headers.find(([k]) => k === "Annotator") || [])[1] : g.headers.Annotator);
+  assert(ann && ann.length === 6000 + 5 + 100 && ann.includes(' "q" '), "30.0 tag pair longer than 4096 bytes parses whole (" + (ann ? ann.length : "throw") + ")");
+  assert(P.splitGames(src + "\n" + src).length === 2, "30.0 splitGames with a long tag still finds both games");
+}
+
 if (failed) {
   console.error(failed + " test(s) failed");
   process.exit(1);

@@ -2715,6 +2715,65 @@ let t5Export = "";
   await ctx.close();
 }
 
+// --- 30.0: the same clear while the chunk is merely slow, on a library that
+// has its summary in IndexedDB (any second launch). Checked against the
+// "old games flash back" report: they do not — the boot drops a summary the
+// header no longer vouches for — and that stays pinned here. What was wrong
+// is the empty state: the header's count stayed "on its way", so the page
+// kept its loading look until the chunk came.
+{
+  const ctx = await c1Context({ "chess.library": V1.plain });
+  const page = await ctx.newPage();
+  const errs = [];
+  page.on("pageerror", (e) => errs.push(e.message));
+  // first launch: the library moves into IndexedDB and writes its summary
+  await page.goto(`http://127.0.0.1:${PORT}/`);
+  await page.click("#pick-cancel", { timeout: 1500 }).catch(() => {});
+  await c1Ready(page);
+  const sumOf = () => page.evaluate(() => { try { return !!JSON.parse(localStorage.getItem("chess.library")).sum; } catch (_) { return false; } });
+  await page.waitForFunction(() => { try { return !!JSON.parse(localStorage.getItem("chess.library")).sum; } catch (_) { return false; } },
+    null, { timeout: 10000 }).catch(() => {});
+  const hadSum = await sumOf();
+  // second launch with the chunk held back (it holds the load event too)
+  let release = null;
+  const held = new Promise((r) => { release = r; });
+  await page.route(/chunk-libdb\.js/, async (r) => { await held; await r.continue(); });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForTimeout(900);
+  await page.click("#pick-cancel", { timeout: 1500 }).catch(() => {});
+  const early = await page.evaluate(() => !window.__chess.library().ready);
+  await page.evaluate(() => document.getElementById("clear-save").click());
+  await page.waitForSelector("#confirm-ok", { state: "visible", timeout: 5000 }).catch(() => {});
+  await page.click("#confirm-ok").catch(() => {});
+  await page.waitForTimeout(300);
+  const emptyNow = await page.evaluate(() => {
+    const b = document.getElementById("lib-block");
+    return !!b && b.classList.contains("empty");
+  });
+  // every frame from here: the most games the page ever said it had
+  await page.evaluate(() => {
+    window.__maxLib = 0;
+    const count = () => {
+      const st = document.getElementById("lib-meta");
+      const m = st && !st.hidden ? /\d+/.exec(st.textContent || "") : null;
+      return Math.max(window.__chess.library().games.length, m ? Number(m[0]) : 0);
+    };
+    const tick = () => { window.__maxLib = Math.max(window.__maxLib, count()); requestAnimationFrame(tick); };
+    tick();
+  });
+  release();
+  await page.waitForFunction(() => window.__chess.library().ready, null, { timeout: 15000 }).catch(() => {});
+  await page.waitForTimeout(600);
+  const seen = await page.evaluate(() => window.__maxLib);
+  const lib = await libOf(page);
+  assert(hadSum && early && emptyNow,
+    `30.0 块慢到时清除全部存档：清完立刻是空库的样子，不再停在「正在读取」（有摘要 ${hadSum}，块未到 ${early}，空态 ${emptyNow}）`);
+  assert(seen === 0 && lib && lib.games.length === 0,
+    `30.0 …块到之后旧棋一帧也不出现（最多 ${seen} 局，最后 ${lib && lib.games.length} 局）`);
+  assert(!errs.length, "30.0 …全程零 JS 异常", errs.join(" | "));
+  await ctx.close();
+}
+
 await browser.close();
 server.close();
 if (failed) { console.error("\n" + failed + " failure(s)"); process.exit(1); }

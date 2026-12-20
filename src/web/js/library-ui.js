@@ -196,6 +196,10 @@ export function createLibraryUI(d) {
     restore: (texts) => libDbReady.then((c) => c && c.restoreShards(texts)),
     clear: () => {
       store.session.library = [];
+      // 30.0: nothing is on its way any more. Left at the header's count, a
+      // clear before the chunk was in kept the 「正在读取」 state on screen —
+      // no empty card, no primary 导入 — until the chunk came
+      store.session.libComing = 0;
       if (libDb) { libDb.clear(); return; }
       // 25.4: before the chunk is in, the database by name (the repertoire's
       // rule) — left alone, the chunk's boot read every game back — and the
@@ -203,6 +207,7 @@ export function createLibraryUI(d) {
       libEarly = null;
       try { indexedDB.deleteDatabase(LIBDB_NAME); } catch (_) { /* no IndexedDB here */ }
       libDbReady.then((c) => c && c.clear());
+      renderLibrary();
     },
   });
   if (typeof window !== "undefined" && window.__chess) {

@@ -311,7 +311,7 @@ fn nativeSdkTarget(b: *std.Build) std.Build.ResolvedTarget {
 
     var query = target.query;
     query.os_tag = .macos;
-    query.os_version_min = .{ .semver = .{ .major = 11, .minor = 0, .patch = 0 } };
+    query.os_version_min = .{ .semver = .{ .major = 13, .minor = 0, .patch = 0 } };
     return b.resolveTargetQuery(query);
 }
 

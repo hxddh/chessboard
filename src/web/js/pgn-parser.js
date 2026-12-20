@@ -25,6 +25,8 @@ const RESULTS = new Set(["1-0", "0-1", "1/2-1/2", "*"]);
 const STR = ["Event", "Site", "Date", "Round", "White", "Black", "Result"];
 /** move suffix annotations → NAG number (PGN standard §10) */
 const SUFFIX_NAG = { "!": 1, "?": 2, "!!": 3, "??": 4, "!?": 5, "?!": 6 };
+/** a tag pair, sticky: matched at lastIndex in the whole text (30.0) */
+const TAG_RE = /\[\s*([A-Za-z0-9_]+)\s*"((?:[^"\\]|\\.)*)"\s*\]/y;
 /**
  * The SAN a null move is kept and exported as. Files write it as `--`
  * (standard §8.2.2) or `Z0` (ChessBase, Scid); both become this one.
@@ -122,7 +124,11 @@ function tokenize(input, opts) {
       continue;
     }
     if (c === "[") {
-      const m = /^\[\s*([A-Za-z0-9_]+)\s*"((?:[^"\\]|\\.)*)"\s*\]/.exec(text.slice(i, i + 4096));
+      // 30.0: anchored at i on the whole text — a fixed 4096-byte window cut
+      // a long legal tag (an [Annotator] essay, a [FEN] of a variant setup
+      // with a comment) into "malformed tag pair"
+      TAG_RE.lastIndex = i;
+      const m = TAG_RE.exec(text);
       if (!m) fail(text, start, "[", "malformed tag pair");
       tokens.push({ type: "tag", name: m[1], value: m[2].replace(/\\(["\\])/g, "$1"), pos: start });
       i += m[0].length;

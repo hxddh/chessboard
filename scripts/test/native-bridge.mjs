@@ -248,5 +248,12 @@ export async function run() {
     const lang = fnBody(read("src/native/win_chrome.c"), "static int chess_lang_code_of(");
     assert(lang.indexOf("tag[1] == 0") >= 0 && lang.indexOf("tag[1] == 0") < lang.indexOf("c = tag[2]"),
       "§4 chess_lang_code_of stops at the terminator before reading tag[2]");
+    // 30.0: the single-instance wake compares full image paths; at MAX_PATH a
+    // deep install failed the query and a second launch woke nothing
+    const winChrome = read("src/native/win_chrome.c");
+    const wakeBufs = [...winChrome.matchAll(/QueryFullProcessImageNameW\([^;]*/g)].length;
+    assert(wakeBufs >= 2 && !/WCHAR\s+\w+\[MAX_PATH\]/.test(winChrome) && !/DWORD n = MAX_PATH;/.test(winChrome)
+      && /#define CHESS_EXE_PATH_MAX 32768/.test(winChrome),
+      "30.0 the single-instance wake's image-path buffers are long-path sized (32,768), not MAX_PATH");
   }
 }

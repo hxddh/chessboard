@@ -921,7 +921,17 @@ fn pathAllowed(policy: PathPolicy, path: []const u8) bool {
         const home = trimSep(policy.home, policy.windows);
         const rest = path[home.len + 1 ..];
         var rest_it = std.mem.splitAny(u8, rest, seps);
-        const first = rest_it.next() orelse return false;
+        // 30.0: the first *named* component — `~//Library/x` (or `~\\AppData`)
+        // has an empty one first, and that empty one used to be the one
+        // compared, so a doubled separator walked past the rule
+        var first: []const u8 = "";
+        while (rest_it.next()) |comp| {
+            if (comp.len > 0) {
+                first = comp;
+                break;
+            }
+        }
+        if (first.len == 0) return false;
         const denied = if (policy.windows) "AppData" else "Library";
         if (std.ascii.eqlIgnoreCase(first, denied)) return false;
         return true;
@@ -1163,22 +1173,34 @@ fn appdataCommit(self: *App, key: []const u8, bytes: []const u8) anyerror!void {
     const dir = std.fmt.bufPrint(&dir_buf, "{s}{s}{s}", .{ self.appdata_dir, SEP, STORE_DIR }) catch return error.HandlerFailed;
 
     fsMakePath(self.io, dir);
+    return commitFile(self.io, tmp_path, main_path, bak_path, bytes);
+}
+
+/// The file steps of appdataCommit: tmp written and synced, the old file to
+/// .bak, tmp into place. 30.0: a step that fails takes its tmp file with it.
+/// Through 29.0 a failed write, sync or rename left `<key>.tmp.<addr>.<n>`
+/// behind — a new name every time, so a store that kept failing (a full disk,
+/// a locked .bak) filled the profile folder with them.
+fn commitFile(io: std.Io, tmp_path: []const u8, main_path: []const u8, bak_path: []const u8, bytes: []const u8) anyerror!void {
+    var file = std.Io.Dir.createFileAbsolute(io, tmp_path, .{ .truncate = true }) catch return error.HandlerFailed;
+    var placed = false;
+    defer if (!placed) std.Io.Dir.deleteFileAbsolute(io, tmp_path) catch {};
     {
-        var file = std.Io.Dir.createFileAbsolute(self.io, tmp_path, .{ .truncate = true }) catch return error.HandlerFailed;
-        defer file.close(self.io);
-        file.writeStreamingAll(self.io, bytes) catch return error.HandlerFailed;
+        defer file.close(io);
+        file.writeStreamingAll(io, bytes) catch return error.HandlerFailed;
         // 6.1: rename is atomic, the write behind it is not. Without this a
         // power loss could make the rename durable and the bytes not, which
         // is exactly how a zero-length data file appears.
-        fsSync(self.io, &file) catch return error.HandlerFailed;
+        fsSync(io, &file) catch return error.HandlerFailed;
     }
     // previous file → .bak (there is none on the very first write)
-    fsRename(self.io, main_path, bak_path) catch |err| switch (err) {
+    fsRename(io, main_path, bak_path) catch |err| switch (err) {
         error.FileNotFound => {},
         else => return error.HandlerFailed,
     };
     // tmp → the data file: the one step that makes the new data visible
-    fsRename(self.io, tmp_path, main_path) catch return error.HandlerFailed;
+    fsRename(io, tmp_path, main_path) catch return error.HandlerFailed;
+    placed = true;
 }
 
 // ------------------------------------------------------------ self-test (7.5)
@@ -1798,6 +1820,10 @@ test "a dropped or OS-opened path is issued only when it is a user's file, not t
     // ~/Library, case games included; the app bundle; the system
     try std.testing.expect(!pathAllowed(mac, "/Users/me/Library/Keychains/login.keychain-db"));
     try std.testing.expect(!pathAllowed(mac, "/Users/me/LIBRARY/x"));
+    // 30.0: a doubled separator after home is not a way past ~/Library
+    try std.testing.expect(!pathAllowed(mac, "/Users/me//Library/Keychains/login.keychain-db"));
+    try std.testing.expect(!pathAllowed(mac, "/Users/me///library/x"));
+    try std.testing.expect(pathAllowed(mac, "/Users/me//Documents/a.pgn"));
     try std.testing.expect(!pathAllowed(mac, "/Users/me/Applications/Chessboard.app/Contents/Info.plist"));
     try std.testing.expect(!pathAllowed(mac, "/Applications/Chessboard.app/Contents/Resources/index.html"));
     try std.testing.expect(!pathAllowed(mac, "/etc/passwd"));
@@ -1819,6 +1845,8 @@ test "a dropped or OS-opened path is issued only when it is a user's file, not t
     try std.testing.expect(pathAllowed(win, "C:\\Users\\me\\AppData\\Roaming\\Chessboard\\profile\\save.json"));
     try std.testing.expect(!pathAllowed(win, "C:\\Users\\me\\AppData\\Local\\x"));
     try std.testing.expect(!pathAllowed(win, "C:\\Users\\me\\appdata\\Roaming\\x"));
+    try std.testing.expect(!pathAllowed(win, "C:\\Users\\me\\\\AppData\\Local\\x"));
+    try std.testing.expect(!pathAllowed(win, "C:\\Users\\me/\\AppData\\Local\\x"));
     try std.testing.expect(!pathAllowed(win, "C:\\Windows\\System32\\config\\SAM"));
     try std.testing.expect(!pathAllowed(win, "C:\\Program Files\\x"));
     try std.testing.expect(!pathAllowed(win, "D:\\Windows\\x"));
@@ -1830,4 +1858,33 @@ test "a dropped or OS-opened path is issued only when it is a user's file, not t
     const homeless: PathPolicy = .{ .home = "", .appdata_dir = "", .windows = false };
     try std.testing.expect(!pathAllowed(homeless, "/Users/me/a.pgn"));
     try std.testing.expect(pathAllowed(homeless, "/Volumes/USB/a.pgn"));
+}
+
+test "30.0: a commit that fails leaves no tmp file behind, one that works leaves only the data and .bak" {
+    const io = std.testing.io;
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var root_buf: [1024]u8 = undefined;
+    const root_len = try tmp.dir.realPath(io, &root_buf);
+    const root = root_buf[0..root_len];
+    var b1: [1200]u8 = undefined;
+    var b2: [1200]u8 = undefined;
+    var b3: [1200]u8 = undefined;
+    const main_path = try std.fmt.bufPrint(&b1, "{s}/k.json", .{root});
+    const tmp_path = try std.fmt.bufPrint(&b2, "{s}/k.json.tmp.1.0", .{root});
+    const bak_path = try std.fmt.bufPrint(&b3, "{s}/k.json.bak", .{root});
+
+    try commitFile(io, tmp_path, main_path, bak_path, "one");
+    try commitFile(io, tmp_path, main_path, bak_path, "two");
+    var read_buf: [16]u8 = undefined;
+    try std.testing.expectEqualStrings("two", try tmp.dir.readFile(io, "k.json", &read_buf));
+    try std.testing.expectEqualStrings("one", try tmp.dir.readFile(io, "k.json.bak", &read_buf));
+    try std.testing.expectError(error.FileNotFound, tmp.dir.access(io, "k.json.tmp.1.0", .{}));
+
+    // the .bak step fails: a non-empty directory where the .bak goes
+    try tmp.dir.deleteFile(io, "k.json.bak");
+    try tmp.dir.createDirPath(io, "k.json.bak/held");
+    try std.testing.expectError(error.HandlerFailed, commitFile(io, tmp_path, main_path, bak_path, "three"));
+    try std.testing.expectError(error.FileNotFound, tmp.dir.access(io, "k.json.tmp.1.0", .{}));
+    try std.testing.expectEqualStrings("two", try tmp.dir.readFile(io, "k.json", &read_buf));
 }

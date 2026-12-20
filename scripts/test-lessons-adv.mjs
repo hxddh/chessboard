@@ -164,6 +164,28 @@ const IDS = shell.ADV_IDS;
     await new Promise((r) => setTimeout(r, 20));
     assert(bad.ready() && got === -1 && failedN === 1, "…之后分块到了只重画，不再跳去那一课", got);
   }
+  // 30.0: lesson 3 → 5 → 3 while the chunk is slow: only the last ask's wait
+  // may give up, and only when its own ADV_WAIT_MS is out
+  {
+    const timers = new Map();
+    let nextId = 1;
+    const slow = { console, Math, Date };
+    slow.globalThis = slow; slow.window = slow;
+    slow.requestAnimationFrame = () => 0; // the fetch never gets going: a slow chunk
+    slow.setTimeout = (fn, ms) => { const id = nextId++; timers.set(id, { fn, ms }); return id; };
+    slow.clearTimeout = (id) => { timers.delete(id); };
+    vm.createContext(slow);
+    vm.runInContext(compileModuleSync(path.join(ROOT, "src/web/js/trainer/lessons-adv.js")), slow);
+    let fails = 0;
+    const adv = slow.createAdvLessons(() => {}, () => { fails++; });
+    adv.want(3); adv.want(5); adv.want(3);
+    const waits = [...timers.entries()].filter(([, t]) => t.ms === slow.ADV_WAIT_MS);
+    assert(waits.length === 1, "30.0 来回切课：只留最后一次要课的那一个等待（" + waits.length + " 个）");
+    for (const [id, t] of waits) { timers.delete(id); t.fn(); }
+    assert(fails === 1, "30.0 …它到点才报一次取不到（" + fails + " 次）");
+    adv.want(-1);
+    assert(![...timers.values()].some((t) => t.ms === slow.ADV_WAIT_MS), "30.0 …不要课了，等待也撤掉");
+  }
   assert(typeof shell.ADV_WAIT_MS === "number" && shell.ADV_WAIT_MS >= 3000 && shell.ADV_WAIT_MS <= 15000, "慢的分块等 3–15 秒就不再等（ADV_WAIT_MS " + shell.ADV_WAIT_MS + "）");
 
   // the words other languages read go through lazy-content's tables
