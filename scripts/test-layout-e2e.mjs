@@ -284,7 +284,7 @@ if (scenario()) {
     // 9.0 S5: the rungs are the new-game dialog's. 10.0 M0: chosen on the
     // opponent cards alone — 更多选项 open shows all twenty-one; the two rows
     // of rung names that repeated them are gone. A card names its rung (or,
-    // for the three with a style, the style) under the persona's name.
+    // for the five with a style, the style) under the persona's name.
     const { ctx, page } = await open(lang, "ai", "play");
     await openNewGame(page);
     const cards = await page.evaluate(() => [...document.querySelectorAll("#op-grid .op-card")].filter((b) => !b.hidden).map((b) => ({
@@ -296,7 +296,9 @@ if (scenario()) {
     assert(cards.every((c, i) => i === 0 || c.rating > cards[i - 1].rating), lang + ": the cards climb the ladder in rating order");
     const ladder = EXPECT[lang].spar.concat(EXPECT[lang].engine);
     const off = cards.map((c, i) => [c.sub, ladder[i]]).filter(([sub]) => ladder.includes(sub));
-    assert(off.length >= 17 && off.every(([sub, want]) => sub === want),
+    // 31.0 §5.3: max (hard) and iris (hardplus) have a style too — five
+    // cards name a style, sixteen the rung
+    assert(off.length >= 16 && off.every(([sub, want]) => sub === want),
       lang + ": each card's rung is the reviewed label — " + off.map(([sub]) => sub).join(" / "));
     await ctx.close();
   }

@@ -3804,9 +3804,6 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     if (openBtn) openBtn.onclick = () => { openLibList(null, { src: "all" }); };
     const listClose = document.getElementById("lib-list-close");
     if (listClose) listClose.onclick = closeLibList;
-    // 31.0 §3.4: 我的's 残局 line of what is due opens the first of them
-    const egBody = document.getElementById("eg-body");
-    if (egBody) egBody.onclick = (ev) => { if (ev.target.closest("[data-eg-due]")) goEndgame(null); };
     const diagEl = document.getElementById("lib-diag");
     if (diagEl) {
       diagEl.onclick = (ev) => {

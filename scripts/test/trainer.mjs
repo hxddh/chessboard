@@ -792,9 +792,9 @@ export async function run() {
         "31.0 §3.4 诊断的训练门：按阶段（残局看子力，第 9 回合的车兵残局也算残局）、按来源棋谱的 ECO 取自己的错题，已解的不再出");
       const me = fs.readFileSync(path.join(root, "src/web/js/me-page.js"), "utf8"), app = fs.readFileSync(path.join(root, "src/web/js/app.js"), "utf8");
       assert(/trainDoor\(\{ phase: d\.weakestPhase \}/.test(me) && /trainDoor\(\{ eco: weak\.eco \}/.test(me) && /kind: "train", motif: k/.test(me)
-        && /pick\.kind === "train"\) \{ trainFromDiag\(pick\)/.test(app) && /\[data-eg-due\]"\)\) goEndgame\(null\)/.test(app)
+        && /pick\.kind === "train"\) \{ trainFromDiag\(pick\)/.test(app) && !/data-eg-due/.test(app)
         && /endgame: \(id\) => goEndgame\(id\)/.test(app),
-        "31.0 §3.4 我的：最弱的阶段、最差的开局、母题、到期的残局都是训练入口；⌘K 的残局也从任何模式进得去");
+        "31.0 §3.4 我的：最弱的阶段、最差的开局、母题是诊断里的训练入口（残局一节仍只是记录，9.0 S3）；⌘K 的残局也从任何模式进得去");
     }
 
     // one rule, two callers: the hand-banked drill IS the auto-mined drill
