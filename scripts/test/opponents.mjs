@@ -621,4 +621,28 @@ export async function run() {
     assert(sc("principled", E4, "e5") > sc("principled", E4, "c5") && sc("principled", D4, "d5") > sc("principled", D4, "g6"),
       "30.0 openings: the principled player answers in kind — 1…e5, 1…d5");
   }
+  // 31.0 §5.3: the personas' openings — every line legal, plies 2–8 only,
+  // the lines still matching, and nothing for a persona without a style
+  {
+    loadModule(ctx, "src/web/js/persona-book-chunk.js");
+    loadModule(ctx, "src/web/js/persona-book.js");
+    const B = ctx.CHESS_PERSONA_BOOK, move = ctx.bookMove;
+    const bad = [];
+    for (const [style, lines] of Object.entries(B)) {
+      if (!ctx.ChessPersona.SLACK[style]) bad.push("style " + style);
+      for (const l of lines) { const g = new Chess(); const m = l.split(" "); if (m.length !== 8 || !m.every((x) => g.move(x))) bad.push(style + ": " + l); }
+    }
+    assert(!bad.length && Object.keys(B).length >= 3, "31.0 §5.3 人格开局：每条线 8 个半着、都合法，风格都在 SLACK 里", bad.join(" / "));
+    const one = () => 0;
+    assert(move(B, "attacker", [], one) === null && move(B, "attacker", ["e4"], one) != null && move(B, "attacker", "e4 e5 f4 exf4 Nf3 g5 h4 g4".split(" "), one) === null,
+      "31.0 §5.3 只管第 2–8 个半着：第 1 手和第 9 手起都是这一档自己的");
+    assert(move(B, "attacker", "e4 e5 f4".split(" "), one) === "exf4" && move(B, "solid", ["e4"], one) != null && move(B, "solid", ["h4"], one) === null,
+      "31.0 §5.3 跟着棋局走：还在线里就按线走，出了线就交还给引擎");
+    const firsts = new Set(Array.from({ length: 40 }, (_, k) => move(B, "attacker", ["e4"], () => k / 40)));
+    assert(firsts.size >= 2 && move(B, "off", ["e4"], one) === null && ctx.createPersonaBook().pick("off", ["e4"]) === null,
+      "31.0 §5.3 在匹配的几条线里随机选一条；没有风格的对手没有开局书", [...firsts].join(","));
+    const turn = fs.readFileSync(path.join(root, "src/web/js/turn.js"), "utf8");
+    assert(/fens\[0\] === START_FEN \? PBook\.pick\(store\.session\.personaId/.test(turn) && /!store\.game\.imported/.test(turn),
+      "31.0 §5.3 只在从初始局面开始的人机对局里用（摆的局面、导入的棋谱不用）");
+  }
 }

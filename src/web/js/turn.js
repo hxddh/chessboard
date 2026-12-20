@@ -25,6 +25,9 @@
  */
 import { ChessEngine } from "./engine.js";
 import { ChessRepertoire } from "./repertoire.js";
+import { createPersonaBook } from "./persona-book.js";
+
+const START_FEN = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
 /**
  * @param {object} d everything this module borrows from app.js
@@ -39,6 +42,7 @@ export function createTurn(d) {
   const bookAt = d.bookAt || (() => null);
   const posKey = d.posKey || null;
   const s = { thinking: false, hold: null, pending: null };
+  const PBook = createPersonaBook();
   const think = (on) => { s.thinking = on; };
   // the store keeps its names, read-only: every write goes through the doors below
   for (const [k, f] of [["engineThinking", "thinking"], ["coachHold", "hold"], ["coachPending", "pending"]]) {
@@ -180,6 +184,18 @@ export function createTurn(d) {
       // crossing is said once, not every move.
       if (!mv && !store.session.sparOut) { store.session.sparOut = true; toast(t("rep.sparOut")); }
       else if (mv && store.session.sparOut) { store.session.sparOut = false; toast(t("rep.sparBack")); }
+    }
+    // 31.0 §5.3: a persona plays its own openings, plies 2–8 from the start
+    // (the persona's style is store.session.personaId, as engine.js reads it)
+    if (!mv && !store.game.imported) {
+      const fens = gameFens();
+      const san = fens.length && fens[0] === START_FEN ? PBook.pick(store.session.personaId || "off", sanHistory()) : null;
+      const legal = san ? new Chess(game.fen()).move(san) : null;
+      if (legal) {
+        await new Promise((r) => setTimeout(r, 300 + Math.floor(Math.random() * 500)));
+        if (token !== store.game.engineToken) return;
+        mv = { from: legal.from, to: legal.to, promotion: legal.promotion || "" };
+      }
     }
     if (!mv) {
       const up = ChessEngine.isReady() || await bootEngine();

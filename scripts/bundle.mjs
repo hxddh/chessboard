@@ -89,6 +89,8 @@ export function explorerChunks(dir) {
 
 export const CHUNKS = [
   { entry: "src/web/js/eco.js", out: "src/web/js/chunk-eco.js", global: "ECO_BY_KEY", min: 400000 },
+  // 31.0 §5.3: the personas' openings (persona-book.js loads it)
+  { entry: "src/web/js/persona-book-chunk.js", out: "src/web/js/chunk-persona-book.js", global: "CHESS_PERSONA_BOOK", min: 1500 },
   { entry: "src/web/js/lang-en.js", out: "src/web/js/chunk-lang-en.js", global: "CHESS_I18N_EN", min: 150000 },
   { entry: "src/web/js/lang-ja.js", out: "src/web/js/chunk-lang-ja.js", global: "CHESS_I18N_JA", min: 200000 },
   // the mined puzzles, and the Lichess index with them (mined-chunk.js); 26.0 E: and the opening book (openings.js)
@@ -117,6 +119,8 @@ export const CHUNKS = [
   { entry: "src/web/js/save-slots.js", out: "src/web/js/chunk-slots.js", global: "migrateSlots", min: 500 },
   // 21.0 E: 关于, on its button's first click (about-lazy.js)
   { entry: "src/web/js/about-ui.js", out: "src/web/js/chunk-about.js", global: "wireAbout", min: 1000 },
+  // 31.0 §6.1: profile/player-summary.json's builder, when a write is due (summary-writer.js)
+  { entry: "src/web/js/player-summary.js", out: "src/web/js/chunk-player.js", global: "playerSummary", min: 1000 },
   // 28.0: PGN / learning / profile I/O, on first import/export/copy/drop (io-lazy.js)
   { entry: "src/web/js/io.js", out: "src/web/js/chunk-io.js", global: "createIO", min: 5000 },
   // 25.4: 编辑局面 and 载入 FEN, on either door's first press (editor-ui.js)

@@ -30,7 +30,7 @@ import { createNativeCommands } from "./native-commands.js";
 import { createLibraryUI } from "./library-ui.js";
 import { readLook } from "./look.js";
 import { initialState, ownSide, youSide } from "./app-state.js";
-import { wireAboutLazy } from "./about-lazy.js";
+import { wireAboutLazy, weeklyUpdate } from "./about-lazy.js";
 import { createRepertoireUI } from "./repertoire-ui.js";
 import { createSettingsUI } from "./settings-ui.js";
 import { createTrainerContent } from "./trainer/content.js";
@@ -43,7 +43,9 @@ import { createShell, SETTING_CATS } from "./shell.js";
 import { createTodayPage } from "./today-page.js";
 import { createAnalyseEntry } from "./analyse-entry.js";
 import { createPaletteLazy } from "./palette-lazy.js";
-import { ChessMistakes } from "./mistakes.js";
+import { createSummaryWriter } from "./summary-writer.js";
+import { playedAt as gamePlayedAt } from "./learner.js";
+import { ChessRepertoire as RepRules } from "./repertoire.js";
 import { THEME_IDS } from "./trainer/themes.js";
 import { createPrefsUI } from "./prefs-ui.js";
 import { ChessReview } from "./review.js";
@@ -2466,9 +2468,9 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   function moveSound(mv, g) {
     if (!mv) return;
     const check = g.in_check();
-    if (mv.flags && /[kq]/.test(mv.flags)) { Audio2.playCastle(mv.color); return; }
-    if (mv.promotion) { Audio2.playPromote(mv.color); return; }
-    Audio2.playMove(mv.color, { captured: !!mv.captured, check, piece: mv.piece });
+    if (mv.flags && /[kq]/.test(mv.flags)) { Audio2.playCastle(mv.color, mv.to); return; }
+    if (mv.promotion) { Audio2.playPromote(mv.color, mv.to); return; }
+    Audio2.playMove(mv.color, { captured: !!mv.captured, check, piece: mv.piece, to: mv.to });
   }
 
   /**
@@ -3953,7 +3955,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     if (pick.motif) { dailyJump({ kind: "motif", motif: pick.motif, n: 2 }); return; }
     const ecoById = new Map((store.session.library || []).map((g) => [g.id, g.eco || ""]));
     const sel = pick.phase ? { phase: pick.phase } : { eco: pick.eco };
-    const list = ChessMistakes.slice(store.session.mines, sel, (id) => ecoById.get(id), store.session.puzzleState.solved);
+    const list = Mistakes.slice(store.session.mines, sel, (id) => ecoById.get(id), store.session.puzzleState.solved);
     if (list.length) {
       store.session.puzzleState.cat = "mine";
       savePuzzleState();
@@ -3980,6 +3982,17 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     };
     E.whenReady(open);
   }
+
+  // 31.0 §6.1: profile/player-summary.json — the desktop app writes it a
+  // while after anything changes (player-summary.js); a browser has nowhere to
+  // 31.0 §7: the builder is a chunk (player-summary.js), fetched when a write is due
+  const Summary = createSummaryWriter({ host: Host, build: () => loadChunk("chunk-player.js", "playerSummary").then((summarize) => {
+    const sig = TodayUI.dailySignals();
+    return summarize({ stats: loadStats(), puzzleState: store.session.puzzleState, library: store.session.library, mines: store.session.mines,
+      due: { puzzles: owedNow(), endgames: LessonsUI.Endgames.ready() ? LessonsUI.Endgames.due().length : 0, repertoire: sig.repDue || 0 },
+      diagnose: (g, n) => Library.diagnose(g, n), playedAt: gamePlayedAt, repertoire: store.session.repertoire || null, checkGame: RepRules.checkGame, now: Date.now() });
+  }) });
+  if (Summary.can) { store.subscribe("session", Summary.touch); store.subscribe("game", Summary.touch); Summary.touch(); }
 
   // v10-0-plan A3: ⌘K — find a lesson, an endgame, a theme, a game or an action (palette.js, a chunk)
   const Palette = createPaletteLazy({ doc: document, t, tf, tdot, Dlg, store, LESSONS, lessonText, THEME_IDS, Endgames: LessonsUI.Endgames,
@@ -4048,6 +4061,9 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   const APP_VERSION = typeof __CHESS_VERSION__ === "string" ? __CHESS_VERSION__ : "";
   // 关于 and 检查更新 (about-ui.js)
   const aboutModal = wireAboutLazy({ doc: document, t, tf, Dlg, Host, APP_VERSION, copyText, dialogOpen });
+  // 31.0 §6.3: and once a week on its own, with 允许联网同步 on — after the
+  // page has settled, never in the first paint's way
+  setTimeout(() => weeklyUpdate({ Persist, Host, APP_VERSION, toast, tf }), 20000);
 
   document.getElementById("clear-save").onclick = async () => {
     if (!(await confirmNative(t("dlg.clearSave"), t("act.clearSave"),

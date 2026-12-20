@@ -76,7 +76,7 @@
       "xp.mine": "自分", "xp.addPath": "定跡書に追加", "xp.mineToggle": "{0} · 自分の定跡書（{1}）",
       "tip.pgn.export": "この対局を PGN ファイルに保存",
       "tip.more": "その他：局面編集・振り返り画像・貼り付け・開く・FEN",
-      "about.dataUnknown": "ブラウザ保存（ネイティブのデータファイルなし）", "act.checkUpdate": "更新を確認", "msg.update.latest": "最新バージョンです", "msg.update.available": "新しいバージョン {0} があります。リンクをクリップボードにコピーしました", "msg.update.failed": "いまは更新を確認できません", "msg.update.busy": "更新を確認しています。しばらくお待ちください", "msg.link.copied": "リンクをクリップボードにコピーしました",
+      "about.dataUnknown": "ブラウザ保存（ネイティブのデータファイルなし）", "act.checkUpdate": "更新を確認", "msg.update.latest": "最新バージョンです", "msg.update.available": "新しいバージョン {0} があります。リンクをクリップボードにコピーしました", "msg.update.failed": "いまは更新を確認できません", "msg.update.busy": "更新を確認しています。しばらくお待ちください", "msg.link.copied": "リンクをクリップボードにコピーしました", "msg.update.weekly": "新しいバージョン {0} があります。「このアプリについて」からリンクをコピーできます",
       "msg.menuLang.restart": "メニューの言語は次回起動時に反映されます", "app.title": "チェス",
       "side.volume": "ボリューム", "side.haptics": "触覚フィードバック", "tip.haptics": "トラックパッドで駒をドラッグして置くと軽く振動します", "tip.volume": "効果音の音量", "side.soundSet": "音の種類", "tip.soundSet": "木製：木の駒を木の盤に置く音。クラシック：軽やかな電子音", "soundSet.wood": "木製", "soundSet.classic": "クラシック", "side.coords": "座標", "coords.out": "盤外", "coords.in": "盤内", "coords.off": "オフ", "side.blindfold": "目隠しチェス", "tip.blindfold": "駒を描かず印だけ描く —— 記憶で指す", "tip.engineArrows": "エンジン常時表示と振り返りの間、エンジンの上位三つの読み筋の初手を盤上に矢印で表示します",
       "msg.blind.on": "目隠し：駒を隠しました", "msg.blind.off": "駒を表示しました",
@@ -759,7 +759,7 @@
       "home.cont.live": "{0}の対局が進行中 · {1} 手目", 
       // 7.0 棋譜ライブラリ
       "lib.title": "棋譜ライブラリ", "lib.import": "ライブラリに読み込む", 
-      "lib.sync": "サイトから同期", "sync.user": "ユーザー名", "sync.go": "同期", "sync.allow": "オンライン同期を許可", "sync.hint": "初期設定はオフです。オンにしても、「同期」を押したときだけ Lichess または Chess.com に接続し、送るのはユーザー名だけです。", "sync.noHost": "オンライン同期はデスクトップアプリでのみ使えます。", "sync.fetching": "{0} から対局を取得しています…", "sync.offline": "{0} に接続できません。ネットワークを確認してもう一度お試しください。", "sync.rate": "{0} が一時的にリクエストを制限しています。1 分ほどしてからお試しください。", "sync.notFound": "{0} にユーザー {1} は見つかりません。", "sync.empty": "{0} には {1} の対局がまだありません。", "sync.failed": "同期を完了できませんでした（{0}）。", "sync.badName": "ユーザー名は英数字・-・_ の 2〜30 文字です。",
+      "lib.sync": "サイトから同期", "sync.user": "ユーザー名", "sync.go": "同期", "sync.allow": "オンライン同期を許可", "sync.hint": "初期設定はオフです。オンにしても、「同期」を押したときだけ Lichess または Chess.com に接続し、送るのはユーザー名だけです。ほかに週に一度まで GitHub に新しいバージョンがあるかを問い合わせます（個人情報は送りません）。", "sync.noHost": "オンライン同期はデスクトップアプリでのみ使えます。", "sync.fetching": "{0} から対局を取得しています…", "sync.offline": "{0} に接続できません。ネットワークを確認してもう一度お試しください。", "sync.rate": "{0} が一時的にリクエストを制限しています。1 分ほどしてからお試しください。", "sync.notFound": "{0} にユーザー {1} は見つかりません。", "sync.empty": "{0} には {1} の対局がまだありません。", "sync.failed": "同期を完了できませんでした（{0}）。", "sync.badName": "ユーザー名は英数字・-・_ の 2〜30 文字です。",
       "sync.limit": "前回以降の新しい対局（最大）", "sync.analyse": "同期したら振り返りを始める", "sync.progress": "{0} から対局を取得しています…{1} 局取得済み", "sync.none": "{0} には {1} の新しい対局はありません。", "sync.timeout": "{0} から応答がありません。しばらくしてからもう一度お試しください。", "sync.busy": "前回の同期がまだ終わっていません。しばらくしてからもう一度お試しください。", "sync.tooLarge": "{0} から返ってきたデータが大きすぎるため、取り込みませんでした。", "sync.partial": "{0} の同期が途中で止まりました。一部の対局だけ取り込みました。あとでもう一度同期できます。",
       "pz.repBook": "定跡書では {0}",
       "rep.title": "自分の定跡書", "rep.importW": "先手の定跡書を読み込む", "rep.importB": "後手の定跡書を読み込む",

@@ -106,7 +106,7 @@ import { LANG_IDS, LANG_NAMES, FALLBACK_LANG, detectLang as detectFrom } from ".
       "xp.mine": "我的", "xp.addPath": "加进开局书", "xp.mineToggle": "{0} · 我的开局书（{1}）",
       "tip.pgn.export": "把这盘存成 PGN 文件",
       "tip.more": "更多：编辑局面、复盘图、粘贴、打开、FEN",
-      "about.dataUnknown": "浏览器存储（无原生数据文件）", "act.checkUpdate": "检查更新", "msg.update.latest": "已是最新版本", "msg.update.available": "有新版本 {0} —— 链接已复制到剪贴板", "msg.update.failed": "暂时无法检查更新", "msg.update.busy": "正在检查更新，请稍候", "msg.link.copied": "链接已复制到剪贴板",
+      "about.dataUnknown": "浏览器存储（无原生数据文件）", "act.checkUpdate": "检查更新", "msg.update.latest": "已是最新版本", "msg.update.available": "有新版本 {0} —— 链接已复制到剪贴板", "msg.update.failed": "暂时无法检查更新", "msg.update.busy": "正在检查更新，请稍候", "msg.link.copied": "链接已复制到剪贴板", "msg.update.weekly": "有新版本 {0}，可在「关于」里复制下载链接",
       "msg.menuLang.restart": "菜单语言将在下次启动时生效", "app.title": "国际象棋",
       "side.volume": "音量", "side.haptics": "触感反馈", "tip.haptics": "用触控板拖动棋子、落下时轻轻一震", "tip.volume": "音效音量", "side.soundSet": "音色", "tip.soundSet": "木质：木头棋子落在木头棋盘上；经典：清脆的电子音", "soundSet.wood": "木质", "soundSet.classic": "经典", "side.coords": "坐标", "coords.out": "盘外", "coords.in": "盘内", "coords.off": "关", "side.blindfold": "盲棋", "tip.blindfold": "不画棋子，只画标记 —— 靠记忆下", "tip.engineArrows": "实时引擎与复盘时，把引擎前三条线的第一步画成棋盘上的箭头",
       "msg.blind.on": "盲棋：棋子已隐藏", "msg.blind.off": "棋子已显示",
@@ -791,7 +791,7 @@ import { LANG_IDS, LANG_NAMES, FALLBACK_LANG, detectLang as detectFrom } from ".
       "home.cont.live": "{0}对局进行中 · 第 {1} 回合", 
       // 7.0 棋谱库
       "lib.title": "棋谱库", "lib.import": "导入到库", 
-      "lib.sync": "从网站同步", "sync.user": "用户名", "sync.go": "同步", "sync.allow": "允许联网同步", "sync.hint": "默认关闭。打开后只在你点「同步」时联网，只发送用户名。", "sync.noHost": "只有桌面应用能联网同步。", "sync.fetching": "正在从 {0} 取棋…", "sync.offline": "连不上 {0}，请检查网络。", "sync.rate": "{0} 暂时限制了请求，请一分钟后再试。", "sync.notFound": "{0} 上没有用户 {1}", "sync.empty": "{0} 上还没有 {1} 的对局", "sync.failed": "同步没有完成（{0}）", "sync.badName": "用户名是 2 到 30 个字母、数字、- 或 _",
+      "lib.sync": "从网站同步", "sync.user": "用户名", "sync.go": "同步", "sync.allow": "允许联网同步", "sync.hint": "默认关闭。打开后只在你点「同步」时联网，只发送用户名；另外每周最多一次向 GitHub 查询有没有新版本，不发送任何个人信息。", "sync.noHost": "只有桌面应用能联网同步。", "sync.fetching": "正在从 {0} 取棋…", "sync.offline": "连不上 {0}，请检查网络。", "sync.rate": "{0} 暂时限制了请求，请一分钟后再试。", "sync.notFound": "{0} 上没有用户 {1}", "sync.empty": "{0} 上还没有 {1} 的对局", "sync.failed": "同步没有完成（{0}）", "sync.badName": "用户名是 2 到 30 个字母、数字、- 或 _",
       "sync.limit": "上次以来的新对局，最多取", "sync.analyse": "同步完就开始复盘", "sync.progress": "正在从 {0} 取棋…已取到 {1} 局", "sync.none": "{0} 上没有 {1} 的新对局", "sync.timeout": "{0} 迟迟没有应答，请稍后再试。", "sync.busy": "上一次同步还没有结束，请稍后再试。", "sync.tooLarge": "{0} 返回的数据太大，没有导入。", "sync.partial": "{0} 中途停下了：只取到一部分对局，可以稍后再同步一次。",
       "pz.repBook": "书上走的是 {0}",
       "rep.title": "我的开局书", "rep.importW": "导入执白开局书", "rep.importB": "导入执黑开局书",

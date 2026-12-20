@@ -5,6 +5,7 @@
  * bodies are the ones app.js had. Everything arrives in the bag.
  * @module about-ui
  */
+import { newerVersion } from "./version-cmp.js";
 
 /**
  * Wire the about dialog once.
@@ -34,15 +35,6 @@ export function wireAbout(d) {
       const p = await Host.appdataPath();
       if (p) dataEl.textContent = p;
     } catch (_) { /* the default line already says there is no file */ }
-  }
-  /** "v6.0.0" vs "6.0.1": numeric, segment by segment. */
-  function newerVersion(tag, mine) {
-    const num = (v) => String(v || "").replace(/^v/, "").split(".").map((x) => parseInt(x, 10) || 0);
-    const a = num(tag), b = num(mine);
-    for (let i = 0; i < Math.max(a.length, b.length); i++) {
-      if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
-    }
-    return false;
   }
   async function checkUpdate() {
     const out = document.getElementById("about-update");

@@ -139,7 +139,7 @@ import { loadChunk } from "./chunk.js";
       src.playbackRate.value = rate;
       const g = ctx.createGain();
       g.gain.value = rate === 1 ? 1 : wobble(0.08);
-      src.connect(g); g.connect(out(ctx));
+      src.connect(g); g.connect(dest(ctx));
       src.start(ctx.currentTime);
     } catch (_) {}
     return true;
@@ -147,6 +147,26 @@ import { loadChunk } from "./chunk.js";
 
   /** A placement's rate: black a shade lower than white, and never twice the same. */
   const placeRate = (color) => (color === "b" ? 0.95 : 1) * wobble(0.03);
+
+  /**
+   * 31.0 §6.2: a move's sound placed by its file, across PAN_MAX of the
+   * stereo field (panOf): `curPan` is set for the one call that plays it,
+   * and every voice of that call goes through its own StereoPannerNode
+   * into the compressor. Where there is no StereoPannerNode, the middle.
+   */
+  let curPan = 0;
+  const PAN_MAX = 0.6;
+  function panOf(sq) {
+    const f = typeof sq === "string" ? sq.charCodeAt(0) - 97 : -1;
+    return f >= 0 && f <= 7 ? Math.round(((f - 3.5) / 3.5) * PAN_MAX * 100) / 100 : 0;
+  }
+  function dest(ctx) {
+    if (!curPan || typeof ctx.createStereoPanner !== "function") return out(ctx);
+    const p = ctx.createStereoPanner();
+    p.pan.value = curPan;
+    p.connect(out(ctx));
+    return p;
+  }
 
   function ensureAudio() {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -225,6 +245,9 @@ import { loadChunk } from "./chunk.js";
   // opts: { captured, check } layer extra cues on top of the base tap.
   function playMove(color, opts) {
     if (!enabled()) return;
+    // 31.0 §6.2: where on the board, by file — a set-down on the a-file a
+    // little to the left, the h-file to the right (the board as White sees it)
+    if (opts && opts.to && !curPan) { curPan = panOf(opts.to); try { playMove(color, Object.assign({}, opts, { to: null })); } finally { curPan = 0; } return; }
     // check outranks capture: it is the one the player has to answer
     const o0 = opts || {};
     if (sample(o0.check ? "check" : o0.captured ? "capture" : "move", placeRate(color), o0.piece)) return;
@@ -242,7 +265,7 @@ import { loadChunk } from "./chunk.js";
       const ng = ctx.createGain();
       ng.gain.setValueAtTime(0.22 * wobble(0.1), t0);
       ng.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.05);
-      src.connect(bp); bp.connect(ng); ng.connect(out(ctx));
+      src.connect(bp); bp.connect(ng); ng.connect(dest(ctx));
       src.start(t0); src.stop(t0 + 0.06);
       // 2) the body: fast-decaying woody tone, black lower than white
       const osc = ctx.createOscillator();
@@ -254,7 +277,7 @@ import { loadChunk } from "./chunk.js";
       g.gain.setValueAtTime(0.0001, t0);
       g.gain.exponentialRampToValueAtTime(0.1, t0 + 0.008);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.12);
-      osc.connect(g); g.connect(out(ctx));
+      osc.connect(g); g.connect(dest(ctx));
       osc.start(t0); osc.stop(t0 + 0.13);
       // capture: a second, heavier thunk right after — piece knocked off
       if (o.captured) {
@@ -266,7 +289,7 @@ import { loadChunk } from "./chunk.js";
         g2.gain.setValueAtTime(0.0001, t0 + 0.03);
         g2.gain.exponentialRampToValueAtTime(0.14, t0 + 0.045);
         g2.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.18);
-        o2.connect(g2); g2.connect(out(ctx));
+        o2.connect(g2); g2.connect(dest(ctx));
         o2.start(t0 + 0.03); o2.stop(t0 + 0.2);
       }
       // check: a small alert ping on top
@@ -278,7 +301,7 @@ import { loadChunk } from "./chunk.js";
         g3.gain.setValueAtTime(0.0001, t0 + 0.06);
         g3.gain.exponentialRampToValueAtTime(0.055, t0 + 0.075);
         g3.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.3);
-        o3.connect(g3); g3.connect(out(ctx));
+        o3.connect(g3); g3.connect(dest(ctx));
         o3.start(t0 + 0.06); o3.stop(t0 + 0.32);
       }
     } catch (_) {}
@@ -447,8 +470,9 @@ import { loadChunk } from "./chunk.js";
    * the hardest one to follow on the board, which is exactly why it is worth
    * hearing.
    */
-  function playCastle(color) {
+  function playCastle(color, to) {
     if (!enabled()) return;
+    if (to && !curPan) { curPan = panOf(to); try { playCastle(color); } finally { curPan = 0; } return; }
     if (sample("castle", placeRate(color))) return;
     playMove(color);
     try {
@@ -463,7 +487,7 @@ import { loadChunk } from "./chunk.js";
       g.gain.setValueAtTime(0.0001, t0);
       g.gain.exponentialRampToValueAtTime(0.12, t0 + 0.008);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.13);
-      osc.connect(g); g.connect(out(ctx));
+      osc.connect(g); g.connect(dest(ctx));
       osc.start(t0); osc.stop(t0 + 0.14);
     } catch (_) {}
   }
@@ -475,8 +499,9 @@ import { loadChunk } from "./chunk.js";
    * body and a longer tail under the ordinary placement, not a fanfare. The
    * fanfare belongs to winning, and promoting is not winning yet.
    */
-  function playPromote(color) {
+  function playPromote(color, to) {
     if (!enabled()) return;
+    if (to && !curPan) { curPan = panOf(to); try { playPromote(color); } finally { curPan = 0; } return; }
     if (sample("promote", placeRate(color))) return;
     playMove(color);
     try {
@@ -490,7 +515,7 @@ import { loadChunk } from "./chunk.js";
       g.gain.setValueAtTime(0.0001, t0);
       g.gain.exponentialRampToValueAtTime(0.1, t0 + 0.02);
       g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.36);
-      osc.connect(g); g.connect(out(ctx));
+      osc.connect(g); g.connect(dest(ctx));
       osc.start(t0); osc.stop(t0 + 0.38);
     } catch (_) {}
   }
@@ -602,7 +627,7 @@ import { loadChunk } from "./chunk.js";
     return r;
   }
 
-  export const ChessAudio = { init, playMove, playWin, playLoss, playStar, playDraw,
+  export const ChessAudio = { panOf, PAN_MAX, init, playMove, playWin, playLoss, playStar, playDraw,
     playRefused, playLift, playCastle, playPromote, playStart, playWrong, playLowTime,
     noteClock, setVolume, getVolume, setSoundSet, getSoundSet, SOUND_SETS, selftest,
     // the e2e hands it a kit as the chunk would (test-audio-e2e)
