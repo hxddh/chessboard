@@ -1920,7 +1920,8 @@ const snapshot = (page) => page.evaluate((keys) => Object.fromEntries(keys.map((
   await page.waitForTimeout(1500);
   const sans = () => page.evaluate(() => [...document.querySelectorAll(".move-list .mlmove:not(.mlgap)")].map((e) => e.textContent.trim()).join(" "));
   const got = await sans();
-  assert(/Bb5/.test(got) && /a6/.test(got) && /Ba4/.test(got), "30.0 启动时收到一个 chessboard: 链接：从链接的 FEN 摆好，三步都上了着法表 (" + got + ")");
+  // (the move list draws pieces as figurines: Bb5 reads "b5" here)
+  assert(got.split(" ").join(" ") === "b5 a6 a4", "30.0 启动时收到一个 chessboard: 链接：从链接的 FEN 摆好，三步都上了着法表 (" + got + ")");
   const view = await page.evaluate(() => ({ fen: window.__chess && window.__chess.fen ? window.__chess.fen() : null, shapes: window.__chess.shapes() }));
   const arrows = (view.shapes && view.shapes.arrows) || [];
   assert(arrows.some((a) => a.from === "b5" && a.to === "c6"), "30.0 ……停在 ply=2，链接要的箭头 b5→c6 画在这个局面上 (" + JSON.stringify(arrows) + ")");
