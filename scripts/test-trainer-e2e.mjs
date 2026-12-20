@@ -787,8 +787,8 @@ async function solveCurrent(page, h) {
   const mateN = localMate.length + MATE.reduce((n, id) => n + (LC_INDEX.themes[id] ? LC_INDEX.themes[id].n : 0), 0);
   const mate = tiles.find((x) => x.g === "mate");
   // 19.0 S6: five — 我的错题 went into 复习
-  assert(tiles.map((x) => x.g).join() === "mate,tactic,endgame,defense,opening",
-    "m: 五块按类做题（我的错题并进了复习）", JSON.stringify(tiles.map((x) => x.g + (x.hidden ? "(隐)" : ""))));
+  assert(tiles.map((x) => x.g).join() === "mate,tactic,endgame,defense",
+    "m: 四块按类做题（我的错题并进了复习；开局是训练 · 开局）", JSON.stringify(tiles.map((x) => x.g + (x.hidden ? "(隐)" : ""))));
   assert(mate && mate.n === mateN + " 题" && mate.on, "m: 杀棋这一块数的是内置 + 题库两本书（" + localMate.length + " + 题库），存着的一步杀落在这一块上", JSON.stringify(mate));
   await openPzMore(page); await page.click('#pz-groups button[data-group="mate"]');
   await page.waitForTimeout(2500);
@@ -847,11 +847,13 @@ async function solveCurrent(page, h) {
       "m: 「下一题」是离 " + R + " 最近的下一道，不是列表里的下一道", JSON.stringify({ shown2, best2 }));
   }
   // 开局 is the book's opening drills, with the side row
-  await openPzMore(page); await page.click('#pz-groups button[data-group="opening"]');
+  // 30.0 心智减法: one way in — 训练 · 开局; the puzzles' 开局 tile is gone
+  await page.click('#train-seg button[data-seg="opening"]');
   await page.waitForTimeout(600);
   const op = await page.evaluate(() => ({ cat: JSON.parse(localStorage.getItem("chess.puzzles")).cat, side: !document.getElementById("row-op-side").hidden,
-    lit: (document.querySelector("#pz-groups button.active") || { dataset: {} }).dataset.group }));
-  assert(op.cat === "op" && op.side && op.lit === "opening", "m: 开局这一块就是背谱（op），执方一行出现", JSON.stringify(op));
+    tile: !!document.querySelector('#pz-groups button[data-group="opening"]'),
+    lit: (document.querySelector("#train-seg button.active") || { dataset: {} }).dataset.seg }));
+  assert(op.cat === "op" && op.side && op.lit === "opening" && !op.tile, "m: 训练 · 开局就是背谱（op），执方一行出现，题型块里没有第二个入口", JSON.stringify(op));
   await ctx.close();
 }
 

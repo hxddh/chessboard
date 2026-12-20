@@ -219,7 +219,7 @@ async function openFilters(page) {
     };
     // the empty sections and everything that belongs to them, headings included
     // 19.0 S3: 统计 (#stats-body) left 我的
-    const scope = ["record-empty", "lib-block", "rep-block", "hist-body", "hist-open"]
+    const scope = ["record-empty", "lib-block", "rep-block"]   // 30.0: 最近对局 is inside lib-block
       .map((id) => document.getElementById(id));
     const buttons = scope.flatMap((el) => el.matches("button") ? [el] : [...el.querySelectorAll("button")]).filter(vis);
     return {
@@ -243,7 +243,8 @@ async function openFilters(page) {
   await page.click('#rail button[data-view="me"]');
   await page.waitForTimeout(300);
   const r = Object.assign({}, onLib, { cards: onMe.cards.concat(onLib.cards), outside: onMe.outside.concat(onLib.outside) });
-  assert(r.cards.length >= 4, "§4a 全新档案的记录页:入口、棋谱库、开局书、对局历史,四张空状态卡片(19.0 S3: 统计那一张随它去掉)",
+  // 30.0 心智减法: 对局历史 is the library's 「最近在本机下的」, absent while empty — no card of its own
+  assert(r.cards.length >= 3 && !r.cards.some((c) => c.id === "hist-body"), "§4a 全新档案的记录页:入口、棋谱库、开局书,三张空状态卡片(19.0 S3: 统计那一张随它去掉;30.0: 对局历史并进棋谱库)",
     JSON.stringify(r.cards));
   // 9.0 V1: no dashed boxes anywhere; an empty state is an icon, a line and
   // one action on the surface it sits on (no box), the 我的 entry card aside
@@ -880,8 +881,8 @@ async function openFilters(page) {
   await page.waitForTimeout(900);
   const started = await page.evaluate(() => ({
     cat: JSON.parse(localStorage.getItem("chess.puzzles")).cat,
-    // 9.0 S3: no category row; the 开局 tile is the lit one while a book line is on the board
-    tabShown: (document.querySelector('#pz-groups button[data-group="opening"]') || { getAttribute: () => null }).getAttribute("aria-pressed") === "true"
+    // 9.0 S3 × 30.0: no category row; 训练 · 开局 is the lit segment while a book line is on the board
+    tabShown: (document.querySelector('#train-seg button[data-seg="opening"]') || { getAttribute: () => null }).getAttribute("aria-pressed") === "true"
       && document.getElementById("app").dataset.view === "train",
     task: (document.getElementById("puzzle-task") || {}).textContent || "",
   }));
@@ -2329,16 +2330,20 @@ function tenThousand() {
   // 19.0 S1: 棋谱 left the rail; the history and the library are on 我的
   await page.click('#rail button[data-view="me"]');
   await page.waitForTimeout(300);
+  // 30.0 心智减法: one 棋谱 place — the last games played here inside the
+  // library's block, no 对局历史 section and no second 「全部 N 局」
   const home = await page.evaluate(() => ({
     noPage: !document.getElementById("page-library"),
-    me: !!document.querySelector("#page-me #sec-history") && !!document.querySelector("#page-me #sec-library"),
-    shown: !!document.getElementById("sec-history").offsetParent,
+    me: !!document.querySelector("#page-me #sec-library #lib-recent #hist-body") && !document.getElementById("sec-history") && !document.getElementById("hist-open"),
+    shown: !!document.getElementById("lib-recent").offsetParent,
+    paste: !document.getElementById("lib-paste"),
   }));
-  assert(home.noPage && home.me && home.shown, "S4 × 19.0 S1 对局历史和棋谱库在「我的」上,「棋谱」页没有了", JSON.stringify(home));
-  const label = (await page.textContent("#hist-open")).trim();
-  await page.click("#hist-open");
+  assert(home.noPage && home.me && home.shown && home.paste, "S4 × 19.0 S1 × 30.0 最近对局在棋谱库里，「我的」上只有一个棋谱入口，没有单独的粘贴 PGN", JSON.stringify(home));
+  const label = (await page.textContent("#lib-open")).trim();
+  await page.click("#lib-open");
   await page.waitForTimeout(500);
   await openFilters(page);
+  await page.click('#lib-src-seg [data-lsrc="local"]');
   const r = await page.evaluate(() => ({
     open: document.getElementById("lib-list-modal").classList.contains("show"),
     src: document.querySelector("#lib-src-seg .active") && document.querySelector("#lib-src-seg .active").dataset.lsrc,
@@ -2346,8 +2351,8 @@ function tenThousand() {
       loc: !!row.querySelector("[data-loc]"), tag: (row.querySelector(".pick-tag") || {}).textContent || "",
       pgn: !!row.querySelector("[data-loc-pgn]"), text: row.textContent })),
   }));
-  assert(label === "全部 2 局" && r.open && r.src === "local" && r.rows.length === 2 && r.rows.every((x) => x.loc && x.tag === "本机" && x.pgn),
-    `C1 「棋谱」→ 对局历史「全部 N 局」打开的是棋谱库，只看本机，每行标「本机」、能复制 PGN(${label}; ${JSON.stringify(r.rows.map((x) => x.tag))})`);
+  assert(label === "全部 4 局" && r.open && r.src === "local" && r.rows.length === 2 && r.rows.every((x) => x.loc && x.tag === "本机" && x.pgn),
+    `C1 「全部 N 局」打开的是棋谱库，来源切到本机，每行标「本机」、能复制 PGN(${label}; ${JSON.stringify(r.rows.map((x) => x.tag))})`);
   // all sources: the two imported games and the two local ones, one list
   await page.click('#lib-src-seg [data-lsrc="all"]');
   const all = await page.$$eval("#lib-list .hist-row", (rows) => rows.length);
@@ -2368,9 +2373,9 @@ function tenThousand() {
   // the preview rows on 棋谱 still load a game
   await page.click('#rail button[data-view="me"]');
   await page.waitForTimeout(300);
-  assert(await page.$$eval("#hist-body [data-hist]", (b) => b.length) === 2, "C1 「我的」上的对局历史预览还在(2 行)");
+  assert(await page.$$eval("#hist-body [data-hist]", (b) => b.length) === 2, "C1 「我的」上的最近对局预览还在(2 行)");
   // search the merged list: by the engine level, and by the position on the board
-  await page.click("#hist-open");
+  await page.click("#lib-open");
   await page.waitForTimeout(300);
   await openFilters(page);
   await page.click('#lib-src-seg [data-lsrc="all"]');
@@ -2398,14 +2403,20 @@ function tenThousand() {
 }
 
 // --- 14.0 A3: no one name is clearly yours — pick from three; 粘贴 PGN ------------
+// 30.0 心智减法: the library's own 粘贴 PGN is gone — 复盘一局 is the one place
+// to paste, and text holding several games is filed in the library from there
 {
   const ctx = await c1Context({});
-  await ctx.addInitScript((pgn) => {
-    window.zero = Object.assign(window.zero || {}, { clipboard: { readText: () => Promise.resolve(pgn), writeText: () => Promise.resolve(true) } });
-  }, '[White "Ann"]\n[Black "Bo"]\n[Result "1-0"]\n\n1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0\n\n[White "Cy"]\n[Black "Di"]\n[Result "0-1"]\n\n1. f3 e5 2. g4 Qh4# 0-1\n');
   const { page, errs } = await open(ctx);
   await c1Ready(page);
-  await page.click("#lib-paste");
+  await page.click('#rail button[data-view="me"]');
+  await page.click("#lib-analyse-one");
+  await page.fill("#an-text", '[White "Ann"]\n[Black "Bo"]\n[Result "1-0"]\n\n1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0\n\n[White "Cy"]\n[Black "Di"]\n[Result "0-1"]\n\n1. f3 e5 2. g4 Qh4# 0-1\n');
+  await page.click("#an-go");
+  await page.waitForTimeout(300);
+  const routed = await page.evaluate(() => ({ modal: document.getElementById("analyse-modal").classList.contains("show"),
+    view: document.getElementById("app").dataset.view }));
+  assert(!routed.modal && routed.view === "me", "30.0 复盘一局里粘贴两局：对话框收起，去了「我的」的棋谱库", JSON.stringify(routed));
   await page.waitForFunction(() => !document.getElementById("lib-claim").hidden, null, { timeout: 10000 }).catch(() => {});
   const offer = await page.evaluate(() => ({ shown: !document.getElementById("lib-claim").hidden,
     text: document.getElementById("lib-claim-text").textContent, yes: !document.getElementById("lib-claim-yes").hidden,

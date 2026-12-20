@@ -62,19 +62,16 @@ async function surface(page, id) {
 let failed = 0;
 
 /**
- * 9.0 S2: 持续分析 is a switch in 设置 · 高级 (#opt-live), not a button over
- * the review. Turn it on or off there, through the rail, and come back to the
- * board — the way a person would.
+ * 9.0 S2: 持续分析 is the toggle #opt-live. 30.0 心智减法: on the review's
+ * toolbar beside 分析 (it was a switch in 设置 · 对局) — pressed where the
+ * board is, the way a person would.
  */
 async function setLive(pg, on) {
-  await pg.click('#rail button[data-view="settings"]');
-  await settle(pg);
-  await pg.click("#cat-game");
-  await settle(pg);
+  if ((await pg.getAttribute("#app", "data-view")) !== "play") { await pg.click('#rail button[data-view="play"]'); await settle(pg); }
+  // during an engine game the review's group waits behind its 复盘 key (7.7 §3)
+  if (!(await pg.isVisible("#opt-live")) && (await pg.isVisible("#review-open"))) { await pg.click("#review-open"); await settle(pg); }
   const now = await pg.getAttribute("#opt-live", "aria-pressed");
-  if ((now === "true") !== on) await pg.click("#opt-live");
-  await settle(pg);
-  await pg.click('#rail button[data-view="play"]');
+  if ((now === "true") !== on) await pg.click("#review-actions #opt-live");
   await settle(pg);
 }
 /**
@@ -339,14 +336,13 @@ assert(start.text !== end.text, "the bar reads the position the board is standin
     const short = r.notes.filter((n) => /只复盘了/.test(n));
     assert(short.length === 1, "「只复盘了 N 着」 is one footnote, not one per side (" + short.length + ")");
   }
-  // switch 存疑标注 on: the ?! row joins, in place
-  const on = await page.evaluate(() => {
-    document.getElementById("opt-softmark").click();
-    const rows = [...document.querySelectorAll("#review-body .rv-table tbody tr.rv-kind")].map((tr) => tr.querySelector("th").textContent);
-    document.getElementById("opt-softmark").click();
-    return rows;
-  });
-  assert(on.length === 3 && /^\?!/.test(on[0]), "存疑标注打开后,表里多出 ?! 一行 (" + on.join(" / ") + ")");
+  // 30.0 心智减法: 存疑标注 is gone as a setting — ?! is never a row, and no
+  // switch for it is left anywhere to turn it back on
+  const soft = await page.evaluate(() => ({
+    sw: !!document.getElementById("opt-softmark"),
+    rows: [...document.querySelectorAll("#review-body .rv-table tbody tr.rv-kind")].map((tr) => tr.querySelector("th").textContent),
+  }));
+  assert(!soft.sw && !soft.rows.some((k) => /^\?!/.test(k)), "?! 不成行，也没有存疑标注开关 (" + soft.rows.join(" / ") + ")");
 }
 
 // --- the move list, with annotations on it ---------------------------------
@@ -862,6 +858,45 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
       await pg.keyboard.press("Escape");
       await settle(pg);
     }
+    // 30.0 心智减法: 右键一条引擎线 → 「复制这条线」,带着手数的整条线进剪贴板;
+    // 别处的右键什么菜单也不出(没有「重新载入」),选中的讲解文字留给系统菜单
+    if (chips > 0) {
+      await pg.evaluate(() => {
+        window.__copied = null;
+        Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: (s) => { window.__copied = s; return Promise.resolve(); } } });
+      });
+      const chip = await pg.$("#pv-line .pv-row .pv-chip");
+      const box = await chip.boundingBox();
+      await pg.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: "right" });
+      await pg.waitForTimeout(200);
+      const shown = await pg.evaluate(() => !document.getElementById("line-menu").hidden && document.activeElement && document.activeElement.id === "lm-copy");
+      assert(shown, "右键一条引擎线:出「复制这条线」,焦点在它上面");
+      await pg.click("#lm-copy");
+      await pg.waitForTimeout(300);
+      const got = await pg.evaluate(() => ({ text: window.__copied, hidden: document.getElementById("line-menu").hidden,
+        toast: (document.getElementById("toast") || {}).textContent || "" }));
+      assert(/^\d+\.{1,3} \S+/.test(got.text || "") && got.hidden && /这条线已复制/.test(got.toast),
+        "……复制的是带手数的整条线,菜单收起,有提示 (" + got.text + ")");
+      // Esc 也关得掉
+      await pg.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { button: "right" });
+      await pg.waitForTimeout(150);
+      await pg.keyboard.press("Escape");
+      await pg.waitForTimeout(150);
+      assert(await pg.evaluate(() => document.getElementById("line-menu").hidden), "……Esc 把它收起");
+      const blank = await pg.evaluate(() => {
+        const ev = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 5 });
+        const stage = document.querySelector(".stage") || document.body;
+        stage.dispatchEvent(ev);
+        const field = document.createElement("textarea");
+        document.body.appendChild(field);
+        const ev2 = new MouseEvent("contextmenu", { bubbles: true, cancelable: true });
+        field.dispatchEvent(ev2);
+        field.remove();
+        return { blank: ev.defaultPrevented, field: ev2.defaultPrevented, menu: !document.getElementById("line-menu").hidden };
+      });
+      assert(blank.blank && !blank.field && !blank.menu, "空白处的右键被拦下(没有浏览器菜单),文本框的右键留给系统 (" + JSON.stringify(blank) + ")");
+    }
+
 
     // 3. 曲线:点一下跳到那一手,按着拖过去一路跟着走
     // 3. Esc 还管面板 —— escapeKey 的最后一段

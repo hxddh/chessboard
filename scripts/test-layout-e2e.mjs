@@ -2539,10 +2539,10 @@ if (scenario()) {
   for (const lang of LANGS) {
     const { ctx, page } = await open(lang, "puzzle", "play");
     const seg = await pickerFits(page);
-    // 19.0 S6: five kinds — 我的错题 went into 复习
-    assert(seg.n === 5 && seg.groups === "mate,tactic,endgame,defense,opening",
-      lang + ": five kinds, no 我的错题 tile (" + seg.groups + ")");
-    assert(seg.cols === 3, lang + ": the tiles lay out three across (" + seg.cols + ")");
+    // 19.0 S6: 我的错题 went into 复习; 30.0: 开局 is 训练's segment
+    assert(seg.n === 4 && seg.groups === "mate,tactic,endgame,defense",
+      lang + ": four kinds, no 我的错题 or 开局 tile (" + seg.groups + ")");
+    assert(seg.cols === 2, lang + ": the four tiles lay out two by two (" + seg.cols + ")");
     assert(seg.heights.length === 1 && seg.named, lang + ": every tile is one height and named (" + seg.heights.join(", ") + ")");
     assert(seg.tight.length === 0, lang + ": no kind's name or count is cut" + (seg.tight.length ? " — " + seg.tight.join(", ") : ""));
     assert(seg.review.length === 0, lang + ": the 复习 card's name, line and count are whole" + (seg.review.length ? " — " + seg.review.join(", ") : ""));
@@ -2569,8 +2569,8 @@ if (scenario()) {
     await page.waitForTimeout(900);
     const seg = await pickerFits(page);
     const lit = await page.evaluate(() => document.getElementById("pz-review").classList.contains("active"));
-    assert(seg.n === 5 && !/mine/.test(seg.groups) && seg.heights.length === 1 && lit,
-      lang + ": on the personal drills 复习 is lit and the five kinds are one height (" + seg.groups + "; " + seg.heights.join(", ") + ")");
+    assert(seg.n === 4 && !/mine/.test(seg.groups) && seg.heights.length === 1 && lit,
+      lang + ": on the personal drills 复习 is lit and the four kinds are one height (" + seg.groups + "; " + seg.heights.join(", ") + ")");
     assert(seg.tight.length === 0 && seg.review.length === 0,
       lang + ": the tiles and the 复习 card fit" + (seg.tight.length || seg.review.length ? " — " + seg.tight.concat(seg.review).join(", ") : ""));
     await ctx.close();
@@ -2709,9 +2709,10 @@ if (scenario()) {
     // 9.0 S4: the history is 棋谱's now (moved from 我的) — 19.0 S1: 我的's again
     await page.click('#rail button[data-view="me"]');
     await settle(page);
-    assert(await page.evaluate(() => !!document.getElementById("sec-history").closest("#page-me")
-      && !!document.getElementById("hist-open").offsetParent), lang + ": 对局历史 and its 「全部 N 局」 are on 我的");
-    await page.click("#hist-open", { timeout: 2500 });
+    // 30.0 心智减法: the history is a part of the library's block, one 「全部 N 局」
+    assert(await page.evaluate(() => !!document.querySelector("#page-me #sec-library #lib-recent #hist-body")
+      && !!document.getElementById("lib-open").offsetParent && !document.getElementById("hist-open")), lang + ": 最近对局 and the one 「全部 N 局」 are in 棋谱库 on 我的");
+    await page.click("#lib-open", { timeout: 2500 });
     await page.waitForTimeout(800);
     const fold = await openLibFilters(page);
     assert(fold.wasShut && fold.search, lang + ": the list opens on its search, the other filters folded (" + JSON.stringify(fold) + ")");

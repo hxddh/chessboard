@@ -171,21 +171,10 @@ export function initialState() {
       blindfold: false,
       hash: 32,
       multipv: 1,
-      /**
-       * 7.0: show the `?!` mark at all.
-       *
-       * Off by default, and the reason is measured rather than aesthetic.
-       * 6.1 swept twenty-eight games at three budgets (docs/measured.json,
-       * `winPctNoise`): of every ply either of two runs called `?!`, both runs
-       * agreed 52 / 56 / 54% of the time — a coin flip decides whether the
-       * same position gets the mark, and ten times the search does not help.
-       * `?` reaches 84% and `??` 95%, and both improve with depth, which is
-       * what a real signal does. 6.1 wrote down that `?!` is the one mark this
-       * app will not endorse and then went on showing it exactly like the
-       * other two. Showing noise with a caveat is still showing noise, so it
-       * is off; the switch is there for anyone who wants it anyway.
-       */
-      showSoftMark: false,
+      // SOFT_MARK_NOISE — 7.0 measured `?!` (docs/measured.json, `winPctNoise`):
+      // two runs agreed on it 52 / 56 / 54% of the time at three budgets, a coin
+      // flip, while `?` reaches 84% and `??` 95%. It was off behind a switch
+      // from 7.0; 30.0 removed the switch too (app.js softFiltered).
       // 7.8 §2: the engine lines drawn as board arrows (持续分析 and the review)
       engineArrows: true,
       // 13.0 I: 「人会怎么走」 under the engine lines (review/human-line.js)

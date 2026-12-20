@@ -34,8 +34,13 @@ export async function run() {
       // (Not for the boot chunk: it is the plan lazy-content.js also gives the
       // bundle, and it is a few hundred bytes of code rather than a payload.)
       if (c.boot) continue;
-      const probe = chunkSrc.slice(Math.floor(chunkSrc.length / 2), Math.floor(chunkSrc.length / 2) + 120);
-      assert(!bundleSrc.includes(probe), c.out + "'s payload is not also inside bundle.js");
+      // 30.0: three slices (¼, ½, ¾), and the chunk is inside the bundle only
+      // if all three are. One slice at ½ landed on chunk-io.js's list of
+      // borrowed names — the same list the bundle passes in at the call site —
+      // and read a shared signature as a copied payload. A chunk that really
+      // is bundled again carries every one of its slices.
+      const probes = [0.25, 0.5, 0.75].map((f) => chunkSrc.slice(Math.floor(chunkSrc.length * f), Math.floor(chunkSrc.length * f) + 120));
+      assert(!probes.every((pr) => bundleSrc.includes(pr)), c.out + "'s payload is not also inside bundle.js");
       // …and by symbol (v8-1-plan F2): the chunk's global is never declared or
       // assigned in the bundle. Identifiers survive the minifier, so this holds
       // where a slice of code does not — chunk-report.js and chunk-sync.js

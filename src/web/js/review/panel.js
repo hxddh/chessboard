@@ -163,7 +163,7 @@ export function createReviewPanel(d) {
    */
   function sideRows(sum, side) {
     const c = sum.counts[side];
-    const soft = !!store.ui.showSoftMark;
+    const soft = false; // 30.0: ?! is never shown (app.js softFiltered)
     return [
       [t("rv.acc"), sum.acc[side] == null ? "—" : sum.acc[side] + "%"],
       [t("rv.marks").split(" · ").slice(soft ? 0 : 1).join(" · "),
@@ -200,7 +200,7 @@ export function createReviewPanel(d) {
     // the stored figure where there is one — it is what the statistics filed
     const acc = { w: sum.acc.w, b: sum.acc.b };
     if (a.acc) { if (a.acc.w != null) acc.w = a.acc.w; if (a.acc.b != null) acc.b = a.acc.b; }
-    const soft = !!store.ui.showSoftMark;
+    const soft = false;
     const you = youSide(store), isPlayer = (side) => side === you;
     const worstBest = sum.worst && a.bests ? a.bests[sum.worst.ply] : null;
     const cand = sum.worst && worstBest ? worstDrill(sum.worst, worstBest) : null;

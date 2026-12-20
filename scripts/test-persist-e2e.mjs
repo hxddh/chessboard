@@ -471,10 +471,10 @@ const PLACEMENT = STUDY.split(" ")[0];
   await page.click('#rail button[data-view="me"]');
   await page.waitForTimeout(400);
   const preview = await page.evaluate(() => ({
-    onMe: !!document.querySelector("#page-me #sec-history"),
+    onMe: !!document.querySelector("#page-me #sec-library #hist-body"),   // 30.0: inside 棋谱库
     rows: document.querySelectorAll("#hist-body [data-hist]").length }));
   assert(preview.onMe && preview.rows === 1, `对局历史在「我的」页上，预览里就是这一局(${JSON.stringify(preview)})`);
-  await page.click("#hist-open");
+  await page.click("#lib-open");
   await page.waitForTimeout(800);
   const rows = await page.evaluate(() =>
     Array.from(document.querySelectorAll("#lib-list .hist-row")).map((r) => r.textContent.replace(/\s+/g, " ").trim()));
@@ -1592,7 +1592,7 @@ const snapshot = (page) => page.evaluate((keys) => Object.fromEntries(keys.map((
   // (d) clear → import the file → every key is what was exported
   await page.evaluate(() => { window.__puts = { last: -1e9, start: 0, max: 0, n: 0 }; });
   await page.evaluate((keys) => { for (const k of keys) localStorage.removeItem(k); }, PROFILE_KEYS);
-  await page.evaluate(() => document.getElementById("alldata-import").click());
+  await page.evaluate(() => document.getElementById("backup-import").click());
   await page.waitForFunction(() => /已导入全部数据/.test((document.getElementById("toast") || {}).textContent || ""),
     null, { timeout: 15000 }).catch(() => {});
   await page.waitForTimeout(2500);   // the import reloads the page after 900 ms
@@ -1778,7 +1778,8 @@ const snapshot = (page) => page.evaluate((keys) => Object.fromEntries(keys.map((
   }
 }
 
-// --- 9.0 S2: 持续分析 is a setting (设置 · 高级), and a setting is kept --------
+// --- 9.0 S2: 持续分析 is a setting, and a setting is kept --------------------
+// 30.0 心智减法: its toggle is on the review toolbar now, not in 设置
 // It was a button over the review that lived as long as the window did; now
 // it is the switch #opt-live, saved as `liveOn`. Turned on, a restart finds it
 // on; turned off, a restart finds it off.
@@ -1795,15 +1796,30 @@ const snapshot = (page) => page.evaluate((keys) => Object.fromEntries(keys.map((
     saved: JSON.parse(localStorage.getItem("chess.settings") || "{}").liveOn,
   }));
   const toAdvanced = async () => {
-    await page.click('#rail button[data-view="settings"]');
+    await page.click('#rail button[data-view="play"]');
     await page.waitForTimeout(200);
-    await page.click("#cat-game");
-    await page.waitForTimeout(200);
+    // a game being played keeps the review's group behind its 复盘 key (7.7 §3)
+    if (!(await page.isVisible("#opt-live")) && (await page.isVisible("#review-open"))) {
+      await page.click("#review-open");
+      await page.waitForTimeout(200);
+    }
   };
+  await toAdvanced();
+  // the toggle stands with 分析: on an empty board there is nothing to analyse
+  assert(await page.evaluate(() => document.getElementById("opt-live").hidden), "30.0 空棋盘上没有实时引擎开关(同分析一起出现)");
+  for (const sq of ["e2", "e4"]) {
+    const c = await page.evaluate((s) => {
+      const r = document.getElementById("board").getBoundingClientRect();
+      return { x: r.left + (s.charCodeAt(0) - 96.5) * (r.width / 8), y: r.top + (8.5 - Number(s[1])) * (r.height / 8) };
+    }, sq);
+    await page.mouse.click(c.x, c.y);
+    await page.waitForTimeout(150);
+  }
+  await page.waitForTimeout(300);
   await toAdvanced();
   const off0 = await read();
   assert(await page.isVisible("#opt-live") && off0.pressed === "false",
-    `S2 持续分析是设置 · 高级里的开关，默认关(${JSON.stringify(off0)})`);
+    `S2 × 30.0 持续分析是复盘工具条上的开关，默认关(${JSON.stringify(off0)})`);
   await page.click("#opt-live");
   await page.waitForTimeout(300);
   const on = await read();

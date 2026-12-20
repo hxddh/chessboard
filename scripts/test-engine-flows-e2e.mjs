@@ -288,17 +288,18 @@ async function openPgn(page, text) {
 }
 
 /**
- * 9.0 S2: 持续分析 is the switch #opt-live in 设置·高级 (saved as liveOn), not
- * the panel's #an-live button. Turn it on (or off) there and come back to the
- * view the board was on; the switch's aria-pressed afterwards.
+ * 9.0 S2: 持续分析 is the toggle #opt-live (saved as liveOn). 30.0 心智减法:
+ * it is on the review's toolbar beside 分析, not in 设置 — pressed on the
+ * board's page; the toggle's aria-pressed afterwards.
  */
 async function setLive(page, on = true) {
   const from = await page.getAttribute("#app", "data-view");
-  await page.click('#rail button[data-view="settings"]');
-  await page.click("#cat-game");
+  if (from !== "play") await page.click('#rail button[data-view="play"]');
+  // during an engine game the review's group waits behind its 复盘 key (7.7 §3)
+  if (!(await page.isVisible("#opt-live")) && (await page.isVisible("#review-open"))) await page.click("#review-open");
   if ((await page.getAttribute("#opt-live", "aria-pressed")) !== String(on)) await page.click("#opt-live");
   const pressed = await page.getAttribute("#opt-live", "aria-pressed");
-  await page.click(`#rail button[data-view="${from}"]`);
+  if (from !== "play") await page.click(`#rail button[data-view="${from}"]`);
   await page.waitForTimeout(200);
   return pressed;
 }
@@ -1006,11 +1007,8 @@ await scenario("多主变", async () => {
   const live = await page.evaluate(() => window.__chess.shapes().arrows.filter((a) => a.color === "E"));
   assert(live.length === 1, "多主变：持续分析时棋盘上有第一条线的引擎箭头", JSON.stringify(live));
   // 「显示引擎箭头」 off: no engine arrow at all
-  // 9.0 S5: the switch is on the settings page (高级), not the panel's 设置 tab
-  await page.click('#rail button[data-view="settings"]');
-  await page.click("#cat-game");
-  await page.click("#opt-engine-arrows");
-  await page.click('#rail button[data-view="play"]');
+  // 30.0 心智减法: the toggle is the review toolbar's 箭头, beside 实时引擎
+  await page.click("#review-actions #opt-engine-arrows");
   await page.waitForTimeout(300);
   const offArrows = await page.evaluate(() => window.__chess.shapes().arrows.filter((a) => a.color === "E" || a.color === "e"));
   assert(offArrows.length === 0, "多主变：关掉「显示引擎箭头」，棋盘上就没有引擎箭头", JSON.stringify(offArrows));

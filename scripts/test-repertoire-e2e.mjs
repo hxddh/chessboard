@@ -415,8 +415,8 @@ async function playRow(page, san) {
   const st = await page.evaluate(() => ({
     cat: JSON.parse(localStorage.getItem("chess.puzzles")).cat,
     task: document.getElementById("puzzle-task").textContent, prog: document.getElementById("puzzle-progress").textContent,
-    // 9.0 S3: no category row — the 开局 tile is the one lit for a book drill, on 训练
-    tab: document.querySelector('#pz-groups button[data-group="opening"]').getAttribute("aria-pressed") === "true"
+    // 9.0 S3 × 30.0: no category row — 训练 · 开局 is the segment lit for a book drill
+    tab: document.querySelector('#train-seg button[data-seg="opening"]').getAttribute("aria-pressed") === "true"
       && document.getElementById("app").dataset.view === "train",
     p: window.__chess.rep().dueDrills()[0],
   }));
@@ -539,10 +539,11 @@ async function playRow(page, san) {
   const { page: p2, errs } = await open(ctx2);
   const file = path.join(HERE, "..", "node_modules", ".cache", "rep-e2e-learning.json");
   fs.writeFileSync(file, JSON.stringify(doc));
-  await clickHidden(p2, "learning-import");
-  await p2.waitForTimeout(300);
-  const [chooser] = await Promise.all([p2.waitForEvent("filechooser"), p2.click("#confirm-ok")]);
+  // 30.0: one 导入… reads the file first, then asks the merge's question
+  const [chooser] = await Promise.all([p2.waitForEvent("filechooser"), clickHidden(p2, "backup-import")]);
   await chooser.setFiles(file);
+  await p2.waitForSelector("#confirm-ok", { state: "visible" });
+  await p2.click("#confirm-ok");
   await p2.waitForTimeout(800);
   const back = await p2.evaluate((id) => window.__chess.rep().records().get(id).card, graded.id);
   assert(back && back.s === graded.card.s && back.due === graded.card.due, "导入学习数据：卡片的排期跟着回来", JSON.stringify(back));
@@ -659,10 +660,10 @@ let big = null;
   // 导入全部数据进一个空档案：整本书回来
   const ctx2 = await context({ view: "me", book: null });
   const { page: p2, errs: e2 } = await open(ctx2);
-  await clickHidden(p2, "alldata-import");
-  await p2.waitForTimeout(300);
-  const [chooser] = await Promise.all([p2.waitForEvent("filechooser"), p2.click("#confirm-ok")]);
+  const [chooser] = await Promise.all([p2.waitForEvent("filechooser"), clickHidden(p2, "backup-import")]);
   await chooser.setFiles(cacheFile("rep-e2e-all.json", JSON.stringify(all)));
+  await p2.waitForSelector("#confirm-ok", { state: "visible" });
+  await p2.click("#confirm-ok");
   await p2.waitForEvent("load", { timeout: 15000 }).catch(() => {});
   await ready(p2);
   const idb2 = await idbRecords(p2);

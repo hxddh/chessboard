@@ -615,7 +615,10 @@ export function createLibraryUI(d) {
     const queued = queuedGames.length;
     const meta = doc.getElementById("lib-meta");
     // v8-1-plan F3: before the games, the summary knows how many there are
-    const shown = list.length || (!libDb && libEarly ? libEarly.count : 0);
+    // 30.0 心智减法: …and the games played here are the library's too — the
+    // block's 「全部 N 局」 is the one door to every source (对局历史 is gone)
+    const local = (store.session.histCache || []).length;
+    const shown = (list.length || (!libDb && libEarly ? libEarly.count : 0)) + local;
     if (meta) { meta.hidden = !shown; meta.textContent = tf("lib.count", [shown]); }
     const namesRow = doc.getElementById("lib-names-row");
     if (namesRow) namesRow.hidden = !list.length;
@@ -634,7 +637,7 @@ export function createLibraryUI(d) {
     // header knows how many; the empty state would be a lie for a second
     const coming = !libDb && store.session.libComing;
     const block = doc.getElementById("lib-block");
-    if (block) block.classList.toggle("empty", !list.length && !coming);
+    if (block) block.classList.toggle("empty", !list.length && !coming && !local);
     const imp = doc.getElementById("lib-import");
     if (imp) imp.classList.toggle("primary", !list.length && !coming);
     // v8-0-plan §5: the page's own empty state counts the library as well
@@ -934,15 +937,6 @@ export function createLibraryUI(d) {
     if (!charts && !diagWait.charts) { diagWait.charts = true; libDbReady.then(() => { if (charts) redraw(); }); }
   }
 
-  // 14.0 A3: 粘贴 PGN — the clipboard's games into the library, as a file's go
-  const pasteBtn = doc.getElementById("lib-paste");
-  if (pasteBtn) {
-    pasteBtn.onclick = async () => {
-      let text = "";
-      try { text = await Host.readClipboard(); } catch (_) { toast(t("msg.clipboard.readFailed"), "fault"); return; }
-      importPgnToLibrary(text, t("mm.clipboard"));
-    };
-  }
 
   return {
     LIB_MIN_GAMES, fillOpenings,

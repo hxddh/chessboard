@@ -22,6 +22,7 @@ import { ChessPreview } from "./preview.js";
 import { TimeControl } from "./time-control.js";
 import { createOpponentsLazy } from "./opponents-lazy.js";
 import { ChessPgn } from "./pgn.js";
+import { wireCopyMenu } from "./copy-menu.js";
 import { ChessPgnParser } from "./pgn-parser.js";
 import { figurineSvg } from "./figurines.js";
 import { createA11y } from "./a11y.js";
@@ -880,7 +881,6 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
       store.ui.soundOn = store.ui.volume > 0;
       if (typeof s.coordsOn === "boolean") store.ui.coordsOn = s.coordsOn;
       if (typeof s.coordsIn === "boolean") store.ui.coordsInside = s.coordsIn;
-      if (typeof s.showSoftMark === "boolean") store.ui.showSoftMark = s.showSoftMark;
       if (typeof s.engineArrows === "boolean") store.ui.engineArrows = s.engineArrows;
       if (typeof s.humanLine === "boolean") store.ui.humanLine = s.humanLine; store.ui.autoReview = s.autoReview !== false;
       if (typeof s.blindfold === "boolean") store.ui.blindfold = s.blindfold; if (s.ob && typeof s.ob === "object") store.ui.ob = { n: Number(s.ob.n) || 0, done: s.ob.done === true }; // 14.0 A3: the first-run question
@@ -916,7 +916,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   function saveSettings() {
     try {
       Persist.setJson("settings", ({ soundOn: store.ui.soundOn, flipped: store.game.flipped, mode: store.session.mode, difficulty: store.session.difficulty, humanColor: store.session.humanColor, colorRandom: store.session.colorRandom, timeControl: store.game.timeControl, coachOn: store.session.coachOn, autoFlipPvp: store.ui.autoFlipPvp, haptics: store.ui.haptics, langId: store.ui.langId, setCat: store.ui.setCat, liveOn: store.session.liveOn, trainSeg: store.ui.trainSeg, classicMode: store.ui.classicMode, view: store.ui.view, playMode: store.ui.playMode, personaId: store.session.personaId, oppAuto: store.session.oppAuto,
-        volume: store.ui.volume, coordsOn: store.ui.coordsOn, coordsIn: store.ui.coordsInside, showSoftMark: store.ui.showSoftMark, engineArrows: store.ui.engineArrows, humanLine: store.ui.humanLine, autoReview: store.ui.autoReview, blindfold: store.ui.blindfold, hash: store.ui.hash, multipv: store.ui.multipv, bgWorker: store.ui.bgWorker === true,
+        volume: store.ui.volume, coordsOn: store.ui.coordsOn, coordsIn: store.ui.coordsInside, engineArrows: store.ui.engineArrows, humanLine: store.ui.humanLine, autoReview: store.ui.autoReview, blindfold: store.ui.blindfold, hash: store.ui.hash, multipv: store.ui.multipv, bgWorker: store.ui.bgWorker === true,
         textSize: store.ui.textSize, pieceSet: store.ui.pieceSet, pieceSetPicked: store.ui.pieceSetPicked === true || undefined, // 16.0 V: look.js readLook
         // v8-0-plan A3: the look
         appearance: store.ui.appearance, boardId: store.ui.boardId, boardFrame: store.ui.boardFrame,
@@ -1496,12 +1496,13 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   // 19.0 S3: 统计 left 我的 with four other blocks (me-page.js draws the four
   // that stayed); the name stays for the callers: "the record changed"
   function renderStats() {
+    // 30.0: the history first — the library's block counts its games
+    renderHistory();
     renderLibrary();
     renderRepertoire();
     renderPuzzleTally();
     const clearBtn = document.getElementById("stats-clear");
     if (clearBtn) clearBtn.disabled = !loadStats().games.length;
-    renderHistory();
   }
 
   // --- game history ---
@@ -1700,20 +1701,12 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     const body = document.getElementById("hist-body");
     if (body) {
       body.replaceChildren();
-      if (!store.session.histCache.length) {
-        const p = document.createElement("p");
-        p.className = "hint empty-note";   // 7.7 §3: see .empty-note
-        p.textContent = t("hist.empty");
-        body.appendChild(p);
-      } else {
-        store.session.histCache.slice(0, HIST_PREVIEW).forEach((rec, i) => body.appendChild(historyRow(rec, i)));
-      }
+      store.session.histCache.slice(0, HIST_PREVIEW).forEach((rec, i) => body.appendChild(historyRow(rec, i)));
     }
-    const btn = document.getElementById("hist-open");
-    if (btn) {
-      btn.hidden = !store.session.histCache.length;
-      btn.textContent = tf("hist.all", [store.session.histCache.length]);
-    }
+    // 30.0 心智减法: a part of the library's block, there only when there is
+    // something to show — the library's own empty card speaks for an empty 我的
+    const recent = document.getElementById("lib-recent");
+    if (recent) recent.hidden = !store.session.histCache.length;
     // v8-0-plan C1: the full list is the library's, where these games are
     // the 本机 ones — kept in step here, as a game is filed
     LibraryUI.syncLocal();
@@ -1962,14 +1955,14 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   const NAG_GLYPH = { 1: "!", 2: "?", 3: "!!", 4: "??", 5: "!?", 6: "?!" };
 
   /**
-   * `?!` unless the player asked for it; `?` and `??` always.
+   * `?` and `??`; never `?!`.
    *
    * One place, so the move list, its repaint signature and the report cannot
-   * disagree about whether the mark exists. See `ui.showSoftMark` for why the
-   * default is off.
+   * disagree about whether the mark exists. 30.0: the 存疑标注 switch is gone
+   * — see SOFT_MARK_NOISE in app-state.js for why `?!` is not shown.
    */
   function softFiltered(tag) {
-    return tag === "?!" && !store.ui.showSoftMark ? null : tag;
+    return tag === "?!" ? null : tag;
   }
   function nagText(nags) { return (nags || []).map((n) => NAG_GLYPH[n] || ("$" + n)).join(""); }
 
@@ -2687,6 +2680,12 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     const engineDown = !ChessEngine || !!store.session.engineDown;
     avail(el("an-run"), !engineDown && (hasGame || store.session.analyzing));
     avail(el("an-more"), !engineDown && hasGame && !store.session.analyzing);
+    // 30.0 心智减法: 实时引擎 / 箭头 moved here from 设置 — there with 分析
+    // (a game, or the analysis board, with an engine to run), and whenever it
+    // is on, engine or not, so it can always be turned off
+    const togs = (!engineDown && (hasGame || !!store.session.analysisBoard)) || !!store.session.liveOn;
+    avail(el("opt-live"), togs);
+    avail(el("opt-engine-arrows"), togs);
     // …said exactly where 分析 would have stood: once there is a game to
     // analyse. An empty board has nothing for the engine to do yet, and a
     // heading over one line of apology is still a heading over nothing.
@@ -3401,6 +3400,9 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     mlEl.addEventListener("mouseleave", () => { clickAt = 0; setBoardPreview(null); });
   }
 
+  // 30.0 心智减法: copy, and what a right-click does everywhere else (copy-menu.js)
+  const CopyMenu = wireCopyMenu({ doc: document, t, copyText: (x, m) => copyText(x, m), lineOf: (row) => Lines.lineOf(row) });
+
   // --- the move menu: promote, delete, annotate (v6-plan Q2.1) -------------
   const moveMenuEl = document.getElementById("move-menu");
   function isMainlineNode(id) {
@@ -3853,6 +3855,8 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   TodayPage.wire();
   // v10-0-plan A1: 分析一局 — into the review in one step — and the blank analysis board
   const AnalyseEntry = createAnalyseEntry({ doc: document, t, Persist, Dlg, openPgnFile: (s) => openPgnFile(s), importPgnText: (x, l) => importPgnText(x, l, undefined, true),
+    // the parser's split, as the library's import reads it (games without [Event] included)
+    countGames: (x) => { try { return ChessPgnParser.splitGames(x).length; } catch (_) { return ChessPgn.splitGames(x).length; } }, toLibrary: (x, l) => { Shell.go("me"); importPgnToLibrary(x, l); },
     analyse: () => { setSideTab("play", { top: true }); analyzeGame(SCAN_BUDGET); }, openNetSettings: () => { store.ui.setCat = "data"; Shell.go("settings"); },
     blankBoard: async () => {
       if (sanHistory().length && !appGameOver() && !(await confirmNative(t("an.replaceAsk"), t("an.board"), { ok: t("an.board"), cancel: t("act.cancel") }))) return;
@@ -3990,10 +3994,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     importPgnToLibrary: (text, label, opts) => LibraryUI.importPgnToLibrary(text, label, opts) })).catch(() => {}), 2500);
 
   {
-    // v8-0-plan C1: 「全部 N 局」 opens the library on its 本机 games — the
-    // history's own dialog is the library's list now
-    const openBtn = document.getElementById("hist-open");
-    if (openBtn) openBtn.onclick = () => { openLibList(null, { src: "local" }); };
+    // 30.0: the history's own 「全部 N 局」 is gone — the library's opens every source
     const histBody = document.getElementById("hist-body");
     if (histBody) histBody.onclick = (ev) => {
       const b = ev.target.closest("button[data-hist]");
@@ -4076,6 +4077,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   function escapeKey() {
     // the move menu is the smallest thing on screen that Escape can close
     if (closeMoveMenu()) return true;
+    if (CopyMenu.close()) return true;
     if (store.session.premove) { store.session.premove = null; draw(); return true; }
     // a selected piece is the most local thing there is to cancel
     if (store.game.selection && store.ui.boardFocused) {

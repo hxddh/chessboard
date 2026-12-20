@@ -5348,8 +5348,10 @@ static bool createChildWebView(Host *host, const std::string &key) {
                         if (SUCCEEDED(found->second.webview->get_Settings(&chess_settings)) && chess_settings) {
                             chess_settings->put_AreDevToolsEnabled(FALSE);
                             // chessboard (29.0 M1, B16): keep release builds feeling native —
-                            // no browser right-click menu or Ctrl+P/Ctrl+F/F5/Ctrl+R leaks.
-                            chess_settings->put_AreDefaultContextMenusEnabled(FALSE);
+                            // no Ctrl+P/Ctrl+F/F5/Ctrl+R leaks. 30.0: the right-click menu
+                            // stays on and the page decides (copy-menu.js): it lets the
+                            // system menu through only over a text field or a selection
+                            // in reading text, and cancels it everywhere else.
                             ICoreWebView2Settings3 *chess_settings3 = nullptr;
                             if (SUCCEEDED(chess_settings->QueryInterface(kChessIID_Settings3, reinterpret_cast<void **>(&chess_settings3))) && chess_settings3) {
                                 chess_settings3->put_AreBrowserAcceleratorKeysEnabled(FALSE);

@@ -33,7 +33,7 @@ export function createIOLazy(d) {
     return state.loading;
   }
 
-  for (const id of ["learning-export", "learning-import", "alldata-export", "alldata-import"]) {
+  for (const id of ["learning-export", "alldata-export", "backup-import"]) {
     const btn = d.doc.getElementById(id);
     if (!btn) continue;
     btn.onclick = () => { ensure().then(() => { if (btn.onclick) btn.onclick(); }, () => {}); };

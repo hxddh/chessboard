@@ -138,6 +138,8 @@ export function createLines(d) {
     for (let i = 0; i < n; i++) {
       const l = info && info.lines[i];
       paintLineRow(el.children[i + 1], i, l || null, l ? sansOf(rec.fen, l.pv, 8) : [], turn);
+      // 30.0: what 「复制这条线」 copies — the whole line, read only when asked
+      el.children[i + 1]._src = l ? { fen: rec.fen, pv: l.pv } : null;
     }
     // the board's engine arrows follow the lines' first moves — redrawn only
     // when one of those changes, not on every depth
@@ -251,7 +253,18 @@ export function createLines(d) {
     return [Object.assign(scalarLine(a.scalars[i], turn), { sans: pv.split(" ") })];
   }
 
+  /**
+   * 30.0 (copy-menu.js): a row's line, whole — the live desk's from its
+   * position and UCI (the chips show eight moves), the review's from the
+   * position on the board, where its lines start.
+   */
+  function lineOf(row) {
+    if (!row) return null;
+    if (row._src) return { fen: row._src.fen, sans: sansOf(row._src.fen, row._src.pv, 64) };
+    return row._sans ? { fen: viewGame().fen(), sans: row._sans } : null;
+  }
+
   return {
-    sansOf, stopLiveAnalysis, syncLiveAnalysis, renderLiveAnalysis, deskHead, lineRows, paintLineRow, reviewLines,
+    lineOf, sansOf, stopLiveAnalysis, syncLiveAnalysis, renderLiveAnalysis, deskHead, lineRows, paintLineRow, reviewLines,
   };
 }

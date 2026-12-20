@@ -67,7 +67,6 @@ export function createSettingsUI(d) {
     // the frame narrows with them (styles.css #app[data-coords="in"]); an
     // attribute on #app because the board rect is the layout's, not the canvas's
     appEl.setAttribute("data-coords", store.ui.coordsOn && (store.ui.coordsInside || !framed) ? "in" : "out");
-    sw("opt-softmark", store.ui.showSoftMark);
     sw("opt-human-line", store.ui.humanLine !== false);
     sw("opt-auto-review", store.ui.autoReview !== false);
     sw("opt-engine-arrows", store.ui.engineArrows);
@@ -358,12 +357,6 @@ export function createSettingsUI(d) {
     // 27.0 §5.1: 下完自动复盘 (review/analysis.js autoReview reads it)
     flip("opt-auto-review", "autoReview");
     flip("opt-human-line", "humanLine", () => store.commit("ui", "action"));
-    flip("opt-softmark", "showSoftMark", () => {
-      // the move list keys its repaint on each node's tag, and the report
-      // prints the counts, so both have to be asked again
-      store.commit("game", "action");
-      renderReview();
-    });
     flip("opt-blind", "blindfold", () => {
       draw();
       toast(store.ui.blindfold ? t("msg.blind.on") : t("msg.blind.off"));

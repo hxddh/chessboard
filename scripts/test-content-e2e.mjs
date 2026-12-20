@@ -495,8 +495,9 @@ await page.waitForTimeout(400);
   const tiles = await page.evaluate(() => [...document.querySelectorAll("#pz-groups button[data-group]")]
     .filter((b) => !b.hidden).map((b) => ({ g: b.dataset.group, n: (b.querySelector(".pz-tile-n") || {}).textContent || "" })));
   // 19.0 S6: five — 我的错题 went into 复习 (checked in the mines block)
-  assert(tiles.length === 5 && !tiles.some((x) => x.g === "mine"),
-    "9.0 S3 / 19.0 S6：五块按类做题，没有单独的我的错题", JSON.stringify(tiles));
+  // 30.0: …and 开局 is 训练 · 开局, not a fifth tile
+  assert(tiles.length === 4 && !tiles.some((x) => x.g === "mine" || x.g === "opening"),
+    "9.0 S3 / 19.0 S6 / 30.0：四块按类做题，没有单独的我的错题、也没有第二个开局入口", JSON.stringify(tiles));
   for (const { g, n } of tiles.filter((x) => x.g !== "mine")) {
     await openPzMore(page); await page.click('#pz-groups button[data-group="' + g + '"]');
     let r = null;
@@ -903,8 +904,10 @@ if (hasTab && REAL.length) {
     await pg.click('#op-side-seg button[data-side="w"]');
     await pg.waitForTimeout(600);
   }
-  assert(await pg.evaluate(() => { const b = document.querySelector('#pz-groups button[data-group="opening"]'); return b.classList.contains("active") && !document.querySelector('#pz-groups button[data-group="mate"]').classList.contains("active"); }),
-    "9.0 S3：背谱时亮的是「开局」这一块");
+  // 30.0 心智减法: the one 开局 entry is 训练's segment; the puzzles' kinds step aside
+  assert(await pg.evaluate(() => { const b = document.querySelector('#train-seg button[data-seg="opening"]'); return b.classList.contains("active") && !document.querySelector('#pz-groups button[data-group="opening"]') && getComputedStyle(document.getElementById("pz-groups-sec")).display === "none"; }),
+    "9.0 S3 × 30.0：背谱时亮的是「训练 · 开局」，题型块里没有第二个「开局」，也不摆出来");
+  await pg.click('#train-seg button[data-seg="puzzle"]'); await pg.waitForTimeout(400);
   await openPzMore(pg); await pg.click('#pz-groups button[data-group="mate"]');
   await pg.waitForTimeout(400);
   assert(await pg.evaluate(() => document.getElementById("row-op-side").hidden),

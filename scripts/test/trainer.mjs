@@ -1331,7 +1331,8 @@ export async function run() {
     assert(/store\.subscribe\("session", syncDailyUI\);\s*store\.subscribe\("game", syncDailyUI\)/.test(appSrc),
       "课表在 session 与 game 两个切片上都会醒 — 对局一步也是进度");
     // 19.0 S3: 进步 left 我的; the record's hub still draws the puzzle rating (me-page.js)
-    assert(/renderPuzzleTally\(\);[\s\S]{0,160}renderHistory\(\)/.test(appSrc) && !/renderTrends/.test(appSrc),
+    // 30.0: the history is drawn first — the library's block counts its games
+    assert(/renderHistory\(\);[\s\S]{0,160}renderPuzzleTally\(\)/.test(appSrc) && !/renderTrends/.test(appSrc),
       "记录页画等级分,不再画进步");
     // 7.1 A3: the coach and the progress page can see the library
     assert(/playedToday: games\.some[\s\S]{0,200}store\.session\.library\.some\(\(g\) => g\.side && Progress\.dayKey\(libPlayedAt\(g\)\) === today\)/.test(appSrc),

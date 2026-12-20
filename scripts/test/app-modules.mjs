@@ -127,7 +127,7 @@ export async function run() {
       "review/eval-graph.js": ["judgeColours", "drawEvalBar", "evalText", "drawEvalCurve"],
       "review/retry.js": ["mistakeFacts", "writeWhy", "renderMistakeList", "renderWhyLine", "startRetry", "endRetry", "resetRetry", "retryModel", "retryClick", "retryMove", "renderRetry"],
       "review/panel.js": ["setAnalyzeUI", "sideRows", "renderReview", "worstDrill", "bankWorst", "renderReportCanvas", "exportReport"],
-      "review/lines.js": ["engineArrowKey", "winLabel", "liveAllowed", "stopLiveAnalysis", "syncLiveAnalysis", "renderLiveAnalysis", "paintLive", "deskHead", "lineRows", "paintLineRow", "lineScore", "scalarLine", "reviewLines"],
+      "review/lines.js": ["engineArrowKey", "winLabel", "liveAllowed", "stopLiveAnalysis", "syncLiveAnalysis", "renderLiveAnalysis", "paintLive", "deskHead", "lineRows", "paintLineRow", "lineScore", "scalarLine", "reviewLines", "lineOf"],
       "review/analysis.js": ["evalScalar", "analysisFor", "SCAN_BUDGET", "analyzeGame", "analysesList", "fileAnalysis", "recallAnalysis", "restoreAnalysis", "plyLosses", "withMotifs", "accuracyFrom", "recordAccuracy"],
       "review/board-marks.js": ["engineArrows", "uciArrow", "bestArrowAt", "annotationAt"],
     };
