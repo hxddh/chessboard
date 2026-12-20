@@ -775,6 +775,28 @@ export async function run() {
     const g = new C();
     const fen = g.fen();
 
+    // 31.0 §3.4: the slice a diagnosis door trains — by phase (material
+    // decides the end, the move number the opening), by the source game's ECO
+    {
+      const mk = (id, f, from) => ({ id, fen: f, from });
+      const book = [
+        mk("a", "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 3", { kind: "lib", id: "g1" }),
+        mk("b", "r1bq1rk1/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 0 20", { kind: "lib", id: "g2" }),
+        mk("c", "8/5k2/8/8/8/8/4K3/4R3 w - - 0 9", { kind: "lib", id: "g1" }),
+        mk("d", "8/5k2/8/8/8/8/4K3/4R3 w - - 0 40", { kind: "game", id: "x" }),
+      ];
+      const eco = (id) => ({ g1: "B01", g2: "C50" })[id] || "";
+      const ids = (sel, solved) => M.slice(book, sel, eco, solved).map((m) => m.id).join();
+      assert(ids({ phase: "opening" }) === "a" && ids({ phase: "middle" }) === "b" && ids({ phase: "end" }) === "c,d"
+        && ids({ eco: "B01" }) === "a,c" && ids({ eco: "B01" }, { a: true }) === "c" && ids({ eco: "A00" }) === "",
+        "31.0 §3.4 诊断的训练门：按阶段（残局看子力，第 9 回合的车兵残局也算残局）、按来源棋谱的 ECO 取自己的错题，已解的不再出");
+      const me = fs.readFileSync(path.join(root, "src/web/js/me-page.js"), "utf8"), app = fs.readFileSync(path.join(root, "src/web/js/app.js"), "utf8");
+      assert(/trainDoor\(\{ phase: d\.weakestPhase \}/.test(me) && /trainDoor\(\{ eco: weak\.eco \}/.test(me) && /kind: "train", motif: k/.test(me)
+        && /pick\.kind === "train"\) \{ trainFromDiag\(pick\)/.test(app) && !/data-eg-due/.test(app)
+        && /endgame: \(id\) => goEndgame\(id\)/.test(app),
+        "31.0 §3.4 我的：最弱的阶段、最差的开局、母题是诊断里的训练入口（残局一节仍只是记录，9.0 S3）；⌘K 的残局也从任何模式进得去");
+    }
+
     // one rule, two callers: the hand-banked drill IS the auto-mined drill
     const hand = M.drillFrom(fen, "e4", "g1f3", 412.4, 0, C);
     assert(hand && hand.solution[0] === "Nf3" && hand.loss === 412 && hand.ply === 0,
@@ -944,6 +966,11 @@ export async function run() {
       "满信号:欠账→错题→弱项,最多三项(前进与对局排在后面)");
     assert(PL.plan({ owed: 0, mineUnsolved: 0, weakCat: null, lessonNext: 3, opUnsolved: true, playedToday: false })
       .steps.map((x) => x.kind).join(",") === "lesson,game", "没欠账时:前进→对局,课程在时开局线让位");
+    // 31.0 §3.3: the plan says about how long it takes
+    assert(PL.minutes(full.steps) === 3 + 4 + 2 && PL.minutes([{ kind: "lesson", i: 3 }, { kind: "game" }]) === 15
+      && PL.minutes([{ kind: "repdue", n: 5 }]) === 3 && PL.minutes([]) === 0
+      && /Planner\.minutes\(steps\.slice\(at\)\)/.test(fs.readFileSync(path.join(root, "src/web/js/trainer/today.js"), "utf8")),
+      "31.0 §3.3 今天的训练旁标预计用时：复习 3 题 + 错题 2 道 + 弱项 2 题 = 9 分钟；课 + 对局 = 15；没事做是 0", PL.minutes(full.steps));
     // 18.0 R3: a placement says where the course picks up
     {
       const C = ["board", "squares", "ladder", "x", "mg-plan", "y"].map((id) => ({ id }));
@@ -1156,6 +1183,16 @@ export async function run() {
       const few = LM.model(lib.slice(0, 19), 20);
       assert(!few.enough && few.have === 19 && few.prior === null && !LM.better(few, "fork") && !LM.weakest(few) && !LM.trend(few, "fork"),
         "27.0 §5.3 不到 20 盘：不下结论（25.4 的门槛）", JSON.stringify({ have: few.have }));
+      // 31.0 §3.2: continuous trends, both bars (rate and count) or "same"
+      assert(LM.direction([10, 6, 300], [10, 2, 300]) === "down" && LM.direction([10, 2, 300], [10, 6, 300]) === "up"
+        && LM.direction([10, 3, 300], [10, 3, 300]) === "same" && LM.direction([10, 1, 300], [10, 0, 300]) === "down"
+        && LM.direction([10, 4, 300], [10, 4, 400]) === "same",
+        "31.0 §3.2 趋势方向：错得少了才说少，一次之差且比例不到 25% 不说");
+      const trs = LM.trends(m, ["fork", "pin", "skewer"]);
+      assert(JSON.stringify(trs.map((x) => [x.kind, x.key, x.before[1], x.after[1], x.dir])) ===
+        JSON.stringify([["motif", "fork", 6, 1, "down"], ["motif", "pin", 2, 2, "same"], ["phase", "opening", 6, 1, "down"]])
+        && LM.trends(few, ["fork"]).length === 0,
+        "31.0 §3.2 前 10 → 近 10：母题与开局/残局都给方向；两边都没错的不列；不到 20 盘不列", JSON.stringify(trs));
       assert(LM.recentOf(few, "fork").games === 10 && LM.recentOf(LM.model(lib.slice(0, 9), 20), "fork") === null,
         "27.0 §5.3 复盘那一句要先有 10 盘：「最近 10 盘」不能是 9 盘");
       // 本机: the record's mx, with or without the pass on file; a record

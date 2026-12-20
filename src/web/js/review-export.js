@@ -90,6 +90,11 @@ function evalText(cp) {
 /** Markdown table cell: no pipes or line breaks inside. */
 const cell = (s) => String(s == null ? "—" : s).replace(/\|/g, "\\|").replace(/\s*\n\s*/g, " ");
 
+/** 31.0: one line of plain text — control characters and line breaks become spaces */
+export function oneLine(v) {
+  return String(v == null ? "" : v).replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, " ").replace(/ {2,}/g, " ").trim();
+}
+
 /**
  * The review as Markdown: the game, the accuracy, the mistakes with their
  * reasons, the whole move table, and the training PGN in a fenced block.
@@ -102,7 +107,10 @@ const cell = (s) => String(s == null ? "—" : s).replace(/\|/g, "\\|").replace(
 export function reviewMarkdown(data, t, tf) {
   const out = [];
   const line = (x) => { out.push(x); };
-  const tg = data.tags || {};
+  // 31.0 (P3): a tag is the file's text — a line break or a control character
+  // in [White "…"] would start a heading or a list item of its own
+  const tg = {};
+  for (const [k, v] of Object.entries(data.tags || {})) tg[k] = oneLine(v);
   line("# " + (tg.White || "?") + " – " + (tg.Black || "?") + (tg.Result && tg.Result !== "*" ? " " + tg.Result : ""));
   line("");
   for (const [k, v] of [["Event", tg.Event], ["Date", tg.Date], ["ECO", tg.ECO], ["Opening", tg.Opening]]) {

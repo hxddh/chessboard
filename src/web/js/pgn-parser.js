@@ -146,10 +146,13 @@ function tokenize(input, opts) {
       i = j;
       continue;
     }
-    const rest = text.slice(i, i + 64);
+    // 31.0 (P3): sticky regexes on the whole text at `i`, not a 64-character
+    // slice — a token longer than the slice (a 70-digit move number, a long
+    // run of dashes) was cut in two and the second half misread
+    const at = (re, from) => { re.lastIndex = from == null ? i : from; return re.exec(text); };
     let m;
     // results before move numbers: "1-0" also starts with a digit
-    if ((m = /^(1-0|0-1|1\/2-1\/2|\*)(?![\w/-])/.exec(rest))) {
+    if ((m = at(/(1-0|0-1|1\/2-1\/2|\*)(?![\w/-])/y))) {
       tokens.push({ type: "result", text: m[1], pos: start });
       i += m[0].length;
       continue;
@@ -157,43 +160,43 @@ function tokenize(input, opts) {
     // castling with digit zeros — before move numbers, or "0" would eat it.
     // "+"/"#" has to come along in the same token: the SAN the letters form
     // is handed to chess.js whole, and a "+" left behind is not a token
-    if ((m = /^(0-0-0|0-0)([+#]?)(?![\w/-])([!?]{0,2})/.exec(rest))) {
+    if ((m = at(/(0-0-0|0-0)([+#]?)(?![\w/-])([!?]{0,2})/y))) {
       tokens.push({ type: "san", text: (m[1] === "0-0" ? "O-O" : "O-O-O") + m[2], pos: start });
       if (m[3]) tokens.push({ type: "suffix", text: m[3], pos: start + m[1].length + m[2].length });
       i += m[0].length;
       continue;
     }
-    if ((m = /^\d+\.*/.exec(rest))) { i += m[0].length; continue; }
-    if ((m = /^\.+/.exec(rest))) { i += m[0].length; continue; }
+    if ((m = at(/\d+\.*/y))) { i += m[0].length; continue; }
+    if ((m = at(/\.+/y))) { i += m[0].length; continue; }
     // a null move: chess.js has none, so it is a token of its own and the
     // parser decides what to do with it
-    if ((m = /^(--+|Z0)(?![\w-])/.exec(rest))) {
+    if ((m = at(/(--+|Z0)(?![\w-])/y))) {
       tokens.push({ type: "nullmove", pos: start });
       i += m[0].length;
       continue;
     }
     // "e.p." after an en-passant capture is decoration, not a move; without
     // this the "." rule and the SAN rule tore it into an illegal move "p"
-    if ((m = /^e\.p\.?(?![A-Za-z0-9])/.exec(rest))) { i += m[0].length; continue; }
+    if ((m = at(/e\.p\.?(?![A-Za-z0-9])/y))) { i += m[0].length; continue; }
     // figurine SAN: the piece is a glyph, the rest is ordinary SAN. Offsets
     // stay right because one glyph is one UTF-16 unit, like the letter it
     // replaces (the pawn glyphs replace nothing and shift by one)
     if (FIGURINE[c] !== undefined) {
       const letter = FIGURINE[c];
-      const fm = /^([A-Za-z][A-Za-z0-9=+#:-]*)([!?]{0,2})/.exec(letter + text.slice(i + 1, i + 64));
+      const fm = /^([A-Za-z][A-Za-z0-9=+#:-]*)([!?]{0,2})/.exec(letter + at(/[A-Za-z0-9=+#:-]*[!?]{0,2}/y, i + 1)[0]);
       if (!fm) fail(text, start, c, "unexpected character");
       tokens.push({ type: "san", text: fm[1], pos: start });
       if (fm[2]) tokens.push({ type: "suffix", text: fm[2], pos: start + 1 + fm[1].length - letter.length });
       i += 1 + fm[0].length - letter.length;
       continue;
     }
-    if ((m = /^[!?]{1,2}/.exec(rest))) {
+    if ((m = at(/[!?]{1,2}/y))) {
       // a suffix separated from its move by a space still belongs to it
       tokens.push({ type: "suffix", text: m[0], pos: start });
       i += m[0].length;
       continue;
     }
-    if ((m = /^([A-Za-z][A-Za-z0-9=+#:-]*)([!?]{0,2})/.exec(rest))) {
+    if ((m = at(/([A-Za-z][A-Za-z0-9=+#:-]*)([!?]{0,2})/y))) {
       tokens.push({ type: "san", text: m[1], pos: start });
       if (m[2]) tokens.push({ type: "suffix", text: m[2], pos: start + m[1].length });
       i += m[0].length;
@@ -765,7 +768,16 @@ function evalsOf(root) {
   return has ? out : null;
 }
 
+/**
+ * 31.0 §3.1: a comment as a reader sees it — the embedded commands
+ * (`[%clk …]`, `[%eval …]`, `[%emt …]`, any `[%word …]`) are data for the
+ * app, not words; what is left, spaces tidied, or "" when nothing is.
+ */
+function visibleComment(text) {
+  return String(text || "").replace(/\[%[A-Za-z]\w*[^\]]*\]/g, " ").replace(/\s+/g, " ").trim();
+}
+
 export const ChessPgnParser = {
-  START_FEN, STR, SUFFIX_NAG, NULL_SAN, tokenize, parsePgn, splitGames, parseGamesAsync, serializePgn, parseComment, formatComment, parseEvalTag, evalsOf,
+  START_FEN, STR, SUFFIX_NAG, NULL_SAN, tokenize, parsePgn, splitGames, parseGamesAsync, serializePgn, parseComment, formatComment, parseEvalTag, evalsOf, visibleComment,
 };
-export { START_FEN, STR, SUFFIX_NAG, NULL_SAN, tokenize, parsePgn, splitGames, parseGamesAsync, serializePgn, parseComment, formatComment, parseEvalTag, evalsOf };
+export { START_FEN, STR, SUFFIX_NAG, NULL_SAN, tokenize, parsePgn, splitGames, parseGamesAsync, serializePgn, parseComment, formatComment, parseEvalTag, evalsOf, visibleComment };

@@ -2247,6 +2247,8 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
       // the verdict is in once the ply has moved on
       await waitGs((p) => { const e = document.getElementById("gs-panel"); return Number(e.dataset.at) > p; }, ply);
       says.push((await panel()).say);
+      // 31.0 §4.2: a ? / ?? stops the game on its verdict; 继续 goes on
+      await pg.evaluate(() => { const n = document.getElementById("gs-next"); if (n && !n.hidden) n.click(); });
     }
     await waitAt(OPERA.length, "done");
     return says;

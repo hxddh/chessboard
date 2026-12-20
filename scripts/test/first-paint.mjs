@@ -129,6 +129,35 @@ export async function run() {
     const BUNDLE_BYTES_300 = 776000;
     assert(bundleBytes <= BUNDLE_BYTES_300,
       "30.0: bundle.js stays within 776,000 bytes (" + bundleBytes + (bundleBytes <= BUNDLE_BYTES_300 ? " ≤ " : " > ") + BUNDLE_BYTES_300 + " bytes)");
+    // 31.0 §2.1: the line comes down. The lesson runner (trainer/lessons.js,
+    // 36 KB) is chunk-lessons.js behind trainer/lessons-lazy.js, and the
+    // review's eval curve (review/eval-curve.js) is chunk-curve.js behind
+    // review/eval-graph.js — what every page reads (the course index, the
+    // learning state, the endgame camp, the classics' catalog, the gauge)
+    // stays in the first paint. Then profile/player-summary.json's builder
+    // (chunk-player.js) behind its writer. 775,664 → 747,812 bytes measured;
+    // the plan's ~720 KB would take the settings page, the repertoire page or
+    // the puzzle modes, each wired synchronously into the new-game dialog or
+    // 谜题's first frame — a first click waiting on a fetch, which 31.0 does
+    // not trade for the bytes (docs/review-31.0.md §2)
+    const BUNDLE_BYTES_310 = 750000;
+    assert(bundleBytes <= BUNDLE_BYTES_310,
+      "31.0: bundle.js stays within 750,000 bytes (" + bundleBytes + (bundleBytes <= BUNDLE_BYTES_310 ? " ≤ " : " > ") + BUNDLE_BYTES_310 + " bytes)");
+    {
+      const read = (f) => fs.readFileSync(path.join(root, "src/web/js", f), "utf8");
+      assert(!/function learnMove\(/.test(bundleSrc) && !/function drawMoveAxis\(/.test(bundleSrc) && !/function playerSummary\(/.test(bundleSrc),
+        "31.0: the lesson runner, the eval curve and the player summary's builder are not in bundle.js");
+      for (const f of ["chunk-lessons.js", "chunk-curve.js", "chunk-player.js", "chunk-persona-book.js"]) {
+        const src = read(f);
+        // (the bundle's own spellings, minified: proven present in bundle.js below)
+        assert(!/\bChess=function\(fen\)/.test(src) && !/\bChessEngine=\{/.test(src) && !/\bCHUNK_MS=/.test(src),
+          "31.0: " + f + " carries no second chess.js, engine.js or chunk loader (they come in its bag)");
+      }
+      assert(/\bChess=function\(fen\)/.test(bundleSrc) && /\bChessEngine=\{/.test(bundleSrc) && /\bCHUNK_MS=/.test(bundleSrc),
+        "31.0: …the markers those checks look for are the bundle's own");
+      assert(/function learnMove\(/.test(read("chunk-lessons.js")) && /function drawMoveAxis\(/.test(read("chunk-curve.js")) && /function playerSummary\(/.test(read("chunk-player.js")),
+        "31.0: …they are in their chunks");
+    }
     // …and the line is a ratchet (26.0, plan §5 M2): each release's line is at
     // or under the one before it, and the newest is at least 20 KB under
     // 25.2's. A version that needs room pays it back in the same version —
@@ -137,11 +166,11 @@ export async function run() {
     // history is what the rule is checked against.
     {
       const LINES = [["15.0", BUNDLE_BYTES_150], ["17.0", BUNDLE_BYTES_170], ["19.0", BUNDLE_BYTES_190],
-        ["25.0", BUNDLE_BYTES_250], ["25.2", BUNDLE_BYTES_252], ["26.0", BUNDLE_BYTES_260], ["29.0", BUNDLE_BYTES_290], ["30.0", BUNDLE_BYTES_300]];
+        ["25.0", BUNDLE_BYTES_250], ["25.2", BUNDLE_BYTES_252], ["26.0", BUNDLE_BYTES_260], ["29.0", BUNDLE_BYTES_290], ["30.0", BUNDLE_BYTES_300], ["31.0", BUNDLE_BYTES_310]];
       const up = LINES.filter((l, i) => i > 0 && l[1] > LINES[i - 1][1]).map((l) => l[0]);
       assert(up.length === 0, "26.0: the first-paint line only comes down, release by release (" + LINES.map((l) => l[0] + " " + l[1]).join(" → ") + ")" + (up.length ? " — raised in " + up.join(", ") : ""));
-      assert(BUNDLE_BYTES_252 - BUNDLE_BYTES_300 >= 20000 && BUNDLE_BUDGET >= BUNDLE_BYTES_150,
-        "26.0: the newest line is at least 20 KB under 25.2's (" + (BUNDLE_BYTES_252 - BUNDLE_BYTES_300) + " bytes), and the backstop budget is above them all");
+      assert(BUNDLE_BYTES_252 - BUNDLE_BYTES_310 >= 20000 && BUNDLE_BUDGET >= BUNDLE_BYTES_150,
+        "26.0: the newest line is at least 20 KB under 25.2's (" + (BUNDLE_BYTES_252 - BUNDLE_BYTES_310) + " bytes), and the backstop budget is above them all");
     }
     // …and the opening book and hand-authored puzzles are not in bundle.js:
     // both ride chunk-mined.js (mined-chunk.js)
@@ -201,6 +230,9 @@ export async function run() {
         [null, { languages: ["ja-JP", "en"] }, "chunk-lang-en.js chunk-lang-ja.js chunk-merida.js"],
         [null, { languages: ["zh-TW"] }, "chunk-merida.js"],
         [{ langId: "en", mode: "puzzle", pieceSet: "merida" }, null, "chunk-lang-en.js chunk-mined.js chunk-merida.js"],
+        // 31.0 §2.1: a relaunch into 学习 has its lesson runner before the bundle — no wait, no race
+        [{ mode: "learn" }, null, "chunk-lessons.js chunk-merida.js"],
+        [{ langId: "ja", mode: "learn" }, null, "chunk-lang-en.js chunk-lang-ja.js chunk-lessons.js chunk-merida.js"],
         // v8-0-plan A3: every set outside the bundle is fetched ahead of the
         // bundle for the player who chose it; the one inside it needs nothing.
         // 16.0 V: and the default, Merida, for everyone else — a 15.x save's
@@ -222,7 +254,7 @@ export async function run() {
         "unreadable settings are treated as none");
       // every chunk the plan or the app can ask for is one the bundler builds,
       // under the global it promises
-      const asked = [...Object.values(lctx.LANG_CHUNKS).flat(), lctx.MINED_CHUNK, ...Object.values(lctx.PIECE_CHUNKS), ...Object.values(lctx.REVIEW_CHUNKS || {})];
+      const asked = [...Object.values(lctx.LANG_CHUNKS).flat(), lctx.MINED_CHUNK, lctx.LESSONS_CHUNK, ...Object.values(lctx.PIECE_CHUNKS), ...Object.values(lctx.REVIEW_CHUNKS || {})];
       assert(lctx.PIECE_CHUNKS.merida === lctx.MERIDA_CHUNK, "Merida is one of the piece chunks, under its M1 file name");
       // v8-0-plan A3: every set offered is licence-cleared where it lives and
       // where the user reads it. The module header names the author, the

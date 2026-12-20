@@ -384,15 +384,33 @@ export function createIO(d) {
    * board asks before it is replaced, and the link is undone, saved and
    * reviewed like any other. A link that fails names the field it failed on.
    */
+  /** 31.0: which openLinks call is the latest — a review still running for an older one is not shown */
+  const linkRun = { n: 0 };
   async function openLinks(links) {
+    const run = ++linkRun.n;
+    let review = null;
     for (const link of links) {
       const p = ChessDeepLink.parseLink(link, Chess);
       if (!p.ok) { toast(tf("link.bad", [p.field]), "fault"); continue; }
+      if (run !== linkRun.n) return;
       if (!(await importPgnText(ChessDeepLink.linkPgn(p), t("link.label"), undefined, true))) continue;
       // the position it names, and its review when it asks for one
       setViewIndex(p.ply);
-      if (p.view === "review") analyzeGame(SCAN_BUDGET).then(() => { store.ui.reviewOpen = true; setViewIndex(p.ply); });
+      // 31.0 (P2): the review belongs to the game this link opened — its tree
+      // is the token: a later link, a file or a new game meanwhile is another
+      // tree, and the view is left alone. No moves, nothing to review (a bare
+      // FEN link); a failed pass is said by analyzeGame, never thrown here.
+      if (p.view !== "review" || !sanHistory().length) continue;
+      const tree = store.game.tree;
+      const mine = () => run === linkRun.n && store.game.tree === tree;
+      review = Promise.resolve(analyzeGame(SCAN_BUDGET)).then(() => {
+        if (!mine()) return;
+        store.ui.reviewOpen = true;
+        setViewIndex(p.ply);
+      }).catch(() => {});
     }
+    // the last link's review is what this call ends with
+    if (review) await review;
   }
 
   async function openPaths(payload) {

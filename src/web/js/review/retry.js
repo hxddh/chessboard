@@ -24,6 +24,9 @@
 /**
  * @param {object} d everything this module borrows from app.js
  */
+/** 31.0 §3.1: a think at least this long (s), with time on the clock, is not a time-trouble slip */
+export const THOUGHT_S = 30;
+
 export function createRetry(d) {
   const {
     doc, store, t, tf, sideName, analysisFor, sanHistory, gameAt, startFen, boardMoveNo, writeSan,
@@ -113,6 +116,23 @@ export function createRetry(d) {
     return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
   }
 
+  /**
+   * 31.0 §3.1: the other side of clockNote — a mistake made with time on the
+   * clock *and* after a long think: the clock after it is at least
+   * THOUGHT_S below the one before it (an increment only hides time spent,
+   * so the think was at least that long), and the clock before it was not
+   * low. Then it is not the clock's fault; the sentence says so. "m:ss" of
+   * the think, or null — no clock, a short think, or little time left.
+   */
+  function clockThought(i) {
+    if (!clockAt || !Number.isInteger(i) || i < 0 || clockNote(i)) return null;
+    const first = clockAt(i % 2), before = i >= 2 ? clockAt(i - 2) : first, after = clockAt(i);
+    if (![first, before, after].every(Number.isFinite) || !(first > 0)) return null;
+    const spent = Math.round(before - after);
+    if (spent < THOUGHT_S) return null;
+    return Math.floor(spent / 60) + ":" + String(spent % 60).padStart(2, "0");
+  }
+
   /** The sentence into `node`, moves drawn the way the move list draws them; `i`: the ply, for the clock. */
   function writeWhy(node, ex, i) {
     node.replaceChildren();
@@ -123,11 +143,11 @@ export function createRetry(d) {
       writeSan(s, p.san, p.color);
       node.appendChild(s);
     }
-    const clk = clockNote(i);
-    if (clk) {
+    const clk = clockNote(i), thought = clk ? null : clockThought(i);
+    if (clk || thought) {
       const c = document.createElement("span");
       c.className = "why-clock";
-      c.textContent = tf("rv.clockLow", [clk]);
+      c.textContent = clk ? tf("rv.clockLow", [clk]) : tf("rv.clockAmple", [thought]);
       node.appendChild(c);
     }
   }
@@ -542,7 +562,7 @@ export function createRetry(d) {
     box.appendChild(row);
   }
 
-  return { renderMistakeList, renderWhyLine, startRetry, retryModel, retryClick, renderRetry, clockNote,
+  return { renderMistakeList, renderWhyLine, startRetry, retryModel, retryClick, renderRetry, clockNote, clockThought,
     mistakeFacts, retryFacts, writeWhy, plyLabel, learnPlies, startLearn, mistakePlies,
     /** 28.0 M2: red refutation arrow & threatened squares for ply `i`, or empty shapes */
     causeShapes: (i) => { const ex = mistakeFacts(i); return ex ? ChessExplain.causeShapes(ex, gameAt(i).fen(), Chess) : { arrows: [], circles: [] }; },

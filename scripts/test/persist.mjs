@@ -3,7 +3,7 @@
  *
  * Part of scripts/test-chess.mjs, which runs every module here in order.
  */
-import { assert } from "./harness.mjs";
+import { assert, ctx, loadModule, Chess } from "./harness.mjs";
 
 export async function run() {
   // --- 6.0: the native mirror and recovery (v6-plan Q1.1), on a fake host
@@ -279,5 +279,73 @@ export async function run() {
       P.set("learn", "x");
       assert(await P.recover() === "none", "a browser has no file and no error");
     }
+  }
+  // 31.0 §6.1: profile/player-summary.json — the shape, and a writer that
+  // writes once a while after a change, and not again for the same content
+  {
+    loadModule(ctx, "src/web/js/library.js");
+    loadModule(ctx, "src/web/js/learner.js");
+    loadModule(ctx, "src/web/js/repertoire.js");
+    ctx.setTimeout = ctx.setTimeout || setTimeout;
+    loadModule(ctx, "src/web/js/player-summary.js");
+    loadModule(ctx, "src/web/js/summary-writer.js");
+    const S = ctx.ChessPlayerSummary, L = ctx.ChessLibrary;
+    const lib = Array.from({ length: 25 }, (_, i) => ({ id: "g" + i, side: "w", date: "2026.11." + String(i + 1).padStart(2, "0"), outcome: "loss", plies: 40, fen: "",
+      eco: "C50", sans: i % 2 ? "e4 e5 Nf3 Nc6 Bc4" : "d4 d5 c4 e6", motifs: { 10: "fork" }, an: { acc: { w: 60 }, tags: Object.assign(new Array(40).fill(null), { 10: "??" }), losses: [] } }));
+    const o = S.playerSummary({ stats: { rating: { r: 1503.4, rd: 80.2 } }, puzzleState: { rating: { r: 1650, rd: 60 } }, library: lib,
+      mines: [{ id: "m1", fen: "8/8/8/8/8/8/8/K6k w - - 0 1", played: "Kb1", solution: ["Ka2"], from: { kind: "lib", id: "g3" } }],
+      due: { puzzles: 3, endgames: 0, repertoire: 2 }, diagnose: (g, n) => L.diagnose(g, n), playedAt: ctx.ChessLearner.playedAt,
+      repertoire: { w: [{ sans: "e4 e5 Nf3 Nc6 Bb5" }], b: [] }, checkGame: ctx.ChessRepertoire.checkGame, now: Date.UTC(2026, 11, 20) });
+    assert(o.format === "chessboard.player" && o.version === 1 && o.at === "2026-12-20T00:00:00.000Z" && o.rating.play.r === 1503 && o.rating.puzzle.r === 1650,
+      "31.0 §6.1 棋手快照：格式名、版本、两个等级分", JSON.stringify(o.rating));
+    assert(o.recent.games === 20 && o.recent.motifs[0].motif === "fork" && o.recent.weakOpenings[0].eco === "C50" && o.due.puzzles === 3 && !("endgames" in o.due)
+      && o.mistakes.length === 1 && o.mistakes[0].best === "Ka2",
+      "31.0 §6.1 近 20 局的弱母题、最差的开局、到期的复习（0 的不写）、最近的错题引用", JSON.stringify(o.recent).slice(0, 200));
+    const ob = (o.offBook || []).map((x) => x.ply + x.played + ">" + x.book.join("|"));
+    assert(ob.length === 10 && ob.includes("5Bc4>Bb5") && ob.includes("1d4>e4"),
+      "31.0 §6.1 脱谱：第 5 个半着走了 Bc4（自己的谱是 Bb5），或第 1 手就是 d4（谱是 e4）；最多 10 条", ob.join(" "));
+    const empty = S.playerSummary({ library: [], mines: [], playedAt: () => 0, now: 0 });
+    assert(Object.keys(empty).join() === "format,version,at", "31.0 §6.1 什么都没有时只有三个字段（只增可选字段、省略空值）", Object.keys(empty).join());
+    const writes = [];
+    let n = 0;
+    const W = ctx.ChessSummaryWriter.createSummaryWriter({ host: { appdataWriteKey: async (k, t) => { writes.push([k, t]); return true; } }, delay: 5, build: () => ({ format: "x", at: String(n++), v: 1 }) });
+    W.touch(); W.touch();
+    await new Promise((r) => setTimeout(r, 30));
+    W.touch();
+    await new Promise((r) => setTimeout(r, 30));
+    assert(writes.length === 1 && writes[0][0] === "player-summary" && JSON.parse(writes[0][1]).v === 1,
+      "31.0 §6.1 合并写：两次改动写一次；内容没变（只有时间戳变）不再写", String(writes.length));
+    assert(ctx.ChessSummaryWriter.createSummaryWriter({ host: {}, build: () => ({}) }).can === false, "31.0 §6.1 浏览器里没有 appdata：不写");
+  }
+  // 31.0 §6.3: the weekly update check — only with 允许联网同步 on, only in
+  // the shell, once a week; stamped only on an answer, said only when newer
+  {
+    loadModule(ctx, "src/web/js/version-cmp.js");
+    loadModule(ctx, "src/web/js/chunk.js");
+    loadModule(ctx, "src/web/js/about-lazy.js");
+    const due = ctx.updateDue, W = ctx.WEEK_MS, now = Date.UTC(2026, 11, 20);
+    assert(ctx.newerVersion("v31.0.1", "31.0.0") && !ctx.newerVersion("v31.0.0", "31.0.0") && !ctx.newerVersion("v30.9.9", "31.0.0"),
+      "31.0 §6.3 版本号逐段按数字比");
+    assert(!due(null, now, true) && !due({ v: 1, on: false }, now, true) && !due({ v: 1, on: true }, now, false) && due({ v: 1, on: true }, now, true)
+      && !due({ v: 1, on: true, checkedAt: now - W + 1000 }, now, true) && due({ v: 1, on: true, checkedAt: now - W }, now, true)
+      && due({ v: 1, on: true, checkedAt: now + 86400000 }, now, true),
+      "31.0 §6.3 只在允许联网、桌面应用、距上次有答复满一周（或时钟往回拨过）时查");
+    const run = async (sync, answer, ver) => {
+      let stored = sync; const toasts = []; let asked = 0;
+      const r = await ctx.weeklyUpdate({ now, APP_VERSION: ver === undefined ? "31.0.0" : ver, tf: (k, a) => k + ":" + a[0], toast: (m) => toasts.push(m),
+        Host: { hasZero: () => true, checkUpdate: () => { asked++; return Promise.resolve(answer); } },
+        Persist: { read: () => ({ value: stored }), setJson: (k, v) => { stored = v; } } });
+      return { r, stored, toasts, asked };
+    };
+    const a1 = await run({ v: 1, on: true, user: "x" }, { tag: "v31.1.0", url: "u" });
+    assert(a1.r === "v31.1.0" && a1.stored.checkedAt === now && a1.stored.user === "x" && a1.toasts[0] === "msg.update.weekly:v31.1.0",
+      "31.0 §6.3 有新版本：记下查询时间（其余同步设置不动），弹一条提示", JSON.stringify(a1));
+    const a2 = await run({ v: 1, on: true }, { tag: "v31.0.0" });
+    assert(a2.r === "" && a2.stored.checkedAt === now && !a2.toasts.length, "31.0 §6.3 已是最新：只记时间，不打扰");
+    const a3 = await run({ v: 1, on: true }, { error: "timeout" });
+    assert(a3.r === null && !("checkedAt" in a3.stored), "31.0 §6.3 没查到：不记时间，下次启动再试");
+    const a4 = await run({ v: 1, on: false }, { tag: "v99.0.0" });
+    const a5 = await run({ v: 1, on: true }, { tag: "v99.0.0" }, "");
+    assert(a4.asked === 0 && a5.asked === 0 && !a4.toasts.length, "31.0 §6.3 没允许联网、或不是打包版本（无版本号）：一次也不问");
   }
 }

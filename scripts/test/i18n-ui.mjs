@@ -1065,6 +1065,12 @@ export async function run() {
       const direct = (audCode.match(/connect\(ctx\.destination\)/g) || []).length;
       assert(direct === 1, "every voice goes through the master node (" + direct + " direct)");
       assert(/createDynamicsCompressor/.test(aud), "…which is what stops a pile-up clipping");
+      // 31.0 §6.2: a move is heard from its file, the a-file left and the
+      // h-file right, through the same master node (a panner, not a new exit)
+      assert(/const PAN_MAX = 0\.6;/.test(audCode) && /createStereoPanner/.test(audCode),
+        "move sounds are placed across the stereo field by file");
+      assert(/playCastle\(mv\.color, mv\.to\)/.test(appSrc) && /playPromote\(mv\.color, mv\.to\)/.test(appSrc) && /piece: mv\.piece, to: mv\.to \}/.test(appSrc),
+        "…and app.js hands every move sound its square");
       assert(/function wobble\(/.test(audCode) && !/Math\.random/.test(audCode),
         "repeated moves are not identical, and not random either");
 

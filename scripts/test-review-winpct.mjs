@@ -529,6 +529,37 @@ assert(R.summarizeWinPct([], [], "w") === null, "empty → null");
   assert(off.length === 0, "T3: a guess is graded exactly as the review grades the same drop, 0–900 cp" + (off.length ? " — " + off.slice(0, 5).join(", ") : ""));
   assert(Gs.gradeOf(0) === "best" && Gs.gradeOf(R.WIN_MISTAKE) === "mistake" && Gs.gradeOf(R.WIN_BLUNDER) === "blunder",
     "T3: …best at no loss, 失误 from 10 points, 严重失误 from 20");
+
+  // 31.0 §4.1–4.2: 关键时刻 and the pause after a ? / ??
+  {
+    const CL = [{ id: "x", pgn: "1.e4 e5 2.Nf3 Nc6 3.Bb5 a6", result: "1-0", notes: [{ ply: 3, text: "" }, { ply: 4, text: "" }] }];
+    ctx.setTimeout = ctx.setTimeout || setTimeout;
+    const store = { session: { learnState: {}, learn: null, study: null }, game: { selection: null } };
+    const noop = () => {};
+    const H = ctx.createGuess({ store, Review: R, Grade: G, Chess, CLASSICS: CL, classicText: () => ({}), carryToken: () => 0,
+      saveLearnState: noop, sync: noop, BoardView: { cancelAnim: noop }, animateReply: noop, moveSound: noop, clearSelection: noop, selectSquare: noop,
+      scanBudget: () => 1, evalScalar: (r) => r.s, Engine: { analyze: async (fen) => ({ s: fen.split(" ")[0].split("/")[5] === "5P2" ? -600 : 30, pv: ["e7e5"] }) } });
+    const ms = new Chess(); ms.load_pgn(CL[0].pgn); const mv = ms.history({ verbose: true });
+    assert(JSON.stringify([...H.keyPlies(CL[0], mv, "w")]) === "[2]" && H.keyPlies(CL[0], mv, "b").size === 1 && H.keyPlies({ notes: [] }, mv, "w") === null,
+      "31.0 §4.1 关键时刻：注释所在、轮到猜的一方的那几步（白方只有 2.Nf3）；没有注释的一方猜全程");
+    store.session.learnState.gsKey = true;
+    H.start(0, "w");
+    const gs = store.session.learn.gs;
+    assert(gs.keys && gs.total === 1 && gs.phase === "wait", "31.0 §4.1 关键时刻：1.e4 不用猜，自己走（只猜 1 步）", JSON.stringify({ t: gs.total, p: gs.phase }));
+    await new Promise((r) => setTimeout(r, 1600));
+    assert(gs.at === 2 && gs.phase === "guess", "31.0 §4.1 …一路走到 2.Nf3 才停下来让你猜", JSON.stringify({ at: gs.at, p: gs.phase }));
+    delete store.session.learnState.gsKey;
+    H.start(0, "w");
+    const g2 = store.session.learn.gs;
+    store.game.selection = { sq: "f2", targets: ["f3"] };
+    H.click("f3");
+    await new Promise((r) => setTimeout(r, 50));
+    assert(g2.res.length === 1 && g2.res[0].grade === "blunder" && g2.phase === "paused", "31.0 §4.2 猜成 ??：停下来，不再 700 ms 自动往下走", JSON.stringify({ p: g2.phase, r: g2.res[0] && g2.res[0].grade }));
+    await new Promise((r) => setTimeout(r, 900));
+    assert(g2.phase === "paused" && g2.at === 1, "31.0 §4.2 …过了 900 ms 还停在那里，等你按「继续」");
+    H.resume();
+    assert(g2.phase === "wait" && !g2.arrow, "31.0 §4.2 按「继续」：对方接着走，箭头收起");
+  }
 }
 
 // v8-0-plan B2: the exit sits at the very end — through 7.9 it sat halfway

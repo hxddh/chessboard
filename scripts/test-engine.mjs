@@ -144,7 +144,7 @@ function boot(cfg = {}) {
   };
 
   ctx.document = {
-    createElement: () => ({ src: "", async: false, onload: null, onerror: null }),
+    createElement: () => ({ src: "", async: false, onload: null, onerror: null, remove() {} }),
     head: {
       appendChild(el) {
         if (cfg.hangHuman && /chunk-human/.test(el.src)) return;

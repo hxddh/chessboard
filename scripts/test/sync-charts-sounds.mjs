@@ -58,7 +58,7 @@ export async function run() {
     const css = fs.readFileSync(path.join(root, "src/web/styles.css"), "utf8");
     for (const tk of ["--chart-line", "--chart-area", "--chart-grid", "--chart-now", "--chart-label"])
       assert((css.match(new RegExp("\\n\\s*" + tk + ":", "g")) || []).length === 1, "12.0 C: " + tk + " is declared once");
-    const drawers = ["review/eval-graph.js", "diag-charts.js", "me-page.js", "app.js"];
+    const drawers = ["review/eval-graph.js", "review/eval-curve.js", "diag-charts.js", "me-page.js", "app.js"];
     const direct = drawers.filter((f) => /getPropertyValue\("--(?:muted|accent|data|line|text)"\)/.test(fs.readFileSync(path.join(root, "src/web/js", f), "utf8")));
     assert(direct.length === 0, "12.0 C: the charts read their colours from charts.js, not each its own (" + direct.join(", ") + ")");
   }

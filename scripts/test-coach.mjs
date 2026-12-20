@@ -237,6 +237,10 @@ async function run(set, games) {
 await run("corpus", GAMES);
 await run("low", COACH_GAMES);
 process.stdout.write("\n");
+// 31.0 §5.1: the bare 「更好的是」 rows and the positional ones, to read by hand
+if (process.argv.includes("--bare")) {
+  for (const r of rows) if (r.key === "ex.better" || /^ex\.pos/.test(r.key || "")) console.log([r.key, r.set, r.tag, r.fen, r.played, r.ex.better && r.ex.better.san, r.zh].join(" | "));
+}
 
 /**
  * The motif the sentence names, or null. explain.js answers that itself

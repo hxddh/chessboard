@@ -27,6 +27,7 @@ import { ChessRating } from "./rating.js";
 import { CHESS_ACHIEVEMENTS } from "./achievements.js";
 import { ChessTally as Tally, achSummary, badges } from "./tally.js";
 import { ChessLearner as Learner } from "./learner.js";
+import { ChessMistakes } from "./mistakes.js";
 
 /**
  * 26.0 F: the badges, judged here — the 我的 chunk's, off the first paint
@@ -377,6 +378,15 @@ export function createMePage(d) {
       p.textContent = text;
       el.appendChild(p);
     };
+    // 31.0 §3.4: a slice the diagnosis names, as a training door — the
+    // player's own drills from it; none, and there is no door (the end
+    // phase falls back on the endgame camp, which always has positions)
+    const ecoById = new Map((store.session.library || []).map((g) => [g.id, g.eco || ""]));
+    const trainDoor = (sel, label) => {
+      const n = ChessMistakes.slice(store.session.mines, sel, (id) => ecoById.get(id), (store.session.puzzleState || {}).solved).length;
+      if (n) pickPara(tf("diag.trainMines", [label, n]), "hint diag-train", Object.assign({ kind: "train" }, sel));
+      else if (sel.phase === "end") pickPara(t("diag.trainEnd"), "hint diag-train", { kind: "train", phase: "end" });
+    };
     if (view.note) para(view.note);
     if (!d.enough) { para(tf("lib.needMore", [d.need - d.have, d.have, d.need])); return; }
     para(tf("diag.from", [d.games]));
@@ -397,6 +407,7 @@ export function createMePage(d) {
       const best = ["opening", "middle", "end"].map((k) => d.phase[k].acpl).filter((n) => n != null);
       para(tf("diag.weakest", [phaseName[d.weakestPhase], d.phase[d.weakestPhase].acpl,
         d.phase[d.weakestPhase].acpl - Math.min(...best)]), "hint warn");
+      trainDoor({ phase: d.weakestPhase }, phaseName[d.weakestPhase]);
     } else {
       para(t("diag.noWeakest"));
     }
@@ -420,6 +431,8 @@ export function createMePage(d) {
       const fm = (((store.session.puzzleState || {}).focus || {}).items || []).find((it) => it.kind === "motif" && d.motifs.some((x) => x.motif === it.motif));
       const k = fm ? fm.motif : d.motifs[0].motif, tr = Learner.trend(lm, k);
       para(tr ? tf("lm.trend", [t("motif." + k), tr.before[0], tr.before[1], tr.after[0], tr.after[1]]) : tf("lm.thin", [lm.have, lm.need]));
+      // 31.0 §3.4: and the motif itself, as training (today.js's motif step)
+      pickPara(tf("diag.trainMotif", [t("motif." + k)]), "hint diag-train", { kind: "train", motif: k });
     }
     if (d.ecos.length) {
       row(t("diag.ecos"), "");
@@ -431,6 +444,10 @@ export function createMePage(d) {
           { kind: "eco", value: e.eco, label: tf("diag.pickEco", [e.eco + (name ? " " + name : "")]) },
           true);
       }
+      // 31.0 §3.4: the opening that scores worst (and was played at least
+      // three times), as training — the drills mined from its games
+      const weak = d.ecos.filter((e) => e.n >= 3 && (e.score || 0) < 0.5).sort((a, b) => (a.score || 0) - (b.score || 0))[0];
+      if (weak) { const nm = libEcoName(weak.eco, weak.name); trainDoor({ eco: weak.eco }, weak.eco + (nm ? " " + nm : "")); }
     }
   }
 
@@ -485,7 +502,7 @@ export function createMePage(d) {
         const k = c.querySelector(".stat-k").textContent, v = c.querySelector(".stat-v").textContent;
         if (v) out.push("- " + k + ": " + v);
         else out.push("", "### " + k, "");
-      } else if (!c.matches("canvas, svg, figure") && c.textContent.trim()) out.push("", c.textContent.trim(), "");
+      } else if (!c.matches("canvas, svg, figure, .diag-train") && c.textContent.trim()) out.push("", c.textContent.trim(), "");
     }
     return out.filter((x, i, a) => x || a[i - 1]).map((x) => x + "\n").reduce((a, x) => a.concat(x), "");
   }

@@ -89,6 +89,8 @@ export function explorerChunks(dir) {
 
 export const CHUNKS = [
   { entry: "src/web/js/eco.js", out: "src/web/js/chunk-eco.js", global: "ECO_BY_KEY", min: 400000 },
+  // 31.0 §5.3: the personas' openings (persona-book.js loads it)
+  { entry: "src/web/js/persona-book-chunk.js", out: "src/web/js/chunk-persona-book.js", global: "CHESS_PERSONA_BOOK", min: 1500 },
   { entry: "src/web/js/lang-en.js", out: "src/web/js/chunk-lang-en.js", global: "CHESS_I18N_EN", min: 150000 },
   { entry: "src/web/js/lang-ja.js", out: "src/web/js/chunk-lang-ja.js", global: "CHESS_I18N_JA", min: 200000 },
   // the mined puzzles, and the Lichess index with them (mined-chunk.js); 26.0 E: and the opening book (openings.js)
@@ -105,6 +107,8 @@ export const CHUNKS = [
   { entry: "src/web/js/review/moments.js", out: "src/web/js/chunk-moments.js", global: "createMoments", min: 3000 },
   // 30.0: 为什么错 / 再试一次 — once a game has an analysis (review/retry-lazy.js)
   { entry: "src/web/js/review/retry.js", out: "src/web/js/chunk-retry.js", global: "createRetry", min: 5000 },
+  // 31.0 §2.1: the review's eval curve, its axis, tip and pointer — the first time one is drawn (review/eval-graph.js)
+  { entry: "src/web/js/review/eval-curve.js", out: "src/web/js/chunk-curve.js", global: "createEvalCurve", min: 3000 },
   // 27.0 §5.3 / §5.6: 本周重点 and the learner model on 今天 (trainer/today.js asks after the first frame)
   { entry: "src/web/js/trainer/coach.js", out: "src/web/js/chunk-coach.js", global: "createCoach", min: 3000 },
   // v10-0-plan T1: the first-run question and its placement — a fresh install only
@@ -115,6 +119,8 @@ export const CHUNKS = [
   { entry: "src/web/js/save-slots.js", out: "src/web/js/chunk-slots.js", global: "migrateSlots", min: 500 },
   // 21.0 E: 关于, on its button's first click (about-lazy.js)
   { entry: "src/web/js/about-ui.js", out: "src/web/js/chunk-about.js", global: "wireAbout", min: 1000 },
+  // 31.0 §6.1: profile/player-summary.json's builder, when a write is due (summary-writer.js)
+  { entry: "src/web/js/player-summary.js", out: "src/web/js/chunk-player.js", global: "playerSummary", min: 1000 },
   // 28.0: PGN / learning / profile I/O, on first import/export/copy/drop (io-lazy.js)
   { entry: "src/web/js/io.js", out: "src/web/js/chunk-io.js", global: "createIO", min: 5000 },
   // 25.4: 编辑局面 and 载入 FEN, on either door's first press (editor-ui.js)
@@ -144,6 +150,8 @@ export const CHUNKS = [
   { entry: "src/web/js/openings-ideas-zh.js", out: "src/web/js/chunk-ideas-zh.js", global: "CHESS_OPENING_IDEAS_ZH_CN", min: 10000 },
   // v8-1-plan T2: the endgame camp's ninety positions and their words (trainer/endgames.js)
   { entry: "src/web/js/endgames.js", out: "src/web/js/chunk-endgames.js", global: "CHESS_ENDGAMES", min: 20000 },
+  // 31.0 §2.1: the lesson runner — 学习's task loop, demos, drills and panel (trainer/lessons-lazy.js)
+  { entry: "src/web/js/trainer/lessons.js", out: "src/web/js/chunk-lessons.js", global: "createLessonsRunner", min: 20000 },
   // v8-2-plan T3: 名局猜着's runner — judging the guesses, its board and card (trainer/lessons.js)
   { entry: "src/web/js/trainer/guess.js", out: "src/web/js/chunk-guess.js", global: "createGuess", min: 3000 },
   // v8-4-plan T2: the thirty further classics, three languages, for 读棋 and 名局猜着 (trainer/classics-more.js)
@@ -245,7 +253,7 @@ function versionDefine() {
 /**
  * 14.0 E: the first paint's lessons.js is an index of it (trainer/lessons-body.js
  * lessonIndex) — the paragraphs and tasks are chunk-lessons-body.js. Only
- * trainer/lessons.js's import is swapped; the chunk's own import reads the
+ * trainer/lessons-lazy.js's import is swapped (31.0: the runner's door); the chunk's own import reads the
  * real file, and so do the tests (compileModuleSync builds without this).
  */
 function lessonsIndexPlugin() {
@@ -254,7 +262,7 @@ function lessonsIndexPlugin() {
     name: "lessons-index",
     setup(b) {
       b.onResolve({ filter: /\/lessons\.js$/ }, (a) => {
-        if (path.resolve(a.resolveDir, a.path) !== lessons || !a.importer.endsWith(path.join("trainer", "lessons.js"))) return null;
+        if (path.resolve(a.resolveDir, a.path) !== lessons || !a.importer.endsWith(path.join("trainer", "lessons-lazy.js"))) return null;
         return { path: lessons, namespace: "lessons-index" };
       });
       b.onLoad({ filter: /.*/, namespace: "lessons-index" }, () => {

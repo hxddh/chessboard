@@ -192,6 +192,20 @@ export function createCoach(d) {
     }
     return "";
   }
+  /**
+   * 31.0 §3.2: the trends under the card — each motif of the week, the
+   * opening and the endgame, prior ten games → latest ten, one line each
+   * (learner.js trends). A motif whose outcome() line already says it halved
+   * is not said twice.
+   */
+  function trendLines(items, said) {
+    const motifs = items.filter((it) => it.kind === "motif").map((it) => it.motif);
+    const halved = said ? items.find((it) => it.kind === "motif" && Learner.better(model(), it.motif)) : null;
+    return Learner.trends(model(), motifs).filter((x) => !(halved && x.kind === "motif" && x.key === halved.motif)).map((x) => {
+      const name = x.kind === "motif" ? t("motif." + x.key) : t(x.key === "end" ? "diag.phaseEnd" : "lm.phaseOpening");
+      return tf("lm.trend." + x.dir, [name, x.before[0], x.before[1], x.after[0], x.after[1]]);
+    });
+  }
   /** 今天's 本周重点 card: the items, crossed out when done; or how many games it still wants. */
   function renderFocus() {
     const sec = el("today-focus-sec"), ol = el("today-focus");
@@ -210,8 +224,13 @@ export function createCoach(d) {
     let note = el("today-focus-note");
     if (!note) { note = document.createElement("p"); note.id = "today-focus-note"; note.className = "hint today-focus-note"; ol.after(note); }
     const said = f.items.length ? outcome(f.items) : "";
-    note.hidden = !said;
-    if (note.textContent !== said) note.textContent = said;
+    const lines = (said ? [said] : []).concat(f.items.length ? trendLines(f.items, said) : []);
+    note.hidden = !lines.length;
+    const nsig = JSON.stringify(lines);
+    if (note.dataset.sig !== nsig) {
+      note.dataset.sig = nsig;
+      note.replaceChildren(...lines.map((l) => { const s = document.createElement("span"); s.className = "focus-trend"; s.textContent = l; return s; }));
+    }
     const sig = JSON.stringify(rows) + "|" + store.ui.langId;
     if (ol.dataset.sig === sig) return;
     ol.dataset.sig = sig;

@@ -3663,6 +3663,16 @@
     button.stat-row:hover .stat-k, button.stat-row:focus-visible .stat-k { color: var(--text); }
     button.hint-link { padding: 2px 2px; font-size: 0.875rem; color: var(--muted); }
     button.hint-link:hover, button.hint-link:focus-visible { color: var(--text); }
+    /* 31.0 §4.3: a classic note's moves — inline, the note's own type; the
+       game's are underlined, a line the game did not take dotted */
+    button.note-move {
+      font: inherit; color: inherit; background: transparent; border: 0;
+      padding: 0 2px; border-radius: var(--radius-sm); cursor: pointer;
+      text-decoration: underline; text-underline-offset: 2px;
+    }
+    button.note-move.note-line { text-decoration-style: dotted; }
+    button.note-move:hover, button.note-move:focus-visible { background: var(--btn-ghost); }
+    .study-line { align-items: center; gap: 8px; }
     /* 7.1: the diagnosis charts. Width from the dialog, height set per chart
        in JS; the canvas backing store is device-pixel sized there. */
     .diag-chart { display: block; width: 100%; margin: 8px 0 2px; }
@@ -4568,6 +4578,8 @@ span[data-icon] { display: inline-grid; place-items: center; }
 .today-block > .side-h, .today-block > .side-h-row { margin: 0 0 8px; }
 /* 27.0 §5.3: the focus worked — one sentence under its card (trainer/coach.js) */
 .today-focus-note { margin: 8px 0 0; }
+/* 31.0 §3.2: one trend a line */
+.today-focus-note .focus-trend { display: block; }
 .today-meta { margin: 0; font-size: 0.75rem; line-height: var(--lh-body); color: var(--muted); }
 .today-hero { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 24px; align-items: center; } /* 15.0 F: the words beside the board sit in its middle */
 .today-hero-text { display: grid; gap: 8px; align-content: start; min-width: 0; }

@@ -114,7 +114,7 @@ export async function run() {
   // The review curve's move axis (A4): where each move begins, and the first
   // ply of a game that starts with Black to move (Codex #89: "30…" is move 30)
   {
-    loadModule(ctx, "src/web/js/review/eval-graph.js");
+    loadModule(ctx, "src/web/js/review/eval-curve.js");
     const ticks = ctx.axisTicks;
     const w = ticks(6, "w", (i) => 1 + Math.floor(i / 2), 1).map((x) => x.no);
     const b = ticks(6, "b", (i) => 30 + Math.floor((i + 1) / 2), 1);

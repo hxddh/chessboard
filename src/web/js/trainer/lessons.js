@@ -8,65 +8,35 @@
  * trainer/content.js.
  *
  * Everything it needs from the app arrives in the bag handed to
- * `createLessonsUI()` (createLibraryUI's shape); nothing here reaches back
- * into app.js.
+ * `createLessonsRunner()` (createLibraryUI's shape); nothing here reaches back
+ * into app.js. 31.0: it is chunk-lessons.js — trainer/lessons-lazy.js keeps
+ * the learning state, the course index, the endgame camp and the classics'
+ * catalog in the first paint and hands them over as `d.core`.
  * @module trainer/lessons
  */
-import { Chess } from "../chess.js";
-import { loadChunk } from "../chunk.js";
-import { ChessDrills } from "../drills.js";
-import { ChessEngine } from "../engine.js";
-import { explainMistake, explainText, causeShapes } from "../explain.js";
-import { ChessTree } from "../game-tree.js";
-import { CHESS_LESSONS } from "../lessons.js";
 import { ChessEndgameRules } from "../endgame-rules.js";
+import { noteSegments } from "../note-moves.js";
 
 /** 29.0 M2: endgame slip detector for winning (≥+250 → ≤+60) and draw (≥-80 → ≤-250) goals. */
 export function egSlipped(before, now, goal) {
   if (before == null || now == null) return false;
   return goal === "draw" ? (before >= -80 && now <= -250) : (before >= 250 && now <= 60);
 }
-import { createEndgames } from "./endgames.js";
-import { ChessReview } from "../review.js";
-import { ChessReviewGrade } from "../review-grade.js";
-import { createAdvLessons } from "./lessons-adv.js";
-import { createLessonBodies } from "./lessons-body.js";
-import { createMoreClassics } from "./classics-more.js";
-import { tdot } from "../tdot.js";
-import { ChessPlanner } from "../planner.js";
-import { hintReason } from "../play-hint.js";
-
-/**
- * @param {object} d everything this module borrows from app.js
- */
-export function createLessonsUI(d) {
+export function createLessonsRunner(d) {
+  // 31.0: the shared singletons and the core come from trainer/lessons-lazy.js
+  const {
+    Chess, ChessEngine, loadChunk, ChessDrills, explainMistake, explainText, causeShapes, ChessTree,
+    ChessReview, ChessReviewGrade, tdot, ChessPlanner, hintReason,
+  } = d;
+  const { Adv, Body, LESSONS, loadLearnState, saveLearnState, Endgames, stopLearn, CLASSICS, More, classicText } = d.core;
   const {
     Audio2, BoardView, PROMO_NAMES, Persist, adoptHeaderResult, animateReply,
     checkNewAchievements, choosePromotion, clearPreview, clearSelection, contentField, cursorSquare,
     draw, el, gameLoadPgn, invalidateEngine, kingSquare, lessonText, moveSound, practiceLeft,
     resetClocks, sanHistory, selectSquare, setSideTab, store, sync, t, taskText, tf, toast,
     confirmNative, maybeEngineTurn, puzzleMotif, puzzlesInCat, saveSettings, startPuzzleAt, syncAutoFlip, goTheme,
+    setViewIndex, pinLine,
   } = d;
-
-  // --- learn mode: zero-basis interactive lessons (data in lessons.js) ---
-  // v8-2-plan T1: the advanced part 3 follows as placeholders over its chunk;
-  // one asked for before the chunk is here opens when it arrives
-  const Adv = createAdvLessons((i) => { if (i >= 0 && store.session.mode === "learn") startLesson(i); else sync(); }, () => toast(t("learn.advFailed"), "fix"));
-  // 14.0 E: parts 1–2 are an index in the bundle, their bodies a chunk
-  // fetched when a lesson is first opened (lessons-body.js)
-  const Body = createLessonBodies(CHESS_LESSONS || [], () => toast(t("learn.advFailed"), "fix"));
-  const LESSONS = Body.lessons.concat(Adv.stubs);
-
-  function loadLearnState() {
-    return Persist.read("learn").value || { v: 1, done: {}, last: 0 };
-  }
-  store.session.learnState = loadLearnState();
-  function saveLearnState() {
-    Persist.setJson("learn", store.session.learnState);
-  }
-  // v8-1-plan T2: the endgame camp — its content is a chunk, its runs are
-  // one-task drills in this runner (`learn.eg` names the position)
-  const Endgames = createEndgames({ store, t, tf, saveLearnState, onReady: () => sync() });
 
   /** 25.4: `seg` is the segment to open (a relaunch into 学习 restores the saved one) */
   function startLearn(seg) {
@@ -79,7 +49,6 @@ export function createLessonsUI(d) {
     const i = ChessPlanner.nextLesson(LESSONS, ls, placed ? placed.r : null);
     return i >= 0 ? i : Math.max(0, Math.min(ls.last || 0, LESSONS.length - 1));
   }
-  function stopLearn() { store.session.learnRuns++; if (store.session.learn) store.session.lastLearnToken = ++store.session.learn.token; store.session.learn = null; store.session.study = null; }
   /**
    * A new run's first token: past the run being left (or the last one
    * stopped), so an engine reply still in flight for it can never match —
@@ -91,32 +60,8 @@ export function createLessonsUI(d) {
   // A study is learn mode with no lesson: the main board holds the game, the
   // lesson pane holds the note for the move on the board, and every replay and
   // variation tool works as in a finished game. Nothing is graded.
-  // v8-4-plan T2: the first ten are in the bundle, thirty more are appended
-  // when their chunk arrives (trainer/classics-more.js) — to a copy, so the
-  // module's own array stays the ten
-  // 25.2: empty until the classics chunk arrives (trainer/classics-more.js),
-  // which fills it in index order — the ten, then the thirty
-  const CLASSICS = [];
   /** review-25.2: what deferOpen (below) is waiting for, and its run token */
   const waiting = { seg: null, run: -1 };
-  const More = createMoreClassics({ store, list: CLASSICS, onReady: () => sync() });
-  function classicText(c) {
-    // the thirty carry their own translations; the ten read the language chunks
-    const tr = c.tr ? c.tr[store.ui.langId] : null;
-    const field = (k) => (c.tr ? tr && tr[k] : contentField("classics", c.id, k));
-    return {
-      white: field("white") || c.white,
-      black: field("black") || c.black,
-      event: field("event") || c.event,
-      intro: field("intro") || c.intro || "",
-      note: (ply) => {
-        const notes = field("notes");
-        if (notes && notes[ply]) return notes[ply];
-        const n = (c.notes || []).find((x) => x.ply === ply);
-        return n ? n.text : null;
-      },
-    };
-  }
   function startClassic(i) {
     const c = CLASSICS[i];
     if (!c) return;
@@ -146,6 +91,7 @@ export function createLessonsUI(d) {
     store.commit("game", "action");
     sync();
   }
+  const studyDrawn = { sig: "", p: null };
   function syncStudyUI() {
     const st = store.session.study;
     if (store.session.mode !== "learn" || !st) return;
@@ -160,18 +106,35 @@ export function createLessonsUI(d) {
     // 10.0 M0: the players are the line over the board; the card's title is
     // where the game was played
     if (title) { title.textContent = tdot(tx.event, c.year); title.dataset.strip = tx.white + " – " + tx.black + " · " + c.year; }
-    if (body) {
+    // 31.0 §4.3: a line being stepped is a pinned preview; anything that let
+    // it go (Esc, a move, ← →) ends the line too
+    const pv = store.ui.preview;
+    if (st.line && !(pv && pv.kind === "pv" && store.ui.previewPinned)) st.line = null;
+    const at = store.game.viewIndex;
+    const sig = [st.ci, at, store.ui.langId, st.line ? st.line.k : -1].join("|");
+    // drawn again only when it changed (a button rebuilt under the pointer
+    // loses the click on WebKit, 7.6) or something else wrote the card
+    if (body && (studyDrawn.sig !== sig || body.firstChild !== studyDrawn.p)) {
       body.replaceChildren();
-      const at = store.game.viewIndex;
       const p = document.createElement("p");
+      studyDrawn.sig = sig;
+      studyDrawn.p = p;
       if (at === 0) p.textContent = tf("study.intro", [tx.event, c.year, c.eco, c.result]);
       else {
         const note = tx.note(at);
-        p.textContent = tf(note ? "study.ofNote" : "study.ofNoNote", [at, sanHistory()[at - 1] || "", note]);
+        const all = tf(note ? "study.ofNote" : "study.ofNoNote", [at, sanHistory()[at - 1] || "", note]);
+        const cut = note ? all.lastIndexOf(note) : -1;
+        if (cut < 0) p.textContent = all;
+        else {
+          p.append(all.slice(0, cut));
+          noteInto(p, note, st);
+          p.append(all.slice(cut + note.length));
+        }
       }
       body.appendChild(p);
       // v8-4-plan T2: a game's own paragraph, before the first move
       if (at === 0 && tx.intro) { const q = document.createElement("p"); q.textContent = tx.intro; body.appendChild(q); }
+      if (st.line) body.appendChild(lineControls(st));
     }
     if (task) { task.hidden = true; task.replaceChildren(); }
     // a classic being read has no tasks, so no progress dots
@@ -182,6 +145,51 @@ export function createLessonsUI(d) {
       if (b) b.hidden = true;
     }
     renderCatalog();
+  }
+
+  /**
+   * 31.0 §4.3: the note with its moves as buttons (note-moves.js) — the
+   * game's own go to the last of them; a line the game did not take steps
+   * on the board from its first move, a pinned preview, until 回到主线.
+   */
+  function noteInto(p, note, st) {
+    for (const seg of noteSegments(note, sanHistory(), Chess)) {
+      if (seg.sans == null) { p.append(seg.text); continue; }
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "note-move" + (seg.main ? "" : " note-line");
+      b.textContent = seg.text;
+      b.title = t(seg.main ? "study.goMove" : "study.tryLine");
+      if (seg.main) b.onclick = () => setViewIndex(seg.ply0 + seg.sans.length);
+      else b.onclick = () => { st.line = { fen: seg.fen, sans: seg.sans, k: 0 }; pinLine(seg.fen, seg.sans, 0); syncStudyUI(); };
+      p.appendChild(b);
+    }
+  }
+  /** ◀ ▶ through the line, and 回到主线 */
+  function lineControls(st) {
+    const row = document.createElement("div");
+    row.className = "lesson-controls fit-row study-line";
+    const L = st.line;
+    const step = (dk) => {
+      L.k = Math.max(0, Math.min(L.sans.length - 1, L.k + dk));
+      pinLine(L.fen, L.sans, L.k);
+      syncStudyUI();
+    };
+    const mk = (key, fn, off) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "tool-btn";
+      b.textContent = t(key);
+      b.disabled = !!off;
+      b.onclick = fn;
+      return b;
+    };
+    const said = document.createElement("span");
+    said.className = "hint num";
+    said.textContent = L.sans.slice(0, L.k + 1).join(" ");
+    row.append(mk("study.linePrev", () => step(-1), L.k === 0), mk("study.lineNext", () => step(1), L.k >= L.sans.length - 1),
+      mk("study.lineBack", () => { st.line = null; clearPreview(); syncStudyUI(); }), said);
+    return row;
   }
 
   // v8-2-plan T3: 名局猜着 — the runner is a chunk (trainer/guess.js), made on
@@ -290,7 +298,8 @@ export function createLessonsUI(d) {
     // is not taken back when the chunk comes; the stand-in shares the token
     if (!LESSONS[i].n) {
       const my = ++store.session.learnRuns;
-      Adv.want(i, () => my === store.session.learnRuns);
+      // 31.0 (P3): still in 学习 too — a switch out does not always bump the token first
+      Adv.want(i, () => my === store.session.learnRuns && store.session.mode === "learn");
       if (!store.session.learn) startLesson(Body.lessons.length - 1, true);
       return;
     }

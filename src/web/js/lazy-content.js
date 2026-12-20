@@ -41,6 +41,8 @@ import { readLook } from "./look.js";
     ja: [{ file: "chunk-lang-en.js", global: "CHESS_I18N_EN" }, { file: "chunk-lang-ja.js", global: "CHESS_I18N_JA" }],
   };
   export const MINED_CHUNK = { file: "chunk-mined.js", global: "MINED_PUZZLES" };
+  /** 31.0 §2.1: 学习's lesson runner (trainer/lessons-lazy.js) — loaded before the bundle when 学习 is the saved mode */
+  export const LESSONS_CHUNK = { file: "chunk-lessons.js", global: "createLessonsRunner" };
   /** 26.0 E: the opening book's global — it comes in MINED_CHUNK's file (mined-chunk.js) */
   export const BOOK_GLOBAL = "CHESS_OPENINGS";
   export const MERIDA_CHUNK = { file: "chunk-merida.js", global: "MERIDA_PIECE_SVGS" };
@@ -92,6 +94,8 @@ import { readLook } from "./look.js";
     const lang = s ? (LANG_IDS.includes(s.langId) ? s.langId : FALLBACK_LANG) : detectLang(nav);
     const out = LANG_CHUNKS[lang].map((c) => c.file);
     if (s && s.mode === "puzzle") out.push(MINED_CHUNK.file);
+    // 31.0 §2.1: a relaunch into 学习 builds its runner before the first frame — no wait, no race
+    if (s && s.mode === "learn") out.push(LESSONS_CHUNK.file);
     // the set the board will draw — 16.0 V: the default's too (readLook
     // is what app.js decides it with)
     const set = readLook(s).pieceSet;

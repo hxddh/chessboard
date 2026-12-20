@@ -30,11 +30,11 @@ import { createNativeCommands } from "./native-commands.js";
 import { createLibraryUI } from "./library-ui.js";
 import { readLook } from "./look.js";
 import { initialState, ownSide, youSide } from "./app-state.js";
-import { wireAboutLazy } from "./about-lazy.js";
+import { wireAboutLazy, weeklyUpdate } from "./about-lazy.js";
 import { createRepertoireUI } from "./repertoire-ui.js";
 import { createSettingsUI } from "./settings-ui.js";
 import { createTrainerContent } from "./trainer/content.js";
-import { createLessonsUI } from "./trainer/lessons.js";
+import { createLessonsUI } from "./trainer/lessons-lazy.js";
 import { createTrainBar } from "./trainer/train-bar.js";
 import { createNotices, TOAST_MS } from "./notices.js";
 import { createPuzzlesUI } from "./trainer/puzzles.js";
@@ -43,6 +43,9 @@ import { createShell, SETTING_CATS } from "./shell.js";
 import { createTodayPage } from "./today-page.js";
 import { createAnalyseEntry } from "./analyse-entry.js";
 import { createPaletteLazy } from "./palette-lazy.js";
+import { createSummaryWriter } from "./summary-writer.js";
+import { playedAt as gamePlayedAt } from "./learner.js";
+import { ChessRepertoire as RepRules } from "./repertoire.js";
 import { THEME_IDS } from "./trainer/themes.js";
 import { createPrefsUI } from "./prefs-ui.js";
 import { ChessReview } from "./review.js";
@@ -1083,9 +1086,27 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   /** Fischer increment: credit the mover once their move is completed. */
   function applyIncrement(mover) {
     const tc = parseTc(store.game.timeControl);
-    if (!store.game.clock || !tc || !tc.inc || store.game.flagFall) return;
-    store.game.clock[mover] += tc.inc * 1000;
+    if (!store.game.clock || store.game.flagFall) return;
+    if (tc && tc.inc) store.game.clock[mover] += tc.inc * 1000;
+    stampClock(mover);
     renderClocks();
+  }
+
+  /**
+   * 31.0 §3.1: the mover's clock, after the move and its increment, onto the
+   * move as `[%clk h:mm:ss]` — what Lichess writes. A local timed game used
+   * to keep no reading at all, so the time-pressure facts (progress-metrics.js),
+   * the review's clock notes (review/retry.js) and a PGN export's clocks had
+   * nothing to read in exactly the games played here. The move list does not
+   * show the command (ChessPgnParser.visibleComment).
+   */
+  function stampClock(mover) {
+    const line = store.game.line, tree = store.game.tree;
+    if (!tree || !line || line.length < 2 || store.game.imported) return;
+    const id = line[line.length - 1];
+    const n = ChessTree.nodeAt(tree, id);
+    if (!n || !n.san || store.game.viewIndex !== line.length - 1) return;
+    ChessTree.setComment(tree, id, ChessProgressMetrics.withClk(n.comment, store.game.clock[mover] / 1000));
   }
 
   /**
@@ -1283,6 +1304,9 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     confirmNative, maybeEngineTurn, puzzleMotif, saveSettings, syncAutoFlip,
     practiceLeft: (L) => practiceLeft(L), evalScalar: (e) => evalScalar(e), scanBudget: () => SCAN_BUDGET, sideName,
     puzzlesInCat: (cat) => puzzlesInCat(cat), startPuzzleAt: (cat, idx) => startPuzzleAt(cat, idx), goTheme: (id) => goTheme(id),
+    // 31.0 §4.3: a classic note's moves — one of the game's, or a line held on the board
+    setViewIndex: (n) => setViewIndex(n),
+    pinLine: (fen, sans, k) => { store.ui.previewPinned = true; store.ui.previewPv = sans.slice(); setBoardPreview(ChessPreview.pvPreview(Chess, fen, sans.join(" "), k)); },
   });
   const {
     LESSONS, loadLearnState, saveLearnState, startLearn, stopLearn, syncStudyUI,
@@ -1983,6 +2007,8 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
    * every line is a button that puts the cursor on it — switching line when
    * it has to (goToNode).
    */
+  /** 31.0 §3.1: a comment as the move list shows it — no [%clk] / [%eval] commands */
+  const shown = (c) => ChessPgnParser.visibleComment(c);
   function renderMoveList() {
     const el = document.getElementById("move-list");
     if (!el) return;
@@ -2031,7 +2057,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     // one entry per top-level block: a row of plies, a comment, or the
     // alternatives to a mainline move
     const items = [];
-    if (tree.root.comment) items.push({ kind: "comment", key: "c0", sig: tree.root.comment, text: tree.root.comment });
+    if (shown(tree.root.comment)) items.push({ kind: "comment", key: "c0", sig: tree.root.comment, text: shown(tree.root.comment) });
     let row = null;
     const flush = () => { if (row) { items.push(row); row = null; } };
     let prev = tree.root;
@@ -2041,9 +2067,9 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
       row.nodes.push(n);
       row.plies.push(i);
       const alts = prev.children.slice(1);
-      if (n.comment || alts.length) {
+      if (shown(n.comment) || alts.length) {
         flush();
-        if (n.comment) items.push({ kind: "comment", key: "c" + n.id, sig: n.comment, text: n.comment });
+        if (shown(n.comment)) items.push({ kind: "comment", key: "c" + n.id, sig: n.comment, text: shown(n.comment) });
         if (alts.length) items.push({ kind: "var", key: "v" + prev.id, sig: alts.map((alt) => lineSig(prev, alt)).join("|"), parent: prev, alts });
       }
       prev = n;
@@ -2122,7 +2148,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
         box.appendChild(moveButton(node, "mlv"));
         if (node.id === curId) box.appendChild(menuButton(node));
         force = false;
-        if (node.comment) { box.appendChild(commentNode(node.comment, "mlvcomment")); force = true; }
+        if (shown(node.comment)) { box.appendChild(commentNode(shown(node.comment), "mlvcomment")); force = true; }
         if (node === prev.children[0]) {
           for (const alt of prev.children.slice(1)) {
             const nest = document.createElement("span");
@@ -2442,9 +2468,9 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   function moveSound(mv, g) {
     if (!mv) return;
     const check = g.in_check();
-    if (mv.flags && /[kq]/.test(mv.flags)) { Audio2.playCastle(mv.color); return; }
-    if (mv.promotion) { Audio2.playPromote(mv.color); return; }
-    Audio2.playMove(mv.color, { captured: !!mv.captured, check, piece: mv.piece });
+    if (mv.flags && /[kq]/.test(mv.flags)) { Audio2.playCastle(mv.color, mv.to); return; }
+    if (mv.promotion) { Audio2.playPromote(mv.color, mv.to); return; }
+    Audio2.playMove(mv.color, { captured: !!mv.captured, check, piece: mv.piece, to: mv.to });
   }
 
   /**
@@ -2986,12 +3012,20 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   function premoveClick(sq) {
     const mine = game.get(sq);
     if (store.game.selection && store.game.selection.premove && store.game.selection.targets.includes(sq)) {
-      store.session.premove = { from: store.game.selection.sq, to: sq };
-      store.game.selection = null;
-      // 23.0: while the coach holds the reply, its 「悔棋」 toast is the one that matters — the yellow arrow says the rest
-      const said = tf("msg.premove.set", [store.session.premove.from + "→" + sq]); // 24.0: said to a screen reader either way (§2.1 P6)
-      if (!Turn.busy()) toast(said); else { const live = document.getElementById("board-live"); if (live) live.textContent = said; }
-      draw();
+      const from = store.game.selection.sq, pc = game.get(from);
+      // 31.0 §4.4: a pawn queued onto the last rank asks what it becomes, as
+      // a move played now does — through 30.0 a premove always made a queen
+      if (pc && pc.type === "p" && (sq[1] === "8" || sq[1] === "1")) {
+        store.game.selection = null;
+        choosePromotion(store.session.humanColor, sq).then((p) => {
+          if (!p) { draw(); return; }
+          queuePremove(from, sq, p);
+          // the reply may have landed while the chooser was open
+          if (!store.session.engineThinking && !Turn.busy()) runPremove();
+        });
+        return;
+      }
+      queuePremove(from, sq, null);
       return;
     }
     if (mine && mine.color === store.session.humanColor) {
@@ -3002,6 +3036,14 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     }
     store.session.premove = null;
     clearSelection();
+  }
+  function queuePremove(from, sq, promotion) {
+    store.session.premove = promotion ? { from, to: sq, promotion } : { from, to: sq };
+    store.game.selection = null;
+    // 23.0: while the coach holds the reply, its 「悔棋」 toast is the one that matters — the yellow arrow says the rest
+    const said = tf("msg.premove.set", [from + "→" + sq + (promotion ? "=" + promotion.toUpperCase() : "")]); // 24.0: said to a screen reader either way (§2.1 P6)
+    if (!Turn.busy()) toast(said); else { const live = document.getElementById("board-live"); if (live) live.textContent = said; }
+    draw();
   }
   /** After the engine's reply: play the queued move if it is still legal. */
   function runPremove() {
@@ -3014,7 +3056,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     requestAnimationFrame(() => {
       if (!isLive() || game.turn() !== store.session.humanColor) return;
       const still = game.moves({ verbose: true }).find((m) => m.from === pm.from && m.to === pm.to);
-      if (still) playHumanMove(pm.from, pm.to, "q");
+      if (still) playHumanMove(pm.from, pm.to, pm.promotion || "q");
     });
   }
 
@@ -3770,6 +3812,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
         let pick = null;
         try { pick = JSON.parse(b.dataset.diagPick); } catch (_) { pick = null; }
         if (!pick) return;
+        if (pick.kind === "train") { trainFromDiag(pick); return; }   // 31.0 §3.4
         openLibList(pick);   // 19.0 S2: from 我的's diagnosis (it was a dialog's)
       };
     }
@@ -3899,6 +3942,55 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
       switchMode("pvp"); store.session.analysisBoard = true; loadFenAsGame(new Chess().fen(), t("an.boardNote")); Shell.toBoard();
     } });
   AnalyseEntry.wire();
+  /**
+   * 31.0 §3.4: a door on 我的's diagnosis, opened — a motif is today's motif
+   * step (its puzzles, the player's own first); a phase or an opening is the
+   * player's own drills from it, the first unsolved one, in 错题; the end
+   * phase with none of those is the endgame camp, what is due first.
+   */
+  function trainFromDiag(pick) {
+    if (pick.motif) { dailyJump({ kind: "motif", motif: pick.motif, n: 2 }); return; }
+    const ecoById = new Map((store.session.library || []).map((g) => [g.id, g.eco || ""]));
+    const sel = pick.phase ? { phase: pick.phase } : { eco: pick.eco };
+    const list = Mistakes.slice(store.session.mines, sel, (id) => ecoById.get(id), store.session.puzzleState.solved);
+    if (list.length) {
+      store.session.puzzleState.cat = "mine";
+      savePuzzleState();
+      const go = () => {
+        const all = puzzlesInCat("mine");
+        startPuzzleAt("mine", Math.max(0, all.findIndex((p) => p.id === list[0].id)));
+        setSideTab("play", { top: true });
+      };
+      if (store.session.mode !== "puzzle") { switchMode("puzzle"); go(); }
+      else { go(); saveSettings(); sync(); }
+      return;
+    }
+    if (pick.phase === "end") goEndgame(null);
+  }
+
+  /** An endgame by id (null: what is due first, else where the camp picks up) — from any mode. */
+  function goEndgame(id) {
+    const E = LessonsUI.Endgames;
+    const open = () => {
+      const to = id || E.due()[0] || E.resumeId();
+      if (store.session.mode !== "learn") switchMode("learn");
+      if (to) LessonsUI.startEndgame(to);
+      setSideTab("play", { top: true });
+    };
+    E.whenReady(open);
+  }
+
+  // 31.0 §6.1: profile/player-summary.json — the desktop app writes it a
+  // while after anything changes (player-summary.js); a browser has nowhere to
+  // 31.0 §7: the builder is a chunk (player-summary.js), fetched when a write is due
+  const Summary = createSummaryWriter({ host: Host, build: () => loadChunk("chunk-player.js", "playerSummary").then((summarize) => {
+    const sig = TodayUI.dailySignals();
+    return summarize({ stats: loadStats(), puzzleState: store.session.puzzleState, library: store.session.library, mines: store.session.mines,
+      due: { puzzles: owedNow(), endgames: LessonsUI.Endgames.ready() ? LessonsUI.Endgames.due().length : 0, repertoire: sig.repDue || 0 },
+      diagnose: (g, n) => Library.diagnose(g, n), playedAt: gamePlayedAt, repertoire: store.session.repertoire || null, checkGame: RepRules.checkGame, now: Date.now() });
+  }) });
+  if (Summary.can) { store.subscribe("session", Summary.touch); store.subscribe("game", Summary.touch); Summary.touch(); }
+
   // v10-0-plan A3: ⌘K — find a lesson, an endgame, a theme, a game or an action (palette.js, a chunk)
   const Palette = createPaletteLazy({ doc: document, t, tf, tdot, Dlg, store, LESSONS, lessonText, THEME_IDS, Endgames: LessonsUI.Endgames,
     SETTING_CATS, run: {
@@ -3906,7 +3998,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
       paste: () => pastePgn(), editor: () => { Shell.go("play"); document.getElementById("editor-open").click(); }, fen: () => document.getElementById("fen-load-open").click(),
       exportPgn: () => downloadPgn(), flip: () => { Shell.go("play"); setFlipped(!store.game.flipped); }, go: (v) => Shell.go(v),
       train: (s) => Shell.openTrain(s), settings: (c) => { store.ui.setCat = c; Shell.go("settings"); }, lesson: (i) => dailyJump({ kind: "lesson", i }),
-      theme: (id) => goTheme(id), endgame: (id) => LessonsUI.startEndgame(id), libGame: (e) => loadLibraryEntry(e) } });
+      theme: (id) => goTheme(id), endgame: (id) => goEndgame(id), libGame: (e) => loadLibraryEntry(e) } });
   // v8-0-plan C3: 开局浏览器 — the key, the panel's state; the panel itself is a chunk
   createExplorerLazy({ store, t, tf, tdot, viewGame, gameAt, setViewIndex, movePath, startClockIfIdle, saveSettings, library: LibraryUI, repertoire: RepUI, saved: Persist.read("settings").value });
   /**
@@ -3966,6 +4058,9 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   const APP_VERSION = typeof __CHESS_VERSION__ === "string" ? __CHESS_VERSION__ : "";
   // 关于 and 检查更新 (about-ui.js)
   const aboutModal = wireAboutLazy({ doc: document, t, tf, Dlg, Host, APP_VERSION, copyText, dialogOpen });
+  // 31.0 §6.3: and once a week on its own, with 允许联网同步 on — after the
+  // page has settled, never in the first paint's way
+  setTimeout(() => weeklyUpdate({ Persist, Host, APP_VERSION, toast, tf }), 20000);
 
   document.getElementById("clear-save").onclick = async () => {
     if (!(await confirmNative(t("dlg.clearSave"), t("act.clearSave"),

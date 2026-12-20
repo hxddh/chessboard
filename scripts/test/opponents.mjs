@@ -76,6 +76,9 @@ export async function run() {
     loadModule(ctx, "src/web/js/icons.js");
     const O = ctx.Opponents, TC = ctx.TimeControl, E = ctx.ChessEngine;
     assert(O && TC && E, "B4: opponents.js and time-control.js load");
+    // 31.0 (P3): at the last ticks the net is not asked — it could not answer in time
+    assert(E.netBudget(0) === 0 && E.netBudget(15) === -1 && E.netBudget(20) === -1 && E.netBudget(21) === 1 && E.netBudget(120) === 100 && E.netBudget(1000) === 500,
+      "31.0: Maia's share of the clock's ceiling — none asked for at ≤ 20 ms, the 25.4 split above it");
 
     // the ladder: one list, and it is the app's
     const appIds = /const DIFF_IDS = \[([^\]]*)\]/.exec(allAppSource);
@@ -359,6 +362,8 @@ export async function run() {
       assert(O.performance([{ level: "normal", result: "win", lad: O.LADDER }]) === s1700 + 400, "B4: …and a perfect score is capped at +400");
       assert(O.opponentOf("normal", 2).r === 1700 && O.opponentOf("normal", O.LADDER).r === O.ratingOf("normal"),
         "13.0: a game filed on ladder 2 (8.1 … 12.0) keeps that ladder's rating for its rung");
+      assert(O.LADDER === 6 && O.opponentOf("hard", 5).r === 2041 && O.opponentOf("hardplus", 5).r === 2128 && O.opponentOf("hard", 6).r === O.ratingOf("hard"),
+        "31.0 §5.2: hard / hardplus are Maia rungs on ladder 6; a game filed on ladder 5 (28.0 … 30.0) keeps 2041 / 2128");
       const five = (r, level) => new Array(5).fill({ level, result: r });
       assert(O.advice(five("win", "normal"), "normal", { r: 1800, rd: 60 }) === "up" &&
         O.advice(five("loss", "normal"), "normal", { r: 1500, rd: 60 }) === "down" &&
@@ -617,5 +622,29 @@ export async function run() {
       "30.0 openings: the solid player opens 1.d4, meets 1.e4 with the Caro-Kann, 1.d4 with …d5");
     assert(sc("principled", E4, "e5") > sc("principled", E4, "c5") && sc("principled", D4, "d5") > sc("principled", D4, "g6"),
       "30.0 openings: the principled player answers in kind — 1…e5, 1…d5");
+  }
+  // 31.0 §5.3: the personas' openings — every line legal, plies 2–8 only,
+  // the lines still matching, and nothing for a persona without a style
+  {
+    loadModule(ctx, "src/web/js/persona-book-chunk.js");
+    loadModule(ctx, "src/web/js/persona-book.js");
+    const B = ctx.CHESS_PERSONA_BOOK, move = ctx.bookMove;
+    const bad = [];
+    for (const [style, lines] of Object.entries(B)) {
+      if (!ctx.ChessPersona.SLACK[style]) bad.push("style " + style);
+      for (const l of lines) { const g = new Chess(); const m = l.split(" "); if (m.length !== 8 || !m.every((x) => g.move(x))) bad.push(style + ": " + l); }
+    }
+    assert(!bad.length && Object.keys(B).length >= 3, "31.0 §5.3 人格开局：每条线 8 个半着、都合法，风格都在 SLACK 里", bad.join(" / "));
+    const one = () => 0;
+    assert(move(B, "attacker", [], one) === null && move(B, "attacker", ["e4"], one) != null && move(B, "attacker", "e4 e5 f4 exf4 Nf3 g5 h4 g4".split(" "), one) === null,
+      "31.0 §5.3 只管第 2–8 个半着：第 1 手和第 9 手起都是这一档自己的");
+    assert(move(B, "attacker", "e4 e5 f4".split(" "), one) === "exf4" && move(B, "solid", ["e4"], one) != null && move(B, "solid", ["h4"], one) === null,
+      "31.0 §5.3 跟着棋局走：还在线里就按线走，出了线就交还给引擎");
+    const firsts = new Set(Array.from({ length: 40 }, (_, k) => move(B, "attacker", ["e4"], () => k / 40)));
+    assert(firsts.size >= 2 && move(B, "off", ["e4"], one) === null && ctx.createPersonaBook().pick("off", ["e4"]) === null,
+      "31.0 §5.3 在匹配的几条线里随机选一条；没有风格的对手没有开局书", [...firsts].join(","));
+    const turn = fs.readFileSync(path.join(root, "src/web/js/turn.js"), "utf8");
+    assert(/fens\[0\] === START_FEN \? PBook\.pick\(store\.session\.personaId/.test(turn) && /!store\.game\.imported/.test(turn),
+      "31.0 §5.3 只在从初始局面开始的人机对局里用（摆的局面、导入的棋谱不用）");
   }
 }

@@ -27,7 +27,7 @@
  * @module deeplink
  */
 
-export const LINK_MAX = 2048;
+export const LINK_MAX = 8192;
 export const MOVES_MAX = 600;
 export const ARROWS_MAX = 16;
 export const VIEWS = ["board", "review"];
@@ -74,6 +74,9 @@ export function parseLink(link, Chess) {
   if (fen && (board.split("K").length !== 2 || board.split("k").length !== 2)) return bad("fen");
   try { g = fen ? new Chess(fen) : new Chess(); } catch (_) { return bad("fen"); }
   if (!g || (fen && g.fen().split(" ").slice(0, 4).join(" ") !== fen.split(" ").slice(0, 4).join(" "))) return bad("fen");
+  // 31.0 (P3): the position as the rules engine writes it — the move counters
+  // a link carried ("x", "-3", missing) never reach the PGN's [FEN] tag
+  const start = fen ? g.fen() : null;
 
   const words = (f.moves || "").split(/[\s,]+/).filter(Boolean);
   if (words.length > MOVES_MAX) return bad("moves");
@@ -101,7 +104,7 @@ export function parseLink(link, Chess) {
 
   const view = f.view ? f.view.toLowerCase() : "board";
   if (!VIEWS.includes(view)) return bad("view");
-  return { ok: true, fen, sans, ply, arrows, view };
+  return { ok: true, fen: start, sans, ply, arrows, view };
 }
 
 /**

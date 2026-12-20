@@ -60,7 +60,7 @@
 | 41 | 名局 | ?? | `r3kb1r/2qb1pR1/p2ppP2/1pn4p/3NP3/2N2Q1B/PPP4P/2KR4 b kq - 3 18` | O-O-O | 对方 ♖xf7 之后丢兵 | 对 | 深搜线上净丢 1 |
 | 42 | 低档 | ?? | `rn1q1rk1/1bpp2bp/3np3/1p4PP/3P2Q1/1BP1P1N1/P5P1/RNB1K2R b KQ - 0 17` | c5 | 更好的是 ♝xg2，能赢下对方一个兵 | 对 | 深搜首选同为 Bxg2；深搜线上净得 1 |
 | 43 | 名局 | ?? | `2rq1rk1/pb2bppp/8/2p1B3/4p3/1P2P1P1/P4PBP/2RQ1RK1 b - - 0 16` | Qd7 | 漏看了 ♕xd7，后没有保护住 | 对 | Qxd7 吃q：吃不回，深搜净得 12 |
-| 44 | 低档 | ?? | `rn1q1rk1/1b1p2bp/3np3/1pp3PP/3P2Q1/1BP1P1N1/P5P1/RNB1K2R w KQ c6 0 18` | dxc5 | 更好的是 h6 | 对 | 深搜首选同为 h6 |
+| 44 | 低档 | ?? | `rn1q1rk1/1b1p2bp/3np3/1pp3PP/3P2Q1/1BP1P1N1/P5P1/RNB1K2R w KQ c6 0 18` | dxc5 | dxc5 留下一个孤兵（c 线）；更好的是 h6 | 对 | 局面谓词：isolated；深搜首选同为 h6 |
 | 45 | 名局 | ?? | `2r2rk1/pb1qbppp/8/2p1B3/4p3/1P2P1P1/P4PBP/2RQ1RK1 w - - 1 17` | b4 | 更好的是 ♕xd7，吃掉没有保护住的后 | 对 | 深搜首选同为 Qxd7；Qxd7 吃q：吃不回，深搜净得 12 |
 | 46 | 低档 | ?? | `rn1q1rk1/1b1p2bp/3np3/1pP3PP/6Q1/1BP1P1N1/P5P1/RNB1K2R b KQ - 0 18` | Qc8 | 对方 h6 之后丢马 | 对 | 深搜线上净丢 2 |
 | 47 | 名局 | ?? | `2r2rk1/pb1qbppp/8/2p1B3/1P2p3/4P1P1/P4PBP/2RQ1RK1 b - - 0 17` | cxb4 | 没理会对方 ♕xd7 的威胁，后没有保护住 | 对 | 走之前 Qxd7 就能白吃q；Qxd7 吃q：吃不回，深搜净得 9 |
@@ -110,7 +110,7 @@
 | 91 | 低档 | ? | `r2qk2r/1bp3pp/pp1bpnp1/4N3/2PP4/2N1P3/PB2QPPP/2KR3R b kq - 0 13` | Bxg2 | 更好的是 ♛e7 | 对 | 深搜首选同为 Qe7 |
 | 92 | 名局 | ? | `r6r/pp1qnkpp/4Np2/3p4/8/8/PP2QPPP/2R1R1K1 b - - 3 19` | Rhc8 | 更好的是 ♞c6 | 对 | 深搜：Nc6 比所走好 128cp |
 | 93 | 低档 | ? | `r2q1rk1/1bpn2pp/pp2p1p1/4P3/2P1P3/2N2P2/PB2Q2P/2KR3R b - - 0 18` | Rf7 | 更好的是 ♛g5+，能赢下对方一个兵 | 对 | 深搜首选同为 Qg5+；深搜线上净得 1 |
-| 94 | 名局 | ? | `rnb1kb1r/p2p1ppp/2p5/1B3Nqn/4Pp2/3P4/PPP3PP/RNBQ1K1R w kq - 0 10` | g4 | 更好的是 ♗a4 | 对 | 深搜首选同为 Ba4 |
+| 94 | 名局 | ? | `rnb1kb1r/p2p1ppp/2p5/1B3Nqn/4Pp2/3P4/PPP3PP/RNBQ1K1R w kq - 0 10` | g4 | g4 让对方的 f 兵成了通路兵；更好的是 ♗a4 | 对 | 局面谓词：passer；深搜首选同为 Ba4 |
 | 95 | 低档 | ? | `r5k1/1bpnqrpp/pp2p3/4P1pP/2P1P3/2N2P2/PB2Q3/2KR3R w - - 0 21` | Nd5 | 漏看了 exd5，兵吃马，换不回来 | 对 | exd5 吃n：以小吃大，深搜净得 2 |
 | 96 | 名局 | ? | `rnb1kb1r/p2p1ppp/2p2n2/1B3Nq1/4PpP1/3P4/PPP4P/RNBQ1KR1 b kq - 2 11` | cxb5 | 更好的是 h5 | 对 | 深搜首选同为 h5 |
 | 97 | 低档 | ? | `r5k1/1bpnqrpp/pp2p3/3NP1pP/2P1P3/5P2/PB2Q3/2KR3R b - - 1 21` | Bxd5 | 更好的是 exd5，兵吃马，净赚子力 | 对 | 深搜首选同为 exd5；exd5 吃n：以小吃大，深搜净得 2 |

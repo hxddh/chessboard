@@ -202,7 +202,8 @@ const { GROUPS, ITEMS } = CHESS_ENDGAMES;
   // M3 评审：从残局回到一课，令牌同样接着走（startEndgame 已经这样做），
   // 不再从 0 开始——上一轮还在路上的引擎回复不会对上新一轮的第一个令牌
   {
-    const src = fs.readFileSync(path.join(ROOT, "src/web/js/trainer/lessons.js"), "utf8");
+    // 31.0: stopLearn is the core's (trainer/lessons-lazy.js), the runs the runner's
+    const src = ["trainer/lessons.js", "trainer/lessons-lazy.js"].map((f) => fs.readFileSync(path.join(ROOT, "src/web/js", f), "utf8")).join("\n");
     const starts = [...src.matchAll(/store\.session\.learn = \{[^\n]*token: ([^,]+),/g)].map((m) => m[1]);
     assert(starts.length === 2 && starts.every((x) => x === "carryToken()") && /store\.session\.lastLearnToken = \+\+store\.session\.learn\.token/.test(src),
       "startLesson 与 startEndgame 都接着上一轮（或上次停下的）令牌走", starts.join(" / "));

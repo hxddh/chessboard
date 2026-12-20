@@ -171,6 +171,28 @@ function stepDone(step, before, after) {
   }
 }
 
+/**
+ * 31.0 §3.3: about how long the steps take, in whole minutes — said next to
+ * the plan so "今天的训练" is a sitting with a size. Per item, the time a
+ * club player spends on it here: a puzzle answered about a minute, a banked
+ * blunder of one's own two (it is the hard one), a due repertoire move half
+ * a minute, a lesson five, an opening line three, a library pass five (the
+ * step is one analysed game), a game ten. An estimate, rounded up; 0 for
+ * nothing to do.
+ * @param {Array<object>} steps plan().steps, or what is left of them
+ */
+const PER = { review: 1, weak: 1, motif: 1, mine: 2, repdue: 0.5 };
+const FLAT = { lesson: 5, op: 3, lib: 5, game: 10 };
+function minutes(steps) {
+  let m = 0;
+  for (const s of steps || []) {
+    if (s.kind in PER) m += PER[s.kind] * (s.n || 1);
+    else if (s.kind === "focus") m += (s.item && s.item.kind === "motif" ? 1 : 3) * (s.n || 1);
+    else m += FLAT[s.kind] || 0;
+  }
+  return Math.ceil(m);
+}
+
 /** A focus item's key in snap().focus — the counters' progress on it. */
 function focusKey(it) { return it.kind + ":" + (it.motif || it.family || ""); }
 
@@ -216,4 +238,4 @@ function nextLesson(lessons, ls, placedR) {
   return i < 0 ? lessons.findIndex((L) => !done[L.id]) : i;
 }
 
-export const ChessPlanner = { DOSE, MAX_STEPS, plan, snap, stepDone, focusKey, lessonFrom, nextLesson };
+export const ChessPlanner = { DOSE, MAX_STEPS, plan, snap, stepDone, focusKey, lessonFrom, nextLesson, minutes };

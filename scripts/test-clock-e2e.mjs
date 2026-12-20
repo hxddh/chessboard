@@ -265,6 +265,16 @@ chk(moved >= 1, '回到前台后时钟重新走起来', `2.5 秒里走了 ${move
     `${before3[0]} → ${after3[0]} 秒`);
   // （不断言黑方的钟不变：白方走完就轮到黑方，它的钟本来就该开始走。
   //   先前这里断言过「不变」，是我写错了——那条会在正确行为上失败。）
+  // 31.0 §3.1：本机计时对局把走子方走完（加秒后）的钟面记在这一步上，
+  // 写成 Lichess 的 [%clk h:mm:ss]；着法表不把这条命令当评注显示
+  for (const s of ['e7', 'e5']) { const q = await sq3(s); await p3.mouse.click(q.x, q.y); await p3.waitForTimeout(120); }
+  await p3.waitForTimeout(400);
+  const clk = await p3.evaluate(() => {
+    const saved = Object.keys(localStorage).map((k) => localStorage.getItem(k) || '').join('\n');
+    return { stamps: (saved.match(/\[%clk 0:0[23]:\d\d\]/g) || []).length, list: document.getElementById('move-list').textContent };
+  });
+  chk(clk.stamps >= 2, '31.0 本机 3+2 对局：两步都记下了 [%clk]（存档里）', JSON.stringify(clk.stamps));
+  chk(!/%clk|\[%/.test(clk.list), '31.0 ……着法表里看不到 [%clk] 命令', clk.list.slice(0, 80));
   if (errs3.length) errs.push(...errs3);
   await c3.close();
 }

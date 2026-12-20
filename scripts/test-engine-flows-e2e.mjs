@@ -26,7 +26,7 @@
  *   9  分析存盘        an analysis survives a reload and a 对局历史 load, no search
  *   10 精析回写库      精析 of a library game writes budget/accuracy back, via reviseMines
  *   11 再深一遍        the 400 ms re-pass of one library game, reviseMines included
- *   12 人机高档棋钟    a short clock caps 不限档's movetime; hard sends UCI_Elo 2290 at its pick depth
+ *   12 人机高档棋钟    a short clock caps 不限档's movetime; expert sends UCI_Elo 2570 at its pick depth
  *   13 多主变          multipv=3 in 分析 and in 持续分析
  *   14 FEN黑先         a [SetUp] game with Black to move is numbered and marked right
  *
@@ -914,9 +914,10 @@ await scenario("再深一遍", async () => {
 // A clock caps the think time — since v8-0-plan B4 at a fortieth of what is
 // left plus most of the increment (opponents.js thinkPlan), never past the
 // rung's own. v8-1-plan T1: the UCI_Elo rungs search to their pick depth
-// (hard: UCI_Elo 2290, depth 6; 13.0 made 中级 a Maia rung, so the Elo rung
-// checked here is 高级), so the one movetime rung left to cap is
-// 不限档 (1.2 s); hard was 2200 at 900 ms through 8.0.
+// (expert: UCI_Elo 2570, depth 8; 13.0 made 中级 a Maia rung, and 31.0 §5.2
+// made hard / hardplus Maia rungs too, so the Elo rung checked here is
+// expert), so the one movetime rung left to cap is 不限档 (1.2 s); hard was
+// 2200 at 900 ms through 8.0.
 await scenario("人机高档棋钟", async () => {
   // Black's clock stands at 20 s with White to move, so it does not tick while
   // the engine boots (~10 s from a cold page here); the budget is then
@@ -941,17 +942,17 @@ await scenario("人机高档棋钟", async () => {
   assert(!hard.errs.length, "人机高档棋钟：页面没有报错", hard.errs.join(" / "));
   await hard.ctx.close();
 
-  const normal = await openPage({ mode: "ai", difficulty: "hard", humanColor: "w", timeControl: "5+3" });
+  const normal = await openPage({ mode: "ai", difficulty: "expert", humanColor: "w", timeControl: "5+3" });
   await clickMove(normal.page, "e2", "e4");
   const n2 = await until(() => plies(normal.page).then((p) => (p >= 2 ? p : 0)), 15000, 100);
   const uci2 = await normal.page.evaluate(() => window.__uci);
   // M3 review: a depth rung also carries the clock's ceiling (`go depth D movetime ceil`) so a
   // tight clock caps it; with 5+3 and a full clock that ceiling is seconds, never the binding limit
-  const go2 = uci2.map((c) => /^go depth 6(?: movetime (\d+))?$/.exec(c)).find(Boolean);
-  assert(n2 >= 2 && uci2.includes("setoption name UCI_Elo value 2290") && !!go2 && (go2[1] == null || Number(go2[1]) >= 2000) &&
+  const go2 = uci2.map((c) => /^go depth 8(?: movetime (\d+))?$/.exec(c)).find(Boolean);
+  assert(n2 >= 2 && uci2.includes("setoption name UCI_Elo value 2570") && !!go2 && (go2[1] == null || Number(go2[1]) >= 2000) &&
     !uci2.some((c) => /^go movetime/.test(c)),
-    "人机高档棋钟：hard 档、5+3 钟上时间充足，按 UCI_Elo 2290、搜到选着的第 6 层应着，钟给的上限不卡它（v8-1-plan T1）", JSON.stringify(uci2));
-  assert(!normal.errs.length, "人机高档棋钟：hard 档页面没有报错", normal.errs.join(" / "));
+    "人机高档棋钟：expert 档、5+3 钟上时间充足，按 UCI_Elo 2570、搜到选着的第 8 层应着，钟给的上限不卡它（v8-1-plan T1）", JSON.stringify(uci2));
+  assert(!normal.errs.length, "人机高档棋钟：expert 档页面没有报错", normal.errs.join(" / "));
   await normal.ctx.close();
 });
 
@@ -1729,6 +1730,25 @@ await scenario("你将死引擎", async () => {
   await ctx.close();
 });
 
+// 31.0 §4.4: a premove onto the last rank asks for the piece; through 30.0
+// it always queened
+await scenario("预走升变", async () => {
+  const fen = "7k/1P4pp/8/8/8/8/6PP/4K3 w - - 0 1";
+  const { ctx, page, errs } = await openPage({ mode: "ai", difficulty: "extreme", humanColor: "w" }, { "chess.save": setupSave(fen) });
+  await until(() => page.evaluate(() => window.__uci.includes("uci")), 30000, 200);
+  await page.waitForTimeout(2500);
+  await clickMove(page, "e1", "d2");
+  await clickMove(page, "b7", "b8");
+  const asked = await until(() => page.evaluate(() => document.getElementById("promo-modal").classList.contains("show")), 2000, 50);
+  await page.click('#promo-modal button[data-p="n"]');
+  const g = await savedAt(page, 3, 15000);
+  const last = g ? g.history({ verbose: true }).slice(-1)[0] : null;
+  assert(!!asked && !!last && last.from === "b7" && last.to === "b8" && last.promotion === "n",
+    "31.0 §4.4 预走到底线的兵先问升什么；选了马，对手应着之后走出 b8=N", JSON.stringify({ asked: !!asked, h: g && g.history() }));
+  assert(!errs.length, "预走升变：页面没有报错", errs.join(" / "));
+  await ctx.close();
+});
+
 await scenario("续下后结果卡", async () => {
   // #89 review: 从这里续下 keeps the game's record (it is the same game, filed
   // once, at its first ending), so the continuation's ending is not rated —
@@ -1852,8 +1872,8 @@ await scenario("跟着我的水平", async () => {
   await resign(page);
   const after = await filedOf(page);
   const s2 = await page.evaluate(() => JSON.parse(localStorage.getItem("chess.settings") || "{}"));
-  assert(after.last && after.last.r === "loss" && after.last.diff === "easy" && /接下来换成 尼可（1374）/.test(after.rate) && s2.difficulty === "easyplus",
-    "跟着我的水平：三盘赢两盘，自动升一档，终局条上一句「接下来换成 尼可（1374）」", JSON.stringify({ rate: after.rate, diff: s2.difficulty }));
+  assert(after.last && after.last.r === "loss" && after.last.diff === "easy" && /接下来换成 尼可（1373）/.test(after.rate) && s2.difficulty === "easyplus",
+    "跟着我的水平：三盘赢两盘，自动升一档，终局条上一句「接下来换成 尼可（1373）」", JSON.stringify({ rate: after.rate, diff: s2.difficulty }));
   // the dialog: on 尼可, auto on; a card turns it off, the entry back on; Esc keeps the settings
   await page.keyboard.press("n");
   await page.waitForTimeout(400);

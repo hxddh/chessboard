@@ -256,6 +256,16 @@ export function oracle(r, d, Chess) {
       why.push(net >= need ? `深搜线上净得 ${net}` : `深搜线上净得 ${net}，撑不起「赢${ex.better.wins}」`);
       break;
     }
+    // 30.0 / 31.0 §5.1: a positional sentence names a predicate on the squares
+    // (positional.js: true after the played move, false after the better one,
+    // by construction); what a deeper search can refute is 「更好的是 X」
+    case "ex.posSquare": case "ex.posOpposition": case "ex.posPasser": case "ex.posOwnPasser": case "ex.posCastle":
+    case "ex.posShield": case "ex.posOutpost": case "ex.posIsolated": case "ex.posDoubled":
+    case "ex.posDevelop": case "ex.posOpenFile": case "ex.posSeventh": case "ex.posKingCentre": {
+      ok = betterOk();
+      why.unshift("局面谓词：" + ex.better.pos.kind);
+      break;
+    }
     default: why.push("未知句型"); ok = false;
   }
   return { verdict: ok ? "ok" : "wrong", reason: why.join("；") };
