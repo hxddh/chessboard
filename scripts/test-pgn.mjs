@@ -665,6 +665,15 @@ function mainlineSans(root) {
   assert(P.splitGames(src + "\n" + src).length === 2, "30.0 splitGames with a long tag still finds both games");
 }
 
+// 31.0 (P3): a token longer than 64 characters is one token — the tokenizer
+// used to read a 64-character slice, and a 70-dash null move came out as two
+{
+  const T = (x) => P.tokenize(x).tokens.map((k) => k.type + ":" + (k.text || "").length).join(" ");
+  assert(T("1. e4 " + "-".repeat(70) + " 2. Nf3 *") === "san:2 nullmove:0 san:3 result:1", "31.0 a 70-dash null move is one token (" + T("1. e4 " + "-".repeat(70) + " 2. Nf3 *") + ")");
+  assert(T("1. e4 Q" + "a".repeat(70) + " *") === "san:2 san:71 result:1", "31.0 a 71-character word is one token, read and refused whole");
+  assert(T("1. e4 e5 2. \u2658" + "f".repeat(70)) === "san:2 san:2 san:71", "31.0 …a figurine word too");
+}
+
 if (failed) {
   console.error(failed + " test(s) failed");
   process.exit(1);

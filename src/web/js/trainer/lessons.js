@@ -8,17 +8,12 @@
  * trainer/content.js.
  *
  * Everything it needs from the app arrives in the bag handed to
- * `createLessonsUI()` (createLibraryUI's shape); nothing here reaches back
- * into app.js.
+ * `createLessonsRunner()` (createLibraryUI's shape); nothing here reaches back
+ * into app.js. 31.0: it is chunk-lessons.js — trainer/lessons-lazy.js keeps
+ * the learning state, the course index, the endgame camp and the classics'
+ * catalog in the first paint and hands them over as `d.core`.
  * @module trainer/lessons
  */
-import { Chess } from "../chess.js";
-import { loadChunk } from "../chunk.js";
-import { ChessDrills } from "../drills.js";
-import { ChessEngine } from "../engine.js";
-import { explainMistake, explainText, causeShapes } from "../explain.js";
-import { ChessTree } from "../game-tree.js";
-import { CHESS_LESSONS } from "../lessons.js";
 import { ChessEndgameRules } from "../endgame-rules.js";
 
 /** 29.0 M2: endgame slip detector for winning (≥+250 → ≤+60) and draw (≥-80 → ≤-250) goals. */
@@ -26,20 +21,13 @@ export function egSlipped(before, now, goal) {
   if (before == null || now == null) return false;
   return goal === "draw" ? (before >= -80 && now <= -250) : (before >= 250 && now <= 60);
 }
-import { createEndgames } from "./endgames.js";
-import { ChessReview } from "../review.js";
-import { ChessReviewGrade } from "../review-grade.js";
-import { createAdvLessons } from "./lessons-adv.js";
-import { createLessonBodies } from "./lessons-body.js";
-import { createMoreClassics } from "./classics-more.js";
-import { tdot } from "../tdot.js";
-import { ChessPlanner } from "../planner.js";
-import { hintReason } from "../play-hint.js";
-
-/**
- * @param {object} d everything this module borrows from app.js
- */
-export function createLessonsUI(d) {
+export function createLessonsRunner(d) {
+  // 31.0: the shared singletons and the core come from trainer/lessons-lazy.js
+  const {
+    Chess, ChessEngine, loadChunk, ChessDrills, explainMistake, explainText, causeShapes, ChessTree,
+    ChessReview, ChessReviewGrade, tdot, ChessPlanner, hintReason,
+  } = d;
+  const { Adv, Body, LESSONS, loadLearnState, saveLearnState, Endgames, stopLearn, CLASSICS, More, classicText } = d.core;
   const {
     Audio2, BoardView, PROMO_NAMES, Persist, adoptHeaderResult, animateReply,
     checkNewAchievements, choosePromotion, clearPreview, clearSelection, contentField, cursorSquare,
@@ -47,26 +35,6 @@ export function createLessonsUI(d) {
     resetClocks, sanHistory, selectSquare, setSideTab, store, sync, t, taskText, tf, toast,
     confirmNative, maybeEngineTurn, puzzleMotif, puzzlesInCat, saveSettings, startPuzzleAt, syncAutoFlip, goTheme,
   } = d;
-
-  // --- learn mode: zero-basis interactive lessons (data in lessons.js) ---
-  // v8-2-plan T1: the advanced part 3 follows as placeholders over its chunk;
-  // one asked for before the chunk is here opens when it arrives
-  const Adv = createAdvLessons((i) => { if (i >= 0 && store.session.mode === "learn") startLesson(i); else sync(); }, () => toast(t("learn.advFailed"), "fix"));
-  // 14.0 E: parts 1–2 are an index in the bundle, their bodies a chunk
-  // fetched when a lesson is first opened (lessons-body.js)
-  const Body = createLessonBodies(CHESS_LESSONS || [], () => toast(t("learn.advFailed"), "fix"));
-  const LESSONS = Body.lessons.concat(Adv.stubs);
-
-  function loadLearnState() {
-    return Persist.read("learn").value || { v: 1, done: {}, last: 0 };
-  }
-  store.session.learnState = loadLearnState();
-  function saveLearnState() {
-    Persist.setJson("learn", store.session.learnState);
-  }
-  // v8-1-plan T2: the endgame camp — its content is a chunk, its runs are
-  // one-task drills in this runner (`learn.eg` names the position)
-  const Endgames = createEndgames({ store, t, tf, saveLearnState, onReady: () => sync() });
 
   /** 25.4: `seg` is the segment to open (a relaunch into 学习 restores the saved one) */
   function startLearn(seg) {
@@ -79,7 +47,6 @@ export function createLessonsUI(d) {
     const i = ChessPlanner.nextLesson(LESSONS, ls, placed ? placed.r : null);
     return i >= 0 ? i : Math.max(0, Math.min(ls.last || 0, LESSONS.length - 1));
   }
-  function stopLearn() { store.session.learnRuns++; if (store.session.learn) store.session.lastLearnToken = ++store.session.learn.token; store.session.learn = null; store.session.study = null; }
   /**
    * A new run's first token: past the run being left (or the last one
    * stopped), so an engine reply still in flight for it can never match —
@@ -91,32 +58,8 @@ export function createLessonsUI(d) {
   // A study is learn mode with no lesson: the main board holds the game, the
   // lesson pane holds the note for the move on the board, and every replay and
   // variation tool works as in a finished game. Nothing is graded.
-  // v8-4-plan T2: the first ten are in the bundle, thirty more are appended
-  // when their chunk arrives (trainer/classics-more.js) — to a copy, so the
-  // module's own array stays the ten
-  // 25.2: empty until the classics chunk arrives (trainer/classics-more.js),
-  // which fills it in index order — the ten, then the thirty
-  const CLASSICS = [];
   /** review-25.2: what deferOpen (below) is waiting for, and its run token */
   const waiting = { seg: null, run: -1 };
-  const More = createMoreClassics({ store, list: CLASSICS, onReady: () => sync() });
-  function classicText(c) {
-    // the thirty carry their own translations; the ten read the language chunks
-    const tr = c.tr ? c.tr[store.ui.langId] : null;
-    const field = (k) => (c.tr ? tr && tr[k] : contentField("classics", c.id, k));
-    return {
-      white: field("white") || c.white,
-      black: field("black") || c.black,
-      event: field("event") || c.event,
-      intro: field("intro") || c.intro || "",
-      note: (ply) => {
-        const notes = field("notes");
-        if (notes && notes[ply]) return notes[ply];
-        const n = (c.notes || []).find((x) => x.ply === ply);
-        return n ? n.text : null;
-      },
-    };
-  }
   function startClassic(i) {
     const c = CLASSICS[i];
     if (!c) return;
@@ -290,7 +233,8 @@ export function createLessonsUI(d) {
     // is not taken back when the chunk comes; the stand-in shares the token
     if (!LESSONS[i].n) {
       const my = ++store.session.learnRuns;
-      Adv.want(i, () => my === store.session.learnRuns);
+      // 31.0 (P3): still in 学习 too — a switch out does not always bump the token first
+      Adv.want(i, () => my === store.session.learnRuns && store.session.mode === "learn");
       if (!store.session.learn) startLesson(Body.lessons.length - 1, true);
       return;
     }

@@ -224,7 +224,12 @@ pub const PendingOpen = struct {
 };
 
 pub const PENDING_LINK_MAX = 4;
-pub const LINK_MAX = 2048;
+/// 31.0 (P2): room for what deeplink.js lets a link ask for — 600 moves
+/// (MOVES_MAX), each up to 7 characters and a separator, percent-encoded
+/// (`%20` and `%2B` triple a character), and a FEN. 2048 bytes held about
+/// 150 of them: a longer `--moves=` was dropped without a word. Kept in step
+/// with deeplink.js LINK_MAX (scripts/test-deeplink.mjs reads both).
+pub const LINK_MAX = 8192;
 const LINK_SCHEME = "chessboard:";
 
 /// Whether `s` names a link rather than a file (the scheme, any case).
@@ -279,6 +284,16 @@ pub fn launchLink(buf: []u8, args: []const []const u8) ?[]const u8 {
     return buf[0..n];
 }
 
+/// 31.0: does any argument carry one of the link flags (with a value)?
+/// launchLink's null is then "did not fit", which is said, not swallowed.
+pub fn hasLinkFlag(args: []const []const u8) bool {
+    for (args) |arg| for (LINK_FLAGS) |name| {
+        if (arg.len > name.len + 3 and std.mem.startsWith(u8, arg, "--") and
+            std.mem.eql(u8, arg[2..][0..name.len], name) and arg[2 + name.len] == '=') return true;
+    };
+    return false;
+}
+
 /// `--pgn=<file>`: the file, as a bare argument would name it; else null.
 pub fn launchPgnFlag(arg: []const u8) ?[]const u8 {
     const flag = "--pgn=";
@@ -289,7 +304,9 @@ pub fn launchPgnFlag(arg: []const u8) ?[]const u8 {
 /// Whether an OS-opened path may be handed to the page (see above).
 pub fn openPathAllowed(windows: bool, path: []const u8) bool {
     if (path.len < 5 or path.len > ISSUED_PATH_MAX) return false;
-    if (std.mem.indexOfScalar(u8, path, 0) != null) return false;
+    // 31.0 (P3): no control character either — a CR or LF in a path is a
+    // second line in the open queue (main.zig takeQueueLines), a NUL ends it early
+    for (path) |c| if (c < 0x20 or c == 0x7f) return false;
     if (!std.ascii.endsWithIgnoreCase(path, ".pgn")) return false;
     if (windows) {
         const drive = path.len >= 3 and std.ascii.isAlphabetic(path[0]) and path[1] == ':' and isSep(path[2], true);
@@ -1885,6 +1902,10 @@ test "an OS-opened document is a .pgn the user asked for, wherever it lives" {
     try std.testing.expect(!openPathAllowed(true, "chess\\a.pgn"));
     try std.testing.expect(!openPathAllowed(true, "C:\\x\\a.txt:s.pgn"));
     try std.testing.expect(!openPathAllowed(true, "\\\\server\\share\\a.txt:s.pgn"));
+    // 31.0 (P3): a line break is a second line in the open queue — never in a path
+    try std.testing.expect(!openPathAllowed(false, "/Users/me/a\nb.pgn"));
+    try std.testing.expect(!openPathAllowed(true, "C:\\x\\a\r.pgn"));
+    try std.testing.expect(!openPathAllowed(false, "/Users/me/a\x7f.pgn"));
     // the pending list keeps what the rule allows, up to its size
     var pend: PendingOpen = .{};
     pend.add(false, "/Users/me/.ssh/x.pgn");
@@ -1892,6 +1913,25 @@ test "an OS-opened document is a .pgn the user asked for, wherever it lives" {
     try std.testing.expectEqual(@as(usize, 1), pend.count);
     for (0..PENDING_OPEN_MAX + 3) |_| pend.add(false, "/Users/me/Desktop/b.pgn");
     try std.testing.expectEqual(@as(usize, PENDING_OPEN_MAX), pend.count);
+}
+
+test "31.0: --moves= with the 600 moves a link may carry fits, percent-encoded; the flags are found" {
+    var moves: [600 * 8 + 8]u8 = undefined;
+    var n: usize = 0;
+    @memcpy(moves[0..8], "--moves=");
+    n = 8;
+    // 300 knight shuffles, "Nf3 Nf6 Ng1 Ng8 ", seven bytes a move at worst once encoded
+    for (0..150) |_| {
+        const l = "Nf3 Nf6 Ng1 Ng8 ";
+        @memcpy(moves[n..][0..l.len], l);
+        n += l.len;
+    }
+    var buf: [LINK_MAX]u8 = undefined;
+    const args = [_][]const u8{ "--fen=rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", moves[0..n] };
+    const link = launchLink(&buf, &args) orelse return error.TestUnexpectedResult;
+    try std.testing.expect(link.len > 2048 and linkAllowed(link));
+    try std.testing.expect(hasLinkFlag(&args));
+    try std.testing.expect(!hasLinkFlag(&[_][]const u8{ "--pgn=a.pgn", "--moves=", "game.pgn" }));
 }
 
 test "30.0: a chessboard: link is text for the page, and launch flags make one" {

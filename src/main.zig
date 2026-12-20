@@ -333,19 +333,21 @@ pub const App = struct {
         const args = init.minimal.args.toSlice(arena) catch return;
         if (args.len < 2) return;
         const cwd = std.process.currentPathAlloc(self.io, arena) catch "";
+        var uri = false;
         for (args[1..]) |arg| {
             // 30.0: a chessboard: link as an argument (the protocol handler's
             // "%1"), and --pgn=<file> as a bare file; other flags make a link below
             if (@import("bridge.zig").isLink(arg)) {
+                if (!@import("bridge.zig").linkAllowed(arg)) linkDiag("a chessboard: link that is too long or not plain ASCII was not opened", arg.len);
                 self.pending_open.addLink(arg);
+                uri = true;
                 continue;
             }
             if (std.mem.startsWith(u8, arg, "--") and @import("bridge.zig").launchPgnFlag(arg) == null) continue;
             const file = @import("bridge.zig").launchPgnFlag(arg) orelse arg;
             self.pending_open.add(true, launchPathAbs(arena, cwd, file, true) orelse continue);
         }
-        var link_buf: [@import("bridge.zig").LINK_MAX]u8 = undefined;
-        if (@import("bridge.zig").launchLink(&link_buf, plainArgs(arena, args[1..]))) |link| self.pending_open.addLink(link);
+        if (launchFlagsLink(arena, args[1..], uri)) |link| self.pending_open.addLink(link);
     }
 
     /// 25.0 (review-24.0 P5): another instance is open — leave this launch's
@@ -381,8 +383,9 @@ pub const App = struct {
             lines.appendSlice(arena, abs) catch return;
             lines.append(arena, '\n') catch return;
         }
-        var link_buf: [B.LINK_MAX]u8 = undefined;
-        if (B.launchLink(&link_buf, plainArgs(arena, rest))) |link| {
+        var uri = false;
+        for (rest) |arg| uri = uri or B.isLink(arg);
+        if (launchFlagsLink(arena, rest, uri)) |link| {
             lines.appendSlice(arena, link) catch return;
             lines.append(arena, '\n') catch return;
         }
@@ -486,23 +489,64 @@ pub fn launchPathAbs(alloc: std.mem.Allocator, cwd: []const u8, arg: []const u8,
 /// left over (a slice of `text`), to be written back for the next take.
 /// 30.0: the launch arguments as plain slices (launchLink's type); empty
 /// when there is no memory for the list, which only costs the link.
+/// 31.0 (P2): the launch flags' link, or null — and why, on stderr, when the
+/// flags were there. A position given both ways (`chessboard://open?…` and
+/// `--fen=…`) is the link's: the URI is what the OS or the caller meant to
+/// open, and two positions in one launch would open the second over the first.
+fn launchFlagsLink(arena: std.mem.Allocator, args: []const [:0]const u8, uri: bool) ?[]const u8 {
+    const B = @import("bridge.zig");
+    const plain = plainArgs(arena, args);
+    if (!B.hasLinkFlag(plain)) return null;
+    if (uri) {
+        linkDiag("--fen/--moves/--ply/--arrows/--view ignored: a chessboard: link was given too", 0);
+        return null;
+    }
+    const buf = arena.alloc(u8, B.LINK_MAX) catch return null;
+    return B.launchLink(buf, plain) orelse {
+        linkDiag("the position from --fen/--moves/… does not fit a link (limit 8192 bytes, percent-encoded) and was not opened", 0);
+        return null;
+    };
+}
+
+fn linkDiag(msg: []const u8, len: usize) void {
+    if (len > 0) std.debug.print("chessboard: {s} ({d} bytes)\n", .{ msg, len }) else std.debug.print("chessboard: {s}\n", .{msg});
+}
+
 fn plainArgs(alloc: std.mem.Allocator, args: []const [:0]const u8) []const []const u8 {
     const out = alloc.alloc([]const u8, args.len) catch return &.{};
     for (args, out) |a, *o| o.* = a;
     return out;
 }
 
-pub fn takeQueueLines(pending: *PendingOpen, text: []const u8) []const u8 {
+/// The open queue's lines into the pending list; what does not fit stays,
+/// in order, compacted to the front of `text` (the slice returned).
+///
+/// 31.0 (P2): a full bucket holds back only its own kind. Files and links
+/// have a list each (PENDING_OPEN_MAX, PENDING_LINK_MAX); the walk stopped at
+/// the first line once either was full, so four links ahead of a file kept
+/// that file waiting behind them however much room the file list had.
+pub fn takeQueueLines(pending: *PendingOpen, text: []u8) []u8 {
+    const B = @import("bridge.zig");
     var at: usize = 0;
+    var kept: usize = 0;
     while (at < text.len) {
-        const B = @import("bridge.zig");
-        if (pending.count >= B.PENDING_OPEN_MAX or pending.link_count >= B.PENDING_LINK_MAX) return text[at..];
         const end = std.mem.indexOfScalarPos(u8, text, at, '\n') orelse text.len;
         const line = std.mem.trim(u8, text[at..end], " \r");
-        if (line.len > 0) pending.add(true, line);
-        at = @min(text.len, end + 1);
+        const next = @min(text.len, end + 1);
+        if (line.len > 0) {
+            const full = if (B.isLink(line)) pending.link_count >= B.PENDING_LINK_MAX else pending.count >= B.PENDING_OPEN_MAX;
+            if (full) {
+                // kept starts at or before `at`: a forward copy never overruns what is still to be read
+                const start = @intFromPtr(line.ptr) - @intFromPtr(text.ptr);
+                std.mem.copyForwards(u8, text[kept..], text[start..][0..line.len]);
+                kept += line.len;
+                text[kept] = '\n';
+                kept += 1;
+            } else pending.add(true, line);
+        }
+        at = next;
     }
-    return text[text.len..];
+    return text[0..kept];
 }
 
 fn onEvent(context: *anyopaque, runtime: *native_sdk.Runtime, event: native_sdk.Event) anyerror!void {
@@ -667,12 +711,34 @@ test "the open queue: taken while the pending list has room, the rest kept for t
     const rest = takeQueueLines(&pend, text_buf[0..n]);
     try std.testing.expectEqual(@as(usize, MAX), pend.count);
     try std.testing.expectEqualStrings("C:\\g\\0.pgn", pend.paths[0][0..pend.lens[0]]);
-    try std.testing.expect(std.mem.startsWith(u8, rest, "C:\\g\\8.pgn"));
+    try std.testing.expect(std.mem.startsWith(u8, rest, "C:\\g\\8.pgn\n"));
     // the next take gets them, in order
     pend.count = 0;
     try std.testing.expectEqual(@as(usize, 0), takeQueueLines(&pend, rest).len);
     try std.testing.expectEqual(@as(usize, 2), pend.count);
     try std.testing.expectEqualStrings("C:\\g\\9.pgn", pend.paths[1][0..pend.lens[1]]);
+}
+
+test "the open queue: a full link list does not hold back a file, nor a full file list a link (31.0)" {
+    const B = @import("bridge.zig");
+    var text_buf: [4096]u8 = undefined;
+    var n: usize = 0;
+    // more links than fit, then a file and another link behind them
+    for (0..B.PENDING_LINK_MAX + 1) |i| {
+        const l = std.fmt.bufPrint(text_buf[n..], "chessboard://open?moves=e{d}\n", .{i % 2 + 3}) catch unreachable;
+        n += l.len;
+    }
+    for ([_][]const u8{ "C:\\g\\a.pgn\n", "chessboard://open?ply=1\n" }) |l| {
+        @memcpy(text_buf[n..][0..l.len], l);
+        n += l.len;
+    }
+    var pend: PendingOpen = .{};
+    const rest = takeQueueLines(&pend, text_buf[0..n]);
+    try std.testing.expectEqual(@as(usize, B.PENDING_LINK_MAX), pend.link_count);
+    try std.testing.expectEqual(@as(usize, 1), pend.count);
+    try std.testing.expectEqualStrings("C:\\g\\a.pgn", pend.paths[0][0..pend.lens[0]]);
+    // the two links that did not fit wait, in order
+    try std.testing.expectEqualStrings("chessboard://open?moves=e3\nchessboard://open?ply=1\n", rest);
 }
 
 test "the packaged page sits in resources beside bin (v8-3-plan V1)" {

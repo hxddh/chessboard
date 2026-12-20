@@ -68,6 +68,13 @@ assert(md.split("\n").filter((l) => /^\| \d/.test(l)).length === 7, "the move ta
 assert(md.includes("```pgn\n[Event"), "the training PGN is fenced as pgn");
 const pipes = X.reviewMarkdown(X.reviewData({ tags: {}, startFen: "", moves: [Object.assign({}, moves[0], { best: "a|b" })] }), t, tf);
 assert(pipes.includes("a\\|b"), "a pipe in a cell is escaped");
+// 31.0 (P3): a tag with a line break or a control character stays on its line
+{
+  const evil = X.reviewMarkdown(X.reviewData({ tags: { White: "A\n# Owned", Black: "B\r\n- x", Event: "E\u0007vent\u2028two", Opening: "O\tpen" }, startFen: "", moves: [] }), t, tf);
+  const head = evil.split("\n").slice(0, 6);
+  assert(head[0] === "# A # Owned – B - x" && !/^# Owned/m.test(evil) && !/^- x/m.test(evil) && head.includes("- **Event**: E vent two") && head.includes("- **Opening**: O pen"),
+    "31.0 the Markdown header's tags are one clean line each (" + JSON.stringify(head) + ")");
+}
 
 // reviewFacts: off a fake board, through the bag the panel hands it
 {

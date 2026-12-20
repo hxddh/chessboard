@@ -83,21 +83,52 @@ function opposition(all, c) {
   return (a.f === b.f && Math.abs(a.r - b.r) === 2) || (a.r === b.r && Math.abs(a.f - b.f) === 2);
 }
 
+/**
+ * 31.0: can `c`'s pieces go after a king at all? A queen, or two pieces one
+ * of them a minor. A pawn moved in front of a king in a rook ending (h4 for
+ * luft) weakens nothing anyone can reach — it was said as a weakened shield.
+ */
+function canAttackKing(all, c) {
+  const pcs = all.filter((m) => m.color === c && m.type !== "k" && m.type !== "p");
+  return pcs.some((m) => m.type === "q") || (pcs.length >= 2 && pcs.some((m) => m.type === "n" || m.type === "b"));
+}
+
 /** `c`'s pawns on the three files around its king, on its 2nd and 3rd ranks — when the king sits on a wing of its back rank. */
 function shield(all, c) {
+  if (!canAttackKing(all, c === "w" ? "b" : "w")) return -1;
   const k = kingOf(all, c);
   if (!k || rel(c, k.r) !== 1 || (k.f > 2 && k.f < 5)) return -1;
   return all.filter((m) => m.type === "p" && m.color === c && Math.abs(m.f - k.f) <= 1 && rel(c, m.r) >= 2 && rel(c, m.r) <= 3).length;
 }
 
-/** Is the knight on (f, r) on an outpost: in the other half, guarded by a pawn, out of reach of every enemy pawn? */
+/** Does the piece `m` attack (f, r) on this board (sliders stop at the first man)? */
+function hits(all, m, f, r) {
+  const df = f - m.f, dr = r - m.r, adf = Math.abs(df), adr = Math.abs(dr);
+  if (!adf && !adr) return false;
+  if (m.type === "n") return adf * adr === 2;
+  if (m.type === "k") return adf <= 1 && adr <= 1;
+  if (m.type === "p") return adf === 1 && dr === (m.color === "w" ? 1 : -1);
+  const line = adf === 0 || adr === 0, diag = adf === adr;
+  if (!((m.type === "r" && line) || (m.type === "b" && diag) || (m.type === "q" && (line || diag)))) return false;
+  const sf = Math.sign(df), sr = Math.sign(dr);
+  for (let i = 1; i < Math.max(adf, adr); i++) if (all.some((x) => x.f === m.f + sf * i && x.r === m.r + sr * i)) return false;
+  return true;
+}
+
+/**
+ * Is the knight on (f, r) on an outpost: in the other half, guarded by a
+ * pawn, out of reach of every enemy pawn — and (31.0) of every enemy piece:
+ * none attacks the square, so none can take or trade itself for the knight
+ * there. A d5 the knight on f6 already hits was called an outpost.
+ */
 function outpost(all, n) {
   const rr = rel(n.color, n.r);
   if (rr < 4 || rr > 6) return false;
   const back = n.color === "w" ? -1 : 1;
   const guarded = all.some((m) => m.type === "p" && m.color === n.color && Math.abs(m.f - n.f) === 1 && m.r === n.r + back);
   const chased = all.some((m) => m.type === "p" && m.color !== n.color && Math.abs(m.f - n.f) === 1 && rel(n.color, m.r) > rr);
-  return guarded && !chased;
+  if (!guarded || chased) return false;
+  return !all.some((m) => m.color !== n.color && m.type !== "p" && hits(all, m, n.f, n.r));
 }
 
 const rights = (fen, c) => { const s = fen.split(" ")[2] || "-"; return c === "w" ? /[KQ]/.test(s) : /[kq]/.test(s); };
@@ -123,18 +154,23 @@ export function positionalFact(fen, played, better, Chess) {
   const P = men(gp), B = men(gb);
   const file = (p) => FILES[p.f];
 
+  // a capture or a check makes the position about something else (measured:
+  // every structure fact said beside a capturing better move was true and not
+  // the point) — so the better move is quiet and neither move checks.
+  // 31.0: the endings' facts too: the square and the opposition assume the
+  // other side simply moves next — after c7+ it must answer the check, and
+  // the pawn the king "cannot catch" never gets its move
+  if (mb.captured || /[+#]/.test(mb.san) || /[+#]/.test(mp.san)) return null;
+
   // endings first: a king outside the square, the opposition given away
+  // (the opposition only between two quiet moves: a capture changes the count)
   const lost = outrun(P, me);
   if (lost && !outrun(B, me)) return { kind: "square", file: file(lost) };
-  if (opposition(B, me) && !opposition(P, me)) return { kind: "opposition" };
+  if (!mp.captured && opposition(B, me) && !opposition(P, me)) return { kind: "opposition" };
 
-  // the rest are middlegame structure, and a capture or a check makes the
-  // position about something else (measured: every structure fact said
-  // beside a capturing better move was true and not the point) — quiet
-  // moves on both sides only
-  // — except that a pawn's file changes only by a capture, so an isolated or
+  // the rest are middlegame structure, on quiet moves on both sides only —
+  // except that a pawn's file changes only by a capture, so an isolated or
   // doubled pawn is said of a played capture beside a quiet better move
-  if (mb.captured || /[+#]/.test(mb.san) || /[+#]/.test(mp.san)) return null;
   const structure = () => {
     const mpf = pawnFacts(P, me), mbf = pawnFacts(B, me);
     const isoNew = mpf.iso.find((f) => !mbf.iso.includes(f));

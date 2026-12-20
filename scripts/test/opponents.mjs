@@ -76,6 +76,9 @@ export async function run() {
     loadModule(ctx, "src/web/js/icons.js");
     const O = ctx.Opponents, TC = ctx.TimeControl, E = ctx.ChessEngine;
     assert(O && TC && E, "B4: opponents.js and time-control.js load");
+    // 31.0 (P3): at the last ticks the net is not asked — it could not answer in time
+    assert(E.netBudget(0) === 0 && E.netBudget(15) === -1 && E.netBudget(20) === -1 && E.netBudget(21) === 1 && E.netBudget(120) === 100 && E.netBudget(1000) === 500,
+      "31.0: Maia's share of the clock's ceiling — none asked for at ≤ 20 ms, the 25.4 split above it");
 
     // the ladder: one list, and it is the app's
     const appIds = /const DIFF_IDS = \[([^\]]*)\]/.exec(allAppSource);

@@ -584,8 +584,12 @@ const global = typeof window !== "undefined" ? window : globalThis;
     // 25.4: under 4.8 s of a game without increment the ceiling is below
     // 120 ms, and the net's 100 ms plus the fallback's 20 ms floor ran past
     // it: the net gets what leaves the fallback its 20 ms, never more
-    const human = base.maia && persona && persona.Chess && persona.fens
-      ? await humanMove(fen, base, persona, styled ? P : null, ceil ? Math.max(1, Math.min(ceil - 20, Math.max(100, ceil / 2)) | 0) : 0) : null;
+    // 31.0 (P3): and none at all when that leaves it no time — at ceil ≤ 20 ms
+    // (the last ticks of a bullet game) the net was asked for 1 ms, timed out
+    // every time, and the Stockfish row played after the wait anyway
+    const netMs = netBudget(ceil);
+    const human = base.maia && persona && persona.Chess && persona.fens && netMs >= 0
+      ? await humanMove(fen, base, persona, styled ? P : null, netMs) : null;
     if (myGen !== gen) return null;
     const only = human && base.guard ? human.H.guardMoves(human.pol) : null;
     // 25.1 (review-25.0 §4): within the clock's ceiling too, less what the
@@ -1181,4 +1185,17 @@ const global = typeof window !== "undefined" ? window : globalThis;
     };
   }
 
-  export const ChessEngine = { init, retry, onBootFail, isReady, bestMove, analyze, analyzeInfinite, passWidth, newGame, cancel, setOptions, getOptions, TIERS, pickCandidate, human: () => ({ fails: humanFailures, ms: humanMs }), searchCmd, winPct, nodesFor, NODES_PER_MS };
+  /**
+   * 31.0: the net's share of a move's time ceiling (ms): 0 = no ceiling (the
+   * net's own default), -1 = no time for it — the rung's Stockfish row plays
+   * without waiting for a request that cannot come back in time.
+   * @param {number} ceil the clock's ceiling for this move, 0 when none
+   */
+  export function netBudget(ceil) {
+    if (!ceil) return 0;
+    if (ceil <= NET_MIN_CEIL) return -1;
+    return Math.max(1, Math.min(ceil - 20, Math.max(100, ceil / 2)) | 0);
+  }
+  /** at or under this ceiling (ms) the net is not asked: the fallback's 20 ms floor is all there is */
+  export const NET_MIN_CEIL = 20;
+  export const ChessEngine = { netBudget, init, retry, onBootFail, isReady, bestMove, analyze, analyzeInfinite, passWidth, newGame, cancel, setOptions, getOptions, TIERS, pickCandidate, human: () => ({ fails: humanFailures, ms: humanMs }), searchCmd, winPct, nodesFor, NODES_PER_MS };

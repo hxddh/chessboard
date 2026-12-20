@@ -88,6 +88,62 @@ pgn = L.linkPgn(r);
 assert(/\n\n\{\[%cal Ge2e4\]\} 1\. e4 \*/.test(pgn), "ply 0: the arrows come before the first move");
 tree = treeOf(r);
 assert(tree.root.shapes && tree.root.shapes.arrows.length === 1, "…and the parser puts them on the start position");
+// 31.0 (P3): the [FEN] tag is the rules engine's spelling, not the link's
+r = P("chessboard://open?fen=" + enc("4k3/8/8/8/8/8/4P3/4K3 w - - +0 01") + "&moves=e4");
+assert(r.ok && r.fen === "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1" && L.linkPgn(r).includes('[FEN "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1"]'),
+  "31.0 a link's FEN is normalised before it reaches the PGN (" + r.fen + ")");
+
+// --- 31.0 (P2): io.js openLinks — a review belongs to the game its link opened ---
+// The review pass is waited for, tied to the game it was asked for (its tree),
+// caught, and not asked for at all with no moves; a later link or game meanwhile
+// is left alone.
+{
+  for (const f of ["pgn.js", "learning.js", "io.js"]) vm.runInContext(compileModuleSync(path.join(root, "src/web/js", f)), ctx, { filename: f });
+  const stubEl = () => ({ addEventListener() {}, setAttribute() {}, style: {}, dataset: {}, classList: { add() {}, remove() {}, toggle() {} }, querySelector: () => null, querySelectorAll: () => [] });
+  const stubDoc = { getElementById: stubEl, querySelector: () => null, querySelectorAll: () => [], createElement: stubEl, addEventListener() {} };
+  const store = { game: {}, session: {}, ui: {}, commit: () => {} };
+  let cur = new Chess();
+  const views = [], toasts = [], analysed = [];
+  const passes = [];
+  const io = ctx.createIO({
+    Chess, ChessPgnParser, ChessPgn: ctx.ChessPgn, ChessTree, ChessEditor: null, ChessHost: {}, ChessDialog: {}, tdot: (...a) => a.join(" "),
+    doc: stubDoc, t: (k) => k, tf: (k, a) => k + ":" + (a || []).join(","), Persist: {}, store,
+    game: { header: () => {}, pgn: () => cur.pgn() },
+    gameLoad: (fen) => { cur = new Chess(fen); store.game.tree = {}; },
+    gameLoadPgn: (text) => { cur = new Chess(); cur.load_pgn(text, { sloppy: true }); store.game.tree = {}; return true; },
+    sanHistory: () => cur.history(), toast: (m) => toasts.push(m), appGameOver: () => true,
+    invalidateEngine: () => {}, stopEditor: () => {}, clearEndingFlags: () => {}, adoptHeaderResult: () => {}, restoreAnalysis: () => {},
+    resetClocks: () => {}, syncAutoFlip: () => {}, switchMode: () => {}, Shell: { toBoard: () => {} }, saveGame: () => {},
+    moveCount: (n) => String(n), maybeEngineTurn: () => {},
+    setViewIndex: (i) => views.push(i),
+    // a pass the test settles by hand, in any order
+    analyzeGame: () => { analysed.push(cur.history().join(" ")); return new Promise((res, rej) => passes.push({ res, rej })); },
+  });
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+  // two review links in a row: the first one's pass ends after the second link opened
+  const first = io.openLinks(["chessboard://open?moves=e4%20e5&view=review"]);
+  await flush(); await flush();
+  const second = io.openLinks(["chessboard://open?moves=d4&ply=1&view=review"]);
+  await flush(); await flush();
+  passes[0].res();
+  await first;
+  assert(!store.ui.reviewOpen, "31.0 an older link's review, finished after a newer link opened, does not open the review");
+  passes[1].res();
+  await second;
+  assert(store.ui.reviewOpen === true && views[views.length - 1] === 1, "31.0 …the newer link's review opens, on its own ply (" + views.join(",") + ")");
+  // a failed pass is caught, not thrown out of openLinks
+  store.ui.reviewOpen = false;
+  const third = io.openLinks(["chessboard://open?moves=c4&view=review"]);
+  await flush(); await flush();
+  passes[2].rej(new Error("engine gone"));
+  let threw = false;
+  try { await third; } catch (_) { threw = true; }
+  assert(!threw && !store.ui.reviewOpen, "31.0 a review pass that fails is caught: no unhandled rejection, no review opened");
+  // a link with no moves asks for no pass
+  const n = analysed.length;
+  await io.openLinks(["chessboard://open?fen=" + enc("8/8/8/4k3/8/8/8/4K3 w - - 0 1") + "&view=review"]);
+  assert(analysed.length === n && !store.ui.reviewOpen, "31.0 a position with no moves is not sent to the review pass");
+}
 
 if (failed) { console.error(failed + " failed"); process.exit(1); }
 console.log("all deeplink tests passed");

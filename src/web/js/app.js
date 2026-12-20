@@ -34,7 +34,7 @@ import { wireAboutLazy } from "./about-lazy.js";
 import { createRepertoireUI } from "./repertoire-ui.js";
 import { createSettingsUI } from "./settings-ui.js";
 import { createTrainerContent } from "./trainer/content.js";
-import { createLessonsUI } from "./trainer/lessons.js";
+import { createLessonsUI } from "./trainer/lessons-lazy.js";
 import { createTrainBar } from "./trainer/train-bar.js";
 import { createNotices, TOAST_MS } from "./notices.js";
 import { createPuzzlesUI } from "./trainer/puzzles.js";

@@ -45,12 +45,29 @@ const show = (f) => JSON.stringify(f);
 {
   const f = fact("r1bq1rk1/pppp1ppp/2n2n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 0 7", "g4", "Bg5");
   assert(f && f.kind === "shield", "shield: g4 pushes a pawn from in front of the king on g1 (" + show(f) + ")");
+  // 31.0 (P2): a rook ending — h4 for luft weakens nothing a lone rook can reach
+  assert(fact("1r4k1/5ppp/8/8/8/8/5PPP/R5K1 w - - 0 1", "h4", "Ra7") === null,
+    "31.0: …in a pure rook ending a pawn moved from the king's cover is not a weakened shield");
+}
+// 31.0 (P2): the endings' facts are behind the check guard — after c7+ Black
+// must answer the check, and the h-pawn "outside the square" never moves
+{
+  assert(fact("3k4/8/2P5/8/7p/8/3K4/8 w - - 0 1", "c7+", "Ke2") === null,
+    "31.0: c7+ leaves the king outside the h-pawn's square, but the check comes first: no square fact");
+  assert(fact("3k4/8/2P5/8/7p/8/3K4/8 w - - 0 1", "Kc2", "Ke2").kind === "square",
+    "31.0: …the same king walk without the check is still the square");
 }
 // a knight's outpost: d5, guarded by e4, and Black has no c-pawn to chase it
+// (31.0: nor a piece on it — the knight went from f6 to h6)
 {
-  const fen = "r1bqkb1r/pp3ppp/2np1n2/4p3/4P3/2N5/PPP1BPPP/R1BQK1NR w KQkq - 0 1";
+  const fen = "r1bqkb1r/pp3ppp/2np3n/4p3/4P3/2N5/PPP1BPPP/R1BQK1NR w KQkq - 0 1";
   const f = fact(fen, "a3", "Nd5");
-  assert(f && f.kind === "outpost" && f.sq === "d5", "outpost: Nd5 lands where no pawn can chase it (" + show(f) + ")");
+  assert(f && f.kind === "outpost" && f.sq === "d5", "outpost: Nd5 lands where no pawn and no piece can chase it (" + show(f) + ")");
+  // 31.0 (P2): the f6 knight hits d5 — it takes or trades on the square, no outpost
+  assert(fact("r1bqkb1r/pp3ppp/2np1n2/4p3/4P3/2N5/PPP1BPPP/R1BQK1NR w KQkq - 0 1", "a3", "Nd5") === null,
+    "31.0: …a knight on f6 attacking d5: not an outpost");
+  assert(fact("6k1/5bpp/8/8/4P3/2N5/P7/6K1 w - - 0 1", "Na4", "Nd5") === null,
+    "31.0: …a bishop on f7 sweeping d5: not an outpost");
   const chased = "r1bqkb1r/pp3ppp/2np1n2/4p3/2p1P3/2N5/PP2BPPP/R1BQK1NR w KQkq - 0 1";
   assert(!fact(chased.replace("2p1P3", "4P3").replace("pp3ppp", "ppp2ppp"), "a3", "Nd5"), "…with a c7 pawn that can play …c6: no outpost");
 }

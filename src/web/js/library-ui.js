@@ -167,6 +167,9 @@ export function createLibraryUI(d) {
   let libEarly = null;
   // the diagnosis charts (diag-charts.js) came with the chunk, at the M5 merge
   let charts = null;
+  // 31.0 (P3): cleared before the chunk was in — its boot read the old games
+  // meanwhile, and they were drawn for one frame before the queued clear ran
+  let clearedEarly = false;
   const libDbReady = new Promise((resolve) => {
     const later = (fn) => (typeof requestAnimationFrame === "function"
       ? requestAnimationFrame(() => setTimeout(fn, 0)) : setTimeout(fn, 0));
@@ -178,12 +181,14 @@ export function createLibraryUI(d) {
       && m.bootLibrary(Object.assign({}, d, { tdot,
       // handed over once: its reply holds the whole summary text (M4 评审)
       summary: ((p) => { libSumPre = null; return p; })(libSumPre),
-      onSummary: (c) => { libEarly = c; renderLibrary(); },
+      onSummary: (c) => { if (clearedEarly) return; libEarly = c; renderLibrary(); },
       Library, Dlg, reconcile, Chess, PgnParser: ChessPgnParser, Pgn: ChessPgn, Eco: ChessEco,
       idb: typeof indexedDB !== "undefined" ? indexedDB : null, withLock: Host.withStoreLock,
       pause: () => new Promise((r) => setTimeout(r, 8)), LIB_DEEP_BUDGET, fillOpenings, libEcoName, libPickPly,
       libraryLabel, reclaimLibrary, renderLibrary, deepenLibraryGame, loadFromLibrary, fillLosses, renderDiagnosis,
     }))).then((c) => {
+      // the clear first, then the first paint of the list: never the games it read before
+      if (clearedEarly && c) { clearedEarly = false; c.clear(); }
       libDb = c;
       libEarly = null;
       if (d.onLibraryLoaded) d.onLibraryLoaded();
@@ -206,8 +211,8 @@ export function createLibraryUI(d) {
       // rule) — left alone, the chunk's boot read every game back — and the
       // games it may have read meanwhile, once it is here
       libEarly = null;
+      clearedEarly = true;
       try { indexedDB.deleteDatabase(LIBDB_NAME); } catch (_) { /* no IndexedDB here */ }
-      libDbReady.then((c) => c && c.clear());
       renderLibrary();
     },
   });
