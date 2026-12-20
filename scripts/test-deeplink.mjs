@@ -65,7 +65,7 @@ no("chessboard://open?view=settings", "view", "a view a link may not open");
 no("chessboard://open?run=rm", "run", "a field it does not know");
 no("chessboard://open?ply=1&ply=2", "link", "a field twice");
 no("chessboard://open?fen=%E0%A4%A", "link", "broken percent-encoding");
-no("chessboard://open?moves=" + "e4%20".repeat(500), "link", "longer than 2048");
+no("chessboard://open?moves=" + "e4%20".repeat(1700), "link", "longer than 8192 (LINK_MAX)");
 r = P("chessboard://open?moves=" + Array.from({ length: 100 }, () => "g1f3,g8f6,f3g1,f6g8").join(","));
 assert(r.ok && r.sans.length === 400 && r.sans[399] === "Ng8", "400 moves in UCI fit a link, and every one is played");
 

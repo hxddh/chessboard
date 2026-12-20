@@ -129,9 +129,14 @@ const FIXED = fenAfter("e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5 Nxf7 Kxf7 Qf3+ Ke
 // --- nothing certain: only the better move ---------------------------------
 {
   const fen = fenAfter("e4 e5 Nf3 Nc6");
-  const ex = X.explainMistake({ fen, played: "a3", best: "f1b5", line: "Nf6 Nc3 Bc5 d3" }, Chess);
+  // 31.0 §5.1: a3 there is a wing pawn while three minors sit at home — the
+  // development fact holds now; Nc3 develops a piece itself, and only the
+  // better move is left to say
+  const ex = X.explainMistake({ fen, played: "Nc3", best: "f1b5", line: "Nf6 d3 Bc5 O-O" }, Chess);
   assert(X.explainKey(ex) === "ex.better" && X.explainText(ex, tOf("zh-CN")) === "更好的是 ♗b5",
     "认不出母题、也没有子力变化：只说「更好的是 ♗b5」(" + X.explainText(ex, tOf("zh-CN")) + ")");
+  const dev = X.explainMistake({ fen, played: "a3", best: "f1b5", line: "Nf6 Nc3 Bc5 d3" }, Chess);
+  assert(X.explainKey(dev) === "ex.posDevelop", "31.0 §5.1 开局还有轻子没出动却走边兵：说出子（" + X.explainText(dev, tOf("zh-CN")) + "）");
   for (const lang of LANGS) {
     const s = X.explainText(ex, tOf(lang));
     assert(!MOTIF_NAMES(lang).some((n) => s.includes(n)) && s.includes("♗b5"), "只有更好的一手（" + lang + "）：" + s);
@@ -403,8 +408,8 @@ const FIXED = fenAfter("e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5 Nxf7 Kxf7 Qf3+ Ke
   // read off explain.js itself, so a sentence added there cannot miss a language
   const src = fs.readFileSync(path.join(root, "src/web/js/explain.js"), "utf8");
   const keys = [...new Set(src.match(/"ex\.[A-Za-z0-9]+"/g).map((k) => k.slice(1, -1)))];
-  // 14.0 B: + ex.betterWins; 30.0: + the nine ex.pos* (positional.js)
-  assert(keys.length === 32, "explain.js 用到 32 个句型 (" + keys.length + ")");
+  // 14.0 B: + ex.betterWins; 30.0: + the nine ex.pos* (positional.js); 31.0: + the four activity facts
+  assert(keys.length === 36, "explain.js 用到 36 个句型 (" + keys.length + ")");
   for (const lang of LANGS) {
     const missing = keys.filter((k) => !ChessI18n.DICT[lang][k]);
     assert(missing.length === 0, lang + "：" + keys.length + " 个句型都在" + (missing.length ? " —— 缺 " + missing.join(", ") : ""));
