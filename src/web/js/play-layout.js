@@ -154,7 +154,18 @@ function keepCurrentInView(list) {
     if (c.top >= l.top - 0.5 && c.bottom <= l.bottom + 0.5) { tries = 0; return; }
     // past the end is asked for as the end (app.js renderMoveList: WebKit)
     const want = list.scrollTop + c.top - l.top - list.clientHeight / 2;
-    list.scrollTop = want >= list.scrollHeight - list.clientHeight - 1 ? list.scrollHeight : Math.max(0, want);
+    const end = want >= list.scrollHeight - list.clientHeight - 1;
+    list.scrollTop = end ? list.scrollHeight : Math.max(0, want);
+    // 30.0: WebKit kept the range of the list's old, taller box after the
+    // list shrank (the review row wrapping to two lines under a 120-move game
+    // at 1024×768: the end was 1297 of 1341, every retry clamped to it, the
+    // last move two rows under the edge) — rebuild the scroller, then ask again
+    if (end && list.scrollTop < list.scrollHeight - list.clientHeight - 1) {
+      list.style.overflowY = "hidden";
+      void list.scrollHeight;
+      list.style.removeProperty("overflow-y");
+      list.scrollTop = list.scrollHeight;
+    }
     // WebKit's scroll range can lag its own layout by a few frames with
     // nothing to say it grew (1234 of 1278 for the first frames, then 1278,
     // no resize, no mutation): look again on the next frames, a bounded number

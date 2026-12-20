@@ -125,7 +125,7 @@ export async function run() {
     // positional facts), the deep-link and export wiring and the move menu's
     // three items; it paid for them in the same version — the retry panel
     // (review/retry.js, 13 KB) became chunk-retry.js, and the review's
-    // export gathers its facts in chunk-report.js — 775,582 bytes measured.
+    // export gathers its facts in chunk-report.js — 775,772 bytes measured.
     const BUNDLE_BYTES_300 = 776000;
     assert(bundleBytes <= BUNDLE_BYTES_300,
       "30.0: bundle.js stays within 776,000 bytes (" + bundleBytes + (bundleBytes <= BUNDLE_BYTES_300 ? " ≤ " : " > ") + BUNDLE_BYTES_300 + " bytes)");
