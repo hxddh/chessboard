@@ -26,16 +26,16 @@ const LEVELS = ["beginner", "casual", "learner", "improver", "steady", "solid", 
  * stop agreeing with it.
  */
 const RATING = {
-  beginner: 693, casual: 777, learner: 853, improver: 944, steady: 1033, solid: 1180, easy: 1265,
-  easyplus: 1374, normalminus: 1479, normal: 1630, normalplus: 1755, hardminus: 1879, hard: 2041,
-  hardplus: 2128, expert: 2236, expertplus: 2358, master: 2441, masterplus: 2559, strong: 2671,
-  strongplus: 2815, extreme: 2889,
+  beginner: 694, casual: 777, learner: 853, improver: 945, steady: 1033, solid: 1179, easy: 1264,
+  easyplus: 1373, normalminus: 1477, normal: 1626, normalplus: 1742, hardminus: 1895, hard: 2062,
+  hardplus: 2147, expert: 2243, expertplus: 2359, master: 2441, masterplus: 2559, strong: 2669,
+  strongplus: 2813, extreme: 2887,
 };
 const RATING_SE = {
-  beginner: 0, casual: 23, learner: 29, improver: 36, steady: 41, solid: 49, easy: 55,
-  easyplus: 60, normalminus: 65, normal: 78, normalplus: 85, hardminus: 87, hard: 91, hardplus: 94,
-  expert: 97, expertplus: 100, master: 103, masterplus: 105, strong: 108, strongplus: 111,
-  extreme: 114,
+  beginner: 0, casual: 23, learner: 29, improver: 36, steady: 41, solid: 48, easy: 55,
+  easyplus: 60, normalminus: 65, normal: 78, normalplus: 85, hardminus: 88, hard: 97,
+  hardplus: 101, expert: 106, expertplus: 110, master: 112, masterplus: 115, strong: 117,
+  strongplus: 120, extreme: 123,
 };
 
 /**
@@ -54,8 +54,12 @@ const RATING_SE = {
  *
  * 28.0 M3 gave `normal` (`sol`) the new `solid` style and fitted the ladder
  * again: ladder 5. A game filed with `lad: 4` (19.0 … 27.0) keeps ladder 4's.
+ *
+ * 31.0 §5.2 made `hard` and `hardplus` Maia-1900 rungs behind a MultiPV guard
+ * and fitted the ladder again: ladder 6. A game filed with `lad: 5`
+ * (28.0 … 30.0) keeps ladder 5's.
  */
-const LADDER = 5;
+const LADDER = 6;
 // (8.0's twelve rungs as a string: a literal naming some of today's rungs
 // would read as a partial copy of the ladder — test-chess holds every such
 // literal to naming all of them)
@@ -71,6 +75,8 @@ const RATING_3 = ofLevels([517, 671, 781, 937, 1063, 1191, 1268, 1397, 1509, 160
 const RATING_SE_3 = ofLevels([0, 18, 19, 20, 23, 46, 53, 64, 73, 81, 89, 95, 100, 102, 104, 106, 108, 111, 113, 115, 119]);
 const RATING_4 = ofLevels([692, 776, 852, 943, 1032, 1179, 1264, 1376, 1480, 1570, 1757, 1884, 2044, 2131, 2236, 2356, 2440, 2558, 2669, 2814, 2888]);
 const RATING_SE_4 = ofLevels([0, 23, 29, 36, 41, 48, 55, 60, 64, 69, 74, 78, 82, 86, 89, 92, 95, 98, 101, 104, 107]);
+const RATING_5 = ofLevels([693, 777, 853, 944, 1033, 1180, 1265, 1374, 1479, 1630, 1755, 1879, 2041, 2128, 2236, 2358, 2441, 2559, 2671, 2815, 2889]);
+const RATING_SE_5 = ofLevels([0, 23, 29, 36, 41, 49, 55, 60, 65, 78, 85, 87, 91, 94, 97, 100, 103, 105, 108, 111, 114]);
 
 /**
  * The personas: one per rung, each with a style from persona.js and an icon
@@ -255,9 +261,11 @@ function opponentOf(level, lad) {
   const three = lad === 3 && Number.isFinite(RATING_3[level]);
   // …and a ladder-4 game (19.0 … 27.0)
   const four = lad === 4 && Number.isFinite(RATING_4[level]);
-  const r = old ? RATING_80[level] : two ? RATING_2[level] : three ? RATING_3[level] : four ? RATING_4[level] : ratingOf(level);
+  // …and a ladder-5 game (28.0 … 30.0)
+  const five = lad === 5 && Number.isFinite(RATING_5[level]);
+  const r = old ? RATING_80[level] : two ? RATING_2[level] : three ? RATING_3[level] : four ? RATING_4[level] : five ? RATING_5[level] : ratingOf(level);
   if (r == null) return null;
-  return { r, rd: Math.max(30, (old ? RATING_SE_80 : two ? RATING_SE_2 : three ? RATING_SE_3 : four ? RATING_SE_4 : RATING_SE)[level] || 0) };
+  return { r, rd: Math.max(30, (old ? RATING_SE_80 : two ? RATING_SE_2 : three ? RATING_SE_3 : four ? RATING_SE_4 : five ? RATING_SE_5 : RATING_SE)[level] || 0) };
 }
 
 const SCORE = { win: 1, draw: 0.5, loss: 0 };

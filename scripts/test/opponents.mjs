@@ -362,6 +362,8 @@ export async function run() {
       assert(O.performance([{ level: "normal", result: "win", lad: O.LADDER }]) === s1700 + 400, "B4: …and a perfect score is capped at +400");
       assert(O.opponentOf("normal", 2).r === 1700 && O.opponentOf("normal", O.LADDER).r === O.ratingOf("normal"),
         "13.0: a game filed on ladder 2 (8.1 … 12.0) keeps that ladder's rating for its rung");
+      assert(O.LADDER === 6 && O.opponentOf("hard", 5).r === 2041 && O.opponentOf("hardplus", 5).r === 2128 && O.opponentOf("hard", 6).r === O.ratingOf("hard"),
+        "31.0 §5.2: hard / hardplus are Maia rungs on ladder 6; a game filed on ladder 5 (28.0 … 30.0) keeps 2041 / 2128");
       const five = (r, level) => new Array(5).fill({ level, result: r });
       assert(O.advice(five("win", "normal"), "normal", { r: 1800, rd: 60 }) === "up" &&
         O.advice(five("loss", "normal"), "normal", { r: 1500, rd: 60 }) === "down" &&
