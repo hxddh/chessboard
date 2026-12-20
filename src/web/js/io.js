@@ -16,6 +16,7 @@
  * @module io
  */
 import { ChessLearning } from "./learning.js";
+import { ChessDeepLink } from "./deeplink.js";
 
 /**
  * @param {object} d everything this module borrows from app.js (and bundle singletons via io-lazy.js)
@@ -27,7 +28,7 @@ export function createIO(d) {
     confirmNative, saveSettings, saveGame, OppUI, invalidateEngine, maybeEngineTurn, tcTag, resetClocks,
     loadLearnState, Mistakes, loadMines, Progress, loadPuzzleState, restoreAnalysis, statsCache, renderStats,
     LibraryUI, RepUI, loadAchSeen, syncAutoFlip, gameResultToken, clearEndingFlags, adoptHeaderResult,
-    stopEditor, moveCount, Shell, switchMode, appGameOver,
+    stopEditor, moveCount, Shell, switchMode, appGameOver, setViewIndex, analyzeGame, SCAN_BUDGET,
   } = d;
   const document = doc;
   const Host = ChessHost;
@@ -377,7 +378,27 @@ export function createIO(d) {
    * to the library was tried and dropped: two files opened a second apart
    * on purpose are two requests, and the board is where the second one goes.)
    */
+  /**
+   * 30.0: chessboard: links (deeplink.js) — checked whole, then opened as
+   * the PGN they make, through the same import as a file: the game on the
+   * board asks before it is replaced, and the link is undone, saved and
+   * reviewed like any other. A link that fails names the field it failed on.
+   */
+  async function openLinks(links) {
+    for (const link of links) {
+      const p = ChessDeepLink.parseLink(link, Chess);
+      if (!p.ok) { toast(tf("link.bad", [p.field]), "fault"); continue; }
+      if (!(await importPgnText(ChessDeepLink.linkPgn(p), t("link.label"), undefined, true))) continue;
+      // the position it names, and its review when it asks for one
+      setViewIndex(p.ply);
+      if (p.view === "review") analyzeGame(SCAN_BUDGET).then(() => { store.ui.reviewOpen = true; setViewIndex(p.ply); });
+    }
+  }
+
   async function openPaths(payload) {
+    const links = payload && Array.isArray(payload.links) ? payload.links.filter((l) => typeof l === "string" && l) : [];
+    if (links.length) await openLinks(links);
+    if (payload && payload.links && !(payload.paths && payload.paths.length)) return;
     const paths = Host.normalizePaths(payload && payload.paths ? payload.paths : payload);
     const p = paths.find((x) => /\.(pgn|txt)$/i.test(x));
     if (p) {
@@ -580,6 +601,6 @@ export function createIO(d) {
 
   return {
     copyText, pgnForExport, pgnFileName, savedToast, exportText, downloadPgn, pickFromList, finishPick,
-    importPgnText, pastePgn, toastReadFailure, openPgnFile, openPaths,
+    importPgnText, pastePgn, toastReadFailure, openPgnFile, openPaths, openLinks,
   };
 }

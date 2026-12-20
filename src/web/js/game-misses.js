@@ -27,8 +27,35 @@
 export const OPENING_UNTIL = 12;
 export const MIDDLE_UNTIL = 32;
 
-/** The phase a full-move number falls in. */
-export function phaseOf(moveNo) {
+/**
+ * 30.0: an ending is a material fact, not a move number — queens off and a
+ * rook and minor piece each at move 20 is an ending; a full board at move 40
+ * is not. Non-pawn material (Q 9, R 5, B/N 3, both sides) at or under this
+ * is the end: two rooks and a minor piece each is 26.
+ */
+export const END_MATERIAL = 26;
+const NPM = { q: 9, r: 5, b: 3, n: 3 };
+const LETTER = { o: "opening", m: "middle", e: "end" };
+
+/**
+ * The phase of a position, as one letter (o / m / e): the end by material,
+ * the opening by move number (OPENING_UNTIL), the middle otherwise. The
+ * analysis pass writes one per ply (`an.ph`, library-ui.js libRecord).
+ */
+export function phaseLetter(fen) {
+  const [board = "", , , , , no] = String(fen || "").split(" ");
+  let npm = 0;
+  for (const ch of board) npm += NPM[ch.toLowerCase()] || 0;
+  if (npm <= END_MATERIAL) return "e";
+  return (Number(no) || 1) <= OPENING_UNTIL ? "o" : "m";
+}
+
+/**
+ * The phase a full-move number falls in — or, when the pass recorded it
+ * (`letter`, from `an.ph`), the phase the position was in.
+ */
+export function phaseOf(moveNo, letter) {
+  if (letter && LETTER[letter]) return LETTER[letter];
   if (moveNo <= OPENING_UNTIL) return "opening";
   if (moveNo <= MIDDLE_UNTIL) return "middle";
   return "end";
@@ -73,7 +100,8 @@ export function missesOf(g) {
     if (!mine(i)) continue;
     out.moves++;
     if (tags.length ? tags[i] === "?" || tags[i] === "??" : motifAt.has(i)) {
-      out.miss.push({ ply: i, moveNo: moveNo(i), motif: (g.motifs && g.motifs[i]) || motifAt.get(i) || null });
+      out.miss.push({ ply: i, moveNo: moveNo(i), ph: typeof an.ph === "string" ? an.ph[i] || null : null,
+        motif: (g.motifs && g.motifs[i]) || motifAt.get(i) || null });
     }
   }
   return out.moves ? out : null;

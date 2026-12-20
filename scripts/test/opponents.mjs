@@ -602,4 +602,20 @@ export async function run() {
       /if \(plan\) hold = Math\.min\(hold, plan\.most/.test(eng) && !/^import .*think-time/m.test(eng) && /thinkMs,\s+\/\/[^\n]*\n\s+quick: \(ms, fen, uci, p\) => \(uci \? quickMs\(/.test(chunk),
       "N13 / 25.4: a clocked game's pace breathes too, never past thinkPlan's `most`; the module comes with the opponents chunk, not the bundle");
   }
+
+  // 30.0: each style opens like itself — a bonus on the first full move only,
+  // among the moves the net already rates as human (pick.js)
+  {
+    const C = Chess, Pr = ctx.ChessPersona;
+    const sc = (id, fen, san) => { const b = new C(fen), a = new C(fen); return Pr.score(id, a.move(san), a, b); };
+    const S0 = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
+    const E4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1";
+    const D4 = "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq d3 0 1";
+    assert(sc("attacker", S0, "e4") > sc("attacker", S0, "d4") && sc("attacker", E4, "c5") > sc("attacker", E4, "e5"),
+      "30.0 openings: the attacker opens 1.e4 and answers it with the Sicilian");
+    assert(sc("solid", S0, "d4") > sc("solid", S0, "e4") && sc("solid", E4, "c6") > sc("solid", E4, "c5") && sc("solid", D4, "d5") > sc("solid", D4, "g6"),
+      "30.0 openings: the solid player opens 1.d4, meets 1.e4 with the Caro-Kann, 1.d4 with …d5");
+    assert(sc("principled", E4, "e5") > sc("principled", E4, "c5") && sc("principled", D4, "d5") > sc("principled", D4, "g6"),
+      "30.0 openings: the principled player answers in kind — 1…e5, 1…d5");
+  }
 }

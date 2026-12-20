@@ -165,7 +165,10 @@ static NSMutableArray<NSString *> *ChessOpenQueue;
 
 @interface ChessOpenDocuments : NSObject
 - (void)openDocuments:(NSAppleEventDescriptor *)event withReply:(NSAppleEventDescriptor *)reply;
+- (void)openLink:(NSAppleEventDescriptor *)event withReply:(NSAppleEventDescriptor *)reply;
 @end
+
+static void ChessBringBack(void);
 
 @implementation ChessOpenDocuments
 - (void)openDocuments:(NSAppleEventDescriptor *)event withReply:(NSAppleEventDescriptor *)reply {
@@ -188,7 +191,27 @@ static NSMutableArray<NSString *> *ChessOpenQueue;
     // hidden page — the document waited there, unopened, until the user
     // found the window. Bring it back, as a click on the Dock icon would.
     // (At launch there is no window yet, and nothing to bring back.)
-    if (!queued) return;
+    if (queued) ChessBringBack();
+}
+
+// 30.0: a chessboard: link (the browser, a script, `open chessboard://…`):
+// kAEGetURL, which the SDK's host does not take either. Queued as its text
+// with the documents; bridge.zig tells the two apart by the scheme and
+// checks the link (linkAllowed), the page checks what it asks for.
+- (void)openLink:(NSAppleEventDescriptor *)event withReply:(NSAppleEventDescriptor *)reply {
+    (void)reply;
+    NSString *link = [[event paramDescriptorForKeyword:keyDirectObject] stringValue];
+    if (link.length == 0 || link.length > 2048) return;
+    if ([link rangeOfString:@"chessboard:" options:(NSAnchoredSearch | NSCaseInsensitiveSearch)].location == NSNotFound) return;
+    BOOL queued = NO;
+    @synchronized (ChessOpenQueue) {
+        if (ChessOpenQueue.count < 8) { [ChessOpenQueue addObject:link]; queued = YES; }
+    }
+    if (queued) ChessBringBack();
+}
+@end
+
+static void ChessBringBack(void) {
     NSApplication *app = [NSApplication sharedApplication];
     if (app.isHidden) [app unhide:nil];
     for (NSWindow *window in app.windows) {
@@ -217,7 +240,6 @@ static NSMutableArray<NSString *> *ChessOpenQueue;
     }
     // (activation is LaunchServices' own part of an open-documents event)
 }
-@end
 
 static ChessOpenDocuments *ChessOpenHandler;
 
@@ -231,7 +253,9 @@ int chess_mac_take_open_path(char *buf, int cap) {
         path = ChessOpenQueue.firstObject;
         [ChessOpenQueue removeObjectAtIndex:0];
     }
-    const char *utf8 = path.fileSystemRepresentation;
+    // a link is text (ASCII by linkAllowed); fileSystemRepresentation is for paths
+    BOOL link = [path rangeOfString:@"chessboard:" options:(NSAnchoredSearch | NSCaseInsensitiveSearch)].location != NSNotFound;
+    const char *utf8 = link ? path.UTF8String : path.fileSystemRepresentation;
     size_t len = utf8 ? strlen(utf8) : 0;
     if (len == 0 || len >= (size_t)cap) return -1;
     memcpy(buf, utf8, len);
@@ -248,6 +272,10 @@ void chess_mac_chrome_init(void) {
                                                          andSelector:@selector(openDocuments:withReply:)
                                                        forEventClass:kCoreEventClass
                                                           andEventID:kAEOpenDocuments];
+        [[NSAppleEventManager sharedAppleEventManager] setEventHandler:ChessOpenHandler
+                                                         andSelector:@selector(openLink:withReply:)
+                                                       forEventClass:kInternetEventClass
+                                                          andEventID:kAEGetURL];
     }];
     void (^configure)(NSNotification *) = ^(NSNotification *note) {
         if ([note.object isKindOfClass:[NSWindow class]]) ChessConfigure((NSWindow *)note.object);

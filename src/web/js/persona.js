@@ -81,7 +81,37 @@
    * @param {object} after position with the move played
    * @param {object} before position before the move
    */
+  /**
+   * 30.0: each style's first move — what a player of that kind opens with,
+   * as a move of the first full move (uci → bonus). Like the rest of the
+   * score it only reorders moves the net already rates as human (pick.js
+   * draws them; a style weighs only those within half the drawn move's
+   * probability), so it shapes the opening without adding a weak move.
+   * White's first move; Black's answer to 1.e4 and to 1.d4.
+   */
+  const OPENING = {
+    attacker: { w: { e2e4: 40 }, e4: { c7c5: 40 }, d4: { g8f6: 30, g7g6: 30 } },
+    principled: { w: { e2e4: 35, d2d4: 25 }, e4: { e7e5: 40 }, d4: { d7d5: 40 } },
+    solid: { w: { d2d4: 40, c2c4: 25 }, e4: { c7c6: 40, e7e6: 35 }, d4: { d7d5: 30, e7e6: 25 } },
+  };
+  const FIRST = new Set(["rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR",
+    "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR", "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR"]);
+  function openingBonus(id, mv, before) {
+    const t = OPENING[id];
+    // the start itself, or one of the two first moves the table answers — nothing else is "the opening move"
+    const placement = before ? before.fen().split(" ")[0] : "";
+    if (!t || !FIRST.has(placement)) return 0;
+    // Black's answer: to what stands on e4 or d4 (the engine's position comes from a FEN, no history)
+    const at = (sq) => { const p = before.get(sq); return !!p && p.type === "p" && p.color === "w"; };
+    const row = mv.color === "w" ? t.w : at("e4") ? t.e4 : at("d4") ? t.d4 : null;
+    return (row && row[mv.from + mv.to]) || 0;
+  }
+
   function score(id, mv, after, before) {
+    return styleScore(id, mv, after, before) + openingBonus(id, mv, before);
+  }
+
+  function styleScore(id, mv, after, before) {
     let s = 0;
     if (id === "greedy") {
       // material is the whole personality: every point of it outweighs any

@@ -531,7 +531,7 @@
   },
   "coachCoverage": {
     "what": "复盘里 ? / ?? 的一句说明说出了战术母题的比例（explain.js，按 app.js mistakeFacts() 的调用方式）",
-    "script": "scripts/test-coach.mjs --record=before|after|v14 --audit=docs/coach-audit-14.0.md",
+    "script": "scripts/test-coach.mjs --record=before|after|v14|v30 --audit=docs/coach-audit-14.0.md",
     "movetimeMs": 200,
     "oracleMs": 1500,
     "corpora": {
@@ -812,6 +812,112 @@
         "claims": 73,
         "wrongClaims": 1,
         "wrongClaimsPct": 1.4
+      }
+    },
+    "v30": {
+      "corpus": {
+        "mistakes": 99,
+        "explained": 37,
+        "explainedPct": 37.4,
+        "reasoned": 55,
+        "reasonedPct": 55.6,
+        "blunders": 45,
+        "blundersExplained": 35,
+        "blundersExplainedPct": 77.8,
+        "blundersMotifOrMate": 36,
+        "blundersMotifOrMatePct": 80,
+        "byKey": {
+          "ex.loss": 9,
+          "ex.better": 41,
+          "ex.betterWins": 6,
+          "ex.posPasser": 1,
+          "ex.threatHanging": 7,
+          "ex.betterHanging": 14,
+          "ex.allowsMate": 1,
+          "ex.hangingCheap": 2,
+          "ex.hanging": 9,
+          "ex.threatCheap": 2,
+          "ex.betterCheap": 1,
+          "ex.posShield": 1,
+          "ex.motifLoss": 1,
+          "ex.betterMotif": 1
+        },
+        "byMotif": {
+          "hanging": 35,
+          "fork": 2
+        }
+      },
+      "low": {
+        "mistakes": 112,
+        "explained": 30,
+        "explainedPct": 26.8,
+        "reasoned": 73,
+        "reasonedPct": 65.2,
+        "blunders": 38,
+        "blundersExplained": 14,
+        "blundersExplainedPct": 36.8,
+        "blundersMotifOrMate": 14,
+        "blundersMotifOrMatePct": 36.8,
+        "byKey": {
+          "ex.better": 38,
+          "ex.betterWins": 23,
+          "ex.threatCheap": 3,
+          "ex.hangingCheap": 3,
+          "ex.betterCheap": 8,
+          "ex.forkHits": 1,
+          "ex.loss": 16,
+          "ex.motifLoss": 4,
+          "ex.betterMotif": 1,
+          "ex.betterHanging": 8,
+          "ex.threatHanging": 2,
+          "ex.posDoubled": 2,
+          "ex.posIsolated": 1,
+          "ex.posOwnPasser": 1
+        },
+        "byMotif": {
+          "hanging": 24,
+          "fork": 3,
+          "discoveredAttack": 2,
+          "desperado": 1
+        }
+      },
+      "all": {
+        "mistakes": 211,
+        "explained": 67,
+        "explainedPct": 31.8,
+        "reasoned": 128,
+        "reasonedPct": 60.7,
+        "blunders": 83,
+        "blundersExplained": 49,
+        "blundersExplainedPct": 59,
+        "blundersMotifOrMate": 50,
+        "blundersMotifOrMatePct": 60.2,
+        "byKey": {
+          "ex.loss": 25,
+          "ex.better": 79,
+          "ex.betterWins": 29,
+          "ex.posPasser": 1,
+          "ex.threatHanging": 9,
+          "ex.betterHanging": 22,
+          "ex.allowsMate": 1,
+          "ex.hangingCheap": 5,
+          "ex.hanging": 9,
+          "ex.threatCheap": 5,
+          "ex.betterCheap": 9,
+          "ex.posShield": 1,
+          "ex.motifLoss": 5,
+          "ex.betterMotif": 2,
+          "ex.forkHits": 1,
+          "ex.posDoubled": 2,
+          "ex.posIsolated": 1,
+          "ex.posOwnPasser": 1
+        },
+        "byMotif": {
+          "hanging": 59,
+          "fork": 5,
+          "discoveredAttack": 2,
+          "desperado": 1
+        }
       }
     }
   },

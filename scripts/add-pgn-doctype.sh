@@ -46,6 +46,11 @@
 #                                holds this line, the bundle's target and
 #                                build.zig's minimum together.
 #
+# 30.0: and the chessboard: URL scheme (CFBundleURLTypes), which the
+# manifest has no key for either. `open "chessboard://open?fen=…"` from a
+# terminal, a script or a browser link reaches mac_chrome.m's kAEGetURL
+# handler; what a link may ask for is docs/deep-links.md.
+#
 # The edit invalidates the seal, so the bundle is re-signed the way
 # `native package --signing adhoc` signed it (codesign -s -). A Developer ID
 # build must re-sign with its identity instead — pass it as $2.
@@ -61,6 +66,7 @@ test -f "$plist" || { echo "no Info.plist at $plist" >&2; exit 1; }
 # idempotent: replace whatever is there
 $PB -c "Delete :CFBundleDocumentTypes" "$plist" 2>/dev/null || true
 $PB -c "Delete :UTExportedTypeDeclarations" "$plist" 2>/dev/null || true
+$PB -c "Delete :CFBundleURLTypes" "$plist" 2>/dev/null || true
 
 $PB -c "Add :UTExportedTypeDeclarations array" "$plist"
 $PB -c "Add :UTExportedTypeDeclarations:0 dict" "$plist"
@@ -85,7 +91,13 @@ $PB -c "Add :CFBundleDocumentTypes:0:LSHandlerRank string Alternate" "$plist"
 $PB -c "Add :CFBundleDocumentTypes:0:LSItemContentTypes array" "$plist"
 $PB -c "Add :CFBundleDocumentTypes:0:LSItemContentTypes:0 string com.chessboard.pgn" "$plist"
 
+$PB -c "Add :CFBundleURLTypes array" "$plist"
+$PB -c "Add :CFBundleURLTypes:0 dict" "$plist"
+$PB -c "Add :CFBundleURLTypes:0:CFBundleURLName string com.chessboard.link" "$plist"
+$PB -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" "$plist"
+$PB -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string chessboard" "$plist"
+
 # the plist changed under the seal; sign again the way native package did
 codesign --force --deep --sign "$identity" "$app"
 codesign --verify --deep --strict "$app"
-echo "declared com.chessboard.pgn and macOS 13.3+ in $plist and re-signed ($identity)"
+echo "declared com.chessboard.pgn, chessboard: links and macOS 13.3+ in $plist and re-signed ($identity)"

@@ -63,6 +63,7 @@ export function createIOLazy(d) {
     copyText: forward("copyText"),
     copyPgn: (okMsg) => ensure().then((io) => io.copyText(io.pgnForExport(), okMsg)),
     exportText: forward("exportText"),
+    pgnText: forward("pgnForExport"),
     downloadPgn: forward("downloadPgn"),
     pickFromList: forward("pickFromList"),
     importPgnText: forward("importPgnText"),

@@ -28,6 +28,7 @@ import { ChessEngine } from "./engine.js";
 import { ChessFide } from "./fide.js";
 import { ChessHost } from "./host.js";
 import { ChessLibrary } from "./library.js";
+import { phaseLetter } from "./game-misses.js";
 import { ChessMistakes } from "./mistakes.js";
 import { ChessSrs } from "./srs.js";
 import { ChessPgn } from "./pgn.js";
@@ -377,7 +378,9 @@ export function createLibraryUI(d) {
     // feeds 错题自炼 through exactly one set of rules rather than a second
     // copy of them (v7-1-plan §1.2). Not stored — it is the arrays that are
     // stored, and this is a view of them for the caller's next step.
-    return { an: { acc: a.acc, acpl: a.acpl, tags, losses, scalars, bests, budget },
+    // 30.0: each ply's phase, by material (game-misses.js phaseLetter) — one letter a ply
+    const ph = sans.map((_, i) => phaseLetter(fens[i])).join("");
+    return { an: { acc: a.acc, acpl: a.acpl, tags, losses, scalars, bests, budget, ph },
       // scalars ride along so reviseMines can tell "this ply was fine" from
       // "this ply was never measured" — see its `judged`
       motifs, pass: { fens, sans, tags, bests, losses, scalars, pvs } };

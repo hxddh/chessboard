@@ -145,14 +145,15 @@ export function maiaCore(IDX_TO_MOVE, CONV_POLICY_MAP) {
    * A 3×3 convolution over 8×8 planes, padded by one: out = W ∗ x + b, then
    * ReLU when `relu`. Weights are [out][in][3][3], rows before columns.
    */
-  function conv3(x, cin, L, relu, pad) {
+  function conv3(x, cin, L, relu, pad, into) {
     const { w, b, outs } = L;
     // the input, each plane padded to 10×10 so the loops need no bounds checks
     for (let c = 0; c < cin; c++) {
       const pc = c * 100, xc = c * 64;
       for (let y = 0; y < 8; y++) for (let xx = 0; xx < 8; xx++) pad[pc + (y + 1) * 10 + xx + 1] = x[xc + y * 8 + xx];
     }
-    const out = new Float32Array(outs * 64);
+    // 30.0: into a buffer the caller keeps, when it has one (no allocation per layer)
+    const out = into && into.length >= outs * 64 ? into : new Float32Array(outs * 64);
     for (let o = 0; o < outs; o++) {
       const oo = o * 64, wo = o * cin * 9;
       const acc = out.subarray(oo, oo + 64);
@@ -189,17 +190,38 @@ export function maiaCore(IDX_TO_MOVE, CONV_POLICY_MAP) {
     return y;
   }
 
+  /**
+   * 30.0: the forward pass's working memory, made once per net — the padded
+   * input, three planes-deep buffers the residual tower rotates through (the
+   * skip, the middle, the out: never two of them the same array), the SE
+   * pool and the policy head's planes. Through 29.0 every layer allocated
+   * its own output: some forty Float32Arrays per move. One pass at a time
+   * per net (the worker answers its messages in turn), so sharing is safe.
+   */
+  function scratch(net) {
+    if (net._scratch) return net._scratch;
+    const ch = net.input.outs;
+    net._scratch = {
+      pad: new Float32Array(Math.max(112, ch) * 100),
+      bufs: [0, 1, 2].map(() => new Float32Array(ch * 64)),
+      pool: new Float32Array(ch),
+      head: new Float32Array(net.policy.outs * 64),
+    };
+    return net._scratch;
+  }
+
   /** The 1858 policy logits for 112 input planes (a Float32Array of 112 × 64). */
   function policyLogits(net, planes) {
-    const pad = new Float32Array(Math.max(112, net.input.outs) * 100);
-    let x = conv3(planes, 112, net.input, true, pad);
+    const S = scratch(net), pad = S.pad, B = S.bufs;
+    let x = conv3(planes, 112, net.input, true, pad, B[0]);
     const ch = net.input.outs;
+    const other = (...used) => B.find((b) => !used.includes(b));
     for (const r of net.residual) {
       const skip = x;
-      const h = conv3(x, ch, r.conv1, true, pad);
-      const z = conv3(h, ch, r.conv2, false, pad);
+      const h = conv3(x, ch, r.conv1, true, pad, other(skip));
+      const z = conv3(h, ch, r.conv2, false, pad, other(skip, h));
       if (r.se) {
-        const pool = new Float32Array(ch);
+        const pool = S.pool;
         for (let c = 0; c < ch; c++) { let s = 0; for (let k = 0; k < 64; k++) s += z[c * 64 + k]; pool[c] = s / 64; }
         const s1 = fc(pool, r.se.w1, r.se.b1, true);
         const s2 = fc(s1, r.se.w2, r.se.b2, false);
@@ -215,8 +237,8 @@ export function maiaCore(IDX_TO_MOVE, CONV_POLICY_MAP) {
       }
       x = z;
     }
-    const p1 = conv3(x, ch, net.policy1, true, pad);
-    const head = conv3(p1, ch, net.policy, false, pad);
+    const p1 = conv3(x, ch, net.policy1, true, pad, other(x));
+    const head = conv3(p1, ch, net.policy, false, pad, S.head);
     const logits = new Float32Array(IDX_TO_MOVE.length).fill(-Infinity);
     for (let i = 0; i < CONV_POLICY_MAP.length; i++) {
       const j = CONV_POLICY_MAP[i];

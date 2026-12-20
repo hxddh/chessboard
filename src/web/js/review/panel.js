@@ -24,6 +24,7 @@ import { REVIEW_CHUNKS } from "../lazy-content.js";
 import { ChessReview } from "../review.js";
 import { ChessReviewGrade as Grade } from "../review-grade.js";
 import { ChessRepertoire } from "../repertoire.js";
+import { ChessExplain } from "../explain.js";
 import { tdot } from "../tdot.js";
 import { youSide } from "../app-state.js";
 
@@ -36,7 +37,7 @@ export function createReviewPanel(d) {
     statusText, openingFor, avail, inModal, setText, toast, savedToast, pgnFileName,
     deskHead, lineRows, paintLineRow, reviewLines, savePvAsVariation, lockPgnEdits,
     drawEvalCurve, drawEvalBar, judgeColours, renderWhyLine, renderRetry, renderMistakeList, renderMoments,
-    boardDrillSource, saveMines, savePuzzleState, rep,
+    boardDrillSource, saveMines, savePuzzleState, rep, io, appVersion,
   } = d;
   const document = doc;
   /** How much of a game's opening goes into an empty book: six moves a side. */
@@ -79,6 +80,8 @@ export function createReviewPanel(d) {
     // the export and the mark legend describe a report — none, and they do
     // not stand there promising one (audit F7)
     avail(document.getElementById("report-export"), !!analysisFor());
+    avail(document.getElementById("report-md"), !!analysisFor());
+    avail(document.getElementById("report-json"), !!analysisFor());
     // v11-0-plan P: the mark legend is a first-time note — it stands under
     // the first analysis kept on this device; after that the curve carries it
     // as its tooltip, and the marks speak for themselves
@@ -446,10 +449,17 @@ export function createReviewPanel(d) {
     return pgnFileName().replace(/\.pgn$/, "") + ".png";
   }
 
-  async function exportReport() {
+  /** chunk-report.js (the picture and, 30.0, the text), or null having said so. */
+  async function reportChunk() {
     let R = null;
     try { R = await loadChunk(REVIEW_CHUNKS.report.file, REVIEW_CHUNKS.report.global); } catch (_) { R = null; }
-    if (!R) { toast(t("msg.file.readFailed"), "fault"); return; }
+    if (!R) toast(t("msg.file.readFailed"), "fault");
+    return R;
+  }
+
+  async function exportReport() {
+    const R = await reportChunk();
+    if (!R) return;
     const cv = renderReportCanvas(R);
     if (!cv) { toast(t("rv.noReport")); return; }
     const name = reportFileName();
@@ -483,5 +493,16 @@ export function createReviewPanel(d) {
     } catch (_) { toast(t("msg.file.readFailed"), "fault"); }
   }
 
-  return { setAnalyzeUI, renderReview, exportReport };
+  // --- 30.0: the review as data (review-export.js, in chunk-report) ---------
+  // JSON for a program, Markdown for a person or an agent; both carry the
+  // training PGN — each mistake as a game from the position before it.
+
+  /** Save the review as `kind` ("json" | "md"). */
+  async function exportReviewText(kind) {
+    const R = await reportChunk();
+    if (R) await R.Export.save(kind, { analysisFor, sanHistory, gameAt, startFen, openingFor, t, tf, toast, pgnFileName, io, appVersion,
+      Chess, ChessExplain, ChessReview, START_FEN });
+  }
+
+  return { setAnalyzeUI, renderReview, exportReport, exportReviewText };
 }

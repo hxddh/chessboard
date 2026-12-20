@@ -121,6 +121,14 @@ export async function run() {
     const BUNDLE_BYTES_290 = 776000;
     assert(bundleBytes <= BUNDLE_BYTES_290,
       "29.0: bundle.js stays within 776,000 bytes (" + bundleBytes + (bundleBytes <= BUNDLE_BYTES_290 ? " ≤ " : " > ") + BUNDLE_BYTES_290 + " bytes)");
+    // 30.0: the line holds. The phase work added positional.js (the coach's
+    // positional facts), the deep-link and export wiring and the move menu's
+    // three items; it paid for them in the same version — the retry panel
+    // (review/retry.js, 13 KB) became chunk-retry.js, and the review's
+    // export gathers its facts in chunk-report.js — 775,582 bytes measured.
+    const BUNDLE_BYTES_300 = 776000;
+    assert(bundleBytes <= BUNDLE_BYTES_300,
+      "30.0: bundle.js stays within 776,000 bytes (" + bundleBytes + (bundleBytes <= BUNDLE_BYTES_300 ? " ≤ " : " > ") + BUNDLE_BYTES_300 + " bytes)");
     // …and the line is a ratchet (26.0, plan §5 M2): each release's line is at
     // or under the one before it, and the newest is at least 20 KB under
     // 25.2's. A version that needs room pays it back in the same version —
@@ -129,11 +137,11 @@ export async function run() {
     // history is what the rule is checked against.
     {
       const LINES = [["15.0", BUNDLE_BYTES_150], ["17.0", BUNDLE_BYTES_170], ["19.0", BUNDLE_BYTES_190],
-        ["25.0", BUNDLE_BYTES_250], ["25.2", BUNDLE_BYTES_252], ["26.0", BUNDLE_BYTES_260], ["29.0", BUNDLE_BYTES_290]];
+        ["25.0", BUNDLE_BYTES_250], ["25.2", BUNDLE_BYTES_252], ["26.0", BUNDLE_BYTES_260], ["29.0", BUNDLE_BYTES_290], ["30.0", BUNDLE_BYTES_300]];
       const up = LINES.filter((l, i) => i > 0 && l[1] > LINES[i - 1][1]).map((l) => l[0]);
       assert(up.length === 0, "26.0: the first-paint line only comes down, release by release (" + LINES.map((l) => l[0] + " " + l[1]).join(" → ") + ")" + (up.length ? " — raised in " + up.join(", ") : ""));
-      assert(BUNDLE_BYTES_252 - BUNDLE_BYTES_290 >= 20000 && BUNDLE_BUDGET >= BUNDLE_BYTES_150,
-        "26.0: the newest line is at least 20 KB under 25.2's (" + (BUNDLE_BYTES_252 - BUNDLE_BYTES_290) + " bytes), and the backstop budget is above them all");
+      assert(BUNDLE_BYTES_252 - BUNDLE_BYTES_300 >= 20000 && BUNDLE_BUDGET >= BUNDLE_BYTES_150,
+        "26.0: the newest line is at least 20 KB under 25.2's (" + (BUNDLE_BYTES_252 - BUNDLE_BYTES_300) + " bytes), and the backstop budget is above them all");
     }
     // …and the opening book and hand-authored puzzles are not in bundle.js:
     // both ride chunk-mined.js (mined-chunk.js)

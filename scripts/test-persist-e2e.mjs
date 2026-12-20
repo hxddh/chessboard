@@ -1897,6 +1897,42 @@ const snapshot = (page) => page.evaluate((keys) => Object.fromEntries(keys.map((
   await ctx.close();
 }
 
+// --- 30.0: chessboard: links — handed over like an opened file ---------------
+// (bridge.zig takeOpenFiles {"links":[…]}; deeplink.js checks every move;
+// io.js opens it through the same import as a file)
+{
+  const ctx = await freshContext();
+  await ctx.addInitScript(() => {
+    const fen = "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq - 2 3";
+    const queue = [{ links: ["chessboard://open?fen=" + encodeURIComponent(fen) + "&moves=Bb5%20a6%20Ba4&ply=2&arrows=b5c6:r"] }];
+    window.__queueLink = (l) => queue.push({ links: [l] });
+    window.zero = {
+      invoke: (cmd) => {
+        if (cmd === "chess.takeOpenFiles") { const q = queue.shift(); return Promise.resolve({ paths: [], links: q ? q.links : [] }); }
+        return Promise.resolve({});
+      },
+      on: () => () => {},
+      platform: { supports: () => Promise.resolve(true) },
+      os: {},
+    };
+  });
+  const { page, errs } = await open(ctx);
+  await page.waitForTimeout(1500);
+  const sans = () => page.evaluate(() => [...document.querySelectorAll(".move-list .mlmove:not(.mlgap)")].map((e) => e.textContent.trim()).join(" "));
+  const got = await sans();
+  assert(/Bb5/.test(got) && /a6/.test(got) && /Ba4/.test(got), "30.0 启动时收到一个 chessboard: 链接：从链接的 FEN 摆好，三步都上了着法表 (" + got + ")");
+  const view = await page.evaluate(() => ({ fen: window.__chess && window.__chess.fen ? window.__chess.fen() : null, shapes: window.__chess.shapes() }));
+  const arrows = (view.shapes && view.shapes.arrows) || [];
+  assert(arrows.some((a) => a.from === "b5" && a.to === "c6"), "30.0 ……停在 ply=2，链接要的箭头 b5→c6 画在这个局面上 (" + JSON.stringify(arrows) + ")");
+  await page.evaluate(() => window.__queueLink("chessboard://open?moves=e4%20e4"));
+  await page.waitForTimeout(2200);
+  assert((await sans()) === got, "30.0 一个走不通的链接：棋盘一步都不动");
+  const toast = await page.evaluate(() => [...document.querySelectorAll(".toast, #toast")].map((e) => e.textContent).join(" "));
+  assert(/moves/.test(toast), "30.0 ……并说出是哪一项不对 (" + toast.trim().slice(0, 80) + ")");
+  assert(errs.length === 0, "30.0 链接：没有页面异常 " + errs.join(" / "));
+  await ctx.close();
+}
+
 await browser.close();
 server.close();
 if (RECORD) {

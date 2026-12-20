@@ -30,6 +30,7 @@ export function createRetry(d) {
     setViewIndex, inModal, sync, draw, kingSquare, cursorSquare, bestArrowAt, choosePromotion,
     selectSquare, clearSelection, moveSound, evalScalar, SCAN_BUDGET, toast,
     Chess, ChessBoardView, ChessEngine, ChessExplain, ChessMistakes, ChessReview, youSide,
+    clockAt, PRESSURE,
   } = d;
   const document = doc;
   const BoardView = ChessBoardView;
@@ -98,8 +99,22 @@ export function createRetry(d) {
     return ex2;
   }
 
-  /** The sentence into `node`, moves drawn the way the move list draws them. */
-  function writeWhy(node, ex) {
+  /**
+   * 30.0: the clock, when the game carried one ([%clk]) and the mover was
+   * short of it — under PRESSURE (progress-metrics.js, the library's own
+   * line: a tenth of the side's first reading). The reading before ply `i`
+   * is the one after the same side's previous move. "m:ss", or null.
+   */
+  function clockNote(i) {
+    if (!clockAt || !Number.isInteger(i) || i < 0) return null;
+    const first = clockAt(i % 2), before = i >= 2 ? clockAt(i - 2) : first;
+    if (!Number.isFinite(first) || !Number.isFinite(before) || !(first > 0) || before >= first * PRESSURE) return null;
+    const s = Math.max(0, Math.round(before));
+    return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+  }
+
+  /** The sentence into `node`, moves drawn the way the move list draws them; `i`: the ply, for the clock. */
+  function writeWhy(node, ex, i) {
     node.replaceChildren();
     for (const p of ChessExplain.explainParts(ex, t)) {
       if (typeof p === "string") { node.appendChild(document.createTextNode(p)); continue; }
@@ -107,6 +122,13 @@ export function createRetry(d) {
       s.className = "why-san";
       writeSan(s, p.san, p.color);
       node.appendChild(s);
+    }
+    const clk = clockNote(i);
+    if (clk) {
+      const c = document.createElement("span");
+      c.className = "why-clock";
+      c.textContent = tf("rv.clockLow", [clk]);
+      node.appendChild(c);
     }
   }
 
@@ -161,7 +183,7 @@ export function createRetry(d) {
       jump.onclick = () => setViewIndex(i + 1);
       const why = document.createElement("span");
       why.className = "rv-mo-why";
-      if (ex) writeWhy(why, ex);
+      if (ex) writeWhy(why, ex, i);
       const retry = document.createElement("button");
       retry.type = "button";
       retry.className = "pv-act rv-mo-retry";
@@ -199,7 +221,7 @@ export function createRetry(d) {
     if (!ex) return;
     const why = document.createElement("span");
     why.className = "why-text";
-    writeWhy(why, ex);
+    writeWhy(why, ex, i);
     const retry = document.createElement("button");
     retry.type = "button";
     retry.className = "pv-act";
@@ -520,7 +542,7 @@ export function createRetry(d) {
     box.appendChild(row);
   }
 
-  return { renderMistakeList, renderWhyLine, startRetry, retryModel, retryClick, renderRetry,
+  return { renderMistakeList, renderWhyLine, startRetry, retryModel, retryClick, renderRetry, clockNote,
     mistakeFacts, retryFacts, writeWhy, plyLabel, learnPlies, startLearn, mistakePlies,
     /** 28.0 M2: red refutation arrow & threatened squares for ply `i`, or empty shapes */
     causeShapes: (i) => { const ex = mistakeFacts(i); return ex ? ChessExplain.causeShapes(ex, gameAt(i).fen(), Chess) : { arrows: [], circles: [] }; },

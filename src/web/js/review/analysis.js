@@ -35,6 +35,7 @@ import { ChessSrs } from "../srs.js";
 import { ChessExplain } from "../explain.js";
 import { motifOf } from "../motif.js";
 import { tdot } from "../tdot.js";
+import { phaseLetter } from "../game-misses.js";
 import { ownSide, youSide } from "../app-state.js";
 
 /**
@@ -332,6 +333,14 @@ export function createAnalysis(d) {
     return store.session.analysesKept;
   }
   function fileAnalysis(fen, sans, an) {
+    // 30.0: each ply's phase by material (game-misses.js), for the diagnosis
+    if (an && typeof an.ph !== "string") {
+      try {
+        const g = new Chess(fen || undefined), ph = [];
+        for (const s of sans) { ph.push(phaseLetter(g.fen())); if (!g.move(s)) break; }
+        an = Object.assign({}, an, { ph: ph.join("") });
+      } catch (_) { /* no phases: the move numbers answer */ }
+    }
     const next = ChessAnalysisStore.put(analysesList(), fen, sans, an, Date.now());
     if (next === store.session.analysesKept) return;
     store.session.analysesKept = next;

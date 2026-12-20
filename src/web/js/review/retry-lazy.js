@@ -24,13 +24,14 @@ import { ChessExplain } from "../explain.js";
 import { ChessMistakes } from "../mistakes.js";
 import { ChessReview } from "../review.js";
 import { youSide } from "../app-state.js";
+import { PRESSURE } from "../progress-metrics.js";
 
 /** what retry.js's factory returns, and what each door answers before it is here */
 const DOORS = {
   renderMistakeList: undefined, renderWhyLine: undefined, renderRetry: undefined,
   startRetry: undefined, startLearn: undefined, retryClick: undefined,
   retryModel: null, mistakeFacts: null, retryFacts: null, mistakeMotif: null, mistakeKey: null,
-  writeWhy: undefined, plyLabel: "", learnPlies: [], mistakePlies: [],
+  writeWhy: undefined, plyLabel: "", clockNote: null, learnPlies: [], mistakePlies: [],
   causeShapes: { arrows: [], circles: [] },
 };
 
@@ -39,7 +40,7 @@ const DOORS = {
  */
 export function createRetryLazy(d) {
   const state = { real: null, loading: null };
-  const bag = Object.assign({ Chess, ChessBoardView, ChessEngine, ChessExplain, ChessMistakes, ChessReview, youSide }, d);
+  const bag = Object.assign({ Chess, ChessBoardView, ChessEngine, ChessExplain, ChessMistakes, ChessReview, youSide, PRESSURE }, d);
 
   function ensure() {
     if (state.real) return Promise.resolve(state.real);

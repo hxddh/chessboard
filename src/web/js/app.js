@@ -1378,10 +1378,13 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   // v8-0-plan F4: why a ? or ?? was a mistake, and 再试一次 (7.8 §3), live
   // in review/retry.js — 30.0: chunk-retry.js, once there is an analysis
   const Retry = createRetryLazy({
-    onReady: () => { renderReview(); draw(); },
+    // the report's rebuild is keyed on what it shows; the chunk's arrival changes that too
+    onReady: () => { const rb = document.getElementById("review-body"); if (rb) rb.dataset.key = ""; renderReview(); sync(); },
     doc: document, store, t, tf, sideName, analysisFor, sanHistory, gameAt, startFen, boardMoveNo, writeSan,
     setViewIndex, inModal, sync, draw, kingSquare, cursorSquare, bestArrowAt, choosePromotion,
     selectSquare, clearSelection, moveSound, evalScalar, SCAN_BUDGET, toast, playOn: (o) => GameCtl.playOnFrom(o),
+    // 30.0: the [%clk] reading after ply i of the main line, seconds, or null
+    clockAt: (i) => { const id = store.game.line[i + 1]; const n = id != null ? ChessTree.nodeAt(store.game.tree, id) : null; return n ? ChessProgressMetrics.clkOf(n.comment) : null; },
   });
   const { renderMistakeList, renderWhyLine, retryModel, retryClick, renderRetry } = Retry;
   // v8-0-plan A4: the key moments and 从错误中学 live in review/moments.js, a chunk
@@ -1406,9 +1409,10 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     savedToast: (name, path, revealed) => savedToast(name, path, revealed), pgnFileName: () => pgnFileName(),
     deskHead, lineRows, paintLineRow, reviewLines, savePvAsVariation, lockPgnEdits,
     drawEvalCurve, drawEvalBar, judgeColours, renderWhyLine, renderRetry, renderMistakeList, renderMoments: Moments.render,
+    io: () => IO, appVersion: () => APP_VERSION, // 30.0: the review's export (both declared further down)
     boardDrillSource, saveMines, savePuzzleState, rep: { lines: (s) => RepUI.linesOf(s), add: (s, sans) => RepUI.edit(s, sans), bookAt: (s) => RepUI.bookAt(s), posKey: (fen) => ChessFide.positionKey(fen, null, Chess) },
   });
-  const { setAnalyzeUI, renderReview, exportReport } = ReviewPanel;
+  const { setAnalyzeUI, renderReview, exportReport, exportReviewText } = ReviewPanel;
 
   // v8-0-plan F4 (M4): how the game ended and the result card live in
   // game-end.js
@@ -1863,7 +1867,8 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     warm: (show) => loadChunk("chunk-me.js", "createMePage").then((create) => {
       if (MePage.real) { if (show) MePage.real.onShow(); return; }
       const m = MePage.real = create({ Icons, evalAch, libPlayedAt, loadStats, store, t, tf, Library, LIB_MIN_GAMES, drawRatingTrend, libEcoName: (e, n) => LibraryUI.libEcoName(e, n), Endgames: LessonsUI.Endgames, Metrics: ChessProgressMetrics, tdot, chartTokens,
-        owedNow, Srs, ratingLabel, ratingTip, diag: { view: () => LibraryUI.diagView(), charts: () => LibraryUI.charts(), prep: (redraw) => LibraryUI.prepDiag(redraw), count: () => LibraryUI.diagCount() } });
+        owedNow, Srs, ratingLabel, ratingTip, diag: { view: () => LibraryUI.diagView(), charts: () => LibraryUI.charts(), prep: (redraw) => LibraryUI.prepDiag(redraw), count: () => LibraryUI.diagCount() },
+        exportText: (...a) => IO.exportText(...a) }); // 30.0: the diagnosis's export
       m.renderAchievements(); m.renderRecordEntry(); if (show) m.onShow();
     }, () => {}),
     onShow: () => { if (MePage.real) MePage.real.onShow(); else MePage.warm(true); },
@@ -3502,7 +3507,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     document.getElementById("mm-fen").onclick = () => { const n = menuNode(); if (n) copyText(n.fen, t("msg.copy.fenDone")); };
     document.getElementById("mm-pgn").onclick = () => {
       const id = store.ui.moveMenu, n = menuNode();
-      if (n) copyText(pgnTo(store.game.tree.root.fen, ChessTree.pathTo(store.game.tree, id).map((x) => x.san)), t("msg.copy.pgnDone"));
+      if (n) copyText(pgnTo(store.game.tree.root.fen, ChessTree.pathTo(store.game.tree, id).map((x) => x.san)), t("msg.copy.pgnHere"));
     };
     document.getElementById("mm-board").onclick = async () => {
       const n = menuNode();
@@ -3738,6 +3743,11 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   document.getElementById("pgn-download").onclick = () => { downloadPgn(); };
   const reportBtn = document.getElementById("report-export");
   if (reportBtn) reportBtn.onclick = () => { exportReport(); };
+  // 30.0: the same review as data — JSON for a program, Markdown for a reader
+  for (const [id, kind] of [["report-json", "json"], ["report-md", "md"]]) {
+    const b = document.getElementById(id);
+    if (b) b.onclick = () => { exportReviewText(kind); };
+  }
   document.getElementById("pgn-paste").onclick = () => { pastePgn(); };
   document.getElementById("pgn-open").onclick = () => { openPgnFile(); };
   RepUI.wire();
@@ -3802,12 +3812,12 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   window.addEventListener("dragover", (ev) => ev.preventDefault());
   // 30.0: while files are over the window, say what letting go does
   const dropHint = document.getElementById("drop-hint");
-  let dragDepth = 0;
+  const drag = { depth: 0 };   // enter/leave fire per element: count them
   const hasFiles = (ev) => !!(ev.dataTransfer && [...(ev.dataTransfer.types || [])].includes("Files"));
-  window.addEventListener("dragenter", (ev) => { if (hasFiles(ev) && ++dragDepth === 1 && dropHint) dropHint.hidden = false; });
-  window.addEventListener("dragleave", (ev) => { if (hasFiles(ev) && --dragDepth <= 0 && dropHint) { dragDepth = 0; dropHint.hidden = true; } });
+  window.addEventListener("dragenter", (ev) => { if (hasFiles(ev) && ++drag.depth === 1 && dropHint) dropHint.hidden = false; });
+  window.addEventListener("dragleave", (ev) => { if (hasFiles(ev) && --drag.depth <= 0 && dropHint) { drag.depth = 0; dropHint.hidden = true; } });
   window.addEventListener("drop", (ev) => {
-    dragDepth = 0;
+    drag.depth = 0;
     if (dropHint) dropHint.hidden = true;
     ev.preventDefault();
     const f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
@@ -3941,6 +3951,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     loadLearnState, Mistakes, loadMines, Progress, loadPuzzleState, restoreAnalysis, statsCache, renderStats,
     LibraryUI, RepUI, loadAchSeen, syncAutoFlip, gameResultToken, clearEndingFlags, adoptHeaderResult,
     stopEditor, moveCount, Shell, switchMode, appGameOver,
+    setViewIndex, analyzeGame, SCAN_BUDGET, // 30.0: a chessboard: link's position, and its review
   });
   const {
     copyText, pgnFileName, savedToast, exportText, downloadPgn, pickFromList, finishPick,

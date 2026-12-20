@@ -605,7 +605,9 @@ const global = typeof window !== "undefined" ? window : globalThis;
       try {
         const r = await global.zero.invoke("chess.takeOpenFiles", {});
         const paths = r && Array.isArray(r.paths) ? r.paths.filter((p) => typeof p === "string" && p) : [];
-        if (paths.length) await handler({ paths: paths });
+        // 30.0: chessboard: links come the same way (bridge.zig), as text
+        const links = r && Array.isArray(r.links) ? r.links.filter((l) => typeof l === "string" && l) : [];
+        if (paths.length || links.length) await handler({ paths: paths, links: links });
       } catch (_) { /* an older shell without the command: nothing to open */ } finally { busy = false; }
     }
     take();

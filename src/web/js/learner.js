@@ -69,7 +69,7 @@ function windowOf(games) {
   for (const g of games) {
     w.moves += g.moves;
     for (const m of g.miss) {
-      w.phase[phaseOf(m.moveNo)]++;
+      w.phase[phaseOf(m.moveNo, m.ph)]++;
       if (m.motif) w.motif[m.motif] = (w.motif[m.motif] || 0) + 1;
     }
   }

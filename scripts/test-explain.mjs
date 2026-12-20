@@ -403,8 +403,8 @@ const FIXED = fenAfter("e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5 Nxf7 Kxf7 Qf3+ Ke
   // read off explain.js itself, so a sentence added there cannot miss a language
   const src = fs.readFileSync(path.join(root, "src/web/js/explain.js"), "utf8");
   const keys = [...new Set(src.match(/"ex\.[A-Za-z0-9]+"/g).map((k) => k.slice(1, -1)))];
-  // 14.0 B: + ex.betterWins
-  assert(keys.length === 23, "explain.js 用到 23 个句型 (" + keys.length + ")");
+  // 14.0 B: + ex.betterWins; 30.0: + the nine ex.pos* (positional.js)
+  assert(keys.length === 32, "explain.js 用到 32 个句型 (" + keys.length + ")");
   for (const lang of LANGS) {
     const missing = keys.filter((k) => !ChessI18n.DICT[lang][k]);
     assert(missing.length === 0, lang + "：" + keys.length + " 个句型都在" + (missing.length ? " —— 缺 " + missing.join(", ") : ""));

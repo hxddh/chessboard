@@ -698,6 +698,8 @@
           <button type="button" class="act-btn" id="more-explorer-open" data-i18n="xp.title" hidden>开局浏览器</button>
           <button type="button" class="act-btn" id="editor-open" title="摆出任意局面再开始对局" data-i18n-title="tip.editor.open" data-i18n="act.editorLong">编辑局面</button>
           <button type="button" class="act-btn" id="report-export" title="把复盘结论存成一张图" data-i18n-title="tip.reportExport" data-i18n="act.reportExport">导出复盘图</button>
+          <button type="button" class="act-btn" id="report-md" title="把复盘存成 Markdown：结论、每步评分、错着原因与训练棋谱" data-i18n-title="tip.reportMd" data-i18n="act.reportMd">导出复盘文字</button>
+          <button type="button" class="act-btn" id="report-json" title="把复盘存成 JSON，供其他程序读取" data-i18n-title="tip.reportJson" data-i18n="act.reportJson">导出复盘数据</button>
           <button type="button" class="act-btn" id="pgn-paste" title="从剪贴板粘贴 PGN" data-i18n-title="tip.pgn.paste" data-i18n="act.paste">粘贴</button>
           <button type="button" class="act-btn" id="pgn-open" title="打开 PGN 文件到棋盘，不放进棋谱库(也可直接拖入窗口)" data-i18n-title="tip.pgn.open" data-i18n="act.openBoard">打开到棋盘</button>
           <button type="button" class="act-btn" id="fen-copy" data-i18n="act.fen" title="复制当前局面 FEN" data-i18n-title="tip.fen.copy">FEN</button>
@@ -1132,6 +1134,11 @@
           <section class="side-section page-sec page-wide" id="sec-diag" hidden>
             <div class="side-h-row">
               <h2 class="side-h" data-i18n="diag.title">诊断</h2>
+              <!-- 30.0: the diagnosis as text (the page's sentences) or as data -->
+              <span class="side-h-acts">
+              <button type="button" class="tool-txt" id="diag-export-md" data-i18n="diag.exportMd" title="把诊断存成 Markdown" data-i18n-title="tip.diag.exportMd">导出文字</button>
+              <button type="button" class="tool-txt" id="diag-export-json" data-i18n="diag.exportJson" title="把诊断存成 JSON，供其他程序读取" data-i18n-title="tip.diag.exportJson">导出数据</button>
+              </span>
             </div>
             <div class="me-sw" id="me-sw" hidden></div>
             <div id="diag-lib" hidden>
@@ -1408,7 +1415,7 @@
       <!-- 30.0: what to do with the position the move reaches -->
       <button type="button" role="menuitem" id="mm-fen" data-i18n="ml.copyFen">复制此处的 FEN</button>
       <button type="button" role="menuitem" id="mm-pgn" data-i18n="ml.copyPgn">复制到此处的 PGN</button>
-      <button type="button" role="menuitem" id="mm-board" data-i18n="ml.fromHere">从这里开分析盘</button>
+      <button type="button" role="menuitem" id="mm-board" data-i18n="ml.fromHere">从这里摆一块新盘</button>
     </div>
     <!-- 30.0: a file dragged over the window — what letting go will do -->
     <div class="drop-hint" id="drop-hint" aria-hidden="true" hidden><span data-i18n="drop.hint">松开即可导入 PGN</span></div>

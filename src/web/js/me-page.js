@@ -41,7 +41,7 @@ export function evalBadges(st, ls, games, book, lessons, seen) {
 export function createMePage(d) {
   const {
     Icons, evalAch, libPlayedAt, loadStats, store, t, tf, Library, LIB_MIN_GAMES, drawRatingTrend, libEcoName,
-    Endgames, Metrics, tdot, chartTokens, owedNow, Srs, ratingLabel, ratingTip, diag,
+    Endgames, Metrics, tdot, chartTokens, owedNow, Srs, ratingLabel, ratingTip, diag, exportText,
   } = d;
 
   function renderAchievements() {
@@ -454,6 +454,49 @@ export function createMePage(d) {
       if (k.scrollWidth > k.clientWidth && !k.title) k.title = k.textContent;
     }
   }
+
+  // --- 30.0: the diagnosis taken away, for a reader or a program -----------
+  // The Markdown is the page's own sentences, read off what renderDiag drew
+  // (nothing said there that the page does not say); the JSON is the numbers
+  // they come from — library.js diagnose() as it is, and the strengths.
+
+  function diagnosisData() {
+    const view = diag.view();
+    return {
+      format: "chessboard.diagnosis", version: 1,
+      diagnosis: Library.diagnose(view.games, LIB_MIN_GAMES),
+      strengths: Metrics.strengths((store.session.puzzleState || {}).themes, Library.diagnose(store.session.library, LIB_MIN_GAMES)),
+    };
+  }
+
+  function diagnosisMarkdown() {
+    const out = [];
+    const head = document.querySelector("#sec-diag .side-h");
+    out.push("# " + (head ? head.textContent : ""), "");
+    for (const col of document.querySelectorAll("#me-sw > div")) {
+      const h = col.querySelector("h3");
+      if (h) out.push("## " + h.textContent, "");
+      for (const r of col.querySelectorAll(".me-row")) out.push("- " + r.querySelector(".me-k").textContent + ": " + r.querySelector(".me-v").textContent);
+      out.push("");
+    }
+    const el = byId("lib-diag");
+    for (const c of el ? el.children : []) {
+      if (c.matches(".stat-row")) {
+        const k = c.querySelector(".stat-k").textContent, v = c.querySelector(".stat-v").textContent;
+        if (v) out.push("- " + k + ": " + v);
+        else out.push("", "### " + k, "");
+      } else if (!c.matches("canvas, svg, figure") && c.textContent.trim()) out.push("", c.textContent.trim(), "");
+    }
+    return out.filter((x, i, a) => x || a[i - 1]).map((x) => x + "\n").reduce((a, x) => a.concat(x), "");
+  }
+
+  function wireDiagExport() {
+    const stamp = () => { const n = new Date(); const p = (x) => String(x).padStart(2, "0"); return n.getFullYear() + p(n.getMonth() + 1) + p(n.getDate()); };
+    const md = byId("diag-export-md"), js = byId("diag-export-json");
+    if (md) md.onclick = () => exportText("chess-diagnosis-" + stamp() + ".md", diagnosisMarkdown(), "text/markdown", t("diag.exportTitle"));
+    if (js) js.onclick = () => exportText("chess-diagnosis-" + stamp() + ".json", JSON.stringify(diagnosisData(), null, 2) + "\n", "application/json", t("diag.exportTitle"));
+  }
+  wireDiagExport();
 
   // a canvas drawn at one width and shown at another is blurred or cut
   window.addEventListener("resize", () => invalidate());

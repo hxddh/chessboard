@@ -1389,6 +1389,8 @@
       gap: 12px;
     }
     .side-h-row .side-h { margin: 0; height: auto; }
+    /* 30.0: a heading's own buttons, together at its right (诊断's 导出) */
+    .side-h-acts { display: flex; gap: 8px; }
     .side-h-meta { font-size: 0.75rem; color: var(--muted); }
     /* A section that holds more than one heading — statistics, which stacks
        统计 / 对局历史 / 成就 — needs air above every heading but its first.
@@ -2376,7 +2378,7 @@
     .drop-hint {
       position: absolute; inset: 8px; z-index: 55; pointer-events: none;
       display: grid; place-items: center;
-      border: 2px dashed var(--line-strong); border-radius: var(--radius-lg);
+      border: 2px solid var(--line-strong); border-radius: var(--radius-lg);
       background: color-mix(in srgb, var(--panel) 80%, transparent);
       color: var(--text); font-size: 1.125rem;
     }
@@ -3504,6 +3506,8 @@
     }
     .why-text { flex: 1 1 10em; line-height: var(--lh-prose); }
     .why-san { white-space: nowrap; }
+    /* 30.0: the clock beside the reason, when it was short */
+    .why-clock { display: block; color: var(--muted); }
     /* 13.0 I: 「人会怎么走」 — one line, the engine desk's size; the common-
        mistake note under it is prose (review/human-line.js) */
     .human-line {
