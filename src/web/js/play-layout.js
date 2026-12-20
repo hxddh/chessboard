@@ -163,6 +163,11 @@ function keepCurrentInView(list) {
   const soon = () => { tries = 0; if (!frame) frame = requestAnimationFrame(check); };
   const sizes = new ResizeObserver(soon);
   sizes.observe(list);
+  // 30.0: and after app.js places the list. WebKit clamped that to the range
+  // of the list's box before it last shrank (a 120-move game at 1024×768 under
+  // the two-line review row: 1297 of 1341 on End, the last move two rows under
+  // the edge) with no resize or mutation after it to ask again
+  list.addEventListener("ml-placed", soon);
   for (const row of list.children) sizes.observe(row);
   new MutationObserver((recs) => {
     for (const r of recs) {
