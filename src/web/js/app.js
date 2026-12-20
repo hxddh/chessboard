@@ -43,6 +43,7 @@ import { createShell, SETTING_CATS } from "./shell.js";
 import { createTodayPage } from "./today-page.js";
 import { createAnalyseEntry } from "./analyse-entry.js";
 import { createPaletteLazy } from "./palette-lazy.js";
+import { ChessMistakes } from "./mistakes.js";
 import { THEME_IDS } from "./trainer/themes.js";
 import { createPrefsUI } from "./prefs-ui.js";
 import { ChessReview } from "./review.js";
@@ -1083,9 +1084,27 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   /** Fischer increment: credit the mover once their move is completed. */
   function applyIncrement(mover) {
     const tc = parseTc(store.game.timeControl);
-    if (!store.game.clock || !tc || !tc.inc || store.game.flagFall) return;
-    store.game.clock[mover] += tc.inc * 1000;
+    if (!store.game.clock || store.game.flagFall) return;
+    if (tc && tc.inc) store.game.clock[mover] += tc.inc * 1000;
+    stampClock(mover);
     renderClocks();
+  }
+
+  /**
+   * 31.0 §3.1: the mover's clock, after the move and its increment, onto the
+   * move as `[%clk h:mm:ss]` — what Lichess writes. A local timed game used
+   * to keep no reading at all, so the time-pressure facts (progress-metrics.js),
+   * the review's clock notes (review/retry.js) and a PGN export's clocks had
+   * nothing to read in exactly the games played here. The move list does not
+   * show the command (ChessPgnParser.visibleComment).
+   */
+  function stampClock(mover) {
+    const line = store.game.line, tree = store.game.tree;
+    if (!tree || !line || line.length < 2 || store.game.imported) return;
+    const id = line[line.length - 1];
+    const n = ChessTree.nodeAt(tree, id);
+    if (!n || !n.san || store.game.viewIndex !== line.length - 1) return;
+    ChessTree.setComment(tree, id, ChessProgressMetrics.withClk(n.comment, store.game.clock[mover] / 1000));
   }
 
   /**
@@ -1983,6 +2002,8 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
    * every line is a button that puts the cursor on it — switching line when
    * it has to (goToNode).
    */
+  /** 31.0 §3.1: a comment as the move list shows it — no [%clk] / [%eval] commands */
+  const shown = (c) => ChessPgnParser.visibleComment(c);
   function renderMoveList() {
     const el = document.getElementById("move-list");
     if (!el) return;
@@ -2031,7 +2052,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     // one entry per top-level block: a row of plies, a comment, or the
     // alternatives to a mainline move
     const items = [];
-    if (tree.root.comment) items.push({ kind: "comment", key: "c0", sig: tree.root.comment, text: tree.root.comment });
+    if (shown(tree.root.comment)) items.push({ kind: "comment", key: "c0", sig: tree.root.comment, text: shown(tree.root.comment) });
     let row = null;
     const flush = () => { if (row) { items.push(row); row = null; } };
     let prev = tree.root;
@@ -2041,9 +2062,9 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
       row.nodes.push(n);
       row.plies.push(i);
       const alts = prev.children.slice(1);
-      if (n.comment || alts.length) {
+      if (shown(n.comment) || alts.length) {
         flush();
-        if (n.comment) items.push({ kind: "comment", key: "c" + n.id, sig: n.comment, text: n.comment });
+        if (shown(n.comment)) items.push({ kind: "comment", key: "c" + n.id, sig: n.comment, text: shown(n.comment) });
         if (alts.length) items.push({ kind: "var", key: "v" + prev.id, sig: alts.map((alt) => lineSig(prev, alt)).join("|"), parent: prev, alts });
       }
       prev = n;
@@ -2122,7 +2143,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
         box.appendChild(moveButton(node, "mlv"));
         if (node.id === curId) box.appendChild(menuButton(node));
         force = false;
-        if (node.comment) { box.appendChild(commentNode(node.comment, "mlvcomment")); force = true; }
+        if (shown(node.comment)) { box.appendChild(commentNode(shown(node.comment), "mlvcomment")); force = true; }
         if (node === prev.children[0]) {
           for (const alt of prev.children.slice(1)) {
             const nest = document.createElement("span");
@@ -3762,6 +3783,9 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     if (openBtn) openBtn.onclick = () => { openLibList(null, { src: "all" }); };
     const listClose = document.getElementById("lib-list-close");
     if (listClose) listClose.onclick = closeLibList;
+    // 31.0 §3.4: 我的's 残局 line of what is due opens the first of them
+    const egBody = document.getElementById("eg-body");
+    if (egBody) egBody.onclick = (ev) => { if (ev.target.closest("[data-eg-due]")) goEndgame(null); };
     const diagEl = document.getElementById("lib-diag");
     if (diagEl) {
       diagEl.onclick = (ev) => {
@@ -3770,6 +3794,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
         let pick = null;
         try { pick = JSON.parse(b.dataset.diagPick); } catch (_) { pick = null; }
         if (!pick) return;
+        if (pick.kind === "train") { trainFromDiag(pick); return; }   // 31.0 §3.4
         openLibList(pick);   // 19.0 S2: from 我的's diagnosis (it was a dialog's)
       };
     }
@@ -3899,6 +3924,44 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
       switchMode("pvp"); store.session.analysisBoard = true; loadFenAsGame(new Chess().fen(), t("an.boardNote")); Shell.toBoard();
     } });
   AnalyseEntry.wire();
+  /**
+   * 31.0 §3.4: a door on 我的's diagnosis, opened — a motif is today's motif
+   * step (its puzzles, the player's own first); a phase or an opening is the
+   * player's own drills from it, the first unsolved one, in 错题; the end
+   * phase with none of those is the endgame camp, what is due first.
+   */
+  function trainFromDiag(pick) {
+    if (pick.motif) { dailyJump({ kind: "motif", motif: pick.motif, n: 2 }); return; }
+    const ecoById = new Map((store.session.library || []).map((g) => [g.id, g.eco || ""]));
+    const sel = pick.phase ? { phase: pick.phase } : { eco: pick.eco };
+    const list = ChessMistakes.slice(store.session.mines, sel, (id) => ecoById.get(id), store.session.puzzleState.solved);
+    if (list.length) {
+      store.session.puzzleState.cat = "mine";
+      savePuzzleState();
+      const go = () => {
+        const all = puzzlesInCat("mine");
+        startPuzzleAt("mine", Math.max(0, all.findIndex((p) => p.id === list[0].id)));
+        setSideTab("play", { top: true });
+      };
+      if (store.session.mode !== "puzzle") { switchMode("puzzle"); go(); }
+      else { go(); saveSettings(); sync(); }
+      return;
+    }
+    if (pick.phase === "end") goEndgame(null);
+  }
+
+  /** An endgame by id (null: what is due first, else where the camp picks up) — from any mode. */
+  function goEndgame(id) {
+    const E = LessonsUI.Endgames;
+    const open = () => {
+      const to = id || E.due()[0] || E.resumeId();
+      if (store.session.mode !== "learn") switchMode("learn");
+      if (to) LessonsUI.startEndgame(to);
+      setSideTab("play", { top: true });
+    };
+    E.whenReady(open);
+  }
+
   // v10-0-plan A3: ⌘K — find a lesson, an endgame, a theme, a game or an action (palette.js, a chunk)
   const Palette = createPaletteLazy({ doc: document, t, tf, tdot, Dlg, store, LESSONS, lessonText, THEME_IDS, Endgames: LessonsUI.Endgames,
     SETTING_CATS, run: {
@@ -3906,7 +3969,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
       paste: () => pastePgn(), editor: () => { Shell.go("play"); document.getElementById("editor-open").click(); }, fen: () => document.getElementById("fen-load-open").click(),
       exportPgn: () => downloadPgn(), flip: () => { Shell.go("play"); setFlipped(!store.game.flipped); }, go: (v) => Shell.go(v),
       train: (s) => Shell.openTrain(s), settings: (c) => { store.ui.setCat = c; Shell.go("settings"); }, lesson: (i) => dailyJump({ kind: "lesson", i }),
-      theme: (id) => goTheme(id), endgame: (id) => LessonsUI.startEndgame(id), libGame: (e) => loadLibraryEntry(e) } });
+      theme: (id) => goTheme(id), endgame: (id) => goEndgame(id), libGame: (e) => loadLibraryEntry(e) } });
   // v8-0-plan C3: 开局浏览器 — the key, the panel's state; the panel itself is a chunk
   createExplorerLazy({ store, t, tf, tdot, viewGame, gameAt, setViewIndex, movePath, startClockIfIdle, saveSettings, library: LibraryUI, repertoire: RepUI, saved: Persist.read("settings").value });
   /**

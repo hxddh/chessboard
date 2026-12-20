@@ -768,7 +768,16 @@ function evalsOf(root) {
   return has ? out : null;
 }
 
+/**
+ * 31.0 §3.1: a comment as a reader sees it — the embedded commands
+ * (`[%clk …]`, `[%eval …]`, `[%emt …]`, any `[%word …]`) are data for the
+ * app, not words; what is left, spaces tidied, or "" when nothing is.
+ */
+function visibleComment(text) {
+  return String(text || "").replace(/\[%[A-Za-z]\w*[^\]]*\]/g, " ").replace(/\s+/g, " ").trim();
+}
+
 export const ChessPgnParser = {
-  START_FEN, STR, SUFFIX_NAG, NULL_SAN, tokenize, parsePgn, splitGames, parseGamesAsync, serializePgn, parseComment, formatComment, parseEvalTag, evalsOf,
+  START_FEN, STR, SUFFIX_NAG, NULL_SAN, tokenize, parsePgn, splitGames, parseGamesAsync, serializePgn, parseComment, formatComment, parseEvalTag, evalsOf, visibleComment,
 };
-export { START_FEN, STR, SUFFIX_NAG, NULL_SAN, tokenize, parsePgn, splitGames, parseGamesAsync, serializePgn, parseComment, formatComment, parseEvalTag, evalsOf };
+export { START_FEN, STR, SUFFIX_NAG, NULL_SAN, tokenize, parsePgn, splitGames, parseGamesAsync, serializePgn, parseComment, formatComment, parseEvalTag, evalsOf, visibleComment };

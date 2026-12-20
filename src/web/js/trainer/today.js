@@ -324,7 +324,9 @@ export function createTodayUI(d) {
       const met = goalsMet();
       setText(title, dailyStepLabel(steps[at], met));
       // a sitting under way keeps its 第 N 项; one not begun after the goals is extra
-      setText(meta, tdot(dailyStepWhy(steps[at]), met && !run ? t("daily.extra") : steps.length > 1 && tf("daily.of", [at + 1, steps.length])));
+      // 31.0 §3.3: and about how long what is left of it takes
+      const mins = Planner.minutes(steps.slice(at));
+      setText(meta, tdot(dailyStepWhy(steps[at]), met && !run ? t("daily.extra") : steps.length > 1 && tf("daily.of", [at + 1, steps.length]), mins > 0 && tf("daily.minutes", [mins])));
       setText(go, t(run ? "today.goOn" : "today.go"));
       paint(stepFen(steps[at]));
       renderDailyPlan(steps, run ? at : -1, met);

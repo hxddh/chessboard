@@ -47,6 +47,21 @@ export function clkOf(comment) {
   return Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3]);
 }
 
+/** 31.0 §3.1: "h:mm:ss" for `[%clk]` — whole seconds, as Lichess writes them. */
+export function clkText(seconds) {
+  const s = Math.max(0, Math.round(Number(seconds) || 0));
+  return Math.floor(s / 3600) + ":" + String(Math.floor(s / 60) % 60).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+}
+
+/**
+ * 31.0 §3.1: `comment` with its `[%clk]` set to `seconds` — the one already
+ * there replaced, the rest of the comment kept as it was.
+ */
+export function withClk(comment, seconds) {
+  const rest = String(comment || "").replace(/\s*\[%clk\s[^\]]*\]\s*/g, " ").trim();
+  return (rest ? rest + " " : "") + "[%clk " + clkText(seconds) + "]";
+}
+
 /**
  * The mainline's clock readings, one per ply (whole seconds, null where a
  * move has none), or null when the game has no clock at all.
@@ -248,5 +263,5 @@ export function strengths(themes, diag) {
 
 export const ChessProgressMetrics = {
   ADV_CP, MIN_CONVERT, MIN_RESIL, MIN_CLOCK, PRESSURE, MIN_THEME, HEAT_WEEKS,
-  clkOf, clocksOf, factsOf, crossGame, ratingAfter, gameRatingSeries, dayCounts, heatGrid, strengths,
+  clkOf, clkText, withClk, clocksOf, factsOf, crossGame, ratingAfter, gameRatingSeries, dayCounts, heatGrid, strengths,
 };

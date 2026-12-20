@@ -151,6 +151,49 @@ export function trend(m, motif) {
   return { before: [m.prior.games, m.prior.motif[motif] || 0], after: [m.recent.games, m.recent.motif[motif] || 0] };
 }
 
+/** 31.0 §3.2: how far a rate must move, both ways, before the trend says it moved */
+export const TREND_SHIFT = 0.25;
+
+/**
+ * 31.0 §3.2: one trend, the two windows of `trend()` with a direction —
+ * continuous where better() is a verdict: "down" when the recent rate (per
+ * 100 of the player's moves) is at least TREND_SHIFT under the prior one
+ * *and* there is at least one fewer, "up" the same the other way, else
+ * "same". Counts this small move by chance; a direction is said only past
+ * both bars, never from a single mistake's difference.
+ * @param {[number, number, number]} before [games, mistakes, moves]
+ * @param {[number, number, number]} after [games, mistakes, moves]
+ */
+export function direction(before, after) {
+  const rb = per100(before[1], before[2]), ra = per100(after[1], after[2]);
+  if (after[1] <= before[1] - 1 && ra <= rb * (1 - TREND_SHIFT)) return "down";
+  if (after[1] >= before[1] + 1 && ra >= rb * (1 + TREND_SHIFT)) return "up";
+  return "same";
+}
+
+/**
+ * 31.0 §3.2: the trends 今天 shows under 本周重点 — each motif asked for,
+ * then the opening and the endgame (the phases the diagnosis splits): the
+ * prior ten games against the latest ten, whatever they say. Through 30.0
+ * the card said one sentence when a motif had halved on both counts and
+ * nothing otherwise — progress short of half, or a phase, was never told.
+ * Empty below the floor; a row with no mistakes in either window is left out.
+ * @param {object} m model()
+ * @param {string[]} motifs the week's motifs
+ * @returns {Array<{kind: "motif"|"phase", key: string, before: [number, number], after: [number, number], dir: string}>}
+ */
+export function trends(m, motifs) {
+  if (!m || !m.enough) return [];
+  const p = m.prior, r = m.recent, out = [];
+  const add = (kind, key, pn, rn) => {
+    if (!pn && !rn) return;
+    out.push({ kind, key, before: [p.games, pn], after: [r.games, rn], dir: direction([p.games, pn, p.moves], [r.games, rn, r.moves]) });
+  };
+  for (const k of motifs || []) add("motif", k, p.motif[k] || 0, r.motif[k] || 0);
+  for (const k of ["opening", "end"]) add("phase", k, p.phase[k], r.phase[k]);
+  return out;
+}
+
 /**
  * The review's line: how often `motif` caught the player in the recent games
  * — only once there are `half` of them (a smaller window is not "最近 10 盘").
@@ -161,4 +204,4 @@ export function recentOf(m, motif) {
   return { games: m.recent.games, n: m.recent.motif[motif] || 0 };
 }
 
-export const ChessLearner = { playedAt, series, model, weakest, better, trend, recentOf };
+export const ChessLearner = { playedAt, series, model, weakest, better, trend, recentOf, direction, trends, TREND_SHIFT };

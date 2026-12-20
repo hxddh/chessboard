@@ -210,9 +210,12 @@ export function createEndgames(d) {
     // 9.0 S3: a record, not a second way in — the camp is 训练 · 残局; what
     // is due is a line here (and ↻ in that catalog)
     const soon = due();
+    // 31.0 §3.4: …and the line is the way to them (the first due opens)
     if (soon.length) {
-      const row = document.createElement("div");
-      row.className = "stat-row";
+      const row = document.createElement("button");
+      row.type = "button";
+      row.className = "stat-row stat-row-link";
+      row.dataset.egDue = soon[0];
       const k = document.createElement("span");
       k.className = "stat-k";
       k.textContent = tf("eg.reviewN", [soon.length]);

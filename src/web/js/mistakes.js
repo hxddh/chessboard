@@ -17,6 +17,7 @@
  * The caller owns persistence and timestamps.
  * @module mistakes
  */
+import { phaseLetter, phaseOf } from "./game-misses.js";
 
 /**
  * The personal book is a working set, not an archive.
@@ -424,4 +425,28 @@ function costOf(before, after, side, R) {
   return { from: wp(before), to: wp(after), mate: s * before >= 9000 && s * after < 9000 };
 }
 
-export const ChessMistakes = { MAX_MINES, KEEP_PER_MOTIF, PER_GAME, MINED, capPerGame, mineId, candidatesFrom, drillFrom, addMines, reviseMines, queueFresh, isAccepted, judgeAlt, costOf };
+/**
+ * 31.0 §3.4: the drills of one slice the diagnosis on 我的 names — the
+ * phase a position stands in (game-misses.js: the end by material, the
+ * opening by move number), or the opening (ECO) of the library game it was
+ * mined from. Unsolved first, in the book's order; what 练这一段 /
+ * 练这个开局 serves, and the count it says. A slice with none is not
+ * offered: a training door that opens on nothing is a statistic again.
+ * @param {object[]} list the personal book
+ * @param {{phase?: string, eco?: string}} sel
+ * @param {(id: string) => string} ecoOf a library game's ECO by id ("" if none)
+ * @param {object} solved id → solved
+ * @returns {object[]}
+ */
+function slice(list, sel, ecoOf, solved) {
+  const done = solved || {};
+  const inIt = (m) => {
+    if (!m || !m.fen) return false;
+    if (sel.phase) return phaseOf(Number(m.fen.split(" ")[5]) || 1, phaseLetter(m.fen)) === sel.phase;
+    if (sel.eco) return !!(m.from && m.from.kind === "lib" && ecoOf && String(ecoOf(m.from.id) || "") === sel.eco);
+    return false;
+  };
+  return (list || []).filter((m) => inIt(m) && !done[m.id]);
+}
+
+export const ChessMistakes = { slice, MAX_MINES, KEEP_PER_MOTIF, PER_GAME, MINED, capPerGame, mineId, candidatesFrom, drillFrom, addMines, reviseMines, queueFresh, isAccepted, judgeAlt, costOf };

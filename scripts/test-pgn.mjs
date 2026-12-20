@@ -674,6 +674,10 @@ function mainlineSans(root) {
   assert(T("1. e4 e5 2. \u2658" + "f".repeat(70)) === "san:2 san:2 san:71", "31.0 …a figurine word too");
 }
 
+// 31.0 §3.1: what the move list shows of a comment — the commands are data
+assert(P.visibleComment("[%clk 0:03:00]") === "" && P.visibleComment("Good [%clk 0:01:02] move [%eval 0.3]") === "Good move" && P.visibleComment("{x} [%emt 0:00:04]") === "{x}" && P.visibleComment(null) === "",
+  "31.0 visibleComment drops [%clk] / [%eval] / any [%cmd …] and keeps the words");
+
 if (failed) {
   console.error(failed + " test(s) failed");
   process.exit(1);

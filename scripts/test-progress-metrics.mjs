@@ -40,6 +40,10 @@ const pc = (x) => (x == null ? "null" : (Math.round(x * 1000) / 10) + "%");
   assert(M.clkOf("[%clk 0:03:00]") === 180, "Lichess 的整秒");
   assert(M.clkOf("[%clk 0:00:05.3]") === 5.3, "chess.com 的十分之一秒");
   assert(M.clkOf("good move [%clk 1:02:03] [%eval 0.3]") === 3723, "混在别的注释和命令中间");
+  // 31.0 §3.1：本机对局写钟面
+  assert(M.clkText(185.4) === "0:03:05" && M.clkText(3723) === "1:02:03", "31.0 clkText 写成 h:mm:ss（整秒）");
+  assert(M.withClk("", 180) === "[%clk 0:03:00]" && M.withClk("好棋 [%clk 0:01:00]", 59) === "好棋 [%clk 0:00:59]" && M.clkOf(M.withClk("x", 42)) === 42,
+    "31.0 withClk：没有就加上，有了就换掉，别的评注留着");
   assert(M.clkOf("[%clk 2:59]") === 179, "只有分:秒");
   assert(M.clkOf("[%eval 0.3]") === null && M.clkOf(null) === null, "没有钟就是 null");
   const g = P.parsePgn('[Event "x"]\n\n1. e4 { [%clk 0:03:00] } e5 { [%clk 0:02:58.4] } 2. Nf3 Nc6 { [%clk 0:02:50] } *').games[0];

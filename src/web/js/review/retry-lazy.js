@@ -31,7 +31,7 @@ const DOORS = {
   renderMistakeList: undefined, renderWhyLine: undefined, renderRetry: undefined,
   startRetry: undefined, startLearn: undefined, retryClick: undefined,
   retryModel: null, mistakeFacts: null, retryFacts: null, mistakeMotif: null, mistakeKey: null,
-  writeWhy: undefined, plyLabel: "", clockNote: null, learnPlies: [], mistakePlies: [],
+  writeWhy: undefined, plyLabel: "", clockNote: null, clockThought: null, learnPlies: [], mistakePlies: [],
   causeShapes: { arrows: [], circles: [] },
 };
 
