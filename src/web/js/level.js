@@ -17,8 +17,9 @@ import { ChessRating } from "./rating.js";
 
 /** How far a puzzle rating runs ahead of a game rating (v10-0-plan T1's 300). */
 export const PUZZLE_AHEAD = 300;
-/** Where a player starts, on the game scale: 没下过棋 (its puzzles start at 800), and one who has not said. */
-const NEW = { r: 500, rd: 200 }, UNKNOWN = { r: 850, rd: 350 };
+/** Where a player starts, on the game scale: 没下过棋 (its puzzles start at 800), and one who has
+ *  not said — at 休闲, not the rung above it (opponents.js autoLevel, ladder 7). */
+const NEW = { r: 500, rd: 200 }, UNKNOWN = { r: 830, rd: 350 };
 /** A placement's six puzzles; 会走子 is only what they said of themselves. */
 const PLACED_RD = 150, SAID_RD = 200;
 

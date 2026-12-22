@@ -1506,6 +1506,9 @@ if (scenario()) {
   // 9.0 S1 / S3: 今天 (its cards are buttons with a mini board in them), and
   // 训练's panel in each of its four segments
   await page.keyboard.press("Escape"); await settle(page);
+  // (32.0: with games played — a first week's 今天 is one card, with none of the others)
+  await page.evaluate(seedTodayStats); await page.reload(); await page.waitForTimeout(900);
+  await page.click("#pick-cancel", { timeout: 500 }).catch(() => {});
   await page.click('.rail-btn[data-view="home"]'); await settle(page);
   const todayN = await page.evaluate(() => [...document.querySelectorAll("#page-home button")].filter((e) => e.offsetParent).length);
   assert(todayN >= 5, "今天 has its buttons on screen (" + todayN + ")");
@@ -5043,7 +5046,7 @@ if (scenario()) {
  * line inside itself, the three cards one height, the boards square and
  * drawn, and the recent games listed (four at most) with the ratings shown.
  */
-const seedTodayStats = () => {
+function seedTodayStats() {
   const games = [];
   for (let i = 0; i < 6; i++) games.push({ id: "tg" + i, t: Date.now() - i * 864e5, diff: "normal", color: i % 2 ? "b" : "w",
     result: ["win", "loss", "draw"][i % 3], moves: 30 + i, pgn: '[Event "?"]\n\n1. e4 e5 2. Nf3 Nc6 1/2-1/2', ending: "", acc: 70, acpl: 40 });

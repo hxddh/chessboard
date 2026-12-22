@@ -414,26 +414,13 @@ await scenario("人机", async () => {
 
 // --- 2. 失着提醒 --------------------------------------------------------------
 await scenario("失着提醒", async () => {
-  let done = false;
-  for (let attempt = 1; attempt <= 5 && !done; attempt++) {
-    const { ctx, page, errs } = await openPage({ mode: "ai" });
+  // 32.0: from the position itself. It was played up to, and the reply to Qh5
+  // left to the rung: the rungs play more like people now, and people play g6
+  {
+    const { ctx, page, errs } = await openPage({ mode: "ai", humanColor: "w" },
+      { "chess.save": JSON.stringify({ v: 1, savedAt: Date.now(), pgn: "1. e4 e5 2. Qh5 Nc6 *" }) });
     try {
-      await clickMove(page, "e2", "e4");
-      let g = await savedAt(page, 2, 20000);
-      if (!g || !g.moves({ verbose: true }).some((m) => m.from === "d1" && m.to === "h5")) {
-        console.log("  第", attempt, "次：Qh5 走不了，重来"); continue;
-      }
-      await page.waitForTimeout(300);
-      await clickMove(page, "d1", "h5");
-      g = await savedAt(page, 4, 20000);
-      const qxf7 = g && g.moves({ verbose: true }).find((m) => m.from === "h5" && m.to === "f7");
-      if (!qxf7) { console.log("  第", attempt, "次：Qxf7 走不了(" + (g && g.history().join(" ")) + ")，重来"); continue; }
-      // the queen has to hang there: something of Black's must take on f7
-      const probe = new Chess(g.fen());
-      probe.move(qxf7);
-      if (!probe.moves({ verbose: true }).some((m) => m.to === "f7")) {
-        console.log("  第", attempt, "次：f7 上的后没人吃得到，重来"); continue;
-      }
+      const g = await savedAt(page, 4, 20000);
       await page.waitForTimeout(300);
       const k = await page.evaluate(() => window.__toasts.length);
       await clickMove(page, "h5", "f7");
@@ -479,10 +466,8 @@ await scenario("失着提醒", async () => {
       const last = played ? played.history({ verbose: true }).slice(-1)[0] : null;
       assert(!!last && last.from === ek && last.to === to, "22.0 F4 对手应着之后，预走的那一步被走出(" + (played ? played.history().join(" ") : "没有第 7 个半着") + ")");
       assert(!errs.length, "失着提醒：页面没有报错", errs.join(" / "));
-      done = true;
     } finally { await ctx.close(); }
   }
-  if (!done) assert(false, "失着提醒：5 次都没走到 Qxf7+ 送后的局面");
 });
 
 // --- 3. 分析 / 精析 ------------------------------------------------------------
@@ -655,7 +640,11 @@ await scenario("棋谱库", async () => {
   const go1 = await page.evaluate(() => window.__go);
   assert(!!tags && tags.some((t) => t === "?" || t === "??"),
     "棋谱库：点开那局，" + (Date.now() - c0) + "ms 内标注就在", JSON.stringify(tags));
-  assert(go1 === go0, "棋谱库：打开时引擎没有重跑(go " + go0 + " → " + go1 + ")");
+  // 32.0: 「看对方怎么走」 may take one longer look at the one mistake no sentence
+  // explains (retry.js shownLine: two positions, SHOW_MS). The pass over the game is not run again
+  const asked = await page.evaluate((n) => window.__uci.filter((c) => /^go\b/.test(c)).slice(-n || 1e9), go1 - go0);
+  assert(go1 - go0 <= 2 && (go1 === go0 || asked.every((c) => c === "go nodes 540000")),
+    "棋谱库：打开时没有把全局重新分析(go " + go0 + " → " + go1 + ")", JSON.stringify(asked));
   assert(!errs.length, "棋谱库：页面没有报错", errs.join(" / "));
   await ctx.close();
 });
@@ -1495,10 +1484,11 @@ await scenario("对手角色", async () => {
   const n = await until(() => plies(page).then((p) => (p >= 2 ? p : 0)), 20000, 150);
   const uci = await page.evaluate(() => window.__uci);
   // 19.0 T5: 练习 is a Maia rung — the net draws the move; Stockfish only
-  // takes its depth-8 look (resign and draw rules), no MultiPV-10 search
+  // scores the few moves a person might play (32.0 `slip`: depth 6, only
+  // those moves; the same look serves the resign and draw rules)
   const hm = await page.evaluate(() => window.__chess.engine.human());
-  assert(n >= 2 && uci.includes("go depth 8") && !uci.includes("go depth 2") && hm && hm.fails === 0 && hm.ms > 0,
-    "对手角色：练习档由 Maia 落子（引擎只看一眼 depth 8）并应着", JSON.stringify({ uci: uci.filter((c) => /^go|MultiPV/.test(c)), hm }));
+  assert(n >= 2 && uci.some((c) => /^go depth 6 searchmoves( [a-h][1-8][a-h][1-8]){2,14}$/.test(c)) && !uci.includes("go depth 2") && hm && hm.fails === 0 && hm.ms > 0,
+    "对手角色：练习档由 Maia 落子（引擎只给人会走的那几着打分）并应着", JSON.stringify({ uci: uci.filter((c) => /^go|MultiPV/.test(c)), hm }));
   assert(!errs.length, "对手角色：页面没有报错", errs.join(" / "));
   await ctx.close();
 });

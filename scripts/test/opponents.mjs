@@ -503,7 +503,7 @@ export async function run() {
       lang: () => "zh-CN", rating: () => me, placed: () => placed, seed: () => seedOf(placed, isNew), icon: () => null });
     const open = () => { store.ui.newGame = { mode: "ai", difficulty: store.session.difficulty, personaId: store.session.personaId }; ui.onOpen(); return store.ui.newGame; };
     let ng = open();
-    assert(ng.auto === true && ng.difficulty === O.autoLevel(850),
+    assert(ng.auto === true && ng.difficulty === O.autoLevel(830),
       "27.0: a save from before 27.0 (no oppAuto) opens on 跟着我的水平; 32.0: with nothing said and nothing played, at level.js's start (" + ng.difficulty + ")");
     isNew = true; ng = open();
     assert(ng.difficulty === "beginner", "32.0: 没下过棋 opens on the first rung"); isNew = false;
@@ -538,7 +538,7 @@ export async function run() {
     }
     // 32.0: one origin — the placement, the dialog and the first game's rating start from the same number
     assert(seedOf({ r: 1100 }, false).r === gameOf(1100) && seedOf({ r: 1100 }, false).rd < seedOf({ r: 1100, soft: true }, false).rd &&
-      seedOf(null, true).r === 500 && seedOf(null, false).r === 850, "32.0: level.js: a placement, 会走子, 没下过棋 and nothing said each have one start, on the game's scale");
+      seedOf(null, true).r === 500 && seedOf(null, false).r === 830, "32.0: level.js: a placement, 会走子, 没下过棋 and nothing said each have one start, on the game's scale");
     assert(levelText({ r: 1000, rd: 150 }, (k, v) => v.join("–")) === "850–1150" && levelText({ r: 1402.3, rd: 60 }, () => "") === "1402",
       "32.0: a level is a range until it is settled, then a number");
     // a filing: two wins and a loss at 本 → 尼可, saved, and the card says so
