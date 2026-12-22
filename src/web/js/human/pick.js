@@ -29,7 +29,7 @@ export function pickHuman(pol, tier, rng, styleOf, free, ply) {
   // 25.4: the draw runs first either way, so the generator advances the same
   // and a game without a hung major piece is the game it always was
   const uci = draw(pol, tier, rng, styleOf, ply);
-  if (!free || !free.length || !((tier.temp || 1) > 1) || free.includes(uci)) return uci;
+  if (!free || !free.length || !((tier.temp || 1) > 1 || tier.slip) || free.includes(uci)) return uci;
   return free.find((u) => pol.some((r) => r.uci === u)) || uci;
 }
 
@@ -113,4 +113,38 @@ export function guardPolicy(pol, scores, guard) {
   if (!Number.isFinite(best)) return pol;
   const kept = pol.filter((r) => scores.has(r.uci) && scores.get(r.uci) != null && scores.get(r.uci) >= best - guard);
   return kept.length ? kept : pol;
+}
+
+/** 32.0: the moves a `slip` rung has scored: what a person might play here, at most fourteen. */
+const SLIP_FLOOR = 0.002, SLIP_MOVES = 14;
+export function slipMoves(pol) {
+  const rows = pol.filter((r) => r.p >= SLIP_FLOOR).slice(0, SLIP_MOVES);
+  return (rows.length ? rows : pol.slice(0, 1)).map((r) => r.uci);
+}
+
+/** win % of a score from its mover's side — review.js's curve, which a worker chunk does not carry */
+const winOf = (cp) => 100 / (1 + Math.exp(-0.00368208 * Math.max(-1500, Math.min(1500, cp))));
+
+/**
+ * 32.0: weaker the way people are weaker.
+ *
+ * A rung under 1100 was the 1100 net with its distribution flattened
+ * (`temp` 4–6): weak because it drew moves nobody plays. Here each move's
+ * chance is the person's own, times e^(slip × what the move gives away in
+ * win %): the mistakes 1100 players do make, made more often. Of all the ways
+ * to give away that much a move, it is the one closest to the net's own
+ * distribution (least relative entropy). Measured on 400 positions of the
+ * 1100 band, as the rungs play: the person's own move 26–39% of the time
+ * against 18–31% (docs/review-32.0.md §5).
+ * @param {Array<{uci: string, p: number}>} pol
+ * @param {Map<string, number|null>} scores uci → centipawns or mate score, from the side to move
+ * @param {number} slip how strongly a loss is favoured, per win-% point
+ */
+export function slipPolicy(pol, scores, slip) {
+  const rows = pol.filter((r) => scores.get(r.uci) != null);
+  if (!rows.length) return pol;
+  const best = Math.max(...rows.map((r) => winOf(scores.get(r.uci))));
+  const out = rows.map((r) => ({ uci: r.uci, p: r.p * Math.exp(slip * (best - winOf(scores.get(r.uci)))) }));
+  const sum = out.reduce((n, r) => n + r.p, 0);
+  return out.map((r) => ({ uci: r.uci, p: r.p / sum })).sort((a, b) => b.p - a.p);
 }

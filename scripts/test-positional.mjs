@@ -8,6 +8,7 @@ import { loadAppModules } from "./lib/app-module.mjs";
 
 const ctx = loadAppModules(["src/web/js/chess.js", "src/web/js/positional.js", "src/web/js/explain.js", "src/web/js/i18n.js", "src/web/js/game-misses.js"]);
 const { Chess, ChessPositional: P, ChessExplain: X, ChessI18n, phaseLetter, phaseOf } = ctx;
+X.facts.positional = P.positionalFact; // as review/retry.js does
 const zh = (k) => ChessI18n.DICT["zh-CN"][k] || k;
 
 let failed = 0;

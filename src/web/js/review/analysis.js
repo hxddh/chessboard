@@ -132,7 +132,8 @@ export function createAnalysis(d) {
     const id = store.game.recordedId;
     // bootEngine: up already after a game against it; a boot that fails or never ends starts nothing
     bootEngine().then((up) => up && setTimeout(() => {
-      if (store.game.recordedId === id && store.session.mode === "ai" && !analysisFor() && sanHistory().length) analyzeGame(SCAN_BUDGET, 1);
+      if (store.game.recordedId === id && store.session.mode === "ai" && !analysisFor() && sanHistory().length &&
+        (naturalGameOver() || ruleTerminated())) analyzeGame(SCAN_BUDGET, 1); // 32.0: still over — 续下 keeps the record's id
     }, 1e3));
   }
 
@@ -301,7 +302,7 @@ export function createAnalysis(d) {
 
   /**
    * v11-0-plan U2: where 复盘这局 lands once the pass is in — the player's
-   * worst move (the first ??, else the first ?; in a game of the player's
+   * worst move (the costliest ? or ??, review-grade.js oneThing; in a game of the player's
    * own against the engine, only their moves), as the replay index that shows it with its mark.
    * Null for a clean game: then the review opens where the game ended.
    */
@@ -315,11 +316,10 @@ export function createAnalysis(d) {
     // on the opponent's ?? under a card that led with yours (14.0 B)
     const mine = youSide(store);
     const side = (k) => ((k % 2 === 0) === (first === "w") ? "w" : "b");
-    for (const want of ["??", "?"]) {
-      const k = a.tags.findIndex((tag, i) => tag === want && (!mine || side(i) === mine));
-      if (k >= 0) return k + 1;
-    }
-    return null;
+    // 32.0: the costliest, not the first — the one the card and the summary speak of
+    const k = Grade.oneThing(a.tags.map((tag, ply) => ({ ply, tag, swing: ChessReview.winPctDrop(a.scalars[ply], a.scalars[ply + 1], side(ply)) }))
+      .filter((m) => !mine || side(m.ply) === mine));
+    return k ? k.ply + 1 : null;
   }
 
   // --- 7.6 §1c: analyses kept across a reload --------------------------------

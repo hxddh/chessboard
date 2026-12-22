@@ -34,9 +34,15 @@
  * @module explain
  */
 import { lineMotif, mateMotif, threatOf, motifOf } from "./motif.js";
-import { positionalFact } from "./positional.js";
 
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+
+/**
+ * 32.0: positional.js, put here by the chunk that has it (review/retry.js) —
+ * its facts only ever carry a review's sentence, and a review's sentence is
+ * only ever written there. Out of the bundle, it paid for this version's room.
+ */
+export const facts = { positional: null };
 
 /**
  * How many plies of the engine line the material count may walk. Four is
@@ -225,7 +231,7 @@ export function explainMistake(x, Chess) {
     out.better = { san: b.san, motif: lm ? lm.motif : null, piece: (lm && lm.piece) || null,
       by: (lm && lm.by) || null, free: !!(lm && lm.free), mate, mateMotif: mm ? mm.motif : null,
       wins: won && startThem - won.bal >= 1 && won.top ? won.top : null,
-      pos: positionalFact(x.fen, mv.san, b.san, Chess) };
+      pos: facts.positional ? facts.positional(x.fen, mv.san, b.san, Chess) : null };
   }
 
   // --- 4: a threat the mistake ignored (v8-0-plan B3 §4) ------------------
@@ -509,6 +515,7 @@ export function causeShapes(ex, fenBefore, Chess) {
 }
 
 export const ChessExplain = {
+  facts,
   MATERIAL_ONLY, explainMistake, explainParts, explainText, explainKey, explainMotif,
   mistakeMotifOf, causeShapes, figurine, retryQuick, lineAfter, LOSS_PLIES,
 };

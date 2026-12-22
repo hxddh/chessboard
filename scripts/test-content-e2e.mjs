@@ -1107,8 +1107,9 @@ if (hasTab && REAL.length) {
       cv: [...document.querySelectorAll(".today-rating canvas")].filter((c) => !c.hidden).length,
       bars: [...document.querySelectorAll("#today-cont .today-c:not([hidden]) .today-bar")].map((b) => b.dataset.n),
     }));
-    assert(h.title === "学一节新课" && page.list && h.steps.length <= 1,
-      "T5:新档案的今天只有一件事(第 1 课),不再列一张只有一行的单子", JSON.stringify(h));
+    // 32.0: …and where it leads, the first whole game — nothing else
+    assert(h.title === "学一节新课" && page.list && !h.steps.length && /再学 11 课就能下棋/.test(h.meta),
+      "T5 / 32.0:新档案的今天只有一件事(第 1 课),写着离第一盘棋还有几课", JSON.stringify(h));
     // 22.0 B1: one level, and before there is one, how to get it
     assert(page.rg === "下完一盘就有" && page.note && page.cv === 0,
       "T5 / 22.0 B1:还没有水平数时写怎么得到,只此一行,不画横线和平线", JSON.stringify(page));

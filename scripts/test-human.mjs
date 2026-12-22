@@ -15,7 +15,7 @@ let failed = 0;
 const assert = (ok, msg) => { if (ok) console.log("ok   " + msg); else { failed++; console.error("FAIL " + msg); } };
 
 const ctx = loadAppModules(["src/web/js/chess.js", "src/web/js/human/lc0-tables.js", "src/web/js/human/maia-net.js", "src/web/js/human/pick.js"]);
-const { Chess, IDX_TO_MOVE, CONV_POLICY_MAP, parseNet, encodePlanes, moveIndex, movePolicy, maiaCore, pickHuman, guardMoves, guardPolicy } = ctx;
+const { Chess, IDX_TO_MOVE, CONV_POLICY_MAP, parseNet, encodePlanes, moveIndex, movePolicy, maiaCore, pickHuman, guardMoves, guardPolicy, slipMoves, slipPolicy } = ctx;
 
 // --- the tables -------------------------------------------------------------------
 assert(IDX_TO_MOVE.length === 1858 && new Set(IDX_TO_MOVE).size === 1858, "1858 policy moves, none twice");
@@ -190,6 +190,28 @@ assert(top(play([], "8/4P1k1/8/8/8/8/5K2/8 w - - 0 1"), 1) === "e7e8q" && top(pl
   assert(minor.join() === "beginner,casual", "27.0: freeMinor is set on the lowest two rungs and no other (" + minor.join() + ")");
   assert(/human\.H\.freeTakes\(fen, persona\.Chess, base\.freeMinor\)/.test(eng) && /Pick\.freeTakes\(fen, Chess, row\.freeMinor\)/.test(lad),
     "27.0: the app and the ladder both ask freeTakes for minors on a freeMinor rung — the rung measured is the rung that plays");
+}
+
+// --- 32.0: the rungs under 1100 slip the way people do ---------------------------
+{
+  const pol = [{ uci: "e2e4", p: 0.5 }, { uci: "g1f3", p: 0.3 }, { uci: "d1h5", p: 0.19 }, { uci: "h2h4", p: 0.009 }, { uci: "a2a3", p: 0.001 }];
+  assert(slipMoves(pol).join() === "e2e4,g1f3,d1h5,h2h4", "32.0: a slip rung has scored what a person might play here — not the one in a thousand");
+  const sc = new Map([["e2e4", 40], ["g1f3", 40], ["d1h5", -500], ["h2h4", -500]]);
+  const of = (slip) => Object.fromEntries(slipPolicy(pol, sc, slip).map((r) => [r.uci, r.p]));
+  const none = of(0), some = of(0.05);
+  const total = Object.values(some).reduce((a, b) => a + b, 0);
+  assert(Math.abs(total - 1) < 1e-9 && Math.abs(none.e2e4 / none.g1f3 - 5 / 3) < 1e-9 && Math.abs(some.e2e4 / some.g1f3 - 5 / 3) < 1e-9,
+    "32.0: two moves equally good keep the odds a person gives them, however much the rung slips");
+  assert(some.d1h5 > none.d1h5 * 2 && some.d1h5 > some.h2h4 * 15,
+    "32.0: a mistake is likelier — the one people make, not the one they do not (Qh5 " + none.d1h5.toFixed(2) + " → " + some.d1h5.toFixed(2) + ", h4 " + some.h2h4.toFixed(2) + ")");
+  assert(slipPolicy(pol, new Map(), 0.05) === pol, "…and with nothing scored the net's own odds stand");
+  const { freeTakes } = ctx;
+  const free = freeTakes("4k3/8/8/3q4/8/8/8/3RK3 w - - 0 1", Chess);
+  assert(pickHuman([{ uci: "e1e2", p: 0.9 }, { uci: "d1d5", p: 0.1 }], { slip: 0.1 }, () => 0, null, free) === "d1d5", "32.0: a slip rung takes a queen hung for nothing, as a hot one did");
+  const eng = loadAppModules(["src/web/js/engine.js"]).ChessEngine.TIERS;
+  const slips = Object.keys(eng).filter((id) => eng[id].slip).map((id) => eng[id].slip);
+  assert(slips.length === 4 && slips.every((v, i) => !i || v < slips[i - 1]) && !Object.values(eng).some((r) => r.slip && (r.temp || r.guard)),
+    "32.0: four rungs slip, each less than the one below, and a rung has one way of being weak (" + slips.join(" ") + ")");
 }
 
 // --- 25.4: 「人会怎么走」 gives the net the history a repetition needs ---------------

@@ -62,7 +62,7 @@ export function createGameController(d) {
     engineOut, engineDownToast, maybeEngineTurn, tcTag, resetClocks, learnUndo, evalScalar, newRecordId,
     saveStats, loadStats, renderStats, checkNewAchievements, timeoutIsDraw, ruleTerminated,
     claimableDrawReason, naturalGameOver, appGameOver, el, playEnding, sync, syncSettingsUI, syncAutoFlip,
-    goLive, stopEditor, refusePgnEdit, Shell, switchMode, Turn, autoReview,
+    goLive, stopEditor, refusePgnEdit, Shell, switchMode, Turn, autoReview, said,
   } = d;
   const Audio2 = ChessAudio;
   const Dlg = ChessDialog;
@@ -85,6 +85,8 @@ export function createGameController(d) {
     if (refusePgnEdit()) return;
     invalidateEngine();
     Turn.hold(null); // 21.0 T2: a held reply is not owed any more
+    // 32.0: a game with a take-back in it is not rated — said the first time
+    if (OppUI.helped()) toast(t("go.helped"));
     gameUndo();
     // in AI mode take back the engine reply too, so it's the human's turn again
     if (store.session.mode === "ai") {
@@ -225,15 +227,24 @@ export function createGameController(d) {
     else maybeEngineTurn();
   }
 
+  /** Stop the automatic review, if one is running; false when a pass the player started holds the game. */
+  async function autoYields() {
+    if (store.session.autoPass) invalidateEngine();
+    for (let i = 0; i < 100 && store.session.autoPass; i++) await new Promise((r) => setTimeout(r, 30));
+    return !refusePgnEdit();
+  }
   /** Truncate the game to the replay cursor and continue playing from there. */
   async function retryFromHere() {
-    if (isLive() || refusePgnEdit()) return;
+    // 32.0: the review that runs itself gives way — it held the very game the
+    // player asked to go on with (「复盘进行中…先停止复盘」, for a pass nobody started)
+    if (isLive() || !(await autoYields())) return;
     const keep = store.game.viewIndex;
     const drop = sanHistory().length - keep;
     if (!(await confirmNative(tf("dlg.retryHere", [keep, drop]), t("act.retryHere"),
         { ok: t("act.retryHere"), cancel: t("act.cancel") }))) {
       return;
     }
+    if (!(await autoYields())) return; // it may have started under the question
     // the line is cut at the cursor, not the tree: what was played from here
     // stays as a variation, and the next move played becomes the mainline at
     // this node (treeFollow) — 重下 keeps the game it replaces (Q2.3)
@@ -376,6 +387,7 @@ export function createGameController(d) {
     if (h.length < p.len || h[p.len - 1] !== p.san) return;
     // "fix", not the default "ok": it is a warning that asks for Z, and 2.2 s
     // of success-green was gone before it could be read (7.5)
+    if (v.why && said) said(v.why);
     if (v.why) toast(tf("mm.blunderWhy", [p.san, v.why]), "fix");
     else toast(tf("mm.blunder", [p.san]), "fix");
   }
@@ -417,6 +429,7 @@ export function createGameController(d) {
     // and over the end of the game. One owned timer now ends both together,
     // whichever way the wait ends: time, a take-back, a new game, the result.
     const msg = v.why ? tf("mm.blunderHoldWhy", [p.san, v.why]) : tf("mm.blunderHold", [p.san]);
+    if (said) said(msg);
     const close = toast(msg, "fix", { label: t("chrome.undo"), onClick: () => { if (store.session.coachHold === hold) undo(); } });
     const since = Date.now();
     const tick = setInterval(() => {

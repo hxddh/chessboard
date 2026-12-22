@@ -21,6 +21,13 @@
  * @module review/retry
  */
 
+import { showLine } from "./show-line.js";
+import { positionalFact } from "../positional.js";
+
+/** 32.0: the one longer search a mistake with nothing to show gets, ms a position */
+const SHOW_MS = 1200;
+/** and how long each move of the line stands on the board */
+const STEP_MS = 1100;
 /**
  * @param {object} d everything this module borrows from app.js
  */
@@ -29,13 +36,14 @@ export const THOUGHT_S = 30;
 
 export function createRetry(d) {
   const {
-    doc, store, t, tf, sideName, analysisFor, sanHistory, gameAt, startFen, boardMoveNo, writeSan,
+    doc, store, t, tf, tdot, sideName, analysisFor, sanHistory, gameAt, startFen, boardMoveNo, writeSan,
     setViewIndex, inModal, sync, draw, kingSquare, cursorSquare, bestArrowAt, choosePromotion,
     selectSquare, clearSelection, moveSound, evalScalar, SCAN_BUDGET, toast,
     Chess, ChessBoardView, ChessEngine, ChessExplain, ChessMistakes, ChessReview, youSide,
     clockAt, PRESSURE,
   } = d;
   const document = doc;
+  ChessExplain.facts.positional = positionalFact;
   const BoardView = ChessBoardView;
   const Review = ChessReview;
 
@@ -150,6 +158,75 @@ export function createRetry(d) {
       c.textContent = clk ? tf("rv.clockLow", [clk]) : tf("rv.clockAmple", [thought]);
       node.appendChild(c);
     }
+  }
+
+  /**
+   * 32.0: what the board can show about ply `i` — the line that punishes it,
+   * or the one it missed (review/show-line.js), or null. Read off the pass's
+   * own lines; where those are too short to show anything and the sentence has
+   * no reason either, one longer search is asked for, once, and the card is
+   * drawn again when it is back.
+   */
+  function shownLine(i) {
+    const a = analysisFor();
+    const ex = mistakeFacts(i);
+    if (!a || !ex) return null;
+    const memo = whyMemo.get(a), key = "s" + i;
+    if (memo.has(key)) return memo.get(key);
+    const h = sanHistory(), fen = gameAt(i).fen(), words = (s) => (s || "").split(" ").filter(Boolean);
+    const ask = (line, bestLine) => showLine({ fen, played: h[i], line, bestLine }, Chess);
+    const quick = ask(ChessExplain.lineAfter(a.pvs || [], h, i), words(a.pvs && a.pvs[i]));
+    // a sentence with a reason in it does not need the board to make its case
+    const said = ChessExplain.explainKey(ex);
+    if (!quick && (said && said !== "ex.better" || store.session.analyzing)) return null;
+    memo.set(key, quick);
+    if (quick || !ChessEngine || !ChessEngine.isReady || !ChessEngine.isReady()) return quick;
+    const g = new Chess(fen);
+    g.move(h[i]);
+    const sans = (e, f) => {
+      const p = new Chess(f), out = [];
+      for (const u of (e && e.pv) || []) { const m = p.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || "q" }); if (!m) break; out.push(m.san); }
+      return out;
+    };
+    const search = (f) => ChessEngine.analyze(f, SHOW_MS, { bg: true });
+    search(g.fen()).then((after) => search(fen).then((before) => {
+      const deep = ask(sans(after, g.fen()), sans(before, fen));
+      if (!deep) return;
+      memo.set(key, deep);
+      if (analysisFor() === a) sync();
+    })).catch(() => {});
+    return null;
+  }
+  /** Play it on the board, a move at a time; any way back to the game stops it. */
+  function playShown(i) {
+    const s = shownLine(i);
+    if (!s) return;
+    const fen = gameAt(i).fen();
+    // the game's own cursor stays after the move: before it, the panel's engine
+    // line is the answer, beside a 再试一次 that asks for it
+    setViewIndex(i + 1);
+    const run = store.session.showRun = { ply: i, over: false };
+    const step = (k) => {
+      // k > 0: still ours, and still held on the board
+      if (store.session.showRun !== run || (k && !store.ui.previewPinned)) return;
+      d.pinLine(fen, s.sans, k);
+      if (k + 1 < s.sans.length) { setTimeout(() => step(k + 1), STEP_MS); return; }
+      run.over = true;
+      if (d.said) d.said(showSays(s));
+      sync();
+    };
+    step(0);
+  }
+  const SHOWN = { mated: "rv.show.mated", loses: "rv.show.loses", losesFor: "rv.show.losesFor", missed: "rv.show.missed", missedFor: "rv.show.missedFor", missedMate: "rv.show.missedMate" };
+  /** 「走到这里，你丢了马。」 — the men, by name (review/show-line.js) */
+  function showSays(s) {
+    const names = (l) => tdot(...l.map((k) => t("piece." + k)));
+    return tf(SHOWN[s.mate ? (s.kind === "mated" ? "mated" : "missedMate") : s.back.length ? s.kind + "For" : s.kind], [names(s.men), names(s.back)]);
+  }
+  /** The fact the line on the board ended on, while it stands there; else "". */
+  function shownFact(i) {
+    const r = store.session.showRun, s = r && r.over && r.ply === i && store.ui.previewPinned ? shownLine(i) : null;
+    return s ? showSays(s) : "";
   }
 
   /** 「9. a3」 / 「9… Nb4」 — ply `i` of the main line, numbered. */
@@ -314,6 +391,10 @@ export function createRetry(d) {
     r.run.judged[r.ply] = v;
     if (v === "right") r.run.right++;
   }
+  /** 32.0: found again — the drill banked from this mistake is asked later, not again today */
+  function foundAgain(r) {
+    if (r.verdict === "right" && !r.shown && !r.misses && d.found) r.later = d.found(r.fen, sanHistory()[r.ply]);
+  }
 
   /** Leave 再试一次, standing on the mistake so its reason is on screen. */
   function endRetry() {
@@ -389,7 +470,7 @@ export function createRetry(d) {
     // 27.0 (§5.5): the same mistake again costs what the pass measured it at
     const sc = r.a.scalars || [];
     if (quick === "wrong" && sc[r.ply] != null && sc[r.ply + 1] != null) r.cost = ChessMistakes.costOf(sc[r.ply], sc[r.ply + 1], r.side, Review);
-    if (quick) { settle(r, quick); missed(r); sync(); return; }
+    if (quick) { settle(r, quick); foundAgain(r); missed(r); sync(); return; }
     // 25.1 (review-25.0 §5): analyze() boots an engine nothing has started
     // yet (a review opened from the library); only a failed boot is 「判断不了」
     if (!ChessEngine || (store.session.engineDown && !ChessEngine.isReady())) { r.verdict = "unknown"; sync(); return; }
@@ -413,6 +494,7 @@ export function createRetry(d) {
     const v = ChessMistakes.judgeAlt(cpBest, cpAlt, r.side, Review);
     r.cost = v;
     settle(r, v.ok ? "right" : "wrong");
+    foundAgain(r);
     missed(r, eAlt);
     sync();
   }
@@ -512,6 +594,7 @@ export function createRetry(d) {
       // reason: explain.js would only say 「更好的是」 the move itself (#89 review)
       if (r.ex.played != null && !right) writeWhy(p("rt-why"), r.ex);
     }
+    if (right && r.later) p("rt-later", t("rt.later"));
     const row = document.createElement("div");
     row.className = "rt-acts";
     if (r.verdict && r.verdict !== "checking") {
@@ -563,7 +646,7 @@ export function createRetry(d) {
   }
 
   return { renderMistakeList, renderWhyLine, startRetry, retryModel, retryClick, renderRetry, clockNote, clockThought,
-    mistakeFacts, retryFacts, writeWhy, plyLabel, learnPlies, startLearn, mistakePlies,
+    mistakeFacts, shownLine, playShown, shownFact, retryFacts, writeWhy, plyLabel, learnPlies, startLearn, mistakePlies,
     /** 28.0 M2: red refutation arrow & threatened squares for ply `i`, or empty shapes */
     causeShapes: (i) => { const ex = mistakeFacts(i); return ex ? ChessExplain.causeShapes(ex, gameAt(i).fen(), Chess) : { arrows: [], circles: [] }; },
     /** 19.0 T2: the motif the reason for ply `i` names, or null */

@@ -46,8 +46,9 @@ const CACHE = path.join(ROOT, "scripts/fixtures/coach-analysis.json");
 const GAMES_FILE = path.join(ROOT, "scripts/fixtures/coach-games.mjs");
 
 const ctx = loadAppModules(["src/web/js/chess.js", "src/web/js/review.js",
-  "src/web/js/lang-en.js", "src/web/js/lang-ja.js", "src/web/js/i18n.js", path.join(LIB, "explain.js")]);
+  "src/web/js/lang-en.js", "src/web/js/lang-ja.js", "src/web/js/i18n.js", path.join(LIB, "positional.js"), path.join(LIB, "explain.js"), "src/web/js/review/show-line.js"]);
 const { Chess, ChessReview: Review, ChessExplain: X, ChessI18n } = ctx;
+if (X.facts) X.facts.positional = ctx.positionalFact; // as review/retry.js does
 const tOf = (lang) => (k) => ChessI18n.DICT[lang][k] || k;
 
 // --- engine (lazy: a full cache never starts it) -----------------------------
@@ -237,6 +238,23 @@ async function run(set, games) {
 await run("corpus", GAMES);
 await run("low", COACH_GAMES);
 process.stdout.write("\n");
+/**
+ * 32.0: where the coach has no reason, what the board can show instead —
+ * review/show-line.js on the pass's own lines, and, where those are too short
+ * to show anything, on one longer search (review/retry.js SHOW_MS), as the app does.
+ */
+const SHOW_MS = 1200;
+for (const r of rows) {
+  if (r.key && r.key !== "ex.better") continue;
+  const ask = (line, bestLine) => ctx.showLine({ fen: r.fen, played: r.played, line, bestLine }, Chess);
+  r.show = ask(r.line || [], (r.bestLine || "").split(" ").filter(Boolean));
+  if (r.show) continue;
+  const g = new Chess(r.fen);
+  g.move(r.played);
+  const after = await cached(g.fen(), SHOW_MS, 12), before = await cached(r.fen, SHOW_MS, 12);
+  r.show = ask(sanLine(g.fen(), after.pv, 12), sanLine(r.fen, before.pv, 12));
+}
+if (process.argv.includes("--shown")) for (const r of rows) if (r.key === "ex.better" || r.show) console.log([r.set, r.tag, r.fen, r.played, r.show ? r.show.kind + " " + r.show.men.join("") + (r.show.back.length ? "/" + r.show.back.join("") : "") + " " + r.show.sans.join(" ") : "—"].join(" | "));
 // 31.0 §5.1: the bare 「更好的是」 rows and the positional ones, to read by hand
 if (process.argv.includes("--bare")) {
   for (const r of rows) if (r.key === "ex.better" || /^ex\.pos/.test(r.key || "")) console.log([r.key, r.set, r.tag, r.fen, r.played, r.ex.better && r.ex.better.san, r.zh].join(" | "));
@@ -277,6 +295,11 @@ function summary(set) {
     blundersExplainedPct: pct(bl.filter(motifSaid).length, bl.length),
     blundersMotifOrMate: bl.filter((r) => motifSaid(r) || mateSaid(r)).length,
     blundersMotifOrMatePct: pct(bl.filter((r) => motifSaid(r) || mateSaid(r)).length, bl.length),
+    // 32.0: a reason in words, or a line the board plays out
+    shown: rs.filter((r) => r.show).length,
+    blundersReasoned: bl.filter((r) => r.key && r.key !== "ex.better").length,
+    blundersAnswered: bl.filter((r) => (r.key && r.key !== "ex.better") || r.show).length,
+    blundersAnsweredPct: pct(bl.filter((r) => (r.key && r.key !== "ex.better") || r.show).length, bl.length),
     byKey: by,
     byMotif: motifs,
   };
@@ -285,6 +308,7 @@ const res = { corpus: summary("corpus"), low: summary("low"), all: summary(null)
 for (const [k, v] of Object.entries(res)) {
   console.log(`\n[${k}] ?/?? ${v.mistakes} 手，说出母题的 ${v.explained}（${v.explainedPct}%），说出具体原因的 ${v.reasoned}（${v.reasonedPct}%）；` +
     `?? ${v.blunders} 手，说出母题的 ${v.blundersExplained}（${v.blundersExplainedPct}%），母题或杀 ${v.blundersMotifOrMate}（${v.blundersMotifOrMatePct}%）`);
+  console.log(`   说不出原因但能在棋盘上演示的 ${v.shown}；?? 说得出或演示得出 ${v.blundersAnswered}/${v.blunders}（${v.blundersAnsweredPct}%）`);
   console.log("   句型 " + JSON.stringify(v.byKey));
   console.log("   母题 " + JSON.stringify(v.byMotif));
 }
@@ -381,7 +405,7 @@ const rec = arg("--record");
 if (rec) {
   const prev = readMeasured().coachCoverage || {};
   prev.what = "复盘里 ? / ?? 的一句说明说出了战术母题的比例（explain.js，按 app.js mistakeFacts() 的调用方式）";
-  prev.script = "scripts/test-coach.mjs --record=before|after|v14|v30 --audit=docs/coach-audit-14.0.md";
+  prev.script = "scripts/test-coach.mjs --record=before|after|v14|v30|v31|v32 --audit=docs/coach-audit-14.0.md";
   prev.movetimeMs = MS;
   prev.oracleMs = DEEP_MS;
   prev.corpora = { corpus: "scripts/fixtures/corpus.mjs（28 局）", low: "scripts/fixtures/coach-games.mjs（低档引擎对局）" };

@@ -23,7 +23,7 @@ import { paintMini, measureMinis } from "./mini-board.js";
 import { ChessProgressMetrics as Metrics } from "./progress-metrics.js";
 import { ChessProgress } from "./progress.js";
 import { ChessPlanner } from "./planner.js";
-import { ChessRating } from "./rating.js";
+import { levelText } from "./level.js";
 import { ChessTally as Tally } from "./tally.js";
 
 const TODAY_GOALS = Tally.TODAY_GOALS;
@@ -36,7 +36,7 @@ const RECENT = 4;
 export function createTodayPage(d) {
   const {
     doc, store, t, tf, tdot, Chess, pieceSrc, LESSONS, lessonText, Endgames, CLASSICS, classicsTotal, classicsEnsure, classicText,
-    loadStats, historyGames, historyLabel, historySub, loadHistoryRecord, puzzleRatingText, drawRatingTrend,
+    loadStats, historyGames, historyLabel, historySub, loadHistoryRecord, drawRatingTrend,
     Shell, playNext, smartPuzzle,
   } = d;
   const $ = (id) => doc.getElementById(id);
@@ -119,7 +119,12 @@ export function createTodayPage(d) {
     // page's too: 18.0 R6, 19.1 F6 and 26.0 F), with its unit's progress
     const dn = ls.done || {};
     const placed = Tally.placement(store.session.puzzleState);
-    const nx = ChessPlanner.nextLesson(LESSONS, ls, placed ? placed.r : null);
+    const first = ChessPlanner.isFirst(store.session.puzzleState, loadStats().games, store.session.library, dn);
+    // 32.0: a first week has one thing to do, and the card above says it —
+    // three more doors (课程 · 残局 · 名局) were a choice a beginner cannot make
+    const sec = $("today-cont").closest("section");
+    if (sec) sec.hidden = first;
+    const nx = ChessPlanner.nextLesson(LESSONS, ls, placed ? placed.r : null, first);
     const li = nx >= 0 ? nx : Math.max(0, Math.min(ls.last || 0, LESSONS.length - 1));
     const L = LESSONS[li];
     if (L) {
@@ -236,8 +241,9 @@ export function createTodayPage(d) {
     // 24.0 (review-23.0 W3): the same words as the result card — 暂定 while the
     // game rating is provisional — and, after a resignation, that it was a loss
     const stats = loadStats(), last = stats.games[stats.games.length - 1];
-    const prov = series.length && ChessRating.isProvisional(stats.rating);
-    put(b, series.length ? (prov ? tf("rating.prov", [ys[ys.length - 1]]) : String(ys[ys.length - 1])) : placed ? puzzleRatingText() : t("today.rGameNone"));
+    // 32.0: before the first game, the level that game will start from (level.js)
+    // — the puzzle rating stood here 300 higher, and the first game "lost" it
+    put(b, series.length || placed ? levelText(series.length ? stats.rating || series[series.length - 1] : d.seed(), tf) : t("today.rGameNone"));
     if (b) b.classList.toggle("today-invite", !series.length && !placed);
     const why = placed ? t("today.rFromPz") : series.length && last && last.ending === "resigned" && last.result === "loss" && last.ra != null ? t("go.resignLoss") : "";
     if (note) { note.hidden = !why; put(note, why); }

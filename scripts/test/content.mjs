@@ -103,6 +103,11 @@ export async function run() {
         } else if (t.type === "drill") {
           const g = new Chess(t.fen);
           if (g.game_over()) fail(tag, "drill starts game-over");
+        } else if (t.type === "mini") {
+          // 32.0: a small game (scripts/test/mini-games.mjs plays them)
+          const g = new Chess(t.fen);
+          if (!["promote", "clear"].includes(t.goal)) fail(tag, "unknown mini goal", t.goal);
+          if (g.in_check() || !g.moves({ verbose: true }).some((m) => t.only.includes(m.piece))) fail(tag, "a small game must open on a move of its own piece");
         } else {
           fail(tag, "unknown task type", t.type);
         }

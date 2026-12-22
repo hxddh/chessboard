@@ -500,6 +500,18 @@ const state = (page) => page.evaluate(() => {
   // 16.0 V: on Burnett's set, the one whose pen the 12.0 S check below reads
   // (Merida, the default since, draws its own weights)
   const { ctx, page, errs } = await open({ view: "home", pieceSet: "cburnett", pieceSetPicked: true });
+  // 32.0: a first week has the hero card and no other door; a game played, the three cards are there
+  assert(await page.evaluate(() => !document.getElementById("today-cont").offsetParent), "32.0: 第一周的今天只有主卡一件事,没有「从这里开始」三张卡");
+  // 18.0 T: with nothing to show, the games-and-rating row is not drawn at all
+  // (it was two large cards of invitations); the words are there for when it comes
+  const none = await page.evaluate(() => {
+    const r = document.getElementById("today-games").closest(".today-row"), e = document.getElementById("today-games-empty");
+    return { row: !!r && !r.hidden && r.offsetParent !== null, empty: !!e && !e.hidden && e.getClientRects().length > 0, rating: document.getElementById("today-r-game").textContent.trim() };
+  });
+  assert(!none.row && !none.empty && !!none.rating, "S1 / 18.0 T: 还没有对局、没有等级分时,不画「最近对局 / 等级分」两张空卡(" + JSON.stringify(none) + ")");
+  await page.evaluate(() => localStorage.setItem("chess.stats", JSON.stringify({ v: 2, games: [{ id: "g0", t: Date.now() - 3 * 864e5, diff: "beginner", color: "w", result: "loss", moves: 20, pgn: "1. e4 e5" }] })));
+  await page.reload();
+  await page.waitForTimeout(900);
   // 残局's card waits for the camp's chunk
   await page.waitForFunction(() => { const c = document.querySelector('#today-cont .today-c[data-seg="endgame"]'); return !!c && !c.hidden; },
     null, { timeout: 8000 }).catch(() => {});
@@ -522,8 +534,6 @@ const state = (page) => page.evaluate(() => {
       note: vis(document.getElementById("today-prog-note")) ? txt("today-prog-note") : "",
       cont: [...document.querySelectorAll("#today-cont .today-c")].filter(vis)
         .map((c) => c.dataset.seg + ":" + c.querySelector("b").textContent.trim() + ":" + c.querySelectorAll(".mini-sq").length),
-      gamesEmpty: vis(document.getElementById("today-games-empty")),
-      ratings: [txt("today-r-game")],
     };
   });
   {
@@ -541,10 +551,6 @@ const state = (page) => page.evaluate(() => {
   assert(today.cont.length === 3 && today.cont.map((c) => c.split(":")[0]).join() === "course,endgame,classic"
     && today.cont.every((c) => c.split(":")[1] && c.split(":")[2] === "64") && /第 1 课/.test(today.cont[0]),
     "S1: 「继续」三张卡 课程 / 残局 / 名局,各有名字和棋盘;课程停在第 1 课(" + JSON.stringify(today.cont) + ")");
-  // 18.0 T: …and with nothing to show the row is not drawn at all (it was two
-  // large cards of invitations); the words are still there for when it comes
-  const rowShown = await page.evaluate(() => { const r = document.getElementById("today-games").closest(".today-row"); return !!r && !r.hidden && r.offsetParent !== null; });
-  assert(!today.gamesEmpty && !rowShown && today.ratings.every(Boolean), "S1 / 18.0 T: 还没有对局、没有等级分时,不画「最近对局 / 等级分」两张空卡(" + JSON.stringify({ rowShown, ratings: today.ratings }) + ")");
   assert((await state(page)).view === "home", "A1: 上次停在今天,打开还是今天");
   // 下一盘, with no game on the board, starts one — 11.0 U2: at once, with the
   // last opponent, not through the new-game dialog
@@ -1021,6 +1027,8 @@ for (const lang of ["en", "ja"]) {
   const { ctx, page, errs } = await open();
   await page.evaluate(() => {
     localStorage.setItem("chess.learn", JSON.stringify({ v: 1, done: { board: true }, last: 2 }));
+    // (32.0: a game played — a first week has no 继续 cards)
+    localStorage.setItem("chess.stats", JSON.stringify({ v: 2, games: [{ id: "g0", t: Date.now() - 3 * 864e5, diff: "beginner", color: "w", result: "loss", moves: 20, pgn: "1. e4 e5" }] }));
   });
   await page.reload();
   await page.waitForTimeout(900);
@@ -1321,8 +1329,8 @@ for (const v of ["home", "me", "settings"]) {
     assert(today22.plan.length >= 1 && !today22.plan[0].includes(today22.title) && today22.plan.some((x) => /第 51 课/.test(x)),
       "22.0 A2 今天：清单不把主卡的标题再说一遍，「学一节新课」写明是第 51 课(" + JSON.stringify([today22.title, today22.plan]) + ")");
     assert(today22.contHead === "从这里开始", "22.0 A2 今天：三张卡都没开始过时，这一栏不叫「继续」(" + today22.contHead + ")");
-    assert(today22.nums === 1 && /^1675/.test(today22.level) && /定级/.test(today22.note),
-      "22.0 B1 今天：只有一个水平数；还没下过棋时用定级的结果，并写明是暂定(" + JSON.stringify([today22.level, today22.note, today22.nums]) + ")");
+    assert(today22.nums === 1 && /^约 1250–1550$/.test(today22.level) && /定级/.test(today22.note),
+      "22.0 B1 / 32.0 今天：只有一个水平；还没下过棋时用定级的结果（谜题 1675 换到对局的尺子上，说成一段），并写明是暂定(" + JSON.stringify([today22.level, today22.note, today22.nums]) + ")");
     // 22.0 B2 / F7: 我的 — the badge within reach follows the placement, and
     // the entry card does not say 「现在还空着」 over a rating
     await page.click('#rail button[data-view="me"]');
@@ -1440,7 +1448,9 @@ for (const v of ["home", "me", "settings"]) {
     meta: (document.getElementById("me-rating-meta") || {}).textContent || "",
   }));
   // 24.0 (review-23.0 W3): the number as 今天 and the result card say it — 「477（暂定）」 while provisional
-  assert(me.shown && (me.meta.trim() === String(ras[2]) || me.meta.trim() === String(ras[2]) + "（暂定）"), "B4→B5 「我的」页的评级曲线出现，末点就是最后一盘之后的分数（" + JSON.stringify(me) + "）");
+  // 32.0: …and while it is provisional, as a range around it (level.js)
+  const span = /^约 (\d+)–(\d+)$/.exec(me.meta.trim());
+  assert(me.shown && (me.meta.trim() === String(ras[2]) || !!span && Number(span[1]) < ras[2] && ras[2] < Number(span[2])), "B4→B5 「我的」页的评级曲线出现，写着的水平围着最后一盘之后的分数（" + ras[2] + "；" + JSON.stringify(me) + "）");
   assert(errs.length === 0, "B4→B5:没有页面异常 " + errs.join(" / "));
   await ctx.close();
 }

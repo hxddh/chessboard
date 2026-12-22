@@ -10,6 +10,8 @@
  *            never replies (the runtime hands the turn back)
  *   move   — make one move satisfying `goal`:
  *            check | any | mate | castle-k | castle-q | ep | promote
+ *   mini   — a small game with the one piece just learnt, against pawns
+ *            (32.0, trainer/mini-game.js): `goal` promote | clear
  *   drill  — play out a basic mate against the engine (black defends at the
  *            weakest tier unless the task sets `engine`)
  *
@@ -162,6 +164,8 @@
         { type: "stars", fen: "7k/8/8/3pp3/4P3/8/8/K7 w - - 0 1", only: "p",
           prompt: "e4 兵被 e5 黑兵顶住 —— 直进不了（点兵看看，e5 不会亮），只能斜吃 d5",
           stars: ["d5"], solution: ["e4d5"] },
+        { type: "mini", fen: "7k/pppp4/8/8/8/8/PPPP4/7K w - - 0 1", only: "p", goal: "promote",
+          prompt: "兵的小战争：双方只有兵能走，你先走 —— 谁的兵先到底线谁赢" },
       ],
     },
     {
@@ -180,6 +184,8 @@
         { type: "stars", fen: "k7/8/8/8/8/3p3p/8/K2R4 w - - 0 1", only: "r",
           prompt: "车吃子和走路一样顺：先吃 d3 兵，再横扫 h3 兵，最后占领 h6",
           stars: ["d3", "h3", "h6"], solution: ["d1d3", "d3h3", "h3h6"] },
+        { type: "mini", fen: "7k/p1p1p3/8/8/8/8/8/R6K w - - 0 1", only: "r", goal: "clear",
+          prompt: "车对兵：你只有一个车，对方只有兵能走 —— 在兵到底线之前把三个兵全吃掉" },
       ],
     },
     {
@@ -221,6 +227,8 @@
         { type: "stars", fen: "k7/8/8/8/8/8/8/K5N1 w - - 0 1", only: "n",
           prompt: "马的路线要提前规划：两跳踩到 e5 的星（先想好中转格再动手）",
           stars: ["e5"], solution: ["g1f3", "f3e5"] },
+        { type: "mini", fen: "7k/pppp4/8/8/8/8/PPPP4/1N5K w - - 0 1", only: "pn", goal: "promote",
+          prompt: "马和兵：双方都有四个兵，你还多一个马 —— 用马吃兵、挡路，让自己的兵先到底线" },
       ],
     },
     {
@@ -239,6 +247,8 @@
         { type: "stars", fen: "7k/8/2p1p3/8/2p1p3/8/8/K3Q3 w - - 0 1", only: "q",
           prompt: "收割练习：四颗星全在黑兵身上，按 e4 → c6 → c4 → e6 的顺序吃光",
           stars: ["e4", "c6", "c4", "e6"], solution: ["e1e4", "e4c6", "c6c4", "c4e6"] },
+        { type: "mini", fen: "7k/ppppp3/8/8/8/8/8/3Q3K w - - 0 1", only: "q", goal: "clear",
+          prompt: "后对兵：一个后对五个兵 —— 全吃掉就赢，别把后停在兵能吃到的格" },
       ],
     },
     {

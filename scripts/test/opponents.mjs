@@ -362,8 +362,8 @@ export async function run() {
       assert(O.performance([{ level: "normal", result: "win", lad: O.LADDER }]) === s1700 + 400, "B4: …and a perfect score is capped at +400");
       assert(O.opponentOf("normal", 2).r === 1700 && O.opponentOf("normal", O.LADDER).r === O.ratingOf("normal"),
         "13.0: a game filed on ladder 2 (8.1 … 12.0) keeps that ladder's rating for its rung");
-      assert(O.LADDER === 6 && O.opponentOf("hard", 5).r === 2041 && O.opponentOf("hardplus", 5).r === 2128 && O.opponentOf("hard", 6).r === O.ratingOf("hard"),
-        "31.0 §5.2: hard / hardplus are Maia rungs on ladder 6; a game filed on ladder 5 (28.0 … 30.0) keeps 2041 / 2128");
+      assert(O.LADDER === 7 && O.opponentOf("beginner", 6).r === 694 && O.opponentOf("improver", 6).r === 945 && O.opponentOf("beginner", 7).r === O.ratingOf("beginner") && O.opponentOf("hard", 5).r === 2041 && O.opponentOf("hardplus", 5).r === 2128 && O.opponentOf("hard", 6).r === O.ratingOf("hard"),
+        "32.0 §5: the lowest four slip on ladder 7, and a 31.0 game keeps ladder 6's 694 / 945; 31.0 §5.2: hard / hardplus are Maia rungs on ladder 6; a game filed on ladder 5 (28.0 … 30.0) keeps 2041 / 2128");
       const five = (r, level) => new Array(5).fill({ level, result: r });
       assert(O.advice(five("win", "normal"), "normal", { r: 1800, rd: 60 }) === "up" &&
         O.advice(five("loss", "normal"), "normal", { r: 1500, rd: 60 }) === "down" &&
@@ -494,14 +494,19 @@ export async function run() {
 
     // the UI's side, without a page: the dialog's draft and the filing
     const store = { session: { difficulty: "normal", personaId: "off" }, ui: { newGame: null } };
-    let saved = 0, me = null, placed = null;
+    let saved = 0, me = null, placed = null, isNew = false;
+    loadModule(ctx, "src/web/js/level.js");
+    const { seedOf, gameOf, levelText } = ctx;
     const lab = { "go.next": "接下来换成 {0}（{1}）" };
     const ui = ctx.createOpponentsUI({ doc: { getElementById: () => null }, store, t: (k) => k, tf: (k, v) => (lab[k] || k).replace(/\{(\d)\}/g, (_, i) => v[i]),
       tdot: (...a) => a.filter(Boolean).join(" · "), setText() {}, repaint() {}, saveSettings: () => { saved++; }, diffName: (x) => x,
-      lang: () => "zh-CN", rating: () => me, placed: () => placed, icon: () => null });
+      lang: () => "zh-CN", rating: () => me, placed: () => placed, seed: () => seedOf(placed, isNew), icon: () => null });
     const open = () => { store.ui.newGame = { mode: "ai", difficulty: store.session.difficulty, personaId: store.session.personaId }; ui.onOpen(); return store.ui.newGame; };
     let ng = open();
-    assert(ng.auto === true && ng.difficulty === "normal", "27.0: a save from before 27.0 (no oppAuto) opens on 跟着我的水平; with no rating the rung stays");
+    assert(ng.auto === true && ng.difficulty === O.autoLevel(830),
+      "27.0: a save from before 27.0 (no oppAuto) opens on 跟着我的水平; 32.0: with nothing said and nothing played, at level.js's start (" + ng.difficulty + ")");
+    isNew = true; ng = open();
+    assert(ng.difficulty === "beginner", "32.0: 没下过棋 opens on the first rung"); isNew = false;
     me = { r: 1300, rd: 60, vol: 0.06 };
     ng = open();
     assert(ng.auto === true && ng.difficulty === "easy", "27.0: …with a game rating, the first opening matches it once (1300 → 本)");
@@ -514,6 +519,28 @@ export async function run() {
     store.session.oppAuto = true;
     ng = open();
     assert(ng.auto === true && ng.difficulty === "normal", "27.0: …and 跟着我的水平 on opens on the rung it has stepped to, not re-matched each time");
+    // 32.0 P1: the card names the next opponent, and 再来一盘 keeps to it. A
+    // fresh save's oppAuto was undefined, and onOpen re-matched the level: the
+    // card said 777 and the next game was against a 1477
+    delete store.session.oppAuto; isNew = true; me = null; ng = open();
+    store.session.difficulty = ng.difficulty; store.session.personaId = ng.personaId;
+    {
+      const won = ui.filed({ id: "n", level: "beginner", advice: null, after: { r: 760, rd: 170 } }, { games: [] }, g("beginner", "win", { id: "n" }));
+      me = { r: 760, rd: 170, vol: 0.06 };
+      const said = store.session.difficulty, ng2 = open();
+      assert(store.session.oppAuto === true && ng2.difficulty === said && O.RATING[said] <= 760 + 400,
+        "32.0: after a first win the next game's opponent is the one the card settled on (" + said + ", " + O.RATING[said] + (won.next ? ", " + won.next : "") + ")");
+      // …and one far too strong is left at once, not a rung a game
+      store.session.difficulty = "normal"; store.session.personaId = "off";
+      ui.filed({ id: "m", level: "normal", advice: null, after: { r: 600, rd: 200 } }, { games: [] }, g("normal", "loss", { id: "m" }));
+      assert(store.session.difficulty === O.autoLevel(600), "32.0: while provisional, a loss to someone far above goes straight to the matched rung (" + store.session.difficulty + ")");
+      isNew = false; store.session.oppAuto = true;
+    }
+    // 32.0: one origin — the placement, the dialog and the first game's rating start from the same number
+    assert(seedOf({ r: 1100 }, false).r === gameOf(1100) && seedOf({ r: 1100 }, false).rd < seedOf({ r: 1100, soft: true }, false).rd &&
+      seedOf(null, true).r === 500 && seedOf(null, false).r === 830, "32.0: level.js: a placement, 会走子, 没下过棋 and nothing said each have one start, on the game's scale");
+    assert(levelText({ r: 1000, rd: 150 }, (k, v) => v.join("–")) === "850–1150" && levelText({ r: 1402.3, rd: 60 }, () => "") === "1402",
+      "32.0: a level is a range until it is settled, then a number");
     // a filing: two wins and a loss at 本 → 尼可, saved, and the card says so
     store.session.difficulty = "easy"; store.session.personaId = "off"; saved = 0;
     const stats = { games: [g("easy", "win"), g("easy", "win")] };

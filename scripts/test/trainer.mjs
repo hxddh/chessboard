@@ -991,7 +991,7 @@ export async function run() {
       assert(NL({ done: { board: 1, squares: 1, ladder: 1 }, last: 2 }) === 3 && NL({ done: { y: 1 }, last: 5 }) === 0,
         "26.0 F:书签那课学完了,取它后面第一节没学的;后面没有,回到前面没学的");
       assert(NL({ done: Object.fromEntries(C.map((L) => [L.id, 1])), last: 5 }) === -1, "26.0 F:全学完是 -1(课程页回到书签)");
-      for (const [file, re] of [["trainer/today.js", /lessonNext: Planner\.nextLesson\(LESSONS, store\.session\.learnState/],
+      for (const [file, re] of [["trainer/today.js", /next = Planner\.nextLesson\(LESSONS, store\.session\.learnState/],
         ["today-page.js", /ChessPlanner\.nextLesson\(LESSONS, ls,/], ["trainer/lessons.js", /function courseLesson\(\) \{[\s\S]*?ChessPlanner\.nextLesson\(LESSONS, ls,/]]) {
         assert(re.test(fs.readFileSync(path.join(root, "src/web/js", file), "utf8")), "26.0 F:" + file + " 的「下一课」读 planner.js nextLesson,同一条规则");
       }

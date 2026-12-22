@@ -65,8 +65,9 @@ const PER_MOTIF = Number(arg("per", 25));
 const SEED = Number(arg("seed", 81));
 
 const ctx = loadAppModules(["src/web/js/chess.js", "src/web/js/review.js", "src/web/js/lang-en.js", "src/web/js/lang-ja.js",
-  "src/web/js/i18n.js", "src/web/js/explain.js"]);
+  "src/web/js/i18n.js", "src/web/js/positional.js", "src/web/js/explain.js"]);
 const { Chess, ChessReview: Review, ChessExplain: X, ChessI18n } = ctx;
+X.facts.positional = ctx.positionalFact; // as review/retry.js does
 const tOf = (lang) => (k) => ChessI18n.DICT[lang][k] || k;
 // v8-2-plan T5: a motif that fell back (explain.js MATERIAL_ONLY) is still
 // sampled — what is measured is what motif.js would name, so the sentences

@@ -220,6 +220,8 @@ for (const [w, h, want] of [[1440, 900, true], [1024, 700, true], [600, 900, fal
     localStorage.setItem("chess.settings", JSON.stringify({
       mode: "ai", langId: "zh-CN", soundOn: false, appearance: "light", boardId: "wood", view: "home", ob: { n: 1, done: true } }));
     localStorage.setItem("chess.learn", JSON.stringify({ v: 1, done: { board: true }, last: 0 }));
+    // (32.0: a game played — a first week walks its own road, with no 继续 cards)
+    localStorage.setItem("chess.stats", JSON.stringify({ v: 2, games: [{ id: "g0", t: Date.now() - 3 * 864e5, diff: "beginner", color: "w", result: "loss", moves: 20, pgn: "1. e4 e5" }] }));
   });
   const pg = await c.newPage();
   await pg.goto(`http://127.0.0.1:${PORT}/`);

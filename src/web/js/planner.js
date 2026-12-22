@@ -47,6 +47,30 @@ const DOSE = { review: 3, mine: 2, weak: 2, rep: 5, focusOne: 1 };
 const MAX_STEPS = 3;
 
 /**
+ * 32.0: the road to a first whole game — the board, the six pieces, check and
+ * mate, in the course's own order, eleven lessons. The course is right to go
+ * deeper into each part, but a player who has never played was taught
+ * interference and decoys (lessons 25 and 26) before check (27), and met
+ * their first whole game at lesson 50. The rest of the course follows the game.
+ */
+const FIRST_WEEK = ["board", "setup", "howtomove", "pawn", "rook", "bishop", "knight", "queen", "king", "check", "mate"];
+/** The next lesson on that road, or −1 when it is walked. */
+function firstWeek(lessons, done) {
+  return lessons.findIndex((L) => FIRST_WEEK.includes(L.id) && !(done || {})[L.id]);
+}
+/**
+ * Nobody has said how well they play, and no game of theirs is here yet — nor
+ * enough else to say they are past it: twenty puzzles solved, or three
+ * lessons off the road. (Somebody who only ever solves puzzles kept the whole
+ * page through 31.0, and keeps it.)
+ */
+function isFirst(puzzleState, games, library, done) {
+  const st = puzzleState || {};
+  return !st.placed && !(games || []).length && !(library || []).some((g) => g.side) &&
+    Object.keys(st.solved || {}).length < 20 && Object.keys(done || {}).filter((id) => done[id] && !FIRST_WEEK.includes(id)).length < 3;
+}
+
+/**
  * Compose the sitting from the signals.
  *
  * @param {object} sig {
@@ -62,6 +86,7 @@ const MAX_STEPS = 3;
  *   playedToday: boolean,  // a game was played today, here or elsewhere
  *   repDue: number,        // repertoire moves due today (T5)
  *   fresh: boolean,        // nothing played, solved or learnt yet (T5)
+ *   first: {i: number, left: number}|null, // no level, no game: the road to the first one (32.0, FIRST_WEEK)
  *   placed: boolean,       // placed on first run and no game played yet (T1)
  *   focus: object|null,    // this week's first unfinished focus item, with `at` (T3)
  * }
@@ -71,6 +96,13 @@ function plan(sig) {
   // v10-0-plan T1: someone the placement just matched with an opponent is
   // asked to play them first — what they said they came for
   if (sig.placed) return { steps: [{ kind: "game" }].concat(plan(Object.assign({}, sig, { placed: false, fresh: false, playedToday: true })).steps).slice(0, MAX_STEPS) };
+  // 32.0: a first week is one road — its next lesson, and how many more to the
+  // game it leads to (`toGame`); at its end the game itself. What is owed still comes first, here too,
+  // and somebody with an opening book of their own is no beginner
+  if (sig.first && !sig.repDue) {
+    return { steps: (sig.owed > 0 ? [{ kind: "review", n: Math.min(sig.owed, DOSE.review) }] : [])
+      .concat(sig.first.i >= 0 ? { kind: "lesson", i: sig.first.i, toGame: sig.first.left } : { kind: "game", first: true }) };
+  }
   if (sig.fresh && sig.lessonNext >= 0) return { steps: [{ kind: "lesson", i: sig.lessonNext }] };
   const steps = [];
   if (sig.owed > 0) steps.push({ kind: "review", n: Math.min(sig.owed, DOSE.review) });
@@ -226,16 +258,28 @@ function lessonFrom(lessons, done, placedR) {
  *   2. the bookmark (`ls.last`, the lesson last opened), while unfinished;
  *   3. the first unfinished after it; else the first unfinished.
  * @param {Array<{id: string}>} lessons  @param {object} ls the learn state
+ * 32.0: before all three, a first week's road (firstWeek) — unless a lesson off
+ * it was opened and is still unfinished. Walked, the course is picked up at
+ * its first gap: the road skipped 子力价值 and 捉双 to get to the game.
  * @param {number|null} placedR the placement's rating, or null
+ * @param {boolean} [first] isFirst(): no level said, no game played
  * @returns {number} an index, or -1 when every lesson is done
  */
-function nextLesson(lessons, ls, placedR) {
+function nextLesson(lessons, ls, placedR, first) {
   const done = (ls && ls.done) || {}, n = lessons.length;
   const b = Math.max(0, Math.min(Number(ls && ls.last) || 0, n - 1));
+  const here = lessons[b] || {}, road = FIRST_WEEK.includes(here.id);
+  // the one last opened, and not finished, is gone back to — on the road or off it
+  if (b && !done[here.id]) return b;
+  if (first) {
+    const i = firstWeek(lessons, done);
+    if (i >= 0) return i;
+  }
+  if (b && road && done[here.id] && !(placedR >= 1100)) return lessons.findIndex((L) => !done[L.id]);
   if (!b && !(ls && ls.at) && !Object.keys(done).some((k) => done[k])) return lessonFrom(lessons, done, placedR);
   if (lessons[b] && !done[lessons[b].id]) return b;
   const i = lessons.findIndex((L, j) => j > b && !done[L.id]);
   return i < 0 ? lessons.findIndex((L) => !done[L.id]) : i;
 }
 
-export const ChessPlanner = { DOSE, MAX_STEPS, plan, snap, stepDone, focusKey, lessonFrom, nextLesson, minutes };
+export const ChessPlanner = { DOSE, MAX_STEPS, plan, snap, stepDone, focusKey, lessonFrom, nextLesson, minutes, FIRST_WEEK, firstWeek, isFirst };

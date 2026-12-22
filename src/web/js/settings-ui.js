@@ -69,6 +69,10 @@ export function createSettingsUI(d) {
     appEl.setAttribute("data-coords", store.ui.coordsOn && (store.ui.coordsInside || !framed) ? "in" : "out");
     sw("opt-human-line", store.ui.humanLine !== false);
     sw("opt-auto-review", store.ui.autoReview !== false);
+    // 32.0: shown only where the system has a voice of its own for this language
+    const rowVoice = document.getElementById("row-voice");
+    if (rowVoice && store.ui.view === "settings") rowVoice.hidden = !d.voiceCan();
+    sw("opt-voice", store.ui.voice);
     sw("opt-engine-arrows", store.ui.engineArrows);
     sw("opt-blind", store.ui.blindfold);
     document.querySelectorAll("#text-seg button").forEach((b) => b.classList.toggle("active", b.dataset.text === store.ui.textSize));
@@ -356,6 +360,7 @@ export function createSettingsUI(d) {
     flip("opt-engine-arrows", "engineArrows", draw);
     // 27.0 §5.1: 下完自动复盘 (review/analysis.js autoReview reads it)
     flip("opt-auto-review", "autoReview");
+    flip("opt-voice", "voice", () => d.said(t("set.voice")));
     flip("opt-human-line", "humanLine", () => store.commit("ui", "action"));
     flip("opt-blind", "blindfold", () => {
       draw();

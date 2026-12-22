@@ -16,6 +16,7 @@
  */
 import { ChessEndgameRules } from "../endgame-rules.js";
 import { noteSegments } from "../note-moves.js";
+import { movesOf, outcome as miniOutcome, passed, reply as miniReply } from "./mini-game.js";
 
 /** 29.0 M2: endgame slip detector for winning (≥+250 → ≤+60) and draw (≥-80 → ≤-250) goals. */
 export function egSlipped(before, now, goal) {
@@ -46,7 +47,7 @@ export function createLessonsRunner(d) {
   /** 26.0 F (review-24.0 L5): 课程 opens the lesson 今天 recommends — planner.js nextLesson, one rule for both */
   function courseLesson() {
     const ls = store.session.learnState, placed = store.session.puzzleState && store.session.puzzleState.placed;
-    const i = ChessPlanner.nextLesson(LESSONS, ls, placed ? placed.r : null);
+    const i = ChessPlanner.nextLesson(LESSONS, ls, placed ? placed.r : null, d.isFirst());
     return i >= 0 ? i : Math.max(0, Math.min(ls.last || 0, LESSONS.length - 1));
   }
   /**
@@ -328,6 +329,12 @@ export function createLessonsRunner(d) {
     startLearnTask();
   }
 
+  /** 32.0: 朗读, where it is on — what the line under the board asks for, this tap's square and all. */
+  function sayTask() {
+    const lr = store.session.learn, tx = taskText(curLesson(), lr.ti);
+    if (d.said) d.said(curTask().type === "tap" ? tx.step(lr.tapStep) : tx.prompt, true);
+  }
+
   function startLearnTask() {
     if (store.session.learn.gs) { Gs.m.restart(); return; }
     const task = curTask(), held = store.session.learn.held;
@@ -355,6 +362,7 @@ export function createLessonsRunner(d) {
     store.session.learn.egVal = null;
     if (task.eg) egValue(store.session.learn.g, store.session.learn.token).then((v) => { if (v != null) store.session.learn.egVal = v; });
     store.game.selection = null;
+    sayTask();
     // 27.0 (review-26.0 §5.2): try first — the solution plays only when asked
     // for (演示) or after a second miss (learnRegisterMiss), never on entry
     if (store.session.learn.wantDemo && canDemo(task)) {
@@ -555,7 +563,7 @@ export function createLessonsRunner(d) {
         Audio2.playStar();
         learnFlash(sq);
         if (store.session.learn.tapStep >= task.steps.length) learnTaskDone();
-        else sync();
+        else { sayTask(); sync(); }
       } else {
         // the localised tip, not the authored one — same reason as learnTaskText
         nudge(tf("lm.wrongSquare", [taskText(curLesson(), store.session.learn.ti).step(store.session.learn.tapStep)]));
@@ -563,7 +571,7 @@ export function createLessonsRunner(d) {
       }
       return;
     }
-    if (task.type === "drill" && store.session.learn.engineBusy) return;
+    if ((task.type === "drill" || task.type === "mini") && store.session.learn.engineBusy) return;
     const g = store.session.learn.g;
     // 27.0 (Codex on #147): a stars board is a lone piece walking, and chess.js
     // calls king + bishop / knight / nothing against a king a finished game
@@ -582,12 +590,12 @@ export function createLessonsRunner(d) {
       learnMove(from, sq, "q");
       return;
     }
-    if (piece && piece.color === "w" && g.turn() === "w" && (!task.only || piece.type === task.only)) {
+    if (piece && piece.color === "w" && g.turn() === "w" && (!task.only || task.only.includes(piece.type))) {
       selectSquare(sq, g.moves({ square: sq, verbose: true }).map((m) => m.to));
       return;
     }
-    if (task.only && piece && piece.color === "w" && piece.type !== task.only) {
-      nudge(tf("lm.onlyPiece", [PIECE_NAMES[task.only]]));
+    if (task.only && piece && piece.color === "w" && !task.only.includes(piece.type)) {
+      nudge(tf("lm.onlyPiece", [[...task.only].map((k) => PIECE_NAMES[k]).join(" / ")]));
       return;
     }
     clearSelection();
@@ -671,6 +679,7 @@ export function createLessonsRunner(d) {
       sync();
       return;
     }
+    if (task.type === "mini") { sync(); miniAfter(mv); return; }
     if (task.type === "drill") {
       if (task.winOn === "promote" && mv.promotion) {
         toast(t("lm.promoWin"));
@@ -684,6 +693,38 @@ export function createLessonsRunner(d) {
       if (task.eg) { egSlipCheck(g, task); return; }
       learnEngineReply();
     }
+  }
+
+  /**
+   * 32.0: a small game goes on after `mv` — over, or the other side's turn
+   * (trainer/mini-game.js). `lr.miniLost` counts the losses in this lesson:
+   * the opponent plays more loosely after each, until it is beaten.
+   */
+  const MINI_FAIL = { queened: "lm.mini.queened", lost: "lm.mini.lost", stuck: "lm.mini.stuck" };
+  function miniAfter(mv) {
+    const lr = store.session.learn, task = curTask(), token = lr.token;
+    const o = miniOutcome(Chess, lr.g, task, mv);
+    if (o === "win") { learnTaskDone(); return; }
+    if (o) { if (o !== "stuck") lr.miniLost = (lr.miniLost || 0) + 1; learnRetryTask(t(MINI_FAIL[o])); return; }
+    if (lr.g.turn() === "w") {
+      // nothing of yours can move: the turn goes over (never while in check)
+      if (movesOf(lr.g, task.only).length || lr.g.in_check()) return;
+      lr.g = passed(Chess, lr.g);
+    }
+    lr.engineBusy = true;
+    setTimeout(() => {
+      if (store.session.learn !== lr || lr.token !== token) return;
+      lr.engineBusy = false;
+      const m = miniReply(Chess, lr.g, task, lr.miniLost);
+      const played = m && lr.g.move(m);
+      if (played) {
+        lr.last = { from: played.from, to: played.to };
+        animateReply(played);
+        moveSound(played, lr.g);
+      } else lr.g = passed(Chess, lr.g);
+      store.commit("session", "sync");
+      miniAfter(played);
+    }, 450);
   }
 
   /** 28.0 M2: non-spoiling direction nudge by task goal for the first miss. */
@@ -1111,7 +1152,8 @@ export function createLessonsRunner(d) {
       next.classList.toggle("primary", !!store.session.learn.done);
     } else if (next) {
       const isLast = store.session.learn.li + 1 >= LESSONS.length;
-      next.textContent = isLast ? t("lm.toBeginnerAi") : t("act.next");
+      const onPath = pathNext();
+      next.textContent = onPath < 0 ? t("daily.first") : isLast ? t("lm.toBeginnerAi") : t("act.next");
       // `learn.done` only records whether the tasks were finished *this
       // session*, so someone returning to a course they already completed
       // found the graduation button greyed out — the one button the whole
@@ -1255,6 +1297,18 @@ export function createLessonsRunner(d) {
   }
 
   /** The lesson panel's controls — wired from app.js's boot as before (v8-0-plan F4). */
+  /**
+   * 32.0: in a first week 下一课 follows the road to the first whole game
+   * (planner.js FIRST_WEEK). @returns {number|null} the lesson after this
+   * one on it, −1 when the game is next, null when this is not that week
+   * — or the lesson here is off the road, or not done yet
+   */
+  function pathNext() {
+    const lr = store.session.learn;
+    if (!lr || lr.eg || lr.gs || !d.isFirst()) return null;
+    const id = LESSONS[lr.li].id;
+    return lr.done && ChessPlanner.FIRST_WEEK.includes(id) ? ChessPlanner.firstWeek(LESSONS, store.session.learnState.done) : null;
+  }
   function wireLessonPanel() {
     document.getElementById("lesson-info").onclick = () => {
       const lr = store.session.learn;
@@ -1286,9 +1340,11 @@ export function createLessonsRunner(d) {
     document.getElementById("lesson-next").onclick = () => {
       if (!store.session.learn) return;
       if (store.session.learn.eg) { const to = Endgames.next(store.session.learn.eg); if (to) startEndgame(to); return; }
-      if (store.session.learn.li + 1 < LESSONS.length) { startLesson(store.session.learn.li + 1); return; }
+      const onPath = pathNext();
+      if (onPath >= 0 && onPath !== null) { startLesson(onPath); return; }
+      if (onPath == null && store.session.learn.li + 1 < LESSONS.length) { startLesson(store.session.learn.li + 1); return; }
       // graduation: straight into a beginner AI game
-      store.session.difficulty = "beginner";
+      d.firstOpponent();
       store.session.mode = "ai";
       stopLearn();
       saveSettings();

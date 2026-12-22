@@ -361,9 +361,19 @@ function keyMoments(p, grades, firstMover, moveNo) {
   return { w: of("w"), b: of("b") };
 }
 
+/**
+ * 32.0: the one moment a review is about — the player's own ? or ?? that
+ * gave away the most, the earlier of two equals; null for a clean game. The
+ * summary, the card and the board all open on it.
+ * @param {Array<{ply: number, tag: string|null, swing: number}>} list moments, or any rows of that shape
+ */
+function oneThing(list) {
+  return list.reduce((w, m) => ((m.tag === "?" || m.tag === "??") && !m.good && (!w || m.swing > w.swing || (m.swing === w.swing && m.ply < w.ply)) ? m : w), null);
+}
+
 export const ChessReviewGrade = {
   GRADES, BEST_EPS, EXCELLENT, GOOD, ONLY_GAP, SAC_PAWNS, BRILLIANT_MIN_AFTER,
   MISS_OPP_DROP, MISS_FROM, MISS_DROP, MISS_FLOOR, BOOK_MAX_DROP, WINNING, LOST,
   DEEP_TRIGGER, DEEP_FACTOR, DEEP_MULTIPV, MOMENTS_PER_SIDE, MOMENT_MIN, LABEL, GLYPH,
-  deepTargets, bookPlies, gradeMoves, countGrades, keyMoments, sacrificed,
+  deepTargets, bookPlies, gradeMoves, countGrades, keyMoments, oneThing, sacrificed,
 };
