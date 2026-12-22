@@ -71,6 +71,9 @@ export async function run() {
     assert(better.games === 3 && better.per === 1 && better.was === 4 && better.dir === "down", "32.0: three games a week each, one a game against four: fewer (" + JSON.stringify(better) + ")");
     assert(W(week([8, 1], [9, 1], [10, 1], [1, 4], [2, 4], [3, 4]), now).dir === "up" && W(week([8, 2], [9, 2], [10, 2], [1, 2], [2, 2], [3, 2]), now).dir === "same",
       "32.0: …more is said as plainly as fewer, and the same as the same");
+    // three a game, then six games of two: 12 marks against 9, and still fewer a game
+    const busy = W(week([8, 3], [9, 3], [10, 3], [1, 2], [2, 2], [3, 2], [4, 2], [5, 2], [6, 2]), now);
+    assert(busy.per === 2 && busy.was === 3 && busy.dir === "down", "32.0: …the word goes by the averages printed beside it, however many games each week had (" + JSON.stringify(busy) + ")");
     assert(W([], now) === null && W(week([8, 5], [9, 4], [10, 3], [1, 2], [2, 1]), now) === null && W(week([15, 5], [16, 4], [17, 3], [1, 2], [2, 1], [3, 1]), now) === null,
       "32.0: …and with fewer than three games in either week, nothing");
   }

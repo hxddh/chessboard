@@ -208,23 +208,26 @@ export function recentOf(m, motif) {
 export const WEEK_GAMES = 3;
 /**
  * 32.0: this week against the last — the analysed games of the past seven
- * days and of the seven before them, and which way the player's marked moves
- * went (direction()'s two bars, on the rate per move). Null while either week
- * has fewer than WEEK_GAMES: two games say nothing about a week.
+ * days and of the seven before them, and which way the marked moves a game went
+ * — on the two averages the sentence prints, so it cannot contradict them:
+ * past TREND_SHIFT, and by a whole mistake over the week's games. Null while
+ * either week has fewer than WEEK_GAMES: two games say nothing about a week.
  * @param {object[]} list the diagnosis's games
  * @param {number} now ms
  * @returns {{games: number, per: number, was: number, dir: string}|null} `per`, `was`: ? and ?? a game
  */
 export function weeks(list, now) {
-  const at = [[0, 0, 0], [0, 0, 0]], DAY = 86400000;
+  const at = [[0, 0], [0, 0]], DAY = 86400000;
   for (const g of series(list)) {
     // (a game dated today is at noon: in the morning, that is still to come)
     const w = at[Math.max(0, Math.floor((now - g.t) / (7 * DAY)))];
-    if (w) { w[0]++; w[1] += g.miss.length; w[2] += g.moves; }
+    if (w) { w[0]++; w[1] += g.miss.length; }
   }
   const [a, b] = at;
   if (a[0] < WEEK_GAMES || b[0] < WEEK_GAMES) return null;
-  return { games: a[0], per: a[1] / a[0], was: b[1] / b[0], dir: direction(b, a) };
+  const per = a[1] / a[0], was = b[1] / b[0], moved = Math.abs(per - was) * a[0] >= 1;
+  const dir = moved && per <= was * (1 - TREND_SHIFT) ? "down" : moved && per >= was * (1 + TREND_SHIFT) ? "up" : "same";
+  return { games: a[0], per, was, dir };
 }
 
 export const ChessLearner = { weeks, playedAt, series, model, weakest, better, trend, recentOf, direction, trends, TREND_SHIFT };
