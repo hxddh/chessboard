@@ -9,6 +9,8 @@
  *
  *   node scripts/measure-human.mjs --sample=A.pgn,B.pgn  write the fixture
  *   node scripts/measure-human.mjs [--record]            measure (minutes)
+ *   node scripts/measure-human.mjs --low [--record]      32.0: the rungs under 1100, on the 1100
+ *     band (the lowest there are games of), as they play now and as they played on 31.0
  *
  * The fixture (scripts/fixtures/human-positions.json) is drawn from the
  * Lichess open database (database.lichess.org, CC0): rated games of at
@@ -43,7 +45,7 @@ const rngFrom = (seed) => () => {
 
 const ctx = loadAppModules(["src/web/js/chess.js", "src/web/js/engine.js", "src/web/js/persona.js", "src/web/js/opponents.js", "src/web/js/human/maia-net.js", "src/web/js/human/pick.js"]);
 const { Chess, ChessEngine, ChessPersona, Opponents, parseNet, movePolicy } = ctx;
-const Pick = { pickHuman: ctx.pickHuman, freeTakes: ctx.freeTakes, guardMoves: ctx.guardMoves, guardPolicy: ctx.guardPolicy };
+const Pick = { pickHuman: ctx.pickHuman, freeTakes: ctx.freeTakes, guardMoves: ctx.guardMoves, guardPolicy: ctx.guardPolicy, slipMoves: ctx.slipMoves, slipPolicy: ctx.slipPolicy };
 
 // --- the fixture -----------------------------------------------------------------
 
@@ -137,5 +139,39 @@ async function measure() {
   if (process.argv.includes("--record")) { record("human", result); console.log("recorded docs/measured.json human"); }
 }
 
-if (arg("sample", "")) sample(arg("sample", ""));
+/** 31.0's rows for the four rungs 32.0 changed — what `human.low.was` was measured with. */
+const LOW_31 = {
+  beginner: { maia: 1100, temp: 6.3, floor: 0.002, freeMinor: true },
+  casual: { maia: 1100, temp: 5.0, floor: 0.00275, freeMinor: true },
+  learner: { maia: 1100, temp: 4.95, floor: 0.003 },
+  improver: { maia: 1100, temp: 4.3, floor: 0.0033 },
+};
+async function measureLow() {
+  const doc = JSON.parse(fs.readFileSync(FIXTURE, "utf8"));
+  const rows = doc.bands[1100];
+  const player = await startPlayer({ Chess, ChessEngine, ChessPersona, parseNet, movePolicy, Pick });
+  const low = { band: 1100, n: rows.length, draws: 5, was: {}, now: {} };
+  for (const id of Object.keys(LOW_31)) {
+    const p = Opponents.PERSONAS.find((x) => x.level === id);
+    for (const [k, row] of [["was", LOW_31[id]], ["now", ChessEngine.TIERS[id]]]) {
+      const rng = rngFrom(7);
+      let hit = 0;
+      await player.newGame();
+      for (let d = 0; d < low.draws; d++) for (const r of rows) {
+        const { c, fens } = replay(r.moves);
+        const mv = await player.move(c.fen(), Object.assign({}, row), rng, p ? p.style : "off", fens);
+        if (mv && mv.uci === r.human) hit++;
+      }
+      low[k][id] = Math.round((hit / (rows.length * low.draws)) * 1000) / 10;
+    }
+    console.log(id, low.was[id] + "% → " + low.now[id] + "%");
+  }
+  if (process.argv.includes("--record")) {
+    record("human", Object.assign({}, (await import("./measurements.mjs")).read().human, { low }));
+    console.log("recorded docs/measured.json human.low");
+  }
+}
+
+if (process.argv.includes("--low")) await measureLow();
+else if (arg("sample", "")) sample(arg("sample", ""));
 else await measure();

@@ -573,6 +573,40 @@ SET = "wood";
   await a.close();
 }
 
+// 32.0 朗读:设置里有本机的声音才有这一行;打开后,课程念的就是棋盘下写的那句,只念一遍,点一格念下一格
+for (const local of [true, false]) {
+  const ctx = await browser.newContext({ viewport: { width: 1200, height: 800 }, locale: "zh-CN" });
+  await ctx.addInitScript((on) => {
+    if (!localStorage.getItem("chess.settings")) localStorage.setItem("chess.settings", JSON.stringify({ langId: "zh-CN", soundOn: false, mode: "learn", ob: { n: 1, done: true, fresh: true } }));
+    window.__said = [];
+    Object.defineProperty(window, "speechSynthesis", { value: { getVoices: () => [{ lang: "zh-CN", localService: on, name: "x" }],
+      speak: (u) => window.__said.push(u.text), cancel() {}, addEventListener() {} } });
+    window.SpeechSynthesisUtterance = function (text) { this.text = text; };
+  }, local);
+  const page = await ctx.newPage(), errs = [];
+  page.on("pageerror", (e) => errs.push(e.message));
+  await page.goto(`http://127.0.0.1:${PORT}/`);
+  await page.waitForTimeout(1000);
+  await page.click('#rail button[data-view="settings"]');
+  await page.click("#cat-game");
+  await page.waitForTimeout(600);
+  const row = await page.evaluate(() => !!document.getElementById("row-voice").offsetParent);
+  assert(row === local, `32.0 朗读:${local ? "有本机的声音,设置里有这一行" : "只有联网的声音,设置里没有这一行"}`);
+  if (local) {
+    await page.click("#opt-voice");
+    await page.click('#rail button[data-view="home"]');
+    await page.waitForTimeout(300);
+    await page.evaluate(() => { window.__said.length = 0; });
+    await page.click("#today-go");
+    await page.waitForTimeout(1000);
+    const one = await page.evaluate(() => window.__said.slice());
+    const line = await page.evaluate(() => document.body.innerText);
+    assert(one.length === 1 && /e4/.test(one[0]) && line.includes(one[0]), `32.0 朗读:打开第 1 课,念一遍棋盘下写的那句(听到 ${JSON.stringify(one)})`);
+  }
+  assert(errs.length === 0, `32.0 朗读:没有页面异常 ${errs.join(" / ")}`);
+  await ctx.close();
+}
+
 await browser.close();
 server.close();
 if (failed) { console.error(failed + " test(s) failed"); process.exit(1); }

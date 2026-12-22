@@ -21,6 +21,7 @@ import { ChessLazy } from "./lazy-content.js";
 import { ChessPreview } from "./preview.js";
 import { TimeControl } from "./time-control.js";
 import { createOpponentsLazy } from "./opponents-lazy.js";
+import { gameOf, seedOf } from "./level.js";
 import { ChessPgn } from "./pgn.js";
 import { wireCopyMenu, pgnTo } from "./copy-menu.js";
 import { ChessPgnParser } from "./pgn-parser.js";
@@ -57,6 +58,7 @@ import { createHumanLineLazy } from "./human-lazy.js";
 import { BOOT_QUIET_MS } from "./quiet.js";
 import { createReviewPanel } from "./review/panel.js";
 import { createRetryLazy } from "./review/retry-lazy.js";
+import { createSpeakLazy } from "./speak-lazy.js";
 import { createMomentsLazy } from "./review/moments-lazy.js";
 import { createExplorerLazy } from "./explorer/lazy.js";
 import { createGameEnd } from "./game-end.js";
@@ -85,9 +87,10 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
    * holds, so patching a method here is patching the app's engine.
    */
   // `shapes`: the arrows and circles the board draws now — the player's, the premove's, the engine's (7.8 §2);
-  // `board`: the renderer's counters (v8-0-plan F5); `puzzle`: the FEN of the puzzle on the board (A5); `analysisBoard`: the A1 flag
+  // `board`: the renderer's counters (v8-0-plan F5); `puzzle`: the FEN of the puzzle on the board (A5); `lesson`: a lesson's (32.0); `analysisBoard`: the A1 flag
   window.__chess = { engine: ChessEngine, shapes: () => shapesToDraw(), board: () => ChessBoardView.stats(), flipped: () => !!store.game.flipped,
-    puzzle: () => (store.session.puzzle && store.session.puzzle.g ? store.session.puzzle.g.fen() : null), analysisBoard: () => !!store.session.analysisBoard, audio: ChessAudio };
+    puzzle: () => (store.session.puzzle && store.session.puzzle.g ? store.session.puzzle.g.fen() : null),
+    lesson: () => (store.session.learn && store.session.learn.g ? store.session.learn.g.fen() : null), analysisBoard: () => !!store.session.analysisBoard, audio: ChessAudio };
 
   const Host = ChessHost;
   const Review = ChessReview;
@@ -885,8 +888,8 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
       if (typeof s.coordsOn === "boolean") store.ui.coordsOn = s.coordsOn;
       if (typeof s.coordsIn === "boolean") store.ui.coordsInside = s.coordsIn;
       if (typeof s.engineArrows === "boolean") store.ui.engineArrows = s.engineArrows;
-      if (typeof s.humanLine === "boolean") store.ui.humanLine = s.humanLine; store.ui.autoReview = s.autoReview !== false;
-      if (typeof s.blindfold === "boolean") store.ui.blindfold = s.blindfold; if (s.ob && typeof s.ob === "object") store.ui.ob = { n: Number(s.ob.n) || 0, done: s.ob.done === true }; // 14.0 A3: the first-run question
+      if (typeof s.humanLine === "boolean") store.ui.humanLine = s.humanLine; store.ui.autoReview = s.autoReview !== false; store.ui.voice = s.voice === true;
+      if (typeof s.blindfold === "boolean") store.ui.blindfold = s.blindfold; if (s.ob && typeof s.ob === "object") store.ui.ob = { n: Number(s.ob.n) || 0, done: s.ob.done === true, fresh: s.ob.fresh === true }; // 14.0 A3: the first-run question
       // 19.0 S4: no 引擎内存 control any more — the default, whatever an old file says
       if ([1, 2, 3, 5].includes(s.multipv)) store.ui.multipv = s.multipv;
       store.ui.bgWorker = s.bgWorker === true; // v8-1-plan F4: a second engine for passes, off unless set (§8.7)
@@ -919,7 +922,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   function saveSettings() {
     try {
       Persist.setJson("settings", ({ soundOn: store.ui.soundOn, flipped: store.game.flipped, mode: store.session.mode, difficulty: store.session.difficulty, humanColor: store.session.humanColor, colorRandom: store.session.colorRandom, timeControl: store.game.timeControl, coachOn: store.session.coachOn, autoFlipPvp: store.ui.autoFlipPvp, haptics: store.ui.haptics, langId: store.ui.langId, setCat: store.ui.setCat, liveOn: store.session.liveOn, trainSeg: store.ui.trainSeg, classicMode: store.ui.classicMode, view: store.ui.view, playMode: store.ui.playMode, personaId: store.session.personaId, oppAuto: store.session.oppAuto,
-        volume: store.ui.volume, coordsOn: store.ui.coordsOn, coordsIn: store.ui.coordsInside, engineArrows: store.ui.engineArrows, humanLine: store.ui.humanLine, autoReview: store.ui.autoReview, blindfold: store.ui.blindfold, hash: store.ui.hash, multipv: store.ui.multipv, bgWorker: store.ui.bgWorker === true,
+        volume: store.ui.volume, coordsOn: store.ui.coordsOn, coordsIn: store.ui.coordsInside, engineArrows: store.ui.engineArrows, humanLine: store.ui.humanLine, autoReview: store.ui.autoReview, voice: store.ui.voice, blindfold: store.ui.blindfold, hash: store.ui.hash, multipv: store.ui.multipv, bgWorker: store.ui.bgWorker === true,
         textSize: store.ui.textSize, pieceSet: store.ui.pieceSet, pieceSetPicked: store.ui.pieceSetPicked === true || undefined, // 16.0 V: look.js readLook
         // v8-0-plan A3: the look
         appearance: store.ui.appearance, boardId: store.ui.boardId, boardFrame: store.ui.boardFrame,
@@ -1040,7 +1043,8 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     has: (_, k) => DIFF_IDS.includes(k),
   });
   // v8-0-plan B4: the personas, the engine's clock plan, resign and draw offers, your rating
-  const OppUI = createOpponentsLazy({ loadStats, saveStats, placed: () => (store.session.puzzleState || {}).placed, lang: () => I18n.getLang(), tiers: ChessEngine.TIERS, icon: (n) => Icons.icon(n), portrait: (slot, id) => setPortrait(slot, id), parseTc: (x) => parseTc(x), onReady: () => {
+  const levelSeed = () => seedOf((store.session.puzzleState || {}).placed, !!(store.ui.ob && store.ui.ob.fresh)); // 32.0: level.js
+  const OppUI = createOpponentsLazy({ loadStats, saveStats, seed: levelSeed, placed: () => (store.session.puzzleState || {}).placed, lang: () => I18n.getLang(), tiers: ChessEngine.TIERS, icon: (n) => Icons.icon(n), portrait: (slot, id) => setPortrait(slot, id), parseTc: (x) => parseTc(x), onReady: () => {
       // 19.0 S5: no 陪练风格 row — the style is the rung's persona's; an 18.0
       // pick of a rung with another style reads as that persona
       const own = OppUI.styleOf(store.session.difficulty);
@@ -1066,7 +1070,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
 
   // 21.0 T3: the piece first, the move on the second press (play-hint.js)
   const PlayHint = createPlayHint({ store, t, tf, toast, game, isLive, appGameOver, engineOut, engineDownToast, stopLiveAnalysis: () => stopLiveAnalysis(),
-    learnHint: () => learnHint(), showPuzzleAnswer: () => showPuzzleAnswer(), sync: () => sync() });
+    learnHint: () => learnHint(), showPuzzleAnswer: () => showPuzzleAnswer(), sync: () => sync(), OppUI });
   const requestHint = () => PlayHint.request();
 
   // --- two-player clock (base + Fischer increment; flag fall is terminal) ---
@@ -1295,6 +1299,11 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     contentField, lessonText, taskText, puzzleName, goalName, motifKeyOf, puzzleMotif, puzzleIdea,
     MINED_ORDINAL,
   } = TrainerContent;
+  /** A line held on the board, standing after its move `k` (31.0 §4.3) */
+  function pinLine(fen, sans, k) { store.ui.previewPinned = true; store.ui.previewPv = sans.slice(); setBoardPreview(ChessPreview.pvPreview(Chess, fen, sans.join(" "), k)); }
+  // 32.0: 朗读 (speak.js, a chunk) — nothing is fetched for it until 设置 asks or it is on
+  const Speak = createSpeakLazy({ t, tf, lang: () => store.ui.langId, onVoices: () => syncSettingsUI(), on: () => store.ui.voice, board: () => !appEl.classList.contains("page-on") });
+  const said = (text, onBoard) => Speak.said(text, onBoard);
   // v8-0-plan F4: 学习 — the lessons and the classic games (trainer/lessons.js)
   const LessonsUI = createLessonsUI({
     Audio2, BoardView, PROMO_NAMES, Persist, adoptHeaderResult: () => adoptHeaderResult(), animateReply, appEl,
@@ -1305,8 +1314,8 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     practiceLeft: (L) => practiceLeft(L), evalScalar: (e) => evalScalar(e), scanBudget: () => SCAN_BUDGET, sideName,
     puzzlesInCat: (cat) => puzzlesInCat(cat), startPuzzleAt: (cat, idx) => startPuzzleAt(cat, idx), goTheme: (id) => goTheme(id),
     // 31.0 §4.3: a classic note's moves — one of the game's, or a line held on the board
-    setViewIndex: (n) => setViewIndex(n),
-    pinLine: (fen, sans, k) => { store.ui.previewPinned = true; store.ui.previewPv = sans.slice(); setBoardPreview(ChessPreview.pvPreview(Chess, fen, sans.join(" "), k)); },
+    setViewIndex: (n) => setViewIndex(n), firstOpponent, isFirst: () => Planner.isFirst(store.session.puzzleState, loadStats().games, store.session.library, (store.session.learnState || {}).done),
+    pinLine, said,
   });
   const {
     LESSONS, loadLearnState, saveLearnState, startLearn, stopLearn, syncStudyUI,
@@ -1404,15 +1413,23 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   const Retry = createRetryLazy({
     // the report's rebuild is keyed on what it shows; the chunk's arrival changes that too
     onReady: () => { const rb = document.getElementById("review-body"); if (rb) rb.dataset.key = ""; renderReview(); sync(); },
-    doc: document, store, t, tf, sideName, analysisFor, sanHistory, gameAt, startFen, boardMoveNo, writeSan,
+    doc: document, store, t, tf, tdot, sideName, analysisFor, sanHistory, gameAt, startFen, boardMoveNo, writeSan,
     setViewIndex, inModal, sync, draw, kingSquare, cursorSquare, bestArrowAt, choosePromotion,
     selectSquare, clearSelection, moveSound, evalScalar, SCAN_BUDGET, toast, playOn: (o) => GameCtl.playOnFrom(o),
+    pinLine, said,
+    // 32.0: a mistake found again in its own review: its drill moves up the ladder (srs.js), so it is asked in a few days
+    found: (fen, played) => {
+      const q = store.session.puzzleState.missed, id = Mistakes.mineId(fen, played), e = q[id], now = Date.now();
+      if (!e) return false;
+      if (!(e.due > now)) { const next = Srs.onSolve(e, now); if (next) q[id] = next; else delete q[id]; savePuzzleState(); }
+      return true;
+    },
     // 30.0: the [%clk] reading after ply i of the main line, seconds, or null
     clockAt: (i) => { const id = store.game.line[i + 1]; const n = id != null ? ChessTree.nodeAt(store.game.tree, id) : null; return n ? ChessProgressMetrics.clkOf(n.comment) : null; },
   });
   const { renderMistakeList, renderWhyLine, retryModel, retryClick, renderRetry } = Retry;
   // v8-0-plan A4: the key moments and 从错误中学 live in review/moments.js, a chunk
-  const Moments = createMomentsLazy({ doc: document, store, youSide, t, tf, tdot, sideName, analysisFor, sanHistory, startFen, boardMoveNo, draw,
+  const Moments = createMomentsLazy({ doc: document, store, youSide, t, tf, tdot, sideName, analysisFor, sanHistory, startFen, boardMoveNo, draw, said,
     setViewIndex, writeSan, inModal, Retry, Review: ChessReview, result: () => gameResultToken(), LESSONS, lessonText, openLesson: (i) => { store.session.learnState.last = i; Shell.openTrain("course"); if (store.session.learn && store.session.learn.li !== i) startLesson(i); }, // 9.0 M2: the summary speaks as the game's opponent
     oppName: () => { const o = store.game.opp; return OppUI.strip(o ? o.diff : store.session.difficulty, o ? o.style : store.session.personaId).name; }, momentLine: (ply, guess) => TodayUI.momentLine(ply, guess) });
 
@@ -1641,7 +1658,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   // v8-0-plan F4: 今天的训练 and the puzzle tally (trainer/today.js)
   const TodayUI = createTodayUI({
     ALL_PUZZLES, Icons, LESSONS, LIB_MIN_GAMES, Library, Picker, Planner, Progress, avail,
-    bookNow, el, loadStats, motifKeyOf, owedNow, puzzlesInCat,
+    bookNow, el, loadStats, motifKeyOf, owedNow, puzzlesInCat, firstOpponent,
     runLibraryPass, sanHistory, saveLearnState, saveProgress, savePuzzleState,
     saveSettings, setSideTab, setText, startLesson, startPuzzleAt, startPuzzles, store, switchMode,
     sync, t, tf, toast, lessonText, pieceSrc: (k, px) => BoardView.pieceSrc(k, px), game, isOver: () => appGameOver(), isLive: () => isLive(),
@@ -2349,7 +2366,9 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   function stripPeople() {
     const mode = store.session.mode;
     if (mode === "ai") {
-      const engine = OppUI.strip(store.session.difficulty, store.session.personaId); // v8-0-plan B4: the persona
+      // v8-0-plan B4: the persona — 32.0: a finished game's own, not the next one's the filing already moved to
+      const o = store.game.opp && appGameOver() ? store.game.opp : { diff: store.session.difficulty, style: store.session.personaId };
+      const engine = OppUI.strip(o.diff, o.style);
       const you = { icon: "user", name: t("vs.player"), level: "" };
       return store.session.humanColor === "w" ? { w: you, b: engine } : { w: engine, b: you };
     }
@@ -3122,7 +3141,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     engineOut, engineDownToast, maybeEngineTurn, tcTag, resetClocks, learnUndo, evalScalar, newRecordId,
     saveStats, loadStats, renderStats, checkNewAchievements, timeoutIsDraw, ruleTerminated,
     claimableDrawReason, naturalGameOver, appGameOver, el, playEnding, sync, syncSettingsUI, syncAutoFlip,
-    goLive, stopEditor, refusePgnEdit, Shell: { toBoard: () => Shell.toBoard() }, switchMode, Turn, autoReview: Analysis.autoReview,
+    goLive, stopEditor, refusePgnEdit, Shell: { toBoard: () => Shell.toBoard() }, switchMode, Turn, autoReview: Analysis.autoReview, said,
   });
   const {
     canTakeBack, undo, requestNewGame, openNewGame, closeNewGame, startFromDialog, retryFromHere, doResign,
@@ -3132,12 +3151,17 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
 
   // the opponent sits 300 below the placed puzzle rating: a puzzle rating runs ahead of a whole game's
   function placeOpponent(r) {
-    const lv = OppUI.levelNear(r - 300);
+    const lv = OppUI.levelNear(gameOf(r));
     if (!lv) return "";
     const st = OppUI.styleOf(lv) || "off"; // 25.0 N3: the rung's own persona, styled or not
     store.session.difficulty = lv; store.session.personaId = st; saveSettings();
     const o = OppUI.strip(lv, st);
     return tdot(o.name, o.level);
+  }
+  /** 32.0: a first whole game is against the first rung's persona — unless one is already under way */
+  function firstOpponent() {
+    if (sanHistory().length && !appGameOver()) return;
+    store.session.difficulty = "beginner"; store.session.personaId = OppUI.styleOf("beginner") || "off"; saveSettings();
   }
   // v10-0-plan T1: the first-run question and its placement (onboarding.js, chunk-onboarding.js)
   const runOnboarding = () => loadChunk("chunk-onboarding.js", "createOnboarding").then((create) => create({
@@ -3919,17 +3943,16 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     doc: document, store, appEl, t, setText,
     saveSettings, saveGame, toast, sync, draw, resetClocks,
     invalidateEngine, maybeEngineTurn, syncAutoFlip, applyLanguage,
-    setAnalyzeUI, renderReview, drawEvalCurve, drawEvalBar, syncLook: PrefsUI.syncLook, onPaint: () => OppUI.paint(),
+    setAnalyzeUI, renderReview, drawEvalCurve, drawEvalBar, syncLook: PrefsUI.syncLook, said, voiceCan: () => Speak.can(), onPaint: () => OppUI.paint(),
   });
   SettingsUI.wire();
   // v8-0-plan A1: the rail, the home page and the pages (shell.js)
-  const Shell = createShell({ doc: document, store, appEl, switchMode, saveSettings, onSettings: (c) => PrefsUI.onCat(c),
-    onHome: () => { TodayPage.render(); syncDailyUI(); }, onMe: () => MePage.onShow(), learnSeg: () => LessonsUI.learnSeg(), openSeg: (g) => LessonsUI.openSeg(g),
+  const Shell = createShell({ doc: document, store, appEl, switchMode, saveSettings, onSettings: (c) => { PrefsUI.onCat(c); syncSettingsUI(); }, onHome: () => { TodayPage.render(); syncDailyUI(); }, onMe: () => MePage.onShow(), learnSeg: () => LessonsUI.learnSeg(), openSeg: (g) => LessonsUI.openSeg(g),
     puzzles: { hasBook: () => RepUI.total() > 0, save: () => savePuzzleState(), restart: () => { stopPuzzles(); startPuzzles(); setSideTab("play", { top: true }); sync(); } } });
   Shell.wire();
   // 9.0 S1: 今天 — the page around the coach's card (today-page.js)
   const TodayPage = createTodayPage({ doc: document, store, t, tf, tdot, Chess, pieceSrc: (k, px) => BoardView.pieceSrc(k, px), LESSONS, lessonText, Endgames: LessonsUI.Endgames,
-    CLASSICS: LessonsUI.CLASSICS, classicsTotal: LessonsUI.classicsTotal, classicsEnsure: LessonsUI.classicsEnsure, classicText: LessonsUI.classicText, loadStats, historyGames, historyLabel, historySub, loadHistoryRecord, puzzleRatingText: () => ratingLabel(),
+    CLASSICS: LessonsUI.CLASSICS, classicsTotal: LessonsUI.classicsTotal, classicsEnsure: LessonsUI.classicsEnsure, classicText: LessonsUI.classicText, loadStats, historyGames, historyLabel, historySub, loadHistoryRecord, seed: levelSeed,
     drawRatingTrend, Shell, playNext: () => GameCtl.playNext(), smartPuzzle: () => PuzzlesUI.smartNext() });
   TodayPage.wire();
   // v10-0-plan A1: 分析一局 — into the review in one step — and the blank analysis board

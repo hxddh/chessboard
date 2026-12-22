@@ -1990,10 +1990,11 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
       await pg.click("#rv-km .km-next"); await settle(pg);
     }
     assert(sides.length > 0 && sides.every((x) => /^黑方/.test(x)), "19.0 T2：人机对局的关键时刻只有你的（黑方）", sides.join(" / "));
-    // …and no 「最该练的」 when none of your reasons names one: every one of
-    // Black's here is a plain 「更好的是 …」, so there is nothing true to say
+    // …and where the reason for the costliest names no motif, no motif is said:
+    // every one of Black's here is a plain 「更好的是 …」. 32.0: which move it is
+    // is still true, so that is all the line says — and no lesson with it
     const w = await pg.evaluate(() => { const e = document.getElementById("rv-work"); return e && !e.hidden ? e.textContent : null; });
-    assert(w === null, "19.0 T2：你的失误都说不出原因时，不编一件「最该练的」", w);
+    assert(/^这盘就记一件事：第 \d+ 步。(?:再走一次这一步)?$/.test(w || ""), "19.0 T2 / 32.0：说不出原因的那一步，只说是第几步，不编一个原因，也不指一课", w);
   }
   // v10-0-plan T4: with no Black book, the report offers to keep this
   // game's opening; kept, it points at the first move the book stops before

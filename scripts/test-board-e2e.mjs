@@ -1692,10 +1692,11 @@ for (const appearance of ["light", "dark"]) {
   await page.keyboard.press("Shift+Tab"); await settle(page);
   const back = (await state()).focus;
   // v8-1-plan T1 → 9.0 S2: no segment tabs (入门 / 进阶 / 高手) any more — the
-  // eight cards around the pick (中级 is 索尔, so 本 … 艾瑞丝) come straight after 人机 / 双人
+  // cards around the pick come straight after 人机 / 双人. 32.0: nobody has said how
+  // well they play, so the pick is somebody weak (level.js), not 中级
   const cardsNow = () => page.evaluate(() => [...document.querySelectorAll("#op-grid .op-card")].filter((b) => !b.hidden)
     .map((b) => b.dataset.op + (b.classList.contains("active") && b.getAttribute("aria-pressed") === "true" ? "*" : "")).join(","));
-  assert(order[0] === "ai" && order[1] === "pvp" && order.slice(2, 8).join() === "nico,vera,sol,leo,ivy,op-all" && order[order.length - 2] === "ng-cancel" && order[order.length - 1] === "ng-start" && wrapped === "人机" && back === "ng-start",
+  assert(order[0] === "ai" && order[1] === "pvp" && order.slice(2, 8).join() === "pip,tomo,lina,kai,ada,op-all" && order[order.length - 2] === "ng-cancel" && order[order.length - 1] === "ng-start" && wrapped === "人机" && back === "ng-start",
     `Tab 顺序:对手(人机 / 双人) → 五张角色卡 → 全部 → … → 棋钟 → 取消 → 开始,从「开始」再 Tab 回到第一个(${order.slice(0, 8).join(",")}…${order.slice(-2).join(",")};${wrapped} / ${back})`);
   assert(!(await page.$("#op-seg")), "S2: 角色卡上面没有「入门 / 进阶 / 高手」分段了");
   // change the opponent and start: one step, the strip and the dialog's cards agree
@@ -1830,7 +1831,7 @@ for (const appearance of ["light", "dark"]) {
   }));
 
   // (a) move 0: a visible way in, in both playing modes
-  for (const [mode, label, focus] of [["ai", "新对局", "sol"], ["pvp", "新对局", "ng-start"]]) {
+  for (const [mode, label, focus] of [["ai", "新对局", "tomo"], ["pvp", "新对局", "ng-start"]]) {
     const { ctx, page, errs } = await seeded(mode);
     const b = await page.evaluate(() => {
       const e = document.getElementById("idle-new");

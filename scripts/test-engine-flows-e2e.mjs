@@ -1103,7 +1103,8 @@ await scenario("为什么", async () => {
   // 19.0 T2: the one thing to work on — 9. a3 walked into a fork, and the
   // course has a lesson on it
   const work = await page.evaluate(() => { const e = document.getElementById("rv-work"); return e && !e.hidden ? e.textContent : null; });
-  assert(!!work && /捉双/.test(work) && /第 \d+ 课 · 捉双/.test(work) && /去学这一课/.test(work), "19.0 T2：总结下面写这盘最该练的是捉双，连到「捉双」那一课", work);
+  // 32.0: one move of the game, the costliest, and not a count of motifs
+  assert(!!work && /^这盘就记一件事：第 \d+ 步，.+。/.test(work) && /去学这一课/.test(work), "19.0 T2 / 32.0：总结下面说这盘就记一件事——哪一步、错在哪——并连到讲它的那一课", work);
   if (work) {
     await page.click("#rv-work .rv-work-go");
     await page.waitForTimeout(500);
@@ -1418,7 +1419,8 @@ const setupSave = (fen) => JSON.stringify({ v: 1, savedAt: Date.now(),
   pgn: '[Event "flows"]\n[SetUp "1"]\n[FEN "' + fen + '"]\n[Result "*"]\n\n*' });
 
 await scenario("对手角色", async () => {
-  const { ctx, page, errs } = await openPage({ mode: "ai", difficulty: "normal", humanColor: "w" });
+  // (32.0: a persona picked — 跟着我的水平 would open on somebody weak for a player it knows nothing of)
+  const { ctx, page, errs } = await openPage({ mode: "ai", difficulty: "normal", humanColor: "w", oppAuto: false });
   await page.click("#idle-new");
   await page.waitForTimeout(400);
   const dialog = () => page.evaluate(() => ({
@@ -1710,7 +1712,7 @@ await scenario("你将死引擎", async () => {
   assert(ready && after.last && after.last.r === "win" && after.last.diff === "beginner" && Number.isFinite(after.last.ra),
     "你将死引擎：记为你赢，计入人机等级分", JSON.stringify({ ready, last: after.last }));
   // 10.0 M0 / 28.0 M0: a provisional rating has no 「本局 +305」 jump (may carry 跟着我的水平's next opponent)
-  assert(/^你的水平 \d+（暂定）(?: · 接下来换成 .+)?$/.test(after.rate), "你将死引擎 / 22.0 B1：结果卡当场写着「你的水平」这一个数（不等下一次重画），暂定不写本局的跳幅，也不再带近期表现分", after.rate);
+  assert(/^你的水平 约 \d+–\d+(?: · 接下来换成 .+)?$/.test(after.rate), "你将死引擎 / 22.0 B1：结果卡当场写着「你的水平」（不等下一次重画；还没准时是一段，32.0），暂定不写本局的跳幅，也不再带近期表现分", after.rate);
   // Codex #89: clearing the statistics takes the filing off the result card too
   // (9.0 S5: Ctrl+, opens the settings page; 清除统计 is in its 数据 category,
   // and the rail, not the window's ×, goes back to the board)
@@ -1872,8 +1874,8 @@ await scenario("跟着我的水平", async () => {
   await resign(page);
   const after = await filedOf(page);
   const s2 = await page.evaluate(() => JSON.parse(localStorage.getItem("chess.settings") || "{}"));
-  assert(after.last && after.last.r === "loss" && after.last.diff === "easy" && /接下来换成 尼可（1373）/.test(after.rate) && s2.difficulty === "easyplus",
-    "跟着我的水平：三盘赢两盘，自动升一档，终局条上一句「接下来换成 尼可（1373）」", JSON.stringify({ rate: after.rate, diff: s2.difficulty }));
+  assert(after.last && after.last.r === "loss" && after.last.diff === "easy" && /接下来换成 尼可（1374）/.test(after.rate) && s2.difficulty === "easyplus",
+    "跟着我的水平：三盘赢两盘，自动升一档，终局条上一句「接下来换成 尼可（1374）」", JSON.stringify({ rate: after.rate, diff: s2.difficulty }));
   // the dialog: on 尼可, auto on; a card turns it off, the entry back on; Esc keeps the settings
   await page.keyboard.press("n");
   await page.waitForTimeout(400);
@@ -2275,6 +2277,112 @@ await scenario("Maia对手", async () => {
     assert(!errs.length, "Maia 对手：页面没有报错", errs.join(" / "));
     await ctx.close();
   }
+});
+
+// --- 32.0: 零基础到 1000 分 ------------------------------------------------------
+
+const LESSON_ROAD = ["board", "setup", "howtomove", "pawn", "rook", "bishop", "knight", "queen", "king", "check", "mate"];
+const learnt = (ids, at) => JSON.stringify({ v: 1, done: Object.fromEntries(ids.map((id) => [id, 1])), last: 0, ...(at ? { at } : {}) });
+const FRESH = { mode: "learn", ob: { n: 1, done: true, fresh: true } };
+const nameAbove = (page) => page.evaluate(() => {
+  return ["black-role", "black-level"].map((id) => document.getElementById(id).textContent.trim()).join(" ");
+});
+
+// Lessons 1–11 done: Today's one road is the first whole game, and 开始 opens
+// it, against somebody a beginner can play (planner.js firstWeek).
+await scenario("第一盘棋", async () => {
+  const { ctx, page, errs } = await openPage(FRESH, { "chess.learn": learnt(LESSON_ROAD) });
+  await page.click('#rail button[data-view="home"]');
+  await page.waitForTimeout(500);
+  const hero = await page.evaluate(() => ({ text: document.getElementById("today-page") ? document.getElementById("today-page").innerText : document.body.innerText,
+    more: !!(document.getElementById("today-cont") && document.getElementById("today-cont").offsetParent) }));
+  assert(/下第一盘棋/.test(hero.text) && !hero.more, "第一周：学完十一课，「今天」上只有一条路，是下第一盘棋");
+  await page.click("#today-go");
+  const mode = await until(() => page.evaluate(() => document.getElementById("app").dataset.mode === "ai" && document.getElementById("app").dataset.view === "play"), 8000);
+  await page.waitForTimeout(400);
+  const opp = await nameAbove(page);
+  const r = Number((/(\d{3,4})/.exec(opp) || [])[1]);
+  assert(mode && r > 0 && r < 900, "第一周：开始就进对局，对手在 900 分以下（" + opp + "）");
+  await clickMove(page, "e2", "e4");
+  assert((await until(() => plies(page).then((n) => (n >= 2 ? n : 0)), 20000)) >= 2, "第一周：走一步，对手应一步");
+  // 悔棋: the game goes on, unrated, and the page says so while it happens
+  await page.click("#undo");
+  await page.waitForTimeout(400);
+  assert(await page.evaluate(() => window.__toasts.includes("用过提示或悔棋，这盘不计分")), "帮忙不计分：第一次悔棋时说一声这盘不计分");
+  assert(!errs.length, "第一周：页面没有报错", errs.join(" / "));
+  await ctx.close();
+});
+
+await scenario("帮忙不计分", async () => {
+  // the mate is on the board; a hint first, and the game is filed unrated
+  const { ctx, page, errs } = await openPage({ mode: "ai", difficulty: "beginner", humanColor: "w" }, { "chess.save": scholarSave() });
+  await page.waitForFunction(() => !!window.CHESS_OPPONENTS, null, { timeout: 10000 }).catch(() => {});
+  const before = await nameAbove(page);
+  await page.click("#btn-hint");
+  assert(await until(() => page.evaluate(() => window.__toasts.some((x) => /用过提示或悔棋，这盘不计分/.test(x))), 15000), "帮忙不计分：第一次提示时说一声这盘不计分");
+  await page.keyboard.press("Escape");
+  await clickMove(page, "h5", "f7");
+  await page.waitForTimeout(900);
+  const rec = await page.evaluate(() => { const g = JSON.parse(localStorage.getItem("chess.stats") || "{}").games || []; return { n: g.length, un: g.length && g[g.length - 1].unrated, ra: g.length && g[g.length - 1].ra }; });
+  assert(rec.n === 1 && rec.un === "helped" && rec.ra == null, "帮忙不计分：用过提示的一盘记进战绩，不动等级分", JSON.stringify(rec));
+  assert((await nameAbove(page)) === before, "终局之后：棋盘上方还是刚下完这盘的对手（" + before + "）", await nameAbove(page));
+  assert(!errs.length, "帮忙不计分：页面没有报错", errs.join(" / "));
+  await ctx.close();
+});
+
+await scenario("小对局", async () => {
+  // 兵's last task: pawns against pawns, to the far rank. Any legal move is
+  // answered; the board never leaves the lesson, whoever gets there first.
+  const { ctx, page, errs } = await openPage(FRESH, { "chess.learn": learnt(["board", "setup", "howtomove"], { id: "pawn", ti: 3 }) });
+  const at = () => page.evaluate(() => window.__chess.lesson());
+  const start = await until(at, 8000);
+  assert(!!start && !/[qrbn]/i.test(start.split(" ")[0]), "小对局：兵课最后一题摆出来的只有兵和王（" + start + "）");
+  let answered = 0;
+  for (let i = 0; i < 3; i++) {
+    const fen = await until(async () => { const f = await at(); return f && / w /.test(f) ? f : null; }, 6000);
+    if (!fen) break;
+    const m = new Chess(fen).moves({ verbose: true }).filter((x) => x.piece === "p" && !x.promotion)[0];
+    if (!m) break;
+    await clickMove(page, m.from, m.to);
+    const back = await until(async () => { const f = await at(); return f && f !== fen && / w /.test(f) ? f : null; }, 6000);
+    if (back) answered++;
+  }
+  assert(answered >= 2, "小对局：走一步，对方的兵应一步（" + answered + " 个来回）");
+  assert(!errs.length, "小对局：页面没有报错", errs.join(" / "));
+  await ctx.close();
+});
+
+await scenario("一件事", async () => {
+  // A won game thrown away on move 13 (Qf3 into Qxf3): the review says one
+  // thing, the board shows why, the move is played again, and the position is
+  // kept to be asked again days later.
+  const g = new Chess();
+  for (const m of "e4 e5 Nf3 Nc6 Bc4 Nf6 Nc3 Bc5 d3 d6 Bg5 h6 Bh4 g5 Nxg5 hxg5 Bxg5 Rg8 h4 Nd4 Nd5 Be6 Nxf6+ Qxf6 Qf3 Qxf3 gxf3 Nxc2+ Kd2 Nxa1 Rxa1 Bxf2".split(" ")) g.move(m);
+  const { ctx, page, errs } = await openPage({ mode: "ai", difficulty: "beginner", humanColor: "w" },
+    { "chess.save": JSON.stringify({ v: 1, savedAt: Date.now(), pgn: '[Event "flows"]\n[Result "*"]\n\n' + g.pgn() + " *" }) });
+  await page.waitForFunction(() => !!window.CHESS_OPPONENTS, null, { timeout: 10000 }).catch(() => {});
+  await page.evaluate(() => document.getElementById("btn-resign").click());
+  await page.waitForTimeout(300);
+  await page.click("#confirm-ok");
+  await until(() => page.evaluate(() => (JSON.parse(localStorage.getItem("chess.stats") || "{}").games || []).some((x) => x.acc != null)), 60000);
+  await page.evaluate(() => { const b = [...document.querySelectorAll("#go-card button")].find((x) => /复盘/.test(x.textContent)); if (b) b.click(); });
+  const one = await until(() => page.evaluate(() => { const e = document.getElementById("rv-work"); return e && e.offsetParent && /这盘就记一件事/.test(e.textContent) ? e.textContent.replace(/\s+/g, " ") : null; }), 10000);
+  const card = await page.evaluate(() => document.getElementById("rv-km").textContent);
+  assert(!!one && /第 13 步/.test(one) && /13\./.test(card), "一件事：复盘说的是一件事，下面的卡片就停在那一步（" + one + "）", card.slice(0, 120));
+  await page.click('#rv-km [data-act="show"]');
+  const told = await until(() => page.evaluate(() => { const e = document.querySelector("#rv-km .km-shown"); return e ? e.textContent : null; }), 20000);
+  assert(/^走到这里，你丢了 后/.test(told || ""), "一件事：「看对方怎么走」走完，说出丢了什么（" + told + "）");
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(300);
+  await page.evaluate(() => { const b = [...document.querySelectorAll("#rv-km button")].find((x) => x.textContent.trim() === "再试一次"); if (b) b.click(); });
+  await page.waitForTimeout(500);
+  await clickMove(page, "g5", "f6");
+  const later = await until(() => page.evaluate(() => /隔几天会再问你一次/.test(document.body.innerText)), 15000);
+  assert(!!later, "一件事：重走走对（Bxf6）之后，说隔几天会再问一次");
+  const kept = await minesOf(page);
+  assert(kept.some((m) => m.played === "Qf3"), "一件事：这个局面在错题里，会再来", JSON.stringify(kept.map((m) => m.played)));
+  assert(!errs.length, "一件事：页面没有报错", errs.join(" / "));
+  await ctx.close();
 });
 
 const { shard, total } = gate.done();

@@ -107,6 +107,8 @@ export const CHUNKS = [
   { entry: "src/web/js/review/moments.js", out: "src/web/js/chunk-moments.js", global: "createMoments", min: 3000 },
   // 30.0: 为什么错 / 再试一次 — once a game has an analysis (review/retry-lazy.js)
   { entry: "src/web/js/review/retry.js", out: "src/web/js/chunk-retry.js", global: "createRetry", min: 5000 },
+  // 32.0: 朗读 — the system's voice for the coach's sentence, off unless turned on (app.js said)
+  { entry: "src/web/js/speak.js", out: "src/web/js/chunk-speak.js", global: "createSpeak", min: 500 },
   // 31.0 §2.1: the review's eval curve, its axis, tip and pointer — the first time one is drawn (review/eval-graph.js)
   { entry: "src/web/js/review/eval-curve.js", out: "src/web/js/chunk-curve.js", global: "createEvalCurve", min: 3000 },
   // 27.0 §5.3 / §5.6: 本周重点 and the learner model on 今天 (trainer/today.js asks after the first frame)

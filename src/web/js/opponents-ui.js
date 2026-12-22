@@ -15,6 +15,7 @@
  */
 import { Opponents } from "./opponents.js";
 import { ChessRating } from "./rating.js";
+import { levelText } from "./level.js";
 import { OP_LINES } from "./opponents-lines.js";
 
 /**
@@ -122,17 +123,9 @@ export function createOpponentsUI(d) {
   const autoOn = () => store.session.oppAuto !== false;
   /**
    * The rung your level is matched to (opponents.js autoLevel): your game
-   * rating; before a first game, the placement less the 300 placeOpponent
-   * (app.js) takes off a puzzle rating — the rung the placement already
-   * gave you; 会走子's (`soft`) is a guess, and a guess is all there is.
-   * Nothing to go on: null, and the rung stays.
+   * rating; before a first game, where that rating will start (level.js).
    */
-  function autoPick() {
-    const me = d.rating();
-    if (me && Number.isFinite(me.r)) return Opponents.autoLevel(me.r);
-    const pl = d.placed && d.placed();
-    return pl && Number.isFinite(pl.r) ? Opponents.autoLevel(pl.r - 300) : null;
-  }
+  const autoPick = () => Opponents.autoLevel((d.rating() || d.seed()).r);
   /** The draft follows your level: on, at the matched rung's persona. */
   function autoInto(ng) {
     ng.auto = true;
@@ -149,17 +142,22 @@ export function createOpponentsUI(d) {
   function filed(f, stats, rec) {
     if (!f || !autoOn()) return f;
     f.advice = null;
+    // 32.0: followed from here on — the next dialog keeps the opponent the
+    // card just named, instead of matching a fresh save's level all over again
+    store.session.oppAuto = true;
     if (rec.diff !== store.session.difficulty) return f;
     const games = (stats.games || []).includes(rec) ? stats.games : (stats.games || []).concat([rec]);
     let step = Opponents.autoStep(games, rec.diff);
     // 28.0 M0: while provisional, a large mismatch (2+ rungs away from the
-    // matched rating) steps one rung at once instead of waiting three games
+    // matched rating) steps one rung at once instead of waiting three games —
+    // 32.0: and downwards all the way, a beginner has no use for the rungs between
+    let want = null;
     if (!step && f.after && ChessRating.isProvisional(f.after)) {
-      const want = Opponents.autoLevel(f.after.r);
+      want = Opponents.autoLevel(f.after.r);
       const cur = Opponents.LEVELS.indexOf(rec.diff), idx = want ? Opponents.LEVELS.indexOf(want) : -1;
       if (cur >= 0 && idx >= 0 && Math.abs(idx - cur) >= 2) step = idx > cur ? "up" : "down";
     }
-    const p = step && Opponents.neighbour(rec.diff, step);
+    const p = step === "down" && want ? Opponents.PERSONAS.find((x) => x.level === want) : step && Opponents.neighbour(rec.diff, step);
     if (p) {
       store.session.difficulty = p.level;
       store.session.personaId = p.style;
@@ -236,8 +234,8 @@ export function createOpponentsUI(d) {
     // 25.0 (review-24.0 N6): before the first game the placement is the level Today already shows
     // 25.4: a 会走子 start (`soft`) is a guess, not a placement — nothing to quote
     const pl = !r && d.placed && d.placed();
-    const plR = pl && !pl.soft && Number.isFinite(pl.r) ? pl.r : null;
-    setText(el("op-you"), r ? tf("ng.yourRating", [fmtRating(r)]) : plR != null ? tf("ng.placedRating", [Math.round(plR)]) : t("ng.noRating"));
+    const placed = pl && !pl.soft && Number.isFinite(pl.r);
+    setText(el("op-you"), r ? tf("ng.yourRating", [fmtRating(r)]) : placed ? tf("ng.placedRating", [fmtRating(d.seed())]) : t("ng.noRating"));
   }
 
   /** the persona whose rung's rating is nearest `r` */
@@ -267,10 +265,8 @@ export function createOpponentsUI(d) {
     return grid && on ? grid.querySelector('[data-op="' + on.id + '"]') : null;
   }
 
-  /** 「1402」, or 「1104（暂定）」 while provisional (v9-0-plan S6: not 「1104?」) */
-  function fmtRating(r) {
-    return ChessRating.isProvisional(r) ? tf("rating.prov", [Math.round(r.r)]) : String(Math.round(r.r));
-  }
+  /** 「1402」, or 「900–1200」 while provisional (32.0, level.js) */
+  const fmtRating = (r) => levelText(r, tf);
 
   // --- the strip and the two lines -----------------------------------------
 
@@ -479,7 +475,8 @@ export function createOpponentsUI(d) {
     }
     // 24.0 (review-23.0 W3, owner 2026-11-18): a resignation is scored as a loss, and the card says so —
     // 25.0 (review-24.0 P1): yours; when the engine resigns the game is your win
-    const rl = mine ? tdot(ratingLine(mine), store.game.resigned === store.session.humanColor && t("go.resignLoss"), adviceLine(mine, mine.level)) : "";
+    const rl = mine ? tdot(ratingLine(mine), store.game.resigned === store.session.humanColor && t("go.resignLoss"), adviceLine(mine, mine.level))
+      : ai && store.game.recordedId && (store.game.opp || {}).unrated === "helped" ? t("go.helped") : "";
     for (const [node, text] of [[say, line], [rate, rl]]) {
       if (!node) continue;
       if (text) setText(node, text);

@@ -18,15 +18,13 @@ const CHUNK = { file: "chunk-opponents.js", global: "CHESS_OPPONENTS" };
 
 
 /** @param {object} d opponents-ui.js's bag, plus loadStats and onReady */
-/** How sure a placement's six puzzles are about a game rating: provisional, but not a stranger's 350. */
-const SEED_RD = 150; // 25.0 (review-24.0 P7, owner): 200 still took a first resignation ~160 below the placement
-
 export function createOpponentsLazy(d) {
   let mod = null, ui = null;
   const late = []; // filings waiting for the chunk: {id, rec, done}
   // 24.0 (review-23.0 W3): a player's first game starts from where the
   // placement put them, not from 1500 — one loss took a 1375 placement to 1165
-  const seed = () => { const p = d.placed && d.placed(); return p && Number.isFinite(p.r) ? { r: p.r, rd: SEED_RD, vol: 0.06 } : null; };
+  // 32.0: on the game's scale, for every player — level.js, the one origin
+  const seed = () => d.seed();
   // 27.0 (review-26.0 §5.4): …and 跟着我的水平 takes its step (opponents-ui.js filed)
   const filing = (stats, rec) => ui.filed(Object.assign({ id: rec.id, level: rec.diff }, mod.Opponents.fileRating(stats, rec, rec.t, seed())), stats, rec);
   /**
@@ -57,6 +55,18 @@ export function createOpponentsLazy(d) {
     else if (!g.opp.unrated && (g.opp.diff !== now.diff || g.opp.style !== now.style)) g.opp.unrated = "changed";
     return g.opp;
   }
+  /**
+   * 32.0: a hint or a take-back was used in this game — it is recorded, not
+   * rated (the rating said "you beat a 1264" of a game the engine had helped
+   * win). True the first time, so the caller can say so while it happens.
+   */
+  function helped() {
+    if (d.store.session.mode !== "ai" || d.store.session.analysisBoard || d.store.game.recordedId) return false;
+    const o = opponent();
+    if (o.unrated) return false;
+    o.unrated = "helped";
+    return true;
+  }
   const call = (name, dflt) => (...a) => (ui ? ui[name](...a) : dflt);
   const facade = {
     strip: (level, style) => (ui ? ui.strip(level, style) : { icon: "bot", portrait: "fish", name: "Stockfish", level: d.diffName(level) }),
@@ -64,7 +74,7 @@ export function createOpponentsLazy(d) {
     resigns: call("resigns", false), onOpen: call("onOpen", null),
     mount: call("mount"), paint: call("paint"), maybeOffer: call("maybeOffer"),
     reset: () => { d.store.game.opp = null; if (ui) ui.reset(); },
-    opponent,
+    opponent, helped,
     /** v10-0-plan T1: the rung nearest a rating (null until the chunk is here) */
     levelNear: (r) => {
       if (!mod) return null;

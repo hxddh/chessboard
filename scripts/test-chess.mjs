@@ -35,11 +35,13 @@ import * as layout from "./test/layout.mjs";
 import * as appModules from "./test/app-modules.mjs";
 import * as syncChartsSounds from "./test/sync-charts-sounds.mjs";
 import * as realGate from "./test/real-gate.mjs";
+import * as miniGames from "./test/mini-games.mjs";
+import * as firstWeek from "./test/first-week.mjs";
 
 for (const domain of [
   rules, content, keyboard, design, opponents, review, drills, tools, trainer,
   i18nUi, achievements, nativeBridge, scope, copy, readme, persist, humanWorker, errlog, firstPaint,
-  automation, visionDrills, ci, fen, layout, appModules, syncChartsSounds, realGate,
+  automation, visionDrills, ci, fen, layout, appModules, syncChartsSounds, realGate, miniGames, firstWeek,
 ]) {
   await domain.run();
 }

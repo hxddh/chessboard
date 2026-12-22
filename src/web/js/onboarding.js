@@ -73,6 +73,8 @@ export function createOnboarding(d) {
       store.session.mode = "ai";
       if (choice === 1) startAtBoard(PLACE_BASE.knows);
     }
+    // 32.0: which answer — a player who has never played starts from there (level.js)
+    if (choice === 0) store.ui.ob.fresh = true;
     store.ui.ob.done = choice === 0 || choice === 1 || choice === 2;
     // …but not where the panel is a full-height sheet over the board: ending
     // the onboarding by covering the thing it just set up is not a welcome

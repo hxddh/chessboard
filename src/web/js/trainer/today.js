@@ -93,6 +93,8 @@ export function createTodayUI(d) {
     const today = Progress.dayKey(Date.now());
     const games = loadStats().games;
     // 27.0 §5.3: the weakness the games say is still there (trainer/coach.js)
+    const done = store.session.learnState.done || {}, first = Planner.isFirst(st, games, store.session.library, done);
+    const next = Planner.nextLesson(LESSONS, store.session.learnState, st.placed ? st.placed.r : null, first); // 26.0 F: the course page's lesson too
     const w2 = coach() ? COACH.real.weakFromGames() : {};
     return {
       owed: owedNow(),
@@ -110,7 +112,8 @@ export function createTodayUI(d) {
       // only — two first tries made 「弱项 · 战绩最弱的题型」 of a kind
       weakCat: w && w.attempts >= 6 ? w.cat : null,
       weakMotif: (Picker.weakestMotif(st, Object.keys(st.mtally || {})) || {}).motif || null,
-      lessonNext: Planner.nextLesson(LESSONS, store.session.learnState, st.placed ? st.placed.r : null), // 26.0 F: the course page's lesson too
+      first: first ? { i: Planner.firstWeek(LESSONS, done) < 0 ? -1 : next, left: LESSONS.filter((L) => Planner.FIRST_WEEK.includes(L.id) && !done[L.id]).length } : null,
+      lessonNext: next,
       opUnsolved: ALL_PUZZLES.some((p) => p.cat === "op" && !st.solved[p.id]),
       // 7.1: a game played on another site today is still a game played
       // today. Until now this read `stats` alone, so someone who imported
@@ -140,7 +143,7 @@ export function createTodayUI(d) {
     if (step.kind === "lib") return tf("daily.lib", [step.n]);
     if (step.kind === "repdue") return tf("daily.repdue", [step.n]);
     if (step.kind === "focus") return coach() ? COACH.real.focusLabel(step.item) : "";
-    return t("daily.game");
+    return t(step.first ? "daily.first" : "daily.game");
   }
 
   /**
@@ -164,8 +167,9 @@ export function createTodayUI(d) {
     // 22.0 A2: which lesson — 「课程的下一课」 named nothing
     if (step.kind === "lesson") {
       const L = LESSONS[step.i];
-      if (L) return tf("today.lessonN", [step.i + 1, lessonText(L).title]);
+      if (L) return tdot(tf("today.lessonN", [step.i + 1, lessonText(L).title]), step.toGame && tf("daily.toFirst", [step.toGame]));
     }
+    if (step.first) return t("daily.why.firstNow");
     return t("daily.why." + step.kind);
   }
 
@@ -387,6 +391,7 @@ export function createTodayUI(d) {
     if (step.kind === "repdue") { rep.start(); return true; }
     if (step.kind === "focus") return coach() ? COACH.real.focusJump(step.item) : false;
     if (step.kind === "game") {
+      if (step.first) d.firstOpponent(); // 32.0: the first whole game is against the first rung
       if (store.session.mode !== "ai") switchMode("ai");
       else setSideTab("play", { top: true });
       return true;

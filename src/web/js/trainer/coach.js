@@ -207,6 +207,12 @@ export function createCoach(d) {
     });
   }
   /** 今天's 本周重点 card: the items, crossed out when done; or how many games it still wants. */
+  function weekLine() {
+    const w = Learner.weeks(diagAll(), Date.now());
+    if (!w) return [];
+    const n = (x) => String(Math.round(x * 10) / 10);
+    return [tf("week." + w.dir, [w.games, n(w.per), n(w.was)])];
+  }
   function renderFocus() {
     const sec = el("today-focus-sec"), ol = el("today-focus");
     if (!sec || !ol) return;
@@ -224,7 +230,8 @@ export function createCoach(d) {
     let note = el("today-focus-note");
     if (!note) { note = document.createElement("p"); note.id = "today-focus-note"; note.className = "hint today-focus-note"; ol.after(note); }
     const said = f.items.length ? outcome(f.items) : "";
-    const lines = (said ? [said] : []).concat(f.items.length ? trendLines(f.items, said) : []);
+    // 32.0: the week in one sentence, first, better or worse alike
+    const lines = weekLine().concat(said ? [said] : []).concat(f.items.length ? trendLines(f.items, said) : []);
     note.hidden = !lines.length;
     const nsig = JSON.stringify(lines);
     if (note.dataset.sig !== nsig) {

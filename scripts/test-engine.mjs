@@ -784,7 +784,8 @@ const gosOf = (w) => w.cmds.filter((c) => /^(go|stop|ucinewgame|position)\b/.tes
   const { E, clock, state, ctx } = boot({ clockDate: true, honorMovetime: true, goDelay: 500 });
   let uci = "g1f3";
   const H = { load: async () => {}, policy: async () => ({ pol: [{ uci, p: 1 }], ms: 0 }), pick: (pol) => pol[0].uci, freeTakes: () => [],
-    guardMoves: (pol) => pol.map((r) => r.uci), guardPolicy: (pol) => pol };
+    guardMoves: (pol) => pol.map((r) => r.uci), guardPolicy: (pol) => pol,
+    slipMoves: (pol) => pol.map((r) => r.uci), slipPolicy: (pol) => pol };
   ctx.CHESS_HUMAN = { createHuman: () => H };
   const p = E.init(); await clock.advance(1); await p;
   const w = state.last();
@@ -800,14 +801,17 @@ const gosOf = (w) => w.cmds.filter((c) => /^(go|stop|ucinewgame|position)\b/.tes
     await m;
     return { ms: at - t0, go: w.cmds.filter((c) => /^go\b/.test(c)).pop(), mv };
   };
-  const quick = await timeOf("beginner", "e4d5");
-  const quiet = await timeOf("beginner", "g1f3");
+  const quick = await timeOf("steady", "e4d5");
+  const quiet = await timeOf("steady", "g1f3");
   assert(quick.ms <= 160 && /^go depth 8 movetime \d+$/.test(quick.go) && quick.mv && quick.mv.to === "d5",
     "27.0: a quick reply on a Maia rung cuts Stockfish's read to its hold — " + quick.ms + " ms (" + quick.go + "), the net's move played");
   assert(quiet.ms >= 500 && quiet.go === "go depth 8" && quiet.mv && quiet.mv.to === "f3",
     "27.0: …a quiet one searches as before (" + quiet.ms + " ms, " + quiet.go + ")");
   const guarded = await timeOf("normalplus", "e4d5");
   assert(guarded.ms >= 500 && !/movetime/.test(guarded.go), "27.0: …and a guarded rung, whose read decides the move, is never cut (" + guarded.ms + " ms, " + guarded.go + ")");
+  // 32.0: a slip rung's draw needs the scores too — a shallow look (depth 6) at the moves a person might play
+  const slip = await timeOf("beginner", "e4d5");
+  assert(slip.go === "go depth 6 searchmoves e4d5" && slip.mv && slip.mv.to === "d5", "32.0: a slip rung scores the moves a person might play, to depth 6, before it draws (" + slip.go + ")");
 }
 
 if (failed) {

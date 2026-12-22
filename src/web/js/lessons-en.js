@@ -137,6 +137,7 @@
         { prompt: "With the e2 pawn: capture the black pawn on d3 diagonally, then march up to d5, clearing a star each step" },
         { prompt: "This pawn has not moved yet — use its first-move privilege to jump straight to a4" },
         { prompt: "The e4 pawn is blocked by the e5 pawn — it cannot move straight (select it and see: e5 never lights up). Capture on d5 instead" },
+        { prompt: "The pawn war: only pawns move, and you go first — the first pawn to reach the last rank wins" },
       ],
     },
     rook: {
@@ -149,6 +150,7 @@
         { prompt: "Use the rook's straight lines to collect all three stars" },
         { prompt: "Your own pawn on c4 blocks the direct route — rooks cannot jump, so go around: h1 → h7 → c7" },
         { prompt: "Capturing works just like moving: take the d3 pawn, sweep across to h3, then finish on h6" },
+        { prompt: "Rook against pawns: you have one rook, only their pawns move — take all three before one gets to the last rank" },
       ],
     },
     bishop: {
@@ -173,6 +175,7 @@
         { prompt: "Hop the knight through all three stars" },
         { prompt: "Boxed in by your own pawns? No matter — knights jump. Collect three stars from inside the crowd" },
         { prompt: "Knights need planning: reach the star on e5 in two hops (work out the stepping stone before you move)" },
+        { prompt: "Knight and pawns: four pawns each, and you have a knight besides — take pawns with it, block their way, and get a pawn of yours to the last rank first" },
       ],
     },
     queen: {
@@ -185,6 +188,7 @@
         { prompt: "Take one star each with a straight, a vertical and a diagonal queen move" },
         { prompt: "Combine her powers: diagonally to b4, straight up to take the b7 pawn, then diagonally out to g2" },
         { prompt: "Harvest time: all four stars sit on black pawns — take them in the order e4 → c6 → c4 → e6" },
+        { prompt: "Queen against pawns: one queen, five pawns — take them all, and never stop where a pawn can take her" },
       ],
     },
     king: {

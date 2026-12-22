@@ -92,7 +92,7 @@ export function hintReason(fen, uci, pv, t, tf) {
  */
 export function createPlayHint(d) {
   const { store, t, tf, toast, game, isLive, appGameOver, engineOut, engineDownToast, stopLiveAnalysis,
-    learnHint, showPuzzleAnswer, sync } = d;
+    learnHint, showPuzzleAnswer, sync, OppUI } = d;
 
   /** The ring the first press put on the board, while its position stands. */
   function piece() {
@@ -137,7 +137,7 @@ export function createPlayHint(d) {
     store.session.hintMove = null;
     store.session.hintPiece = { fen: sig, from, to, san: vmv ? vmv.san : from + " → " + to, why2: r.second };
     store.commit("session", "sync");
-    toast(r.first);
+    toast(OppUI && OppUI.helped() ? tdot(r.first, t("go.helped")) : r.first);
   }
 
   /** The board's circles plus the ring of a first press, if one stands. */

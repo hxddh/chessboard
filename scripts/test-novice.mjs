@@ -199,11 +199,14 @@ for (const careful of (process.env.ONLY_CAREFUL ? [true] : [false, true])) {
 // to the parameters that produced it, and `worstBias` 0.6 vs 0.2 is exactly
 // the pair of runs that got mixed up before this file existed.
 if (RECORDING) {
+  // what plays here is the Stockfish row a rung falls back to: the net's own
+  // settings do not reach these games, so they are not recorded beside them
+  const { maia, temp, floor, slip, freeMinor, ...settings } = TIER;
   const prev = (await import('./measurements.mjs')).read().noviceScore || { tiers: {} };
   record('noviceScore', {
     what: '一个只会「不一步送子」的随机机器人对下削弱档,得分率 = (胜 + 和/2) / 盘数',
     script: 'scripts/test-novice.mjs --record --tier <id> --games <n>',
-    tiers: { ...(prev.tiers || {}), [TIER_NAME]: { settings: TIER, ...measured } },
+    tiers: { ...(prev.tiers || {}), [TIER_NAME]: { settings, ...measured } },
   });
 }
 // 6.0: the run asserts, not only prints. 7.1.1: and the bands are now

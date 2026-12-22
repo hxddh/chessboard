@@ -23,7 +23,7 @@
 /**
  * @param {object} d everything this module borrows from app.js
  */
-import { ChessRating } from "./rating.js";
+import { levelText } from "./level.js";
 import { CHESS_ACHIEVEMENTS } from "./achievements.js";
 import { ChessTally as Tally, achSummary, badges } from "./tally.js";
 import { ChessLearner as Learner } from "./learner.js";
@@ -236,8 +236,7 @@ export function createMePage(d) {
     byId("me-rating-head").hidden = !showRating;
     byId("me-rating").hidden = series.length < 2;
     if (showRating) {
-      const now = series[series.length - 1].r;
-      setTxt(byId("me-rating-meta"), ChessRating.isProvisional(stats.rating) ? tf("rating.prov", [now]) : String(now));
+      setTxt(byId("me-rating-meta"), levelText(stats.rating || series[series.length - 1], tf));
       if (series.length >= 2) drawRatingTrend(byId("me-rating"), series.map((p) => p.r));
     }
     rs.hidden = !pz && !showRating;

@@ -181,6 +181,8 @@ export function initialState() {
       humanLine: true,
       // 27.0 §5.1: a game against the engine is reviewed as it ends (review/analysis.js autoReview)
       autoReview: true,
+      // 32.0: 朗读 — the coach's sentence, said by the system's voice (speak.js)
+      voice: false,
       // a pointer is pressed inside #live-line: its rows hold still (paintLive)
       liveHeld: false,
       /** 6.0 (v6-plan Q3.6): the text size step */
