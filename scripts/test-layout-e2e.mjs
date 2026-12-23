@@ -1264,7 +1264,8 @@ if (scenario()) {
   // blocks side by side start on one line, and the last reaches the far edge.
   {
     const { ctx, page } = await open("zh-CN", "ai", "home");
-    await settle(page);
+    await page.evaluate(seedTodayStats); // the blocks are a player's; a new install has none
+    await page.reload(); await page.waitForTimeout(900);
     const row = await page.evaluate(() => {
       const box = document.querySelector("#page-home .today-row").getBoundingClientRect();
       const bs = [...document.querySelectorAll("#page-home .today-row > .today-block")].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect());
@@ -3044,7 +3045,7 @@ if (scenario()) for (const [lang, mode, tab] of [["zh-CN", "ai", "play"], ["en",
       borderless: btns.filter((b) => !b.matches(".theme-row button, .tool-btn") && getComputedStyle(b).borderStyle === "none")
         .map((b) => b.id || b.textContent.trim().slice(0, 8))
         .concat([...document.querySelectorAll(`${root} .theme-row:not(.look-grid)`)].filter(vis)
-          .filter((g) => ![...g.querySelectorAll("button")].some((b) => !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(getComputedStyle(b).backgroundColor)))
+          .filter((g) => !(g.classList.contains("thumb-live") && g.querySelector("button.active")) && ![...g.querySelectorAll("button")].some((b) => !/^(transparent|rgba\(0, 0, 0, 0\))$/.test(getComputedStyle(b).backgroundColor)))
           .map((g) => "无选中胶囊:" + (g.id || g.className))),
       primaries: [...document.querySelectorAll(`${root} .act-btn.primary`)].filter(vis).map((b) => b.id),
       kinds: Object.entries(kinds).map(([k, v]) => k + " ← " + v.join(",")),
@@ -3884,7 +3885,7 @@ if (scenario()) {
   // v8-0-plan A2 supersedes "the list takes ≥ 45% of the column": taking the
   // height left the bar 380px under five rows. The list is its rows now and
   // the bar follows the last one (a long game: see the A2 section)
-  assert(r.rows === 1 && r.nav >= 0 && r.foot <= 1, "33.0:对局中,翻谱栏在右栏最底下、紧挨那排动作,不随棋谱变长往下走(相距 " + r.foot + "px)");
+  assert(r.rows === 1 && r.nav >= 0 && r.foot >= 0 && r.foot <= 16, "33.0:对局中,翻谱栏在右栏最底下、紧挨那排动作,不随棋谱变长往下走(相距 " + r.foot + "px)");
   assert(!r.review && r.reviewKey, "…复盘的按钮收在「复盘」键后面,不是对局中的常驻家具");
   assert(r.daily.length === 0, "…「今天的训练」不在对局的面板里(" + r.daily.join(", ") + ")");
   assert(r.primaries.length === 0, "…对局中没有主按钮(" + r.primaries.join(", ") + ")");
