@@ -203,7 +203,16 @@ jobs:
       - name: self-test the packaged app
         shell: bash
         run: |
-          exe="$(find dist/Chessboard -name chessboard.exe | head -n1)"
+          # 33.0: a copy, never dist/Chessboard itself. WebView2 keeps its data
+          # beside the exe, so through 32.0 the package went out with the
+          # self-test's own profile in it (chessboard.exe.WebView2, 9.4 MB
+          # unpacked) — stamped with the time of the build. Unzipped into a
+          # new folder by someone who had last played before that, it read as
+          # newer than their saves in %APPDATA% and was written over them
+          # (persist.js recover).
+          copy="$RUNNER_TEMP/selftest-app"
+          rm -rf "$copy" && mkdir -p "$copy" && cp -R dist/Chessboard "$copy/"
+          exe="$(find "$copy" -name chessboard.exe | head -n1)"
           [ -n "$exe" ] || { echo "no chessboard.exe under dist/Chessboard"; exit 1; }
           node scripts/selftest-app.mjs "$exe"
       - name: zip package
@@ -211,7 +220,16 @@ jobs:
         run: |
           # 22.0 D2: the packaged folder, or nothing (it was "or a bare exe")
           if (-not (Test-Path 'dist/Chessboard')) { throw 'dist/Chessboard is missing' }
+          # 33.0: nobody's data goes out — asked of the folder, then of the zip
+          $ran = Get-ChildItem -Recurse -Force 'dist/Chessboard' | Where-Object { $_.FullName -match '\.WebView2' }
+          if ($ran) { throw "the package has been run: $($ran[0].FullName) and $($ran.Count - 1) more" }
           Compress-Archive -Path 'dist/Chessboard' -DestinationPath 'dist/Chessboard-Windows-x64.zip' -Force
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path 'dist/Chessboard-Windows-x64.zip').Path)
+          $names = $zip.Entries | ForEach-Object { $_.FullName }
+          $zip.Dispose()
+          if (-not ($names -match 'chessboard\.exe$')) { throw 'no chessboard.exe in the zip' }
+          if ($names -match '\.WebView2') { throw 'WebView2 data in the zip' }
           Get-ChildItem dist
       - uses: actions/upload-artifact@v7
         with:

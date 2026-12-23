@@ -128,6 +128,20 @@ export async function run() {
       /the deny did not take/.test(roBody) && /node scripts\/selftest-app\.mjs \$exe/.test(roBody) &&
       /'Chessboard\\WebView2'/.test(roBody) && /no WebView2 data in/.test(roBody) && /WebView2 data beside the exe/.test(roBody),
       "build-windows.yml: the read-only step denies writes with icacls, checks the deny took, runs selftest-app.mjs, and wants the data in %LOCALAPPDATA%\\Chessboard\\WebView2");
+    // 33.0: every Windows zip from 18.0 to 32.0 carried the self-test's own
+    // profile (chessboard.exe.WebView2), stamped with the build's time; in a
+    // new folder it won over an older real one in %APPDATA% (persist.js
+    // recover) and was mirrored over it. The self-test runs a copy, and the
+    // zip step refuses a package that has been run — before and after zipping.
+    {
+      const self = wf.slice(wf.indexOf("- name: self-test the packaged app\n"), wf.indexOf("- name: zip package"));
+      const zip = wf.slice(wf.indexOf("- name: zip package"));
+      assert(/cp -R dist\/Chessboard "\$copy\/"/.test(self) && /exe="\$\(find "\$copy" /.test(self) && !/find dist\/Chessboard/.test(self),
+        "build-windows.yml: the self-test runs a copy, never the folder that is zipped");
+      const at = zip.indexOf("Compress-Archive");
+      assert(at > 0 && /WebView2'\s*\}[\s\S]*throw/.test(zip.slice(0, at)) && /OpenRead[\s\S]*-match '\\\.WebView2'\) \{ throw/.test(zip.slice(at)),
+        "build-windows.yml: WebView2 data in the folder or in the zip fails the build");
+    }
   }
 
   // v8-2-plan §9 M4 评审修正: a live automation run writes into the machine's real

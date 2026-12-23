@@ -21,9 +21,6 @@ import { OP_LINES } from "./opponents-lines.js";
 /**
  * @param {object} d what this module borrows from app.js
  */
-/** 9.0 S2: how many opponent cards the dialog shows at once (8 through 18.0). */
-const SHOWN = 5;
-
 export function createOpponentsUI(d) {
   const { doc, store, t, tf, tdot, setText, repaint, saveSettings, diffName } = d;
   const el = (id) => doc.getElementById(id);
@@ -44,12 +41,6 @@ export function createOpponentsUI(d) {
   function mount() {
     const grid = el("op-grid");
     if (!grid || grid.childElementCount) return;
-    // the fold widens the grid to the whole ladder (paint)
-    const fold = el("ng-custom");
-    if (fold) fold.addEventListener("toggle", () => paint());
-    // 19.0 S5: 全部 — the whole ladder, the same as opening 更多选项
-    const all = el("op-all");
-    if (all) all.onclick = () => { if (fold) { fold.open = true; paint(); } };
     // 27.0 (review-26.0 §5.4): 跟着我的水平 — back to the matched rung
     const auto = el("op-auto");
     if (auto) auto.onclick = () => { const ng = store.ui.newGame; if (ng) { autoInto(ng); repaint(); } };
@@ -60,7 +51,7 @@ export function createOpponentsUI(d) {
       if (k !== tier) {
         tier = k;
         const lab = doc.createElement("span");
-        lab.className = "op-tier"; lab.dataset.tier = String(k); lab.hidden = true;
+        lab.className = "op-tier"; lab.dataset.tier = String(k);
         grid.appendChild(lab);
       }
       const b = doc.createElement("button");
@@ -176,39 +167,17 @@ export function createOpponentsUI(d) {
     if (row && row.hidden === ai) row.hidden = !ai;
     const ng = store.ui.newGame;
     if (!ng) return;
+    paintWho(ng, ai);
     const pick = pickNow();
     const on = Opponents.personaFor(pick.difficulty, pick.personaId);
-    // 9.0 S2: eight cards — the ladder around the pick, so the one chosen
-    // and its neighbours either way are what is on screen. 10.0 M0: 更多选项
-    // open shows all twenty-one — it held the same ladder a second time, as
-    // two rows of rung names (陪练档 / 棋力档), a second way to choose.
-    const all = Opponents.PERSONAS;
-    const full = !!(el("ng-custom") && el("ng-custom").open);
-    // 19.0 S5: five, centred on the rung nearest your rating (on the pick
-    // until there is a rating) — and the pick kept on screen if it is further
-    const picked = Math.max(0, on ? all.indexOf(on) : all.findIndex((p) => p.level === pick.difficulty));
-    const me = d.rating();
-    const at = me && Number.isFinite(me.r) ? nearestTo(all, me.r) : picked;
-    // 24.0 (review-23.0 W7): the five are chosen once per opening of the
-    // dialog — a click picks a card, it does not re-centre the row under the
-    // pointer (the picked card jumped from the left end to the middle)
-    // It moves only when it has to: the full ladder folded away after a pick
-    // there, or a pick that is off the five (the pick centres it then).
-    const around = (i) => Math.max(0, Math.min(all.length - SHOWN, i - 2));
-    if (ng.from == null) ng.from = around(at);
-    else if (!full && (ng.wasFull || picked < ng.from || picked >= ng.from + SHOWN)) ng.from = around(picked);
-    ng.wasFull = full;
-    const from = full ? 0 : ng.from;
-    const shown = full ? all.length : SHOWN;
-    // 15.0 F: open, the ladder is faces in six rows; the one picked is named under it
-    if (grid.classList.contains("full") !== full) grid.classList.toggle("full", full);
+    // 33.0: all twenty-one, in six rows by strength — the page has the room.
+    // Through 32.0 the dialog opened on five of them (9.0 S2, 19.0 S5) and
+    // the ladder was behind 全部 and 更多选项: two ways to one list, and the
+    // fifth card alone on a row.
     for (const b of grid.children) {
-      if (b.dataset.tier) { b.hidden = !full; setText(b, t("ng.tier." + b.dataset.tier)); continue; }
+      if (b.dataset.tier) { setText(b, t("ng.tier." + b.dataset.tier)); continue; }
       const p = Opponents.personaById(b.dataset.op);
       if (!p) continue;
-      const k = all.indexOf(p);
-      const out = (k < from || k >= from + shown) && k !== picked;
-      if (b.hidden !== out) b.hidden = out;
       const active = !!on && on.id === p.id;
       if (b.classList.contains("active") !== active) b.classList.toggle("active", active);
       if (b.getAttribute("aria-pressed") !== String(active)) b.setAttribute("aria-pressed", String(active));
@@ -220,16 +189,12 @@ export function createOpponentsUI(d) {
       const said = tdot(nameOf(p), String(Opponents.ratingOf(p.level)), p.style === "off" ? diffName(p.level) : styleName(p.style));
       if (b.getAttribute("aria-label") !== said) b.setAttribute("aria-label", said);
     }
-    const allEl = el("op-all");
-    if (allEl) { allEl.hidden = full; setText(allEl, tf("ng.allOps", [all.length])); }
     const autoEl = el("op-auto");
     if (autoEl) {
       const want = String(!!ng.auto);
       if (autoEl.getAttribute("aria-pressed") !== want) autoEl.setAttribute("aria-pressed", want);
       if (autoEl.classList.contains("active") !== !!ng.auto) autoEl.classList.toggle("active", !!ng.auto);
     }
-    const pickEl = el("op-pick");
-    if (pickEl) { pickEl.hidden = !full || !on; if (full && on) setText(pickEl, on ? grid.querySelector('[data-op="' + on.id + '"]').getAttribute("aria-label") : ""); }
     const r = d.rating();
     // 25.0 (review-24.0 N6): before the first game the placement is the level Today already shows
     // 25.4: a 会走子 start (`soft`) is a guess, not a placement — nothing to quote
@@ -238,17 +203,21 @@ export function createOpponentsUI(d) {
     setText(el("op-you"), r ? tf("ng.yourRating", [fmtRating(r)]) : placed ? tf("ng.placedRating", [fmtRating(d.seed())]) : t("ng.noRating"));
   }
 
-  /** the persona whose rung's rating is nearest `r` */
-  function nearestTo(all, r) {
-    let best = 0, gap = Infinity;
-    all.forEach((p, i) => { const x = Math.abs((Opponents.ratingOf(p.level) || 0) - r); if (x < gap) { gap = x; best = i; } });
-    return best;
+  /** The one you are about to play, large, beside the choices: a face, a name, what they say. */
+  function paintWho(ng, ai) {
+    const p = Opponents.personaFor(ng.difficulty, ng.personaId), face = el("ng-face");
+    const who = ai ? (p ? p.id : "fish") : "";
+    if (face && face.dataset.who !== who) {
+      face.dataset.who = who;
+      face.hidden = !ai;
+      if (ai && d.portrait) d.portrait(face, who);
+    }
+    setText(el("op-pick"), !ai ? t("ng.pvpName") : p ? nameOf(p) : "Stockfish");
+    setText(el("ng-say"), !ai ? t("ng.pvpSay") : tdot(String(Opponents.ratingOf(ng.difficulty)), p && L()[p.id].hello));
   }
 
   /**
-   * The dialog is opening: the custom fold is open exactly when the pick is
-   * a combination no persona is. Set once per opening, not on every paint,
-   * so a fold the player opened stays open while they choose.
+   * The dialog is opening: the draft takes your level unless you picked someone.
    * @returns {HTMLElement|null} the card to focus for 换个对手
    */
   function onOpen() {
@@ -259,8 +228,6 @@ export function createOpponentsUI(d) {
     if (ng) { if (store.session.oppAuto == null) autoInto(ng); else ng.auto = autoOn(); paint(); }
     const pick = pickNow();
     const on = Opponents.personaFor(pick.difficulty, pick.personaId);
-    const fold = el("ng-custom");
-    if (fold) fold.open = !on;
     const grid = el("op-grid");
     return grid && on ? grid.querySelector('[data-op="' + on.id + '"]') : null;
   }

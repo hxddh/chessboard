@@ -1120,25 +1120,25 @@ for (const how of ["restore", "clear"]) {
 {
   const cases = [
     // [stored, want look, want data-theme when the system is light / dark]
-    [null, { appearance: "system", boardId: "wood", boardFrame: "flat", pieceSet: "merida" }, "day", "wood"],
-    [{ mode: "ai" }, { appearance: "system", boardId: "wood", boardFrame: "flat", pieceSet: "merida" }, "day", "wood"],
-    [{ appearance: "dark", boardId: "wood" }, { appearance: "dark", boardId: "wood", boardFrame: "flat", pieceSet: "merida" }, "wood", "wood"],
-    [{ appearance: "dark", boardId: "green" }, { appearance: "dark", boardId: "green", boardFrame: "flat", pieceSet: "merida" }, "night", "night"],
-    [{ appearance: "light", boardId: "wood" }, { appearance: "light", boardId: "wood", boardFrame: "flat", pieceSet: "merida" }, "day", "day"],
-    [{ appearance: "light", boardId: "blue" }, { appearance: "light", boardId: "blue", boardFrame: "flat", pieceSet: "merida" }, "notebook", "notebook"],
-    [{ appearance: "system", boardId: "green" }, { appearance: "system", boardId: "green", boardFrame: "flat", pieceSet: "merida" }, "notebook", "night"],
-    [{ appearance: "light", pieceSet: "merida" }, { appearance: "light", boardId: "wood", boardFrame: "flat", pieceSet: "merida" }, "day", "day"],
+    [null, { appearance: "system", boardId: "wood", boardFrame: "flat", boardSize: "std", pieceSet: "merida" }, "light", "dark"],
+    [{ mode: "ai" }, { appearance: "system", boardId: "wood", boardFrame: "flat", boardSize: "std", pieceSet: "merida" }, "light", "dark"],
+    [{ appearance: "dark", boardId: "wood" }, { appearance: "dark", boardId: "wood", boardFrame: "flat", boardSize: "std", pieceSet: "merida" }, "dark", "dark"],
+    [{ appearance: "dark", boardId: "green" }, { appearance: "dark", boardId: "green", boardFrame: "flat", boardSize: "std", pieceSet: "merida" }, "dark", "dark"],
+    [{ appearance: "light", boardId: "wood" }, { appearance: "light", boardId: "wood", boardFrame: "flat", boardSize: "std", pieceSet: "merida" }, "light", "light"],
+    [{ appearance: "light", boardId: "blue" }, { appearance: "light", boardId: "blue", boardFrame: "flat", boardSize: "std", pieceSet: "merida" }, "light", "light"],
+    [{ appearance: "system", boardId: "green" }, { appearance: "system", boardId: "green", boardFrame: "flat", boardSize: "std", pieceSet: "merida" }, "light", "dark"],
+    [{ appearance: "light", pieceSet: "merida" }, { appearance: "light", boardId: "wood", boardFrame: "flat", boardSize: "std", pieceSet: "merida" }, "light", "light"],
     // garbage falls back field by field
-    [{ appearance: "toString", pieceSet: "nope" }, { appearance: "system", boardId: "wood", boardFrame: "flat", pieceSet: "merida" }, "day", "wood"],
+    [{ appearance: "toString", pieceSet: "nope" }, { appearance: "system", boardId: "wood", boardFrame: "flat", boardSize: "std", pieceSet: "merida" }, "light", "dark"],
     // 19.0 S8: an 18.0 save naming a board or set that went (marble, paper;
     // fantasy, chessnut…) reads as wood / Merida, the rest of it kept
     [{ appearance: "light", boardId: "marble", boardFrame: "frame", pieceSet: "fantasy", pieceSetPicked: true },
-      { appearance: "light", boardId: "wood", boardFrame: "frame", pieceSet: "merida" }, "day", "day"],
+      { appearance: "light", boardId: "wood", boardFrame: "frame", boardSize: "std", pieceSet: "merida" }, "light", "light"],
     [{ appearance: "dark", boardId: "paper", boardFrame: "sideways", pieceSet: "classic" },
-      { appearance: "dark", boardId: "wood", boardFrame: "flat", pieceSet: "classic" }, "wood", "wood"],
+      { appearance: "dark", boardId: "wood", boardFrame: "flat", boardSize: "std", pieceSet: "classic" }, "dark", "dark"],
     [{ appearance: "dark", boardId: "blue", pieceSet: "spatial", pieceSetPicked: true },
-      { appearance: "dark", boardId: "blue", boardFrame: "flat", pieceSet: "merida" }, "night", "night"],
-    [{ appearance: "sepia", boardId: "blue" }, { appearance: "system", boardId: "blue", boardFrame: "flat", pieceSet: "merida" }, "notebook", "night"],
+      { appearance: "dark", boardId: "blue", boardFrame: "flat", boardSize: "std", pieceSet: "merida" }, "dark", "dark"],
+    [{ appearance: "sepia", boardId: "blue" }, { appearance: "system", boardId: "blue", boardFrame: "flat", boardSize: "std", pieceSet: "merida" }, "light", "dark"],
   ];
   for (const [stored, want, lightShell, darkShell] of cases) {
     const got = readLook(stored);

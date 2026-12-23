@@ -682,15 +682,13 @@
     <main class="page" id="page-home" aria-labelledby="home-h" hidden>
       <div class="page-inner today">
         <header class="today-head">
-          <div>
-            <!-- the app's name stays on its front door (v8-0-plan A6), over the greeting -->
-            <p class="wordmark today-brand" id="today-brand"><span class="wordmark-mark" aria-hidden="true"></span><span data-i18n="app.title">国际象棋</span></p>
-            <h1 class="page-h" id="home-h"></h1>
+          <!-- 33.0: one quiet line — the mark, the greeting, the day; the page's
+               heading for the eye is the thing to do next, under it -->
+          <div class="today-line">
+            <p class="wordmark today-brand" id="today-brand"><span class="wordmark-mark" aria-hidden="true"></span><span class="sr-only" data-i18n="app.title">国际象棋</span></p>
+            <h1 id="home-h"></h1>
             <p class="today-date" id="today-date"></p>
           </div>
-          <!-- 15.0 S2: one filled button on this page, 接下来's — these three
-               are a ⋯ away (and ⌘K, and the rail), not three more buttons
-               as loud as it beside the greeting -->
           <details class="an-more today-more" id="today-more">
             <summary class="tool-ic" title="更多" data-i18n-title="act.more" aria-label="更多" data-i18n-aria="act.more"><span data-icon="ellipsis" aria-hidden="true"></span></summary>
             <div class="an-more-menu">
@@ -702,8 +700,7 @@
             </div>
           </details>
         </header>
-        <div class="today-row">
-          <section class="today-card today-hero" aria-labelledby="today-hero-h">
+        <section class="today-hero" aria-labelledby="today-hero-h">
             <div class="mini-board today-hero-board" id="today-hero-board" aria-hidden="true"></div>
             <div class="today-hero-text">
               <h2 class="side-h" id="today-hero-h" data-i18n="today.next">接下来</h2>
@@ -714,32 +711,35 @@
                 <button type="button" class="act-btn primary" id="today-go"></button>
                 <button type="button" class="tool-txt" id="today-skip" data-i18n="today.skip">换一件事</button>
               </div>
+              <section class="today-progress" aria-labelledby="today-prog-h">
+                <div class="side-h-row">
+                  <h2 class="side-h" id="today-prog-h" data-i18n="today.today">今天</h2>
+                  <span class="side-h-meta" id="today-streak" hidden></span>
+                </div>
+                <div class="today-rings" id="today-rings">
+                  <div class="today-ring" data-k="lesson"><b class="num"></b><span data-i18n="today.ringLesson">课</span></div>
+                  <div class="today-ring" data-k="puzzle"><b class="num"></b><span data-i18n="today.ringPuzzle">题</span></div>
+                  <div class="today-ring" data-k="game"><b class="num"></b><span data-i18n="today.ringGame">局</span></div>
+                </div>
+                <p class="today-meta" id="today-prog-note"></p>
+              </section>
             </div>
           </section>
-          <section class="today-card today-progress" aria-labelledby="today-prog-h">
-            <div class="side-h-row">
-              <h2 class="side-h" id="today-prog-h" data-i18n="today.today">今天</h2>
-              <span class="side-h-meta" id="today-streak" hidden></span>
-            </div>
-            <div class="today-rings" id="today-rings">
-              <div class="today-ring" data-k="lesson"><b class="num"></b><span data-i18n="today.ringLesson">课</span></div>
-              <div class="today-ring" data-k="puzzle"><b class="num"></b><span data-i18n="today.ringPuzzle">题</span></div>
-              <div class="today-ring" data-k="game"><b class="num"></b><span data-i18n="today.ringGame">局</span></div>
-            </div>
-            <p class="today-meta" id="today-prog-note"></p>
-          </section>
-        </div>
-        <!-- v10-0-plan T3: the diagnosis as this week's work (focus.js) -->
+        <section class="today-path" id="today-path" aria-labelledby="today-path-h" hidden>
+          <h2 class="side-h" id="today-path-h"></h2>
+          <span class="side-h-meta num" id="today-path-n"></span>
+          <div class="today-pips" id="today-pips" aria-hidden="true"></div>
+        </section>
         <section class="today-block" id="today-focus-sec" aria-labelledby="today-focus-h" hidden>
           <h2 class="side-h" id="today-focus-h" data-i18n="focus.h">本周重点</h2>
-          <ol class="today-card daily-plan today-focus" id="today-focus"></ol>
+          <ol class="daily-plan today-focus" id="today-focus"></ol>
         </section>
         <section class="today-block" aria-labelledby="today-cont-h">
           <h2 class="side-h" id="today-cont-h" data-i18n="today.continue">继续</h2>
           <div class="today-cont" id="today-cont">
-            <button type="button" class="today-card today-c" data-seg="course"><span class="mini-board" aria-hidden="true"></span><span class="today-c-txt"><small class="today-meta"></small><b></b><span class="today-bar"><i></i></span></span></button>
-            <button type="button" class="today-card today-c" data-seg="endgame"><span class="mini-board" aria-hidden="true"></span><span class="today-c-txt"><small class="today-meta"></small><b></b><span class="today-bar"><i></i></span></span></button>
-            <button type="button" class="today-card today-c" data-seg="classic"><span class="mini-board" aria-hidden="true"></span><span class="today-c-txt"><small class="today-meta"></small><b></b><span class="today-bar"><i></i></span></span></button>
+            <button type="button" class="today-c" data-seg="course"><span class="mini-board" aria-hidden="true"></span><span class="today-c-txt"><small class="today-meta"></small><b></b><span class="today-bar"><i></i></span></span></button>
+            <button type="button" class="today-c" data-seg="endgame"><span class="mini-board" aria-hidden="true"></span><span class="today-c-txt"><small class="today-meta"></small><b></b><span class="today-bar"><i></i></span></span></button>
+            <button type="button" class="today-c" data-seg="classic"><span class="mini-board" aria-hidden="true"></span><span class="today-c-txt"><small class="today-meta"></small><b></b><span class="today-bar"><i></i></span></span></button>
           </div>
         </section>
         <div class="today-row">
@@ -748,14 +748,14 @@
               <h2 class="side-h" id="today-games-h" data-i18n="today.recent">最近对局</h2>
               <button type="button" class="tool-txt" id="today-all-games" data-i18n="today.allGames">全部棋谱</button>
             </div>
-            <div class="today-card today-games-card">
+            <div class="today-games-card">
               <ul class="today-games" id="today-games"></ul>
               <p class="hint empty-note" id="today-games-empty" data-i18n="today.noGames" hidden>还没有下完的对局。</p>
             </div>
           </section>
           <section class="today-block" aria-labelledby="today-ratings-h">
             <h2 class="side-h" id="today-ratings-h" data-i18n="today.ratings">等级分</h2>
-            <div class="today-card today-ratings">
+            <div class="today-ratings">
               <div class="today-rating">
                 <div><b class="num" id="today-r-game"></b></div>
                 <canvas id="today-r-game-cv" aria-hidden="true"></canvas>
@@ -781,24 +781,24 @@
         <h1 class="page-h" id="settings-h" data-i18n="nav.settings">设置</h1>
         <div class="set-grid">
           <nav class="set-cats" role="tablist" aria-orientation="vertical" aria-label="设置分类" data-i18n-aria="set.catsAria">
-            <button type="button" role="tab" class="set-cat" id="cat-general" data-cat="general" aria-selected="false" aria-controls="set-general"><span class="set-cat-ic" data-icon="globe" aria-hidden="true"></span><span class="set-cat-txt"><b data-i18n="set.general">通用</b><small data-i18n="set.generalSub">语言 · 外观 · 字号</small></span></button>
-            <button type="button" role="tab" class="set-cat" id="cat-board" data-cat="board" aria-selected="false" aria-controls="set-board"><span class="set-cat-ic" data-icon="grid" aria-hidden="true"></span><span class="set-cat-txt"><b data-i18n="set.board">棋盘</b><small data-i18n="set.boardSub">棋盘 · 棋子 · 坐标 · 盲棋</small></span></button>
-            <button type="button" role="tab" class="set-cat" id="cat-game" data-cat="game" aria-selected="false" aria-controls="set-game"><span class="set-cat-ic" data-icon="swords" aria-hidden="true"></span><span class="set-cat-txt"><b data-i18n="set.game">对局</b><small data-i18n="set.gameSub">失着提醒 · 自动翻转</small></span></button>
-            <button type="button" role="tab" class="set-cat" id="cat-data" data-cat="data" aria-selected="false" aria-controls="set-data"><span class="set-cat-ic" data-icon="database" aria-hidden="true"></span><span class="set-cat-txt"><b data-i18n="set.data">数据</b><small data-i18n="set.dataSub">同步 · 导入导出 · 清除</small></span></button>
+            <button type="button" role="tab" class="set-cat" id="cat-general" data-cat="general" aria-selected="false" aria-controls="set-general"><span class="set-cat-txt"><b data-i18n="set.general">通用</b></span></button>
+            <button type="button" role="tab" class="set-cat" id="cat-board" data-cat="board" aria-selected="false" aria-controls="set-board"><span class="set-cat-txt"><b data-i18n="set.board">棋盘</b></span></button>
+            <button type="button" role="tab" class="set-cat" id="cat-game" data-cat="game" aria-selected="false" aria-controls="set-game"><span class="set-cat-txt"><b data-i18n="set.game">对局</b></span></button>
+            <button type="button" role="tab" class="set-cat" id="cat-data" data-cat="data" aria-selected="false" aria-controls="set-data"><span class="set-cat-txt"><b data-i18n="set.data">数据</b></span></button>
           </nav>
           <div class="set-main">
           <div class="set-pane" id="set-general" role="tabpanel" aria-labelledby="cat-general" hidden>
             <section class="set-sec">
-              <h2 class="side-h" data-i18n="side.language">语言</h2>
+              <h2 class="side-h sr-only" data-i18n="side.language">语言</h2>
               <div class="setting-list">
                 <div class="setting-row stack">
-                  <span class="setting-k sr-only" data-i18n="side.language">语言</span>
+                  <span class="setting-k" data-i18n="side.language">语言</span>
                   <div class="theme-row" id="lang-seg" role="group" aria-label="语言" data-i18n-aria="side.language"></div>
                 </div>
               </div>
             </section>
             <section class="set-sec">
-              <h2 class="side-h" data-i18n="prefs.look">外观</h2>
+              <h2 class="side-h sr-only" data-i18n="prefs.look">外观</h2>
               <div class="setting-list">
                 <div class="setting-list" id="set-look-app"></div>
                 <div class="setting-row stack">
@@ -812,7 +812,7 @@
               </div>
             </section>
             <section class="set-sec">
-              <h2 class="side-h" data-i18n="set.sound">声音</h2>
+              <h2 class="side-h sr-only" data-i18n="set.sound">声音</h2>
               <div class="setting-list">
                 <div class="setting-row">
                   <span class="setting-k" data-i18n="side.volume">音量</span>
@@ -837,11 +837,11 @@
           </div>
           <div class="set-pane" id="set-board" role="tabpanel" aria-labelledby="cat-board" hidden>
             <section class="set-sec">
-              <h2 class="side-h" data-i18n="set.boardLook">棋盘与棋子</h2>
+              <h2 class="side-h sr-only" data-i18n="set.boardLook">棋盘与棋子</h2>
               <div class="setting-list" id="prefs-look"></div>
             </section>
             <section class="set-sec">
-              <h2 class="side-h" data-i18n="side.display">显示</h2>
+              <h2 class="side-h sr-only" data-i18n="side.display">显示</h2>
               <div class="setting-list">
                 <div class="setting-row stack">
                   <span class="setting-k" data-i18n="side.coords">坐标</span>
@@ -862,7 +862,7 @@
           </div>
           <div class="set-pane" id="set-game" role="tabpanel" aria-labelledby="cat-game" hidden>
             <section class="set-sec">
-              <h2 class="side-h" data-i18n="set.game">对局</h2>
+              <h2 class="side-h sr-only" data-i18n="set.game">对局</h2>
               <div class="setting-list">
                 <div class="setting-row" id="row-voice" hidden>
                   <span class="setting-k" data-i18n="set.voice">朗读</span>
@@ -971,56 +971,38 @@
              badge it opens on it. The rows are built by renderRecordEntry() so
              the badge names come from the achievement table rather than being
              written out a second time in three languages. -->
-        <div class="rec-entry" id="record-empty" hidden>
-          <p class="rec-lead" data-i18n="rec.emptyLead">这一页记你下过的棋：战绩、每局的棋谱、十五个成就 —— 现在还空着，下完第一盘、解出第一道题就开始记。</p>
+        <div class="me-first" id="record-empty" hidden>
+          <div class="mini-board" id="me-first-board" aria-hidden="true"></div>
+          <div>
+            <h2 class="me-first-h" data-i18n="me.none">还没有棋局</h2>
+            <p class="rec-lead" data-i18n="rec.emptyLead">下完第一盘，或者解出第一道题，这里就会有你的战绩、棋谱和成就。</p>
+            <div class="today-acts">
+              <button type="button" class="act-btn primary" id="me-first-game" data-i18n="me.firstGame">下第一盘</button>
+              <button type="button" class="tool-txt" id="me-first-import" data-i18n="me.firstImport">导入以前的棋</button>
+              <button type="button" class="tool-txt" id="me-first-sync" data-i18n="lib.sync">从网站同步</button>
+            </div>
+          </div>
         </div>
         <div class="page-cols">
-          <!-- 19.0 S3: four blocks — the two ratings with their curves, the
-               practice calendar, the endgame camp, the badge that is next.
-               统计, 做题战绩, 进步 and 计算专项 went; 强项 / 弱项 are the
-               diagnosis's now, and 跨局指标 / 失误按阶段 were the diagnosis
-               twice (S2). A block with nothing to show is not there (7.1),
-               me-page.js draws each. -->
+          <div class="me-main">
           <section class="side-section page-sec" id="sec-ratings" hidden>
             <!-- 6.0 (v6-plan Q3.1): the number that can go up, once a first
                  answer has moved it; the reviews owed beside it -->
-            <div class="side-h-row" id="me-pz-head" hidden>
-              <h2 class="side-h" data-i18n="rec.rating">谜题等级分</h2>
-              <span class="side-h-meta num" id="rating-meta"></span>
-            </div>
-            <canvas id="trend-rating" hidden aria-label="谜题等级分走势" data-i18n-aria="aria.trendRating" title="最近 60 次首答后的谜题等级分" data-i18n-title="tip.trendRating"></canvas>
-            <!-- v8-0-plan B4: one per engine game (Metrics.ratingAfter) -->
-            <div class="side-h-row" id="me-rating-head" hidden>
+            <div class="me-rate">
+              <div class="side-h-row" id="me-rating-head" hidden>
               <h2 class="side-h" data-i18n="me.gameRating">对局等级分</h2>
               <span class="side-h-meta num" id="me-rating-meta"></span>
             </div>
             <canvas id="me-rating" hidden aria-label="对局等级分走势" data-i18n-aria="aria.gameRating"></canvas>
-          </section>
-          <section class="side-section page-sec" id="sec-cal" hidden>
-            <div class="side-h-row">
-              <h2 class="side-h" data-i18n="me.cal">练习日历</h2>
-              <span class="side-h-meta num" id="me-cal-meta"></span>
             </div>
-            <canvas id="me-cal" role="img"></canvas>
-          </section>
-          <!-- v8-1-plan T2: 残局训练营 — done by theme, the review queue, and
-               the ways back in (trainer/endgames.js renderMe) -->
-          <section class="side-section page-sec" id="sec-endgame" hidden>
-            <div class="side-h-row">
-              <h2 class="side-h" data-i18n="eg.camp">残局训练营</h2>
-              <span class="side-h-meta num" id="eg-meta"></span>
+            <div class="me-rate">
+              <div class="side-h-row" id="me-pz-head" hidden>
+              <h2 class="side-h" data-i18n="rec.rating">谜题等级分</h2>
+              <span class="side-h-meta num" id="rating-meta"></span>
             </div>
-            <div class="stats-body" id="eg-body"></div>
-          </section>
-          <section class="side-section page-sec" id="sec-ach">
-            <div class="side-h-row">
-              <h2 class="side-h" data-i18n="side.ach">成就</h2>
-              <span class="side-h-meta num" id="ach-count">0/0</span>
+            <canvas id="trend-rating" hidden aria-label="谜题等级分走势" data-i18n-aria="aria.trendRating" title="最近 60 次首答后的谜题等级分" data-i18n-title="tip.trendRating"></canvas>
             </div>
-            <div class="ach-body" id="ach-body"></div>
           </section>
-          <!-- 19.0 S1: 棋谱库 and 对局历史, from the 棋谱 page that left the
-               rail — under the record, the games it is read from -->
           <section class="side-section page-sec" id="sec-library">
             <!-- 7.0: 棋谱库. 对局历史 below is what this app watched you play;
                  this is what you played everywhere else. mistakes.js has argued
@@ -1089,13 +1071,6 @@
             </div>
             </div>
           </section>
-          <!-- 19.0 S2: the one diagnosis — 强项 / 弱项 by theme, and what the
-               library's analysed games add up to (it was the 棋谱 page's
-               看诊断 sheet), under the library it reads — nothing it redraws
-               during a pass sits above the library's buttons (7.6). Everything in it is ChessLibrary.diagnose(), and
-               the library part is not drawn below its sample floor: the whole
-               claim is that it speaks from a sample one game cannot provide.
-               今天's 本周重点 is read from the same diagnosis (focus.js). -->
           <section class="side-section page-sec page-wide" id="sec-diag" hidden>
             <div class="side-h-row">
               <h2 class="side-h" data-i18n="diag.title">诊断</h2>
@@ -1120,6 +1095,47 @@
               <div class="stats-body" id="lib-diag"></div>
             </div>
           </section>
+          </div>
+          <div class="me-side">
+          <section class="side-section page-sec" id="sec-cal" hidden>
+            <div class="side-h-row">
+              <h2 class="side-h" data-i18n="me.cal">练习日历</h2>
+              <span class="side-h-meta num" id="me-cal-meta"></span>
+            </div>
+            <canvas id="me-cal" role="img"></canvas>
+          </section>
+          <section class="side-section page-sec" id="sec-endgame" hidden>
+            <div class="side-h-row">
+              <h2 class="side-h" data-i18n="eg.camp">残局训练营</h2>
+              <span class="side-h-meta num" id="eg-meta"></span>
+            </div>
+            <div class="stats-body" id="eg-body"></div>
+          </section>
+          <section class="side-section page-sec" id="sec-ach">
+            <div class="side-h-row">
+              <h2 class="side-h" data-i18n="side.ach">成就</h2>
+              <span class="side-h-meta num" id="ach-count">0/0</span>
+            </div>
+            <div class="ach-body" id="ach-body"></div>
+          </section>
+          </div>
+          <!-- 19.0 S3: four blocks — the two ratings with their curves, the
+               practice calendar, the endgame camp, the badge that is next.
+               统计, 做题战绩, 进步 and 计算专项 went; 强项 / 弱项 are the
+               diagnosis's now, and 跨局指标 / 失误按阶段 were the diagnosis
+               twice (S2). A block with nothing to show is not there (7.1),
+               me-page.js draws each. -->
+          <!-- v8-1-plan T2: 残局训练营 — done by theme, the review queue, and
+               the ways back in (trainer/endgames.js renderMe) -->
+          <!-- 19.0 S1: 棋谱库 and 对局历史, from the 棋谱 page that left the
+               rail — under the record, the games it is read from -->
+          <!-- 19.0 S2: the one diagnosis — 强项 / 弱项 by theme, and what the
+               library's analysed games add up to (it was the 棋谱 page's
+               看诊断 sheet), under the library it reads — nothing it redraws
+               during a pass sits above the library's buttons (7.6). Everything in it is ChessLibrary.diagnose(), and
+               the library part is not drawn below its sample floor: the whole
+               claim is that it speaks from a sample one game cannot provide.
+               今天's 本周重点 is read from the same diagnosis (focus.js). -->
         </div>
       </div>
     </main>
@@ -1395,9 +1411,17 @@
          hostNewGameRows() in app.js. The line under the title replaces the
          old 「清空当前对局？」 confirm, and is there only when a game in
          progress would be lost. -->
-    <div class="modal-bg" id="newgame-modal" role="dialog" aria-labelledby="newgame-title">
+    <div class="modal-bg page-sheet" id="newgame-modal" role="dialog" aria-labelledby="newgame-title">
       <div class="modal wide newgame-modal">
-        <h3 id="newgame-title" data-i18n="ng.title">新对局</h3>
+        <!-- 33.0: whoever you are about to play, on the left; on the right
+             the whole ladder and how the game is set -->
+        <div class="ng-who">
+          <span class="ng-face" id="ng-face" aria-hidden="true"></span>
+          <h3 id="newgame-title" data-i18n="ng.title">新对局</h3>
+          <p class="ng-name" id="op-pick"></p>
+          <p class="ng-say" id="ng-say"></p>
+        </div>
+        <div class="ng-set">
         <p id="ng-warn" class="confirm-msg ng-warn" data-i18n="ng.endsCurrent" hidden>会结束当前这盘</p>
         <div class="setting-list" id="ng-host">
           <!-- v8-0-plan A1: 人机 or 双人 is chosen with the game, like the
@@ -1421,10 +1445,8 @@
             <!-- 19.0 S5: five cards — the opponents nearest your rating (around
                  the one picked until you have one); 全部 or 更多选项 shows all 21 -->
             <div class="op-grid" id="op-grid" role="group" aria-label="对手是谁" data-i18n-aria="ng.opponent"></div>
-            <button type="button" class="tool-txt" id="op-all"></button>
             <!-- 27.0 (review-26.0 §5.4): the default — a persona card turns it off, this turns it back on -->
             <button type="button" class="tool-txt" id="op-auto" aria-pressed="false" data-i18n="ng.auto">跟着我的水平</button>
-            <span class="op-pick" id="op-pick" hidden></span>
             <span class="setting-note" id="op-you"></span>
           </div>
           <div class="setting-row stack" id="row-color">
@@ -1468,6 +1490,7 @@
         <div class="close-row end">
           <button type="button" class="tool-btn" id="ng-cancel" data-i18n="act.cancel">取消</button>
           <button type="button" class="tool-btn primary" id="ng-start" data-i18n="ng.start">开始</button>
+        </div>
         </div>
       </div>
     </div>

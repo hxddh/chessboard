@@ -42,6 +42,7 @@ import { createPuzzlesUI } from "./trainer/puzzles.js";
 import { createTodayUI } from "./trainer/today.js";
 import { createShell, SETTING_CATS } from "./shell.js";
 import { createTodayPage } from "./today-page.js";
+import { paintMini } from "./mini-board.js";
 import { createAnalyseEntry } from "./analyse-entry.js";
 import { createPaletteLazy } from "./palette-lazy.js";
 import { createSummaryWriter } from "./summary-writer.js";
@@ -1913,7 +1914,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
       if (MePage.real) { if (show) MePage.real.onShow(); return; }
       const m = MePage.real = create({ Icons, evalAch, libPlayedAt, loadStats, store, t, tf, Library, LIB_MIN_GAMES, drawRatingTrend, libEcoName: (e, n) => LibraryUI.libEcoName(e, n), Endgames: LessonsUI.Endgames, Metrics: ChessProgressMetrics, tdot, chartTokens,
         owedNow, Srs, ratingLabel, ratingTip, diag: { view: () => LibraryUI.diagView(), charts: () => LibraryUI.charts(), prep: (redraw) => LibraryUI.prepDiag(redraw), count: () => LibraryUI.diagCount() },
-        exportText: (...a) => IO.exportText(...a) }); // 30.0: the diagnosis's export
+        exportText: (...a) => IO.exportText(...a), playNext: () => GameCtl.playNext(), paintMini, pieceSrc: (k, px) => BoardView.pieceSrc(k, px) }); // 30.0: the diagnosis's export
       m.renderAchievements(); m.renderRecordEntry(); if (show) m.onShow();
     }, () => {}),
     onShow: () => { if (MePage.real) MePage.real.onShow(); else MePage.warm(true); },
@@ -3423,6 +3424,11 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
       moreBtn.setAttribute("data-i18n-aria", key);
       moreBtn.setAttribute("aria-label", t(key));
     };
+    // 33.0: it opens over the column, so it shuts as a menu does — on a choice, a click elsewhere, Escape
+    const shut = (ev) => { const row = el("more-row"); if (!row.hidden && !moreBtn.contains(ev.target) && (ev.type === "click" || !row.contains(ev.target))) moreBtn.click(); };
+    document.addEventListener("pointerdown", shut);
+    el("more-row").addEventListener("click", shut);
+    el("more-row").addEventListener("keydown", (ev) => { if (ev.key === "Escape") { moreBtn.click(); moreBtn.focus(); } });
   }
   document.getElementById("scrim").onclick = () => setPanelOpen(false);
 

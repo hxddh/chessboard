@@ -101,7 +101,7 @@ export async function run() {
     // whatever its text happened to occupy.
     {
       const heights = [...stripped.matchAll(/min-height:\s*([^;{}]+);/g)].map((m) => m[1].trim());
-      const stray = heights.filter((v) => /^\d/.test(v) && v !== "0" && v !== "0px");
+      const stray = heights.filter((v) => /^\d/.test(v) && v !== "0" && v !== "0px" && !/%$|vh$/.test(v)); // 33.0: a page filling its window is not a control
       assert(stray.length === 0,
         "every control height comes from a token" + (stray.length ? " — off it: " + [...new Set(stray)].join(", ") : ""));
       for (const tokName of ["--row-h", "--row-h-sm", "--label-h"])
@@ -127,13 +127,11 @@ export async function run() {
       // it stands.
       assert(/\n    \.icon-btn \{[^}]*height:\s*var\(--ctl-h-sm\)/.test(stripped),
         "the icon button (☰ among them) is the small control height");
-      assert(/\.ps-tools \.tool-btn \{[^}]*height:\s*var\(--ctl-h-sm\)/.test(stripped),
-        "…and so are the two tools on the opponent's strip (7.9 §1a)");
-      const chrome = /\n    \.chrome \{([\s\S]*?)\n    \}/.exec(stripped);
-      assert(chrome, ".chrome is styled");
-      const pad = /padding:\s*([^;]+);/.exec(chrome[1]);
-      assert(pad && pad[1].trim().split(/\s+/).length === 2,
-        "the bar's left and right insets are the same (" + (pad ? pad[1].trim() : "?") + ")");
+      // 33.0: 提示 · 悔棋 · 提和 · 认输 are one row under the column (.acts), an
+      // icon over its word, each the large control's height; the bar over the
+      // board (.chrome) is gone
+      assert(/\.acts \.tool-btn \{ min-height: var\(--ctl-h-lg\); \}/.test(stripped) && !/\.chrome\b/.test(stripped),
+        "…the game's own actions are a row of the large height, and there is no bar over the board (33.0)");
     }
 
     // the replay bar was the heaviest object in a panel of text links: a filled,
@@ -169,7 +167,7 @@ export async function run() {
       const tok = (n) => new RegExp(n + ":\\s*(\\d+)px").exec(stripped);
       const big = tok("--ctl-h"), small = tok("--ctl-h-sm");
       assert(big && big[1] === "36" && small && small[1] === "32",
-        "two control-height tokens: --ctl-h 36px and --ctl-h-sm 32px (" +
+        "two control-height tokens: --ctl-h 36px and --ctl-h-sm 32px (33.0: and one 48px, --ctl-h-lg, for the one thing a view asks for) (" +
         (big ? big[1] : "?") + " / " + (small ? small[1] : "?") + ")");
       assert(!/--chrome-ctl-h/.test(stripped), "…and the chrome's 28px token is gone");
       const BUTTON = /(^|[\s>+~(,])(button|\.[\w-]+-btn|\.tool-ic|\.tool-txt|\.go-close|\.daily-head)(?![\w-])/;
@@ -181,11 +179,11 @@ export async function run() {
         if (!sels.some((sel) => !EXEMPT.test(sel) && BUTTON.test(" " + last(sel)))) continue;
         for (const d of m[2].matchAll(/(?<![\w-])(height|min-height)\s*:\s*([^;]+);/g)) {
           const v = d[2].trim();
-          if (!/^(var\(--ctl-h(-sm)?\)|auto)$/.test(v)) off.push(m[1].trim().replace(/\s+/g, " ") + " { " + d[1] + ": " + v + " }");
+          if (!/^(var\(--ctl-h(-sm|-lg)?\)|auto)$/.test(v)) off.push(m[1].trim().replace(/\s+/g, " ") + " { " + d[1] + ": " + v + " }");
         }
       }
       assert(off.length === 0,
-        "every button height comes from --ctl-h or --ctl-h-sm" + (off.length ? " — off it: " + off.join(" ;; ") : ""));
+        "every button height comes from --ctl-h, --ctl-h-sm or --ctl-h-lg" + (off.length ? " — off it: " + off.join(" ;; ") : ""));
     }
 
     // type: six steps, and no half pixels
@@ -200,7 +198,10 @@ export async function run() {
     // only. 15 and 19 had no role and left; 12 came back as the aside.
     // 10.1 F4: 18 for a card's, a dialog's and a lesson's title — the step
     // between 16 and 30 a heading had to make up for with weight
-    const TYPE = new Set(["0.6875rem", "0.75rem", "0.8125rem", "0.875rem", "1rem", "1.125rem", "1.875rem"]);
+    // 33.0: 26 / 34 / 46 are a title — a column's, a page's, a hero's — one to a
+    // view, so what the view is about is its largest words by some way (through
+    // 32.0 it was 18 among 14s). 11, 18 and 30 left: still seven.
+    const TYPE = new Set(["0.75rem", "0.8125rem", "0.875rem", "1rem", "1.625rem", "2.125rem", "2.875rem"]);
     const badType = [...stripped.matchAll(/font-size:\s*([^;{}]+);/g)]
       .map((m) => m[1].trim())
       .filter((v) => /^\d/.test(v) && !TYPE.has(v));
@@ -210,15 +211,6 @@ export async function run() {
     // The membership sets above are the scale, so widening one is how a step
     // gets added: this makes that edit fail here rather than pass quietly.
     assert(TYPE.size === 7, "the type scale still has seven steps (" + TYPE.size + ")");
-    // 10.1 F4: 11px is for the coordinates, the move list's ?! and the numbers
-    // on charts and in a step's dot — never for a word of Chinese or Japanese
-    {
-      const SMALL_OK = new Set(['#app[data-coords="in"] .coords', ".curve-y", ".curve-x", ".mvtag", ".daily-dot", ".xp-bar"]);
-      const small = [...stripped.matchAll(/([^{}]+)\{([^{}]*font-size:\s*0\.6875rem[^{}]*)\}/g)]
-        .map((m) => m[1].trim().replace(/\s+/g, " ")).filter((sel) => !SMALL_OK.has(sel));
-      assert(small.length === 0, "11px only for coordinates, marks and chart numbers" + (small.length ? " — also: " + small.join(" | ") : ""));
-    }
-
     // 29.0 M0: 26.0's floor (macOS 13.3 / Safari 16.4) includes container queries
     // (Safari 16.0). #side declares an inline-size container (`side`) and drives
     // .tool-lbl visibility with `@container side` instead of JS `.side-wide`.
@@ -253,6 +245,10 @@ export async function run() {
         [".think-dot", "the engine is thinking: the board's one live dot"],
         [".range", "the volume slider's thumb (accent-color)"],
         [".xp-mine", "「我的」 — your own book's move, the selected tint"],
+        // 33.0: the accent also says how far — a bar's, a dot's, a pip's filled part
+        [".lesson-dot.done", "progress"], [".lesson-dots.complete .lesson-dot", "progress"],
+        [".today-pips > i.done", "progress"], [".train-seg.has-thumb::before", "the line under the chosen one of 训练's five"], [".today-bar > i", "progress"],
+        ["#lesson-task", "the line beside the one thing asked of you"],
       ]);
       const stray = [];
       for (const m of stripped.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
@@ -267,7 +263,7 @@ export async function run() {
       for (const k of [".act-btn.primary {", ".tool-btn.primary {", ".act-btn.danger {", ".tool-btn.danger {"])
         assert(stripped.split(k).length === 2, "one declaration of " + k.slice(0, -2));
       // two surfaces: a card is opaque — no film of white over another card
-      for (const theme of ["wood", "night", "day", "notebook"]) {
+      for (const theme of ["dark", "light"]) { // 33.0: two shells, whatever the board
         const v = new RegExp("--" + theme + "-card:\\s*([^;]+);").exec(stripped);
         assert(v && /^#[0-9a-f]{6}$/i.test(v[1].trim()), theme + ": a card is the raised surface, opaque (" + (v && v[1]) + ")");
         const p = new RegExp("--" + theme + "-panel:\\s*([^;]+);").exec(stripped);
@@ -432,7 +428,7 @@ export async function run() {
     // wrapping, shrinkable — and still no space-between, which is the thing
     // that made each row its own rhythm.
     {
-      const row = /\.link-row \{([\s\S]*?)\}/.exec(stripped);
+      const row = /\n    \.link-row \{([\s\S]*?)\}/.exec(stripped);
       assert(row, "found the action row rule");
       // 2.2 turned this row into the same count-decided grid the segment rows
       // use. The rule it replaced said "wrap, never fix a column count", and
@@ -466,22 +462,23 @@ export async function run() {
       const tray = /\n    \.theme-row \{([^}]*)\}/.exec(stripped);
       // 10.1 C1: the tray is recessed (a tint of the ink, no line) and the
       // chosen segment is raised out of it — the system's segmented control
-      assert(tray && /background:\s*var\(--seg-tray\)/.test(tray[1]) && !/box-shadow/.test(tray[1]),
-        "the segment's tray is recessed: a tint, no hairline (10.1 C1)");
+      // 33.0: no tray — words in a row, the chosen one on a capsule: a tray was
+      // one more box, and a settings page of them was all boxes
+      assert(tray && /background:\s*transparent/.test(tray[1]) && !/box-shadow|border:/.test(tray[1]),
+        "a segment stands on the page, in no tray (33.0)");
       const on = /\n    \.theme-row button\.active \{([^}]*)\}/.exec(stripped);
-      assert(on && /background:\s*var\(--seg-on\)/.test(on[1]) && /box-shadow:\s*var\(--elev-1\)/.test(on[1]) && !/--accent/.test(on[1]),
-        "…and the chosen segment is raised out of it, not outlined in the accent");
+      assert(on && /background:\s*var\(--seg-on\)/.test(on[1]) && !/--accent|box-shadow/.test(on[1]),
+        "…and the chosen segment is a quiet capsule, neither raised nor outlined in the accent (33.0)");
       const act = /\n    \.act-btn \{([^}]*)\}/.exec(stripped);
-      assert(act && /border:\s*1px solid var\(--btn-edge\)/.test(act[1]) && /background:\s*var\(--btn-lift\)/.test(act[1]) &&
-        /box-shadow:\s*var\(--elev-1\)/.test(act[1]),
-        "…and an action is the secondary button — lifted, an ink hairline, a one-pixel shadow (10.1 C)");
+      assert(act && /border:\s*1px solid var\(--btn-edge\)/.test(act[1]) && !/box-shadow/.test(act[1]) && /border-radius:\s*var\(--radius-full\)/.test(act[1]),
+        "…and an action is the secondary button — a capsule in an ink hairline, flat (33.0; 10.1 C had it lifted)");
       // 10.1 (Codex on #115) made each of these a plain value first and the
       // mix only under @supports, for macOS 11's Safari 14/15. 26.0: the
       // floor is Safari 16.4 (real-gate.mjs G5), so they are mixed outright,
       // once, in :root — the values the @supports branch had, which is what
       // Chromium and WebKit already drew
       {
-        const MIXED = ["--card-border", "--card-edge", "--btn-lift", "--btn-lift-hover", "--btn-edge", "--seg-tray", "--seg-on", "--accent-soft", "--accent-line"];
+        const MIXED = ["--card-border", "--card-edge", "--btn-lift", "--btn-lift-hover", "--btn-edge", "--seg-on", "--accent-soft", "--accent-line"];
         const bad = MIXED.filter((k) => (stripped.match(new RegExp("\\n\\s*" + k + ":", "g")) || []).length !== 1 || !new RegExp(k + ":\\s*color-mix\\(").test(stripped));
         assert(bad.length === 0 && !/@supports \(color: color-mix/.test(stripped),
           "26.0: the 10.1 control tokens are color-mix() once, with no @supports fallback" + (bad.length ? " — " + bad.join(", ") : ""));
@@ -692,25 +689,26 @@ export async function run() {
     // 16.0 K: three steps (8 / 12 / 16), a circle, and three named others —
     // the inside of a tray, a capsule, the board's own — and nothing typed:
     // each corner of a value is one of these or 0
-    const RADIUS_PART = /^(0|50%|var\(--radius-(sm|md|lg|inset|full|board)\))$/;
+    const RADIUS_PART = /^(0|50%|var\(--radius-(sm|md|lg|full|board)\))$/;
     const badRadius = [...stripped.matchAll(/border-radius:\s*([^;{}]+);/g)]
       .map((m) => m[1].trim())
       .filter((v) => !v.split(/\s+(?![^(]*\))/).every((x) => RADIUS_PART.test(x)));
     assert(badRadius.length === 0,
       "radii come from the tokens" + (badRadius.length ? " — raw: " + [...new Set(badRadius)].join(", ") : ""));
-    // 16.0 K: three levels — flat (none), --elev-1, --elev-2 — and the
+    // 33.0: two levels — flat (none) and --elev-2, what floats (16.0 K had a
+    // third, a pixel's lift under every button and segment) — and the
     // board's own; anything else drawn with box-shadow is a ring (spread
     // only: no offset, no blur), which is an edge, not a level
     {
       const RING = /^(inset )?0 0 0 [\d.]+px [^,]+$/;
-      const LEVEL = /^(none|var\(--elev-[12]\)|var\(--board-shadow\))$/;
+      const LEVEL = /^(none|var\(--elev-2\)|var\(--board-shadow\))$/;
       const badShadow = [...stripped.matchAll(/box-shadow:\s*([^;{}]+);/g)]
         .map((m) => m[1].trim())
         .filter((v) => !v.split(/,\s*(?![^(]*\))/).every((x) => LEVEL.test(x.trim()) || RING.test(x.trim())));
       assert(badShadow.length === 0,
         "shadows are a level or a ring (16.0 K)" + (badShadow.length ? " — raw: " + [...new Set(badShadow)].join(" | ") : ""));
       const defs = [...stripped.matchAll(/--elev-(\d+):/g)].map((m) => m[1]);
-      assert(JSON.stringify([...new Set(defs)].sort()) === '["1","2"]', "…and the levels are two tokens, declared (" + defs.join(",") + ")");
+      assert(JSON.stringify([...new Set(defs)].sort()) === '["2"]', "…and the one that floats is a token, declared (" + defs.join(",") + ")");
     }
 
     // colour: the danger red used to be one salmon that ignored all four themes
@@ -760,8 +758,8 @@ export async function run() {
     // A theme answers for the interface; a board palette answers for the board.
     // They were one block until 1.25, which is why every theme restated thirteen
     // square colours and neither could move without the other.
-    for (const theme of ["wood", "night", "day", "notebook"]) {
-      const sel = theme === "wood" ? ":root, \\[data-theme=\"wood\"\\]" : "\\[data-theme=\"" + theme + "\"\\]";
+    for (const theme of ["dark", "light"]) {
+      const sel = theme === "dark" ? ":root, \\[data-theme=\"dark\"\\]" : "\\[data-theme=\"" + theme + "\"\\]";
       const blk = new RegExp(sel + "\\s*\\{([\\s\\S]*?)\\n    \\}").exec(stripped);
       assert(blk, theme + " theme block found");
       // layer 2, the whole of what a theme declares
@@ -788,7 +786,7 @@ export async function run() {
     }
     // layer 3 is declared once, for all four
     {
-      const comp = /\n    :root \{([\s\S]*?)\n    \}/.exec(stripped.slice(stripped.indexOf('[data-theme="notebook"]')));
+      const comp = /\n    :root \{([\s\S]*?)\n    \}/.exec(stripped.slice(stripped.indexOf('[data-theme="light"]')));
       assert(comp && /--panel: var\(--surface-raised\)/.test(comp[1]),
         "component variables are declared once, in terms of the roles");
     }
@@ -935,12 +933,23 @@ export async function run() {
             b + " " + k + ": the same mark on the light and the dark square (ΔE00 " + (v && v.dE) + " ≤ " + LOOK_DE_CEILING + ")");
         }
       }
+      // 33.0: the wooden board is a shade deeper in the dark shell; its marks
+      // are held to the same ceilings on those squares
+      {
+        const deep = /\[data-theme="dark"\]\[data-board="wood"\] \{([\s\S]*?)\}/.exec(css2);
+        const val = (k) => (new RegExp(k + ":\\s*(#[0-9a-f]{6})", "i").exec(deep ? deep[1] : "") || [])[1];
+        assert(!!val("--sq-light") && !!val("--sq-dark"), "the wooden board's squares in the dark shell are declared");
+        const v2 = markLook(css2.replace(/(:root, \[data-board="wood"\] \{)([\s\S]*?\n    \})/, (_, h, b) =>
+          h + b.replace(/--sq-light:\s*[^;]+;/, "--sq-light: " + val("--sq-light") + ";").replace(/--sq-dark:\s*[^;]+;/, "--sq-dark: " + val("--sq-dark") + ";"))).wood;
+        assert(JSON.stringify(v2) !== JSON.stringify(look.wood) && Object.keys(LOOK_MARKS).every((k) => Math.max(v2[k].cl, v2[k].cd) <= LOOK_CHROMA_CEILING[k] && v2[k].dE <= LOOK_DE_CEILING),
+          "…and every mark is under its ceilings on them too (" + JSON.stringify(v2) + ")");
+      }
       const apart = boardDistinct(css2);
       assert(apart.min >= BOARD_DISTINCT_FLOOR,
         "every two boards are two boards (closest dark squares ΔE00 " + apart.min + ", " + apart.pair + " ≥ " + BOARD_DISTINCT_FLOOR + ")");
       // the list measured is the list offered
       const lookSrc = fs.readFileSync(path.join(root, "src/web/js/look.js"), "utf8");
-      const offered = [...lookSrc.matchAll(/\{ id: "(\w+)", warm: (?:true|false) \}/g)].map((m) => m[1]);
+      const offered = [...((/BOARD_IDS = \[([^\]]*)\]/.exec(lookSrc) || [, ""])[1]).matchAll(/"(\w+)"/g)].map((m) => m[1]);
       assert(offered.join(",") === MARK_BOARDS.join(","),
         "the boards measured are the boards look.js offers (" + offered.join(",") + ")");
       const recorded = JSON.parse(fs.readFileSync(path.join(root, "docs/measured.json"), "utf8")).boardLook;
