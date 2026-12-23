@@ -874,7 +874,7 @@
       color: var(--faint); font-size: 0.75rem; font-weight: 400; letter-spacing: 0;
       font-variant-numeric: tabular-nums;
     }
-    html:not([data-frame="frame"]) #app[data-coords="out"] .coords.files { top: 100%; bottom: auto; height: 12px; line-height: 12px; }
+    html:not([data-frame="frame"]) #app[data-coords="out"] .coords.files { top: 100%; bottom: auto; height: 12px; line-height: var(--lh-tight); }
     html:not([data-frame="frame"]) #app[data-coords="out"] .coords.ranks { left: auto; right: 100%; width: var(--stage-pad); }
     /* v8-0-plan A3: the flat board — the default from 8.0 (§8 decision 3).
        No frame: no gradient, no 36px shadow, no 17px of wood; the squares

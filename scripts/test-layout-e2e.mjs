@@ -5147,7 +5147,8 @@ if (scenario()) {
         // a heading and its figure share a row: neither may run into the other
         const clash = secs.flatMap((sec) => [...sec.querySelectorAll(".side-h-row")]).filter(shown).filter((row) => {
           const [a, b] = [row.querySelector(".side-h"), row.querySelector(".side-h-meta")];
-          return a && b && shown(b) && a.getBoundingClientRect().right > b.getBoundingClientRect().left + 0.5;
+          return a && b && shown(b) && a.getBoundingClientRect().right > b.getBoundingClientRect().left + 0.5 &&
+            a.getBoundingClientRect().bottom > b.getBoundingClientRect().top + 0.5; // (33.0: a rating is under its name)
         }).map((row) => row.id);
         return {
           on: secs.every(shown), blocks: ["me-cal", "me-rating", "trend-rating", "me-sw"].filter((id) => shown(document.getElementById(id))).length,
