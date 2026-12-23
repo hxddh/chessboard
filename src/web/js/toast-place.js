@@ -121,14 +121,21 @@ function atBoardFoot(el, a, b, wrap, s, text) {
   // the bottom ends at the window, or at the portrait sheet where it rises under the board
   const sheet = !!s && s.width > 0 && s.height > 0 && s.left < b.right && s.right > b.left && s.bottom > b.bottom;
   if (sheet && s.top < b.bottom) return false;
-  const floor = sheet ? Math.min(a.bottom, s.top) : a.bottom;
+  // 33.0: in a portrait window the row of 提示 / 悔棋 stands under the strip
+  const acts = [...wrap.querySelectorAll(".acts > *")].map(under).filter(Boolean).map((r) => r.top);
+  const floor = Math.min(a.bottom, sheet ? s.top : Infinity, ...acts.filter((y) => y >= below - 1));
   const fault = el.classList.contains("t-fault"), mw = el.style.maxWidth;
   el.style.maxWidth = Math.round(fault ? Math.max(200, Math.min(560, b.width)) : Math.max(160, b.width - 16)) + "px";
   el.style.left = Math.round(b.left - a.left + b.width / 2) + "px";
+  // 33.0: one with a button is the strip's own place, the board's width
+  const own = !fault && strip && under(strip) && el.querySelector(".toast-action") ? under(strip) : null;
+  if (own) el.style.width = (el.style.maxWidth = Math.round(b.width) + "px");
   const place = () => {
     const h = el.offsetHeight;
+    if (!fault && h > 44 && text && !el.classList.contains("toast-1l")) return null; // two lines are cut to one
+    if (own && own.bottom <= floor) return own.top + (own.height - h) / 2;
     return floor - below >= h + 8 ? below + 4 // under the player's strip
-      : floor - b.bottom >= h ? b.bottom + Math.min(4, (floor - b.bottom - h) / 2) : null; // on it, clear of the squares
+      : floor - b.bottom >= h ? b.bottom + (floor - b.bottom - h) / 2 : null; // on it, clear of the squares
   };
   // a sentence too long for one line is cut to one — never a fault
   const top = place() ?? (!fault && text ? (el.classList.add("toast-1l"), place()) : null);

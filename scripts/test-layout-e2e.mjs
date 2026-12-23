@@ -362,7 +362,7 @@ if (scenario()) {
   const shift = await page.evaluate(async () => {
     const at = () => [...document.querySelectorAll("#strip-tools button")]
       .map((b) => ({ id: b.id, l: Math.round(b.getBoundingClientRect().left),
-                     shown: getComputedStyle(b).visibility === "visible" }));
+                     shown: !!b.offsetParent && getComputedStyle(b).visibility === "visible" }));
     const before = at();
     const cv = document.getElementById("board");
     const r = cv.getBoundingClientRect(), s = r.width / 8;
@@ -2363,7 +2363,7 @@ if (scenario()) {
       shown: getComputedStyle(top).visibility === "visible",
       active: top.classList.contains("is-active"),
       name: document.getElementById("black-role").textContent.trim(),
-      head: document.getElementById("sec-learn").innerText.trim().split("\n")[0].trim(),
+      head: document.querySelector("#sec-learn .lt-lead").textContent.trim(),
     };
   });
   assert(vs.label && vs.shown && !vs.active, "lesson 1 has no sparring partner, so the opponent's strip is the lesson's label (" + JSON.stringify(vs) + ")");
@@ -4183,7 +4183,7 @@ if (scenario()) {
   }
 }
 
-// --- 7.9 §4d:做题页的纵向节奏只有两种间距 ----------------------------------
+// --- 7.9 §4d / 33.0:做题页的纵向节奏只有两种间距 ----------------------------------
 // 同一组内 8px,组与组之间 20px。7.8.0 是 8 / 0 / 8 / 12 / 12,「为你出一题」
 // 离「题型」只有 9px。量的是 #sec-puzzle 里每个看得见的块,上一块下缘到下一块
 // 上缘;没走、走错(反馈卡加提示)、走对(反馈卡加后续)三种状态都量。
@@ -4198,21 +4198,24 @@ if (scenario()) {
     }
     return out;
   });
-  const ok = (gs) => gs.every((x) => Math.abs(x.g - 8) <= 0.5 || Math.abs(x.g - 20) <= 0.5);
+  // 33.0: the blocks are ruled off from each other — they touch, or stand 16
+  // apart where a figure follows a heading; the buttons are at the column's
+  // foot, wherever that is
+  const ok = (gs) => gs.slice(0, -1).every((x) => [-8, 0, 16].some((n) => Math.abs(x.g - n) <= 0.5)) && gs.at(-1).g >= 0;
   const show = (gs) => gs.map((x) => x.g + "→" + x.at).join(", ");
   for (const lang of LANGS) {
     const { ctx, page } = await open(lang, "puzzle", "play");
     const g0 = await gaps(page);
-    assert(g0.length >= 4 && ok(g0), "§4d " + lang + " 做题页各段间距只有 8 / 20:" + show(g0));
+    assert(g0.length >= 4 && ok(g0), "§4d " + lang + " 做题页各段要么相接、要么隔 16px,按钮在栏底:" + show(g0));
     if (lang === "zh-CN") {
       await mv(page, "a1"); await mv(page, "a2");
       await settle(page);
       const g1 = await gaps(page);
-      assert(ok(g1), "§4d 走错之后(反馈卡)仍只有 8 / 20:" + show(g1));
+      assert(ok(g1), "§4d 走错之后(反馈卡)仍是这两种间距:" + show(g1));
       await mv(page, "a1"); await mv(page, "a8");
       await page.waitForTimeout(600);
       const g2 = await gaps(page);
-      assert(ok(g2), "§4d 走对之后仍只有 8 / 20:" + show(g2));
+      assert(ok(g2), "§4d 走对之后仍是这两种间距:" + show(g2));
     }
     await ctx.close();
   }
@@ -4650,9 +4653,10 @@ if (scenario()) {
       });
       assert(a.tools.map((t) => t.id).join() === "btn-hint,undo,btn-offerdraw,btn-resign", at + "§1a 两步之后提示、悔棋、提和、认输是一排（" + a.tools.map((t) => t.id).join(", ") + "）");
       assert(a.tools.every((t) => t.l >= a.side[0] - 0.5 && t.r <= a.side[1] + 0.5), at + "§1a 这一排在右栏的宽度里");
-      assert(Math.max(...a.tools.map((t) => t.w)) - Math.min(...a.tools.map((t) => t.w)) <= 1 && a.tools.every((t) => Math.abs(t.h - 48) < 0.5),
-        at + "§1e 四格等宽、都是 --ctl-h-lg（" + a.tools.map((t) => Math.round(t.w) + "×" + t.h).join(", ") + "）");
-      assert(Math.abs(a.menuMid) <= 1, at + "§1a ☰ 和上方玩家栏同一条中线（差 " + a.menuMid.toFixed(1) + "）");
+      assert(Math.max(...a.tools.map((t) => t.w)) - Math.min(...a.tools.map((t) => t.w)) <= 1 && a.tools.every((t) => (vp.width > vp.height ? Math.abs(t.h - 48) < 0.5 : t.h >= 44)),
+        at + "§1e 四格等宽、都是 --ctl-h-lg（窄窗至少 44）（" + a.tools.map((t) => Math.round(t.w) + "×" + t.h).join(", ") + "）");
+      // (in a portrait window it is the row's fifth cell)
+      if (vp.width > vp.height) assert(Math.abs(a.menuMid) <= 1, at + "§1a ☰ 和上方玩家栏同一条中线（差 " + a.menuMid.toFixed(1) + "）");
 
       // Two states: the live position, where 本局 is 提和 / 新局 / 认输 and
       // English used to break 「Offer draw」; and one move back with 更多
@@ -4661,8 +4665,6 @@ if (scenario()) {
       for (const state of ["live", "back"]) {
         if (state === "back") {
           await page.click("#rep-prev");
-          await settle(page);
-          await page.click("#more-tools");
           await settle(page);
         }
         const st = at + "[" + state + "] ";
@@ -4678,6 +4680,9 @@ if (scenario()) {
                      inside: r.left >= side.left - 0.5 && r.right <= side.right + 0.5, h: Math.round(sum.getBoundingClientRect().height) };
           });
           assert(m.named && m.shown && m.inside && m.h >= 32, st + "分析的 ⋯ 有名字、打开后精析在面板里 (" + JSON.stringify(m) + ")");
+          // (after it: in the half drawer the tool row's menu lies over this one)
+          await page.click("#more-tools");
+          await settle(page);
         }
         const btns = await panelButtons(page);
 
@@ -4755,28 +4760,11 @@ if (scenario()) {
         assert(rings.every(Boolean), at + "§1c 每一格的焦点环都看得见");
       }
 
-      // §1d — the icons carry their names when the panel is 360px or wider,
-      // and a name never runs out of its cell
-      const d = await page.evaluate(() => {
-        const side = document.getElementById("side").getBoundingClientRect().width;
-        const lbls = [...document.querySelectorAll("#tool-row .tool-lbl")]
-          .filter((l) => l.closest("button").checkVisibility());
-        return {
-          side,
-          shown: lbls.filter((l) => l.checkVisibility()).length, total: lbls.length,
-          bad: lbls.filter((l) => l.checkVisibility()).filter((l) => {
-            const b = l.closest("button").getBoundingClientRect(), r = l.getBoundingClientRect();
-            return l.scrollWidth > l.clientWidth || r.left < b.left - 0.5 || r.right > b.right + 0.5 ||
-              r.bottom > b.bottom + 0.5 || parseFloat(getComputedStyle(l).fontSize) !== 12;
-          }).map((l) => l.textContent),
-        };
-      });
-      if (d.side >= 360) {
-        assert(d.total > 0 && d.shown === d.total, at + "§1d 面板 " + Math.round(d.side) + "px ≥ 360：每个图标下有字（" + d.shown + "/" + d.total + "）");
-        assert(d.bad.length === 0, at + "§1d 12px 的字不出各自的格子（10.1 F4，原 11px）" + (d.bad.length ? " —— " + d.bad.join("、") : ""));
-      } else {
-        assert(d.shown === 0, at + "§1d 面板 " + Math.round(d.side) + "px < 360：只显示图标（" + d.shown + "）");
-      }
+      // §1d — 33.0: the tool row is icons at the heading's right, with no words
+      // under them in any width; each has a tooltip and a name of its own
+      const d = await page.evaluate(() => [...document.querySelectorAll("#tool-row button")].filter((b) => b.checkVisibility())
+        .map((b) => ({ id: b.id, name: b.getAttribute("aria-label"), tip: b.title, words: [...b.querySelectorAll(".tool-lbl")].some((l) => l.checkVisibility()) })));
+      assert(d.length > 0 && d.every((b) => b.name && b.tip && !b.words), at + "§1d 工具行只有图标，各有提示和可读名（" + d.map((b) => b.id + "「" + b.name + "」").join(", ") + "）");
       assert(errs.length === 0, at + "零 JS 异常 " + errs.join(" / "));
       await ctx.close();
     }
@@ -5084,8 +5072,9 @@ if (scenario()) {
       if (w >= 1024) {
         await toDiag(page, 300);
         // a whole row of the page's grid (at 1024 the page itself is 880 wide)
-        const cw = await page.evaluate(() => [document.getElementById("sec-diag"), document.querySelector("#page-me .page-cols")].map((e) => Math.round(e.getBoundingClientRect().width)));
-        assert(cw[0] >= cw[1] - 1 && cw[0] >= 800, tag + ": 诊断是整页宽(" + cw[0] + " / " + cw[1] + "px),不再是 460px 的弹窗");
+        const cw = await page.evaluate(() => [document.getElementById("sec-diag"), document.querySelector("#page-me .me-main")].map((e) => Math.round(e.getBoundingClientRect().width)));
+        // (33.0: the wide column of two; one column under 1100px)
+        assert(cw[0] >= cw[1] - 1 && cw[0] >= 580, tag + ": 诊断占满主栏(" + cw[0] + " / " + cw[1] + "px),不再是 460px 的弹窗");
       }
       assert(errs.length === 0, tag + ": 没有页面异常 " + errs.join(" / "));
       await ctx.close();
@@ -5226,7 +5215,7 @@ if (scenario()) {
     const air = await page.evaluate(() => { const x = (q) => document.querySelector(q).getBoundingClientRect(); const st = x("#app > .stage");
       return [x("#board-wrap").left - st.left, st.right - x("#side").right]; });
     if (w > h) assert(Math.abs(air[0] - air[1]) <= 2, at + `留白左右相等（棋盘左 ${Math.round(air[0])}px，右栏右 ${Math.round(air[1])}px）`);
-    if (w === 1440) assert(m.gutter != null && m.gutter <= 40, at + `棋谱两列间距 ${m.gutter}px（≤ 40；之前 ${was.gutter}）`);
+    if (w === 1440) assert(m.gutter != null && m.gutter < was.gutter, at + `棋谱两列等分右栏（33.0），间距 ${m.gutter}px，不比原来宽（${was.gutter}）`);
     if (w < h) {
       // the drawer's first screen: the move on the board is on it, whole
       const s = await page.evaluate(() => {
@@ -5342,8 +5331,8 @@ if (scenario()) {
   });
   assert(t.whiteLefts.length === 1 && t.blackLefts.length === 1,
     "A2：棋谱每一行的白、黑两列左缘对齐（白 " + t.whiteLefts.join("/") + "，黑 " + t.blackLefts.join("/") + "）");
-  assert(Math.abs(t.blackLeft - (t.whiteLeft + t.widest + 2)) <= 1,
-    "A2：白列宽 = 最宽的白方着法（黑列从 " + Math.round(t.blackLeft) + " 起，白列 " + Math.round(t.whiteLeft) + " + " + Math.round(t.widest) + " + 2）");
+  assert(Math.abs(t.blackLeft - (t.whiteLeft + t.widest)) <= 3,
+    "A2：黑列紧接着白列（黑列从 " + Math.round(t.blackLeft) + " 起，白列 " + Math.round(t.whiteLeft) + " + " + Math.round(t.widest) + " + 2）");
   const shaded = t.bg.filter((c) => c !== "rgba(0, 0, 0, 0)").length;
   // 18.0 P: no zebra any more — the rows were a spreadsheet's bands
   assert(t.rows >= 4 && shaded === 0, "A2 / 18.0 P：棋谱不再隔行加底色（" + t.bg.join(" | ") + "）");
@@ -5658,7 +5647,9 @@ if (scenario()) {
       await page.reload();
       await page.waitForFunction(() => window.__chess && window.__chess.rep && window.__chess.rep(), null, { timeout: 20000 }).catch(() => {});
       await page.click("#pick-cancel", { timeout: 500 }).catch(() => {});
-      await page.click("#explorer-open", { timeout: 1500 }).catch(() => {});
+      // 33.0: before a move the tool row is ⋯ alone, and the explorer is in it
+      await page.click("#more-tools", { timeout: 1500 }).catch(() => {});
+      await page.click("#more-explorer-open", { timeout: 1500 }).catch(() => {});
       await page.waitForSelector("#xp-list .xp-mine", { timeout: 5000 }).catch(() => {});
       await page.evaluate(() => document.getElementById("xp-mine-row").scrollIntoView());
       const r = await page.evaluate(() => {
@@ -5959,7 +5950,7 @@ if (scenario()) {
           assert(r.nseg === 4 && r.lit.join() === kind, `${at}: 换个练法的四个按钮都在，亮的是这一个 (${r.nseg}; ${r.lit.join(", ")})`);
           assert(r.segH.length === 1 && r.ctlH.length <= 1, `${at}: 换个练法四个按钮一样高、卡片的按钮一样高 (${r.segH.join(", ")}; ${r.ctlH.join(", ")})`);
           assert(r.spill.length === 0 && r.text.length === 0 && r.row, `${at}: 字不出框、输入框和「确定」一行 (${r.spill.join(", ") || "—"}; ${r.text.join(", ") || "—"})`);
-          assert(r.gaps.every((g) => Math.abs(g - 8) <= 0.5 || Math.abs(g - 20) <= 0.5), `${at}: 做题页的间距仍只有 8 / 20 (${r.gapAt.join(", ")})`);
+          assert(r.gaps.every((g) => Math.abs(g - 4) <= 0.5 || Math.abs(g - 24) <= 0.5), `${at}: 几张卡之间都隔 24px（第一张在「已解」计数下 4px） (${r.gapAt.join(", ")})`);
           assert(r.sideways <= 0, `${at}: 页面不横向滚动 (${r.sideways}px)`);
         }
       }
@@ -6122,7 +6113,7 @@ if (scenario()) {
 if (scenario()) {
   for (const theme of ["wood", "night", "day", "notebook"]) {
     const { ctx, page, errs } = await open("zh-CN", "ai", "record", theme);
-    await page.evaluate(() => { const it = document.querySelector(".ach-item"); if (it) it.classList.add("got"); });
+    await page.evaluate(() => { const it = document.querySelector(".ach-item"); if (it) it.classList.add("got"); const all = document.querySelector(".ach-all"); if (all) all.open = true; });
     await settle(page);
     const ic = page.locator(".ach-item.got .ach-ic").first();
     const png = decodePng(await ic.screenshot());
