@@ -1811,7 +1811,7 @@ async function openFilters(page) {
     await ctx.close();
   }
 
-  // (c) the diagnosis: every value whole and inside the dialog
+  // (c) the diagnosis: every value whole and inside the block (33.0: no card, so no inset)
   const games = [];
   for (let i = 0; i < 25; i++) {
     const tags = [], losses = [];
@@ -1841,7 +1841,7 @@ async function openFilters(page) {
         for (const v of document.querySelectorAll("#lib-diag .stat-v")) {
           if (!v.textContent) continue;
           const r = v.getBoundingClientRect();
-          if (v.scrollWidth > v.clientWidth + 1 || r.right > box.right - 8 || r.left < box.left + 8)
+          if (v.scrollWidth > v.clientWidth + 1 || r.right > box.right + 0.5 || r.left < box.left - 0.5)
             out.push(v.textContent + " (" + (v.scrollWidth - v.clientWidth) + "px)");
         }
         // a name may be cut only where its whole text is on the title
@@ -2413,8 +2413,10 @@ function tenThousand() {
   const ctx = await c1Context({});
   const { page, errs } = await open(ctx);
   await c1Ready(page);
-  await page.click('#rail button[data-view="me"]');
-  await page.click("#lib-analyse-one");
+  // 33.0: a new archive's 我的 has three ways in; this one is under 今天's ⋯
+  await page.click('#rail button[data-view="home"]');
+  await page.evaluate(() => { document.getElementById("today-more").open = true; });
+  await page.click("#today-analyse");
   await page.fill("#an-text", '[White "Ann"]\n[Black "Bo"]\n[Result "1-0"]\n\n1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0\n\n[White "Cy"]\n[Black "Di"]\n[Result "0-1"]\n\n1. f3 e5 2. g4 Qh4# 0-1\n');
   await page.click("#an-go");
   await page.waitForTimeout(300);
