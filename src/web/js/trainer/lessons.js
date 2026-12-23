@@ -1077,7 +1077,7 @@ export function createLessonsRunner(d) {
       const dot = document.createElement("span"); // for whoever reads it in one line
       dot.hidden = true;
       dot.textContent = lead && " · ";
-      title.replaceChildren(small, dot, loc.title);
+      title.replaceChildren(small, dot, loc.title.charAt(0).toUpperCase() + loc.title.slice(1));
       title.dataset.strip = L.game || lead || loc.title;
     }
     // 7.7 (v7-7-plan §4): the lesson's tasks as a row of dots — done filled,

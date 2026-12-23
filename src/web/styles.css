@@ -1975,6 +1975,9 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
        inline). */
     #sec-editor .setting-list { margin-top: 16px; }
     #sec-editor .lesson-controls { margin-top: 12px; }
+    /* a card's own buttons are a size under the column's */
+    #sec-learn > * .lesson-controls > .tool-btn { height: var(--ctl-h); }
+    #sec-learn .lesson-controls ~ #lesson-fold, #sec-learn > :has(.lesson-controls) ~ #lesson-fold { margin-top: 24px; }
     /* a part of the course is a section heading like any other (9.0 V1) */
     .lesson-part {
       margin: 16px 0 4px;
