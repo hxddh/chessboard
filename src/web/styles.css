@@ -1978,7 +1978,7 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
     #sec-editor .lesson-controls { margin-top: 12px; }
     /* a card's own buttons are a size under the column's */
     #sec-learn > * .lesson-controls { flex-wrap: wrap; gap: 8px; }
-    #sec-learn > * .lesson-controls > .tool-btn { flex: 1 1 auto; height: var(--ctl-h); min-height: 0; }
+    #sec-learn > * .lesson-controls > .tool-btn { flex: 1 1 auto; height: var(--ctl-h); min-height: var(--ctl-h); }
     #sec-learn .lesson-controls ~ #lesson-fold, #sec-learn > :has(.lesson-controls) ~ #lesson-fold { margin-top: 24px; }
     /* a part of the course is a section heading like any other (9.0 V1) */
     .lesson-part {
@@ -3881,7 +3881,7 @@ span[data-icon] { display: inline-grid; place-items: center; }
 #sec-puzzle > #pz-vis[hidden] ~ #pz-more { margin-top: 0; }
 #sec-puzzle > #pz-vis:not([hidden]) ~ #puzzle-feedback { margin-top: 24px; }
 :is(#pz-run, #pz-vis) > .lesson-controls { padding-top: 12px; }
-:is(#pz-run, #pz-vis) > .lesson-controls > .tool-btn { height: var(--ctl-h); min-height: 0; }
+:is(#pz-run, #pz-vis) > .lesson-controls > .tool-btn { height: var(--ctl-h); min-height: var(--ctl-h); }
 #sec-puzzle > .lesson-controls { margin-top: auto; }
 /* 9.0 S2 — 分析's menu: 精析 under a ⋯ beside it */
 /* 30.0: 实时引擎 / 箭头 in the 复盘 row — lit like the board tools when on */

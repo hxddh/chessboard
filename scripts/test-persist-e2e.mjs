@@ -1739,14 +1739,15 @@ const snapshot = (page) => page.evaluate((keys) => Object.fromEntries(keys.map((
 // is, and the second launch lands on the same thing. A first run follows the
 // system, on the flat board.
 {
+  // 33.0: the page's shell is dark or light and does not follow the board
   const cases = [
-    [{ appearance: "dark", boardId: "wood" }, "wood/wood", "dark/wood"],
-    [{ appearance: "dark", boardId: "green" }, "night/green", "dark/green"],
-    [{ appearance: "light", boardId: "wood" }, "day/wood", "light/wood"],
-    [{ appearance: "light", boardId: "blue" }, "notebook/blue", "light/blue"],
-    [{ appearance: "system", boardId: "green" }, "notebook/green", "system/green"],
-    [{ appearance: "dark", boardId: "wood", pieceSet: "merida" }, "wood/wood", "dark/wood"],
-    [null, "day/wood", "system/wood"],
+    [{ appearance: "dark", boardId: "wood" }, "dark/wood", "dark/wood"],
+    [{ appearance: "dark", boardId: "green" }, "dark/green", "dark/green"],
+    [{ appearance: "light", boardId: "wood" }, "light/wood", "light/wood"],
+    [{ appearance: "light", boardId: "blue" }, "light/blue", "light/blue"],
+    [{ appearance: "system", boardId: "green" }, "light/green", "system/green"],
+    [{ appearance: "dark", boardId: "wood", pieceSet: "merida" }, "dark/wood", "dark/wood"],
+    [null, "light/wood", "system/wood"],
   ];
   for (const [old, attrs, saved] of cases) {
     const tag = old ? JSON.stringify(old) : "新用户";

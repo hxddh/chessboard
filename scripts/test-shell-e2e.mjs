@@ -1268,7 +1268,7 @@ for (const v of ["home", "me", "settings"]) {
       empty: vis("record-empty"), growth: vis("sec-ratings") || vis("sec-cal"), rating: vis("me-rating"), cal: vis("me-cal"),
       pz: vis("trend-rating") || vis("me-pz-head"), sw: vis("me-sw"), metrics: !!m, diag: vis("sec-diag"),
       // the record's blocks, in the page's order, and the five that left it
-      blocks: [...document.querySelectorAll("#page-me .page-cols > .page-sec")].filter((e) => !e.hidden && e.getClientRects().length > 0)
+      blocks: [...document.querySelectorAll("#page-me .page-cols > * > .page-sec")].filter((e) => !e.hidden && e.getClientRects().length > 0)
         .map((e) => e.id).filter((id) => !["sec-diag", "sec-library"].includes(id)),
       gone: ["sec-stats", "stats-body", "puzzle-tally-body", "trend-head", "trend-acc", "me-metrics", "me-phase", "sec-vis", "sec-growth"].filter((id) => document.getElementById(id)),
       calMeta: (document.getElementById("me-cal-meta") || {}).textContent || "",
@@ -1572,8 +1572,8 @@ for (const v of ["home", "me", "settings"]) {
     const vis = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden";
     return [...document.querySelectorAll("#side button, #side summary")].filter(vis).filter((b) => !b.closest("#move-list")).map((b) => b.id || b.closest("[id]").id);
   });
-  assert(panel.join() === "rep-start,rep-prev,rep-next,rep-end,btn-offerdraw,btn-resign,review-open,more-tools",
-    "15.0 S2：对局中面板只有四个步进、提和、认输、复盘和 ⋯(" + panel.join() + ")");
+  assert(panel.join() === "rep-start,rep-prev,rep-next,rep-end,review-open,more-tools",
+    "15.0 S2：对局中面板只有四个步进、复盘和 ⋯；提和、认输在底下那排（33.0）(" + panel.join() + ")");
   // …the file tools are in ⋯, as words
   await page.click("#more-tools");
   await page.waitForTimeout(200);
