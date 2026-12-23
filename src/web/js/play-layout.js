@@ -51,6 +51,26 @@ function watchShape(app, view) {
 }
 
 /**
+ * 33.0: beside the board the ending heads the column — a title, why, a level,
+ * what they said, a medal: one line to seven, by language and by game. The
+ * column under it starts where it ends, so its height goes to the stylesheet
+ * as --go-h (a frame later, like the box above).
+ */
+function watchResult(app, card) {
+  if (!card || typeof ResizeObserver !== "function") return;
+  const parts = [...card.querySelectorAll(".go-txt, .go-ach")];
+  let frame = 0;
+  const apply = () => {
+    frame = 0;
+    // offsets, not a drawn box: the card arrives moving (result-in)
+    const h = Math.max(0, ...parts.map((e) => (e.offsetParent ? e.offsetTop + e.offsetHeight : 0)));
+    if (h) app.style.setProperty("--go-h", h + "px");
+  };
+  const ro = new ResizeObserver(() => { if (!frame) frame = requestAnimationFrame(apply); });
+  for (const e of parts) ro.observe(e);
+}
+
+/**
  * 9.0: the list centres the current move when it renders (app.js), but what
  * is inside it can grow afterwards without the list's own box changing — the
  * column is resized, a font arrives, a row refits — and
@@ -209,6 +229,7 @@ function wireSheet(app, grip, close) {
 export function watchPlayLayout(d) {
   if (d.app && d.grip && d.close) wireSheet(d.app, d.grip, d.close);
   if (d.app) watchShape(d.app, d.view || d.app);
+  if (d.app) watchResult(d.app, document.getElementById("go-card"));
   if (d.side) watchFitRows(d.side);
   // 9.0 V1: a label is one line everywhere (white-space: nowrap), so the
   // action rows on the pages and in 偏好设置 step their columns down too

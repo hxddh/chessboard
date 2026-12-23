@@ -872,6 +872,8 @@
     }
     html:not([data-frame="frame"]) #app[data-coords="out"] .coords.files { top: 100%; bottom: auto; height: 16px; }
     html:not([data-frame="frame"]) #app[data-coords="out"] .coords.ranks { left: auto; right: 100%; width: 24px; }
+    /* a phone's margin is 16px */
+    @media (max-width: 500px) { html:not([data-frame="frame"]) #app[data-coords="out"] .coords.ranks { width: 16px; } }
     /* v8-0-plan A3: the flat board — the default from 8.0 (§8 decision 3).
        No frame: no gradient, no 36px shadow, no 17px of wood; the squares
        run to the edge with a 3px corner, and the coordinates are in the
@@ -2099,14 +2101,12 @@
        and it sits at the top where a banner belongs rather than at the bottom
        where confirmations do. 缺陷 3. */
     .storage-fault {
-      /* 7.7: at the left of the board's column rather than the window's
-         centre. The panel is 30vw now (up to 440px), and a 560px banner
-         centred in the window came down on the chrome's three actions —
-         the one bar that has to stay pressable while the banner is up. */
+      /* at the left of the board's column, and never wider than the window:
+         its 关闭 is the last thing on the line */
       /* 11.0 W: below the Mac's drag strip when there is one — this banner
          is the body's, not #app's, so it does not move down with the app */
       position: absolute; left: 8px; top: calc(8px + var(--titlebar-h)); z-index: 60;
-      max-width: max(240px, min(560px, calc(100% - var(--side-w) - 240px)));
+      max-width: min(560px, calc(100% - var(--rail-w) - 16px));
       background: var(--danger); color: var(--on-danger);
       border-radius: var(--radius-md);
       padding: 8px 16px; font-size: 0.875rem; font-weight: 400;
@@ -3622,6 +3622,8 @@ span[data-icon] { display: inline-grid; place-items: center; }
 }
 .go-close:hover { background: var(--btn-ghost); color: var(--text); }
 .go-acts { flex: none; display: flex; gap: 8px; }
+/* in the strip's place the button is the strip's size, clear of the files' letters */
+.go-card .go-acts > .act-btn { min-height: var(--ctl-h-sm); }
 /* 33.0: beside the board the ending is the column's own heading and foot —
    the result in the largest type there is, why, what they said; the notation
    between; the two ways on where the row of four was */
@@ -3647,9 +3649,8 @@ span[data-icon] { display: inline-grid; place-items: center; }
     #app.panel-open .go-acts > .act-btn { flex: 1; min-height: var(--ctl-h-lg); }
     #app.panel-open #board-wrap:has(> .go-card:not([hidden])) > .pstrip.at-bottom { visibility: visible; }
     #app.panel-open #board-wrap:has(> .go-card:not([hidden])) > .pstrip.at-top .ps-result:not([hidden]) { display: inline; }
-    #app.panel-open:has(.go-card:not([hidden])) #pane-play { padding-top: calc(3 * 40px); }
-    #app.panel-open:has(.go-card:not([hidden]) .go-say:not([hidden])) #pane-play { padding-top: calc(4 * 40px + 12px); }
-    #app.panel-open:has(.go-card:not([hidden]) .go-ach:not([hidden])) #pane-play { padding-top: calc(9 * 24px); }
+    /* the card's text, measured (play-layout.js watchResult), and a line's air */
+    #app.panel-open:has(.go-card:not([hidden])) #pane-play { padding-top: calc(var(--go-h, 160px) + 16px); }
     #app.panel-open:has(.go-card:not([hidden])) .opening-line { margin: 0 0 12px; }
     #app.panel-open:has(.go-card:not([hidden])) :is(.ol-eco, .ol-var) { display: none; }
     #app.panel-open:has(.go-card:not([hidden])) .ol-name { font-size: 0.875rem; font-weight: 400; color: var(--muted); }
@@ -4423,9 +4424,10 @@ span[data-icon] { display: inline-grid; place-items: center; }
   border-radius: var(--radius-sm); cursor: pointer;
 }
 .ms-move:hover { background: var(--btn-ghost); }
+/* the list's own "here" (.mlmove.current) */
 .ms-move.current {
-  background: var(--accent);
-  color: var(--on-accent); font-weight: 600;
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  font-weight: 600;
 }
 
 /* ------------------------------------------------------------------
