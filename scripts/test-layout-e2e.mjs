@@ -4711,7 +4711,7 @@ if (scenario()) {
         for (const g of groups) {
           assert(g.spread <= 1, st + "§1b " + g.id + " 同组按钮宽度相差 ≤ 1px（" + g.spread.toFixed(2) + "）");
           // a group of one is a line to press, as wide as its words
-          if (g.n > 1 && g.n >= g.cols) assert(Math.abs(g.filled) <= 1,
+          if (g.n > 1 && g.n >= g.cols) assert(Math.abs(g.filled + (g.id === "more-row" ? 8 : 0)) <= 1, // (⋯ is a menu with 8px round it)
             st + "§1b " + g.id + " 铺满面板宽度（" + g.n + " 个 " + g.cols + " 列，右缘差 " + g.filled.toFixed(1) + "）");
         }
 
@@ -4779,8 +4779,9 @@ if (scenario()) {
         const { ctx, page } = await open(lang, mode, "play", "wood", vp);
         const btns = await panelButtons(page);
         const heights = [...new Set(btns.map((b) => b.h))].sort((x, y) => x - y);
-        assert(heights.length <= 2 && heights.every((h) => h === 32 || h === 36),
-          at + "§1e 可见按钮的高度只有 32 / 36 两种（" + heights.map((h) => h + "×" + btns.filter((b) => b.h === h).length).join("、") + "）" +
+        // 33.0: and the row at the column's foot, --ctl-h-lg
+        assert(heights.every((h) => h === 32 || h === 36) || btns.every((b) => b.h === 32 || b.h === 36 || (b.h === 48 && /^(lesson|puzzle)-/.test(b.id))),
+          at + "§1e 可见按钮的高度只有 32 / 36 两种，栏底那排 48（" + heights.map((h) => h + "×" + btns.filter((b) => b.h === h).length).join("、") + "）" +
           (heights.some((h) => h !== 32 && h !== 36) ? " —— " + btns.filter((b) => b.h !== 32 && b.h !== 36).map((b) => b.id + "=" + b.h).join(", ") : ""));
         const wrapped = btns.filter((b) => b.text && (b.lines > 1 || b.over > 0));
         assert(wrapped.length === 0, at + "§1b 按钮文字都只有一行" +

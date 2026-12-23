@@ -1006,8 +1006,8 @@
          the column is open   at its foot, under the line the replay keys draw
          it is shut           on end at the board's right, icons only
          a portrait window    under the lower strip
-       ☰ goes with them: over the column's right corner, at the head of the
-       stack, or the fifth of the row. */
+       ☰ goes with them: on the upper strip's line at the right, or, in a
+       portrait window, the fifth of the row. */
     .acts { position: absolute; display: grid; }
     .acts .tool-btn {
       height: auto; min-height: var(--ctl-h); padding: 4px 0;
@@ -1026,14 +1026,15 @@
       .acts { left: calc(100% + 20px); bottom: 0; width: 44px; gap: 4px; }
       .acts .btn-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
       .acts .tool-btn { min-height: var(--ctl-h-lg); }
-      #toggle-panel { width: 44px; height: 44px; order: -1; }
+      /* on the upper strip's line in either state: open it is at the column's right */
+      #toggle-panel { width: 44px; height: 44px; position: absolute; left: 0; bottom: calc(var(--bd) + var(--air) - 2px); }
       @media (min-width: 821px) {
         #app.panel-open .acts {
           z-index: 31; left: calc(100% + var(--gap)); bottom: calc(-1 * var(--ext)); width: var(--side-w);
           grid-template-columns: repeat(4, 1fr); gap: 0;
         }
         #app.panel-open .acts .btn-label { position: static; width: auto; height: auto; clip: auto; }
-        #app.panel-open #toggle-panel { position: absolute; right: 0; bottom: calc(var(--bd) + var(--ext) + var(--air) - 2px); }
+        #app.panel-open #toggle-panel { left: auto; right: 0; bottom: calc(var(--bd) + var(--ext) + var(--air) - 2px); }
       }
     }
     @media (max-aspect-ratio: 1/1) {
@@ -1976,7 +1977,8 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
     #sec-editor .setting-list { margin-top: 16px; }
     #sec-editor .lesson-controls { margin-top: 12px; }
     /* a card's own buttons are a size under the column's */
-    #sec-learn > * .lesson-controls > .tool-btn { height: var(--ctl-h); }
+    #sec-learn > * .lesson-controls { flex-wrap: wrap; gap: 8px; }
+    #sec-learn > * .lesson-controls > .tool-btn { flex: 1 1 auto; height: var(--ctl-h); min-height: 0; }
     #sec-learn .lesson-controls ~ #lesson-fold, #sec-learn > :has(.lesson-controls) ~ #lesson-fold { margin-top: 24px; }
     /* a part of the course is a section heading like any other (9.0 V1) */
     .lesson-part {
@@ -1991,7 +1993,7 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
     }
     /* on screen, so a control like the others: one height, one line */
     .lesson-unit > .lesson-item {
-      display: flex; align-items: center; min-height: var(--row-h);
+      display: flex; align-items: center; min-height: var(--row-h); padding: 0;
     }
     .lesson-unit > .lesson-item > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     /* 12.0 L: the puzzle's kind, then its themes — a row each, the record in figures */
@@ -2388,7 +2390,7 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
        the point of the rule; at the narrow end it is the jump
        design-constraints §1 argues against. */
     @media (max-aspect-ratio: 1/1) and (min-width: 901px) {
-      #app { --acts-h: 56px; --bd: min(var(--pv-w) - 2 * var(--stage-pad), var(--pv-h) - 16px - 2 * var(--strip-h) - 2 * var(--air) - var(--acts-h) - var(--low)); }
+      #app { --acts-h: 52px; --bd: min(var(--pv-w) - 2 * var(--stage-pad), var(--pv-h) - 16px - 2 * var(--strip-h) - 2 * var(--air) - var(--acts-h) - var(--low)); }
       #app.panel-open { --low: min(46vh, 430px); }
       .side {
         top: auto; left: var(--rail-w); right: 0; bottom: var(--nav-h);
@@ -2490,7 +2492,7 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
          up at a readable 160px at least. One continuous function of the
          window, no step in it. */
       #app {
-        --acts-h: 56px;
+        --acts-h: 52px;
         --rest: calc(var(--pv-h) - 8px - 2 * var(--strip-h) - 2 * var(--air) - var(--acts-h));
         --low: clamp(0px, max(var(--rest) - var(--pv-w) + 2 * var(--stage-pad), min(240px, 46vh, var(--rest) - 0.8 * var(--pv-w))), min(46vh, 430px));
         --sheet-vis: max(var(--low), min(46vh, 160px));
@@ -3879,7 +3881,7 @@ span[data-icon] { display: inline-grid; place-items: center; }
 #sec-puzzle > #pz-vis[hidden] ~ #pz-more { margin-top: 0; }
 #sec-puzzle > #pz-vis:not([hidden]) ~ #puzzle-feedback { margin-top: 24px; }
 :is(#pz-run, #pz-vis) > .lesson-controls { padding-top: 12px; }
-:is(#pz-run, #pz-vis) > .lesson-controls > .tool-btn { height: var(--ctl-h); }
+:is(#pz-run, #pz-vis) > .lesson-controls > .tool-btn { height: var(--ctl-h); min-height: 0; }
 #sec-puzzle > .lesson-controls { margin-top: auto; }
 /* 9.0 S2 — 分析's menu: 精析 under a ⋯ beside it */
 /* 30.0: 实时引擎 / 箭头 in the 复盘 row — lit like the board tools when on */
