@@ -925,7 +925,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
         volume: store.ui.volume, coordsOn: store.ui.coordsOn, coordsIn: store.ui.coordsInside, engineArrows: store.ui.engineArrows, humanLine: store.ui.humanLine, autoReview: store.ui.autoReview, voice: store.ui.voice, blindfold: store.ui.blindfold, hash: store.ui.hash, multipv: store.ui.multipv, bgWorker: store.ui.bgWorker === true,
         textSize: store.ui.textSize, pieceSet: store.ui.pieceSet, pieceSetPicked: store.ui.pieceSetPicked === true || undefined, // 16.0 V: look.js readLook
         // v8-0-plan A3: the look
-        appearance: store.ui.appearance, boardId: store.ui.boardId, boardFrame: store.ui.boardFrame,
+        appearance: store.ui.appearance, boardId: store.ui.boardId, boardFrame: store.ui.boardFrame, boardSize: store.ui.boardSize,
         soundSet: store.ui.soundSet, explorer: store.ui.explorer, ob: store.ui.ob }));
     } catch (_) {}
   }
@@ -1283,7 +1283,11 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     const held = !hit && !drill && !!openingFor(sanHistory().length);
     el.hidden = !hit && !held;
     el.classList.toggle("vacant", held);
-    el.textContent = hit ? hit[0] + " · " + hit[1] : "";
+    // 33.0: the column's heading — the code, the family in large type, the
+    // variation under it. One line each, so a new name moves nothing below it
+    const cutAt = hit ? hit[1].search(/[:：]/) : -1;
+    const parts = !hit ? [] : [["ol-eco", hit[0]], ["ol-name", cutAt < 0 ? hit[1] : hit[1].slice(0, cutAt)], ["ol-var", cutAt < 0 ? "" : hit[1].slice(cutAt + 1).trim()]];
+    el.replaceChildren(...parts.map(([c, s]) => { const n = document.createElement("span"); n.className = c; n.textContent = n.title = s; return n; }).flatMap((n) => [n, "\n"])); // the line breaks are for whoever copies it
   }
 
   /** localised promotion piece names — read through t() so a language switch
@@ -2428,20 +2432,6 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
       : mode === "learn" ? !!(store.session.learn && store.session.learn.done) : false;
     const thinking = !!store.session.engineThinking || !!(store.session.learn && store.session.learn.engineBusy);
     const score = { "1-0": { w: "1", b: "0" }, "0-1": { w: "0", b: "1" }, "1/2-1/2": { w: "½", b: "½" } }[token];
-    // 7.9 §1a: 悔棋 / 提示 sit on the opponent's line, which is whichever
-    // strip is at the top. They move only when the board turns — a flip, or
-    // 自动翻转 after a move — and both of those come from a click or a key
-    // that has already finished, never between a pointerdown and its
-    // pointerup (7.6). Moving a node drops its focus, so the key a keyboard
-    // player just pressed gets it back.
-    const tools = el("strip-tools");
-    const topSide = bottom === "w" ? "b" : "w";
-    const topStrip = el("strip-" + topSide);
-    if (tools && topStrip && tools.parentNode !== topStrip) {
-      const had = tools.contains(document.activeElement) ? document.activeElement : null;
-      topStrip.insertBefore(tools, el("result-" + topSide));
-      if (had) had.focus({ preventScroll: true });
-    }
     for (const side of ["w", "b"]) {
       const strip = el("strip-" + side);
       if (!strip) continue;
@@ -2712,15 +2702,16 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     }
 
     const live = !modal && isLive() && h.length > 0 && !over;
+    appEl.classList.toggle("training", store.session.mode === "learn" || store.session.mode === "puzzle");
     if (el("tool-row")) el("tool-row").classList.toggle("live", live); // 15.0 S2: mid-game the file tools fold into ⋯
     for (const id of FOLDED) { const m = el("more-" + id); if (m) m.hidden = !live; } // …where they stand as words
     avail(el("btn-resign"), live);
-    avail(el("btn-offerdraw"), live && !store.session.drawOfferPending);
     // Claim: it exists exactly when a rule says it may be claimed. It used to
     // sit greyed with a tooltip explaining which rule would have to hold.
     const reason = live ? claimableDrawReason() : null;
     const claimBtn = el("btn-claimdraw");
     avail(claimBtn, !!reason);
+    avail(el("btn-offerdraw"), live && !reason && !store.session.drawOfferPending); // one place, two words (33.0)
     if (claimBtn && reason) {
       claimBtn.title = t(reason === "threefold" ? "tipRun.claimThreefold" : "tipRun.claimFifty");
     }
@@ -3411,7 +3402,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   document.getElementById("btn-new").onclick = () => { requestNewGame(); };
   document.getElementById("toggle-panel").onclick = togglePanel;
   // 7.9 §1b equal action cells; v8-0-plan A2 the play view stretches with its window
-  watchPlayLayout({ app: appEl, view: appEl.querySelector(".stage"), side: el("side"), grip: el("sheet-grip"), close: () => setPanelOpen(false), list: el("move-list"), strip: el("move-strip"), opening: el("opening-line"), infoOpening: el("info-opening") });
+  watchPlayLayout({ app: appEl, view: appEl.querySelector(".stage"), side: el("side"), grip: el("sheet-grip"), close: () => setPanelOpen(false), list: el("move-list"), strip: el("move-strip") });
   for (const id of FOLDED) { const m = el("more-" + id); if (m) m.onclick = () => el(id).click(); } // 15.0 S2: ⋯'s copies of the file tools
   TrainBar.wire();
   const moreBtn = document.getElementById("more-tools");

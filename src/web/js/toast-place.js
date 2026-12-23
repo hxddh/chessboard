@@ -54,7 +54,7 @@
  */
 export function placeToastAt(el, appEl) {
   // 9.0 M1: the result bar holds the bottom strip's place — not under a toast
-  const barUp = () => { const c = document.getElementById("go-card"); return !!c && !c.hidden && !appEl.classList.contains("pv-wide"); };
+  const barUp = () => { const c = document.getElementById("go-card"); return !!c && !c.hidden && c.offsetLeft <= 0; }; // 33.0: beside the board it is in the column
   const board = document.getElementById("board");
   const wrap = document.getElementById("board-wrap");
   if (!el || !board || !wrap || !appEl) return;

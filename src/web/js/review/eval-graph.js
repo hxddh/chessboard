@@ -57,12 +57,12 @@ export function createEvalGraph(d) {
    * gauge hides itself without needing a mode check, and there is no way for
    * it to become an answer key while somebody is still playing.
    *
-   * 7.7 §5: a vertical gauge down the board's left edge, where Lichess keeps
+   * 7.7 §5: a vertical gauge down the board's edge, where Lichess keeps
    * it, instead of a bar in the panel — the number is about the board, so it
    * stands beside the board, and it reads with the panel shut. White's share
-   * fills from White's side, so it turns over with the board. Where the
-   * window leaves no room beside the frame (a board that is width-bound), it
-   * moves onto the frame's own left edge rather than off the screen.
+   * fills from White's side, so it turns over with the board. 33.0: on the
+   * right edge, between the board and its column — the left edge has the
+   * coordinates — and thin enough for the margin of the narrowest window.
    */
   function drawEvalBar() {
     const row = document.getElementById("eval-bar-row");
@@ -75,28 +75,6 @@ export function createEvalGraph(d) {
     if (!inReview) { row.hidden = true; return; }
     row.hidden = false;
     row.classList.toggle("is-flipped", !!store.game.flipped);
-    // room to the left of the frame: the stage's padding plus whatever the
-    // centring leaves. The gauge and its gap need about 20px.
-    // v8-0-plan A4: in the wide layout what stands to the left of the frame
-    // is the info column, 8px off it — the gauge lay across its cards, so
-    // the room is measured to that column where there is one
-    const wrap = document.getElementById("board-wrap");
-    const col = document.getElementById("info-col");
-    const edge = col && col.offsetParent ? col.getBoundingClientRect().right : 0;
-    // …and the number beside it needs more than the gauge does: where it
-    // would run off the window's edge (600 wide: 「12.5」 cut to 「2.5」) it
-    // goes the way the inset gauge's number goes, to the curve and the
-    // screen reader
-    const wr = wrap ? wrap.getBoundingClientRect() : null;
-    const room = wr ? wr.left - edge : 0;
-    // 14.0 A1: the rail beside the board is an edge too — measured from the
-    // window's, the number ran under it (「+5.6」 read 「.6」 at 1440×900).
-    // Only a rail level with the board: the portrait one is a bar below it
-    const rail = document.getElementById("rail");
-    const rr = rail && rail.offsetParent && wr ? rail.getBoundingClientRect() : null;
-    const railRoom = rr && rr.top < wr.bottom && rr.bottom > wr.top && rr.right <= wr.left ? wr.left - rr.right : Infinity;
-    row.classList.toggle("is-inset", room < 24 || railRoom < 18);
-    row.classList.toggle("is-tight", room >= 24 && railRoom >= 18 && Math.min(room, railRoom) < 56);
     const cp = a.scalars[store.game.viewIndex];
     const frac = Review.evalBar(cp);
     // the curve is a slider for the keyboard: ← / → (the global replay keys)

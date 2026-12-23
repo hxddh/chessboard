@@ -383,7 +383,7 @@ import { LANG_IDS, LANG_NAMES, FALLBACK_LANG, detectLang as detectFrom } from ".
       "curve.at": "第 {0} 着",
       "curve.hover": "第 {0} 回合 {1} {2}", "curve.win": "白方胜率 {0}%",
       "stats.wld": "{0}胜 {1}负 {2}和",
-      "idle.last": "上一局", "idle.ready": "准备开始",
+      "idle.turn": "你执白，走一步就开始。", "idle.other": "换一位对手", "idle.last": "上一局", "idle.ready": "准备开始",
       "idle.vsHuman": "双人同屏",
       "aria.boardKeys": "棋盘 · 方向键移动光标，回车选子与落子，Esc 取消选择",
       "aria.panel": "侧栏", "aria.side": "对局面板", "aria.board": "棋盘",
@@ -467,7 +467,7 @@ import { LANG_IDS, LANG_NAMES, FALLBACK_LANG, detectLang as detectFrom } from ".
       "chrome.answer": "答案", "chrome.thinking": "思考中",
       "side.color": "执子",
       "side.clock": "棋钟", "side.sound": "音效",
-      "look.appearance": "外观", "look.system": "跟随系统", "look.light": "浅色", "look.dark": "深色", "tip.look.appearance": "界面用浅色还是深色；跟随系统时随系统的深色模式切换", "look.board": "棋盘", "look.frame": "边框", "frame.flat": "平盘", "frame.frame": "木框", "tip.look.frame": "平盘：坐标写在格子里；木框：木质边框，坐标印在框上",
+      "look.appearance": "外观", "look.system": "跟随系统", "look.light": "浅色", "look.dark": "深色", "tip.look.appearance": "界面用浅色还是深色；跟随系统时随系统的深色模式切换", "look.board": "棋盘", "look.size": "棋盘大小", "size.std": "标准", "size.max": "最大", "tip.look.size": "标准：棋盘四周留出空白；最大：棋盘占满窗口高度，坐标写在格子里", "look.frame": "边框", "frame.flat": "平盘", "frame.frame": "木框", "tip.look.frame": "平盘：没有边框；木框：木质边框，坐标印在框上",
       "side.textSize": "字号", "text.s": "小", "text.m": "标准", "text.l": "大", "tip.textSize": "整个界面的文字大小",
       "side.pieces": "棋子样式", "pieces.cburnett": "伯内特", "pieces.merida": "梅里达", "pieces.classic": "经典",
       // 32.0

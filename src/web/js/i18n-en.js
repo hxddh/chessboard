@@ -353,7 +353,7 @@
       "curve.at": "Ply {0}",
       "curve.hover": "Move {0} {1} {2}", "curve.win": "White {0}%",
       "stats.wld": "{0}W {1}L {2}D",
-      "idle.last": "Last game", "idle.ready": "Ready",
+      "idle.turn": "You have White. Make a move to begin.", "idle.other": "Choose another opponent", "idle.last": "Last game", "idle.ready": "Ready",
       "idle.vsHuman": "two players, one screen",
       "aria.boardKeys": "Chessboard · arrow keys move the cursor, Enter selects and plays, Esc clears the selection",
       "aria.panel": "Side panel", "aria.side": "Game panel", "aria.board": "Chessboard",
@@ -436,7 +436,7 @@
       "chrome.answer": "Answer", "chrome.thinking": "Thinking",
       "side.color": "Side",
       "side.clock": "Clock", "side.sound": "Sound",
-      "look.appearance": "Appearance", "look.system": "System", "look.light": "Light", "look.dark": "Dark", "tip.look.appearance": "A light or a dark interface; System follows the system's dark mode", "look.board": "Board", "look.frame": "Frame", "frame.flat": "Flat", "frame.frame": "Wooden frame", "tip.look.frame": "Flat: coordinates inside the squares. Wooden frame: coordinates printed on the frame",
+      "look.appearance": "Appearance", "look.system": "System", "look.light": "Light", "look.dark": "Dark", "tip.look.appearance": "A light or a dark interface; System follows the system's dark mode", "look.board": "Board", "look.size": "Board size", "size.std": "Standard", "size.max": "Largest", "tip.look.size": "Standard: room round the board. Largest: the board fills the window height, with coordinates in the squares", "look.frame": "Frame", "frame.flat": "Flat", "frame.frame": "Wooden frame", "tip.look.frame": "Flat: no frame. Wooden frame: coordinates printed on the frame",
       "side.textSize": "Text size", "text.s": "Small", "text.m": "Standard", "text.l": "Large", "tip.textSize": "Text size across the whole interface",
       "side.pieces": "Piece set", "pieces.cburnett": "Burnett", "pieces.merida": "Merida", "pieces.classic": "Classic",
       // 32.0

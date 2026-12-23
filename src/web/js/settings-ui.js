@@ -55,18 +55,16 @@ export function createSettingsUI(d) {
       b.classList.toggle("active", !!on);
       b.setAttribute("aria-pressed", on ? "true" : "false");
     };
-    // 19.0 S4: one row — 关 / 盘外 / 盘内 (a switch and a position through
-    // 18.0). 盘外 only on the wooden frame: a flat board has no frame to print
-    // on, so there they are always in the squares (v8-0-plan A3)
-    const framed = store.ui.boardFrame === "frame";
-    const at = !store.ui.coordsOn ? "off" : store.ui.coordsInside || !framed ? "in" : "out";
+    // 19.0 S4: one row — 关 / 盘外 / 盘内. 33.0: outside is a flat board's place
+    // too, and the default; a flat board at its largest has no margin for them
+    const tight = store.ui.boardFrame !== "frame" && store.ui.boardSize === "max";
+    const at = !store.ui.coordsOn ? "off" : store.ui.coordsInside || tight ? "in" : "out";
     document.querySelectorAll("#coords-seg button").forEach((b) => {
       b.classList.toggle("active", b.dataset.coords === at);
-      if (b.dataset.coords === "out") b.hidden = !framed;
+      if (b.dataset.coords === "out") b.hidden = tight;
     });
-    // the frame narrows with them (styles.css #app[data-coords="in"]); an
-    // attribute on #app because the board rect is the layout's, not the canvas's
-    appEl.setAttribute("data-coords", store.ui.coordsOn && (store.ui.coordsInside || !framed) ? "in" : "out");
+    // an attribute on #app because the board rect is the layout's, not the canvas's
+    appEl.setAttribute("data-coords", at);
     sw("opt-human-line", store.ui.humanLine !== false);
     sw("opt-auto-review", store.ui.autoReview !== false);
     // 32.0: shown only where the system has a voice of its own for this language
@@ -167,7 +165,7 @@ export function createSettingsUI(d) {
     const dark = !!(schemeMq && schemeMq.matches);
     const at = lookAttrs(store.ui, dark);
     const root = document.documentElement;
-    const reframed = root.getAttribute("data-frame") !== at.frame;
+    const reframed = root.getAttribute("data-frame") !== at.frame || root.getAttribute("data-size") !== at.size;
     root.setAttribute("data-theme", at.theme);
     if (Host.os) root.setAttribute("data-os", Host.os());
     // 11.0 W / 29.0 M1: sync native window appearance, Mac backgroundColor,
@@ -184,9 +182,9 @@ export function createSettingsUI(d) {
       const colors = cs ? {
         bg: toHex(cs.getPropertyValue("--surface")),
         fg: toHex(cs.getPropertyValue("--ink")),
-        border: toHex(cs.getPropertyValue("--line")),
+        border: toHex(cs.getPropertyValue("--control")),
       } : null;
-      Host.setChrome(at.theme === "wood" || at.theme === "night", colors).then((c) => {
+      Host.setChrome(at.theme === "dark", colors).then((c) => {
         if (c === "none") root.removeAttribute("data-chrome"); else root.setAttribute("data-chrome", c);
         if (Host.os) root.setAttribute("data-os", Host.os());
         // the answer also says whether the trackpad can be tapped (12.0 N)
@@ -195,6 +193,7 @@ export function createSettingsUI(d) {
     }
     root.setAttribute("data-board", at.board);
     root.setAttribute("data-frame", at.frame);
+    root.setAttribute("data-size", at.size);
     BoardView.setPieceSet(store.ui.pieceSet);
     // the board reads its square colours from the same variables, and caches
     // them — the cache is only ever stale here
@@ -203,7 +202,7 @@ export function createSettingsUI(d) {
     saveSettings();
     paintSettings();
     draw();
-    // the frame's 17px come and go with it: the canvas takes the new size
+    // the board's edge changes with either: the canvas takes the new size
     if (reframed) requestAnimationFrame(() => { BoardView.resizeCanvas(); draw(); });
   }
 

@@ -38,14 +38,13 @@ export function createIdleCard(d) {
       op.hidden = !ai;
       if (ai) {
         const o = d.strip(store.session.difficulty, store.session.personaId);
-        d.portrait(el("idle-av"), o.portrait);
         d.setText(el("idle-name"), o.name);
         d.setText(el("idle-lvl"), o.level);
       }
     }
     // v8-0-plan §5: the way to the new-game dialog before the first move
     const ng = el("idle-new");
-    if (ng && ng.textContent !== t("chrome.new")) ng.textContent = t("chrome.new");
+    if (ng) d.setText(ng, t(ai ? "idle.other" : "chrome.new"));
     const body = el("idle-body") || card;
     body.replaceChildren();
     const add = (cls, text) => {
@@ -79,6 +78,8 @@ export function createIdleCard(d) {
       add("idle-v", last ? tdot(t("idle.last"), d.historyLabel(last), d.historyWhen(last.t))
         : tdot(t("idle.ready"), t("idle.vsHuman")));
     }
+    // 33.0: and what happens next, in one line, while it is your move to make
+    if (ai && !store.session.colorRandom && store.session.humanColor === "w") add("idle-turn", t("idle.turn"));
     const rec = d.recommendation();
     if (rec) add("idle-rec", rec);
   }

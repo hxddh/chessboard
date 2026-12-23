@@ -1,8 +1,8 @@
 /**
- * How the app looks, as data: appearance × board × frame × pieces
+ * How the app looks, as data: appearance × board × frame × pieces × size
  * (v8-0-plan A3).
  *
- * Four independent answers:
+ * Five independent answers:
  *
  *   appearance  system | light | dark — whether the interface is light or
  *               dark; "system" follows prefers-color-scheme live (the default)
@@ -13,10 +13,12 @@
  *               with the coordinates printed on it
  *   pieceSet    one of PIECE_SET_IDS (board.js draws them)
  *
- * The shell palette ([data-theme]) is not a fifth choice: it is the
- * appearance, tinted to go with the board — a warm board (wood) sits in the
- * walnut or the cream shell, a cool one (green, blue) in the teal or the
- * blue-grey.
+ *   boardSize   std | max — the board with room round it (33.0, the default),
+ *               or filling the window's height as it did through 32.0
+ *
+ * The shell palette ([data-theme]) is the appearance and nothing else: 33.0
+ * has one dark shell and one light one, the same under every board (through
+ * 32.0 there were four, tinted to match the board).
  *
  * Pure: no DOM, no storage. app.js and appearance-ui.js apply it.
  * @module look
@@ -25,17 +27,13 @@
 export const APPEARANCES = ["system", "light", "dark"];
 
 /**
- * The boards, in picker order; `warm` picks the shell family. 19.0 S8: three
- * (paper and marble are gone; a save that names one reads as wood, readLook).
+ * The boards, in picker order. 19.0 S8: three (paper and marble are gone; a
+ * save that names one reads as wood, readLook).
  */
-export const BOARDS = [
-  { id: "wood", warm: true },
-  { id: "green", warm: false },
-  { id: "blue", warm: false },
-];
-export const BOARD_IDS = BOARDS.map((b) => b.id);
+export const BOARD_IDS = ["wood", "green", "blue"];
 
 export const FRAMES = ["flat", "frame"];
+export const BOARD_SIZES = ["std", "max"];
 
 /**
  * The piece sets, in picker order. 16.0 V: Merida is the default — shaded,
@@ -49,7 +47,7 @@ export const FRAMES = ["flat", "frame"];
 export const PIECE_SET_IDS = ["merida", "cburnett", "classic"];
 
 /** What a first run gets. */
-export const LOOK_DEFAULT = Object.freeze({ appearance: "system", boardId: "wood", boardFrame: "flat", pieceSet: "merida" });
+export const LOOK_DEFAULT = Object.freeze({ appearance: "system", boardId: "wood", boardFrame: "flat", boardSize: "std", pieceSet: "merida" });
 
 const has = (list, v) => typeof v === "string" && list.includes(v);
 
@@ -58,7 +56,7 @@ const has = (list, v) => typeof v === "string" && list.includes(v);
  * to the default for that field alone — 19.0 S8: so does a set or board an
  * older version offered and this one does not.
  * @param {object|null} s the stored settings object
- * @returns {{appearance: string, boardId: string, boardFrame: string, pieceSet: string}}
+ * @returns {{appearance: string, boardId: string, boardFrame: string, boardSize: string, pieceSet: string}}
  */
 export function readLook(s) {
   const out = Object.assign({}, LOOK_DEFAULT);
@@ -70,6 +68,7 @@ export function readLook(s) {
   if (has(APPEARANCES, s.appearance)) out.appearance = s.appearance;
   if (has(BOARD_IDS, s.boardId)) out.boardId = s.boardId;
   if (has(FRAMES, s.boardFrame)) out.boardFrame = s.boardFrame;
+  if (has(BOARD_SIZES, s.boardSize)) out.boardSize = s.boardSize;
   return out;
 }
 
@@ -80,29 +79,13 @@ export function resolveAppearance(appearance, prefersDark) {
 }
 
 /**
- * The shell palette ([data-theme]) for a resolved appearance on a board.
- * @param {"light"|"dark"} scheme
- * @param {string} boardId
- * @returns {"wood"|"night"|"day"|"notebook"}
- */
-export function shellFor(scheme, boardId) {
-  const b = BOARDS.find((x) => x.id === boardId) || BOARDS[0];
-  if (scheme === "dark") return b.warm ? "wood" : "night";
-  return b.warm ? "day" : "notebook";
-}
-
-/**
  * The attributes the stylesheet keys on, for one look.
- * @returns {{theme: string, board: string, frame: string}}
+ * @returns {{theme: string, board: string, frame: string, size: string}}
  */
 export function lookAttrs(look, prefersDark) {
-  const boardId = has(BOARD_IDS, look.boardId) ? look.boardId : LOOK_DEFAULT.boardId;
-  return {
-    theme: shellFor(resolveAppearance(look.appearance, prefersDark), boardId),
-    board: boardId,
-    frame: has(FRAMES, look.boardFrame) ? look.boardFrame : LOOK_DEFAULT.boardFrame,
-  };
+  const l = readLook(look);
+  return { theme: resolveAppearance(look.appearance, prefersDark), board: l.boardId, frame: l.boardFrame, size: l.boardSize };
 }
 
-export const ChessLook = { APPEARANCES, BOARDS, BOARD_IDS, FRAMES, PIECE_SET_IDS, LOOK_DEFAULT,
-  readLook, resolveAppearance, shellFor, lookAttrs };
+export const ChessLook = { APPEARANCES, BOARD_IDS, FRAMES, BOARD_SIZES, PIECE_SET_IDS, LOOK_DEFAULT,
+  readLook, resolveAppearance, lookAttrs };

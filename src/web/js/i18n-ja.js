@@ -353,7 +353,7 @@
       "curve.at": "{0} 手目",
       "curve.hover": "第 {0} 手 {1} {2}", "curve.win": "白の勝率 {0}%",
       "stats.wld": "{0}勝 {1}敗 {2}分",
-      "idle.last": "前回の対局", "idle.ready": "準備完了",
+      "idle.turn": "あなたは白番です。1 手指すと始まります。", "idle.other": "相手を変える", "idle.last": "前回の対局", "idle.ready": "準備完了",
       "idle.vsHuman": "1 画面で 2 人",
       "aria.boardKeys": "チェス盤 · 矢印キーでカーソル移動、Enter で選択と着手、Esc で選択解除",
       "aria.panel": "サイドパネル", "aria.side": "対局パネル", "aria.board": "チェス盤",
@@ -436,7 +436,7 @@
       "chrome.answer": "答え", "chrome.thinking": "考え中",
       "side.color": "手番",
       "side.clock": "時計", "side.sound": "サウンド",
-      "look.appearance": "外観", "look.system": "システム", "look.light": "ライト", "look.dark": "ダーク", "tip.look.appearance": "ライトかダークか。「システム」はシステムのダークモードに合わせて切り替わる", "look.board": "盤", "look.frame": "枠", "frame.flat": "フラット", "frame.frame": "木枠", "tip.look.frame": "フラット：座標はマスの中。木枠：座標は枠に印字",
+      "look.appearance": "外観", "look.system": "システム", "look.light": "ライト", "look.dark": "ダーク", "tip.look.appearance": "ライトかダークか。「システム」はシステムのダークモードに合わせて切り替わる", "look.board": "盤", "look.size": "盤の大きさ", "size.std": "標準", "size.max": "最大", "tip.look.size": "標準：盤のまわりに余白。最大：ウィンドウの高さいっぱいに広げ、座標はマスの中", "look.frame": "枠", "frame.flat": "フラット", "frame.frame": "木枠", "tip.look.frame": "フラット：枠なし。木枠：座標は枠に印字",
       "side.textSize": "文字サイズ", "text.s": "小さめ", "text.m": "標準", "text.l": "大きめ", "tip.textSize": "インターフェース全体の文字の大きさ",
       "side.pieces": "駒のデザイン", "pieces.cburnett": "バーネット", "pieces.merida": "メリダ", "pieces.classic": "クラシック",
       // 32.0
