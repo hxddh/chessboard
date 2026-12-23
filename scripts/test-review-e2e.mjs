@@ -1287,6 +1287,20 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
   await setLive(pgH, false);
   await setLive(pgH, true);
   await pgH.waitForTimeout(800);
+  // 33.0: the replay keys are held at the column's foot; in a lower window a
+  // move scrolled or tabbed to must stop above them, not under them
+  for (const h of [860, 820, 780, 900]) {
+    await pgH.setViewportSize({ width: 1400, height: h });
+    await pgH.waitForTimeout(400);
+    const hit = await pgH.evaluate(() => {
+      const chips = () => document.querySelector('#live-line .pv-row[data-line="0"] button.pv-chip[data-k="1"]');
+      document.getElementById("pane-play").scrollTop = 0;
+      chips().scrollIntoView({ block: "nearest" });
+      const r = chips().getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return e ? e.id || e.className : "";
+    });
+    assert(/pv-chip/.test(hit), "33.0 窗口高 " + h + "：滚到的引擎着法停在翻谱键上方，按得到 (" + hit + ")");
+  }
   const lc = await heldClick(pgH, '#live-line .pv-row[data-line="0"] button.pv-chip[data-k="1"]', { hold: 600 });
   console.log("  持续分析中按住引擎线上的着法：位移 " + lc.drift + "px，节点" + (lc.replaced ? "被换掉了" : "还是原来那个"));
   assert(!lc.replaced && !lc.mutated && lc.drift === 0,

@@ -1176,6 +1176,8 @@
       flex: 1; min-height: 0;
       overflow-y: auto; overflow-x: hidden;
       scrollbar-width: thin;
+      /* what is scrolled or tabbed to stops above the row held at the foot */
+      scroll-padding-bottom: calc(var(--ctl-h-lg) + 16px);
     }
     @media (max-aspect-ratio: 1/1) { .side-pane .lesson-controls { position: static; } }
     @media (min-width: 821px) {
