@@ -111,7 +111,9 @@ async function open({ bridge = true, lang = "zh-CN", seedSync = null, mode = "ai
 // 19.0 S1: the library is on 我的 (棋谱 left the rail)
 const toLibrary = async (page) => { await page.click('#rail [data-view="me"]'); await page.waitForTimeout(250); };
 // 33.0: a profile with nothing in it opens it from the page's own first screen
-const openSync = async (page) => { await page.click(await page.isVisible("#me-first-sync") ? "#me-first-sync" : "#lib-sync"); await page.waitForSelector("#sync-modal.show", { timeout: 3000 }); };
+const openSync = async (page) => {
+  await page.waitForSelector("#page-me .ach-item", { state: "attached", timeout: 15000 }).catch(() => {}); // the page is drawn by its chunk
+  await page.click(await page.isVisible("#me-first-sync") ? "#me-first-sync" : "#lib-sync"); await page.waitForSelector("#sync-modal.show", { timeout: 3000 }); };
 const dlg = (page) => page.evaluate(() => {
   const m = document.getElementById("sync-modal");
   const on = (id) => { const b = document.getElementById(id); return b ? [...b.children].filter((x) => x.getAttribute("aria-pressed") === "true").map((x) => x.textContent) : []; };

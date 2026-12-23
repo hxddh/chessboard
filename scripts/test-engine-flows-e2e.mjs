@@ -277,6 +277,7 @@ const savedAt = (page, n, ms) => until(async () => {
 async function importVia(page, button, text, name) {
   const file = tmpFile(name, text);
   // 33.0: a profile with nothing in it has one import, on 我的's own first screen
+  if (button === "#lib-import") await page.waitForSelector("#page-me .ach-item", { state: "attached", timeout: 15000 }).catch(() => {}); // the page is drawn by its chunk
   if (button === "#lib-import" && await page.isVisible("#me-first-import")) button = "#me-first-import";
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.click(button)]);
   await chooser.setFiles(file);

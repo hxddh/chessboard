@@ -121,6 +121,7 @@ async function importFile(page, text, button) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, text);
   // 33.0: a profile with nothing in it has one import, on the page's own first screen
+  if (!button) await page.waitForSelector("#page-me .ach-item", { state: "attached", timeout: 15000 }).catch(() => {}); // the page is drawn by its chunk
   const first = !button && await page.isVisible("#me-first-import");
   const [chooser] = await Promise.all([
     page.waitForEvent("filechooser"),
