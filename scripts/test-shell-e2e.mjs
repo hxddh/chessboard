@@ -297,7 +297,7 @@ const state = (page) => page.evaluate(() => {
   const { ctx, page, errs } = await open({ view: "library" });
   const s0 = await state(page);
   const here = await page.evaluate(() => ({
-    lib: (() => { const e = document.getElementById("sec-library"); return !!e && !!e.closest("#page-me") && e.getClientRects().length > 0; })(),
+    lib: (() => { const e = document.getElementById("sec-library"); return !!e && !!e.closest("#page-me"); })(),   // 33.0: folded away while the profile is empty
     hist: (() => { const e = document.getElementById("hist-body"); return !!e && !!e.closest("#page-me #sec-library"); })(),   // 30.0: inside 棋谱库
     rail: !document.querySelector('#rail button[data-view="library"]'),
   }));
@@ -797,7 +797,7 @@ const state = (page) => page.evaluate(() => {
   await page.waitForTimeout(200);
   const look = await page.evaluate(() => ({ theme: document.documentElement.getAttribute("data-theme"), board: document.documentElement.getAttribute("data-board"),
     pressed: document.querySelector('#appearance-seg button[data-appearance="dark"]').getAttribute("aria-pressed") }));
-  assert(lit.theme !== "night" && lit.pressed === "true" && look.theme === "night" && look.board === "green" && look.pressed === "true",
+  assert(lit.theme === "light" && lit.pressed === "true" && look.theme === "dark" && look.board === "green" && look.pressed === "true",
     "A1 × A3 × S5: 在设置页里换外观(浅 → 深)与棋盘照样生效(" + JSON.stringify({ lit, look }) + ")");
   // the page is remembered as a view, on the category last open
   await page.click("#cat-board");

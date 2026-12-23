@@ -2705,7 +2705,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     const live = !modal && isLive() && h.length > 0 && !over;
     appEl.classList.toggle("training", store.session.mode === "learn" || store.session.mode === "puzzle");
     if (el("tool-row")) el("tool-row").classList.toggle("live", live); // 15.0 S2: mid-game the file tools fold into ⋯
-    for (const id of FOLDED) { const m = el("more-" + id); if (m) m.hidden = !live; } // …where they stand as words
+    for (const id of FOLDED) { const m = el("more-" + id); if (m) m.hidden = !(live || (id === "explorer-open" && !h.length)); } // …where they stand as words; before a move ⋯ is the whole row
     avail(el("btn-resign"), live);
     // Claim: it exists exactly when a rule says it may be claimed. It used to
     // sit greyed with a tooltip explaining which rule would have to hold.

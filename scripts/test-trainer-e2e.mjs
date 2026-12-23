@@ -845,7 +845,7 @@ async function solveCurrent(page, h) {
     // (read off the card's 难度: the squares alone can match a built-in puzzle first)
     const near2 = loadedLc.filter((p) => p.id !== seated.id).map((p) => p.rating);
     const best2 = Math.min(...near2.map((x) => Math.abs(x - R)));
-    const shown2 = Number((/难度 (\d+)/.exec(await h.text("#puzzle-task") || "") || [])[1]);
+    const shown2 = Number((/难度 (\d+)/.exec(await levelText(page) || "") || [])[1]);
     assert(near2.includes(shown2) && Math.abs(shown2 - R) === best2,
       "m: 「下一题」是离 " + R + " 最近的下一道，不是列表里的下一道", JSON.stringify({ shown2, best2 }));
   }

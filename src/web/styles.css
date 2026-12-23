@@ -752,6 +752,8 @@
       /* the row of things to do with this game where it stands under the board,
          and what a drawer keeps below that (portrait windows, further down) */
       --acts-h: 0px; --low: 0px;
+      /* the ending's text beside the board, until it is measured (play-layout.js) */
+      --go-h: 160px;
       /* a window that has no room for a column: the board takes the height,
          and 56px at its right are the same row stood on its end */
       --bd: min(var(--pv-w) - 2 * (var(--stage-pad) + 40px), var(--pv-h) - 2 * var(--strip-h) - 2 * var(--air));
@@ -1178,9 +1180,13 @@
     @media (min-width: 821px) {
       @media not all and (max-aspect-ratio: 1/1) {
         .training .side-pane { margin-bottom: 0; }
-        #app.training.panel-open .acts { grid-template-columns: 64px 64px; width: auto; height: var(--ctl-h-lg); }
+        #app.training.panel-open .acts { grid-template-columns: 64px 64px; height: var(--ctl-h-lg); }
         .training:has(#btn-hint:not(.slot-empty)) .side-pane .lesson-controls { padding-left: calc(var(--ctl-h-lg) + 24px); }
         .training:has(#undo:not(.slot-empty)) .side-pane .lesson-controls { padding-left: calc(2 * var(--ctl-h-lg) + 40px); }
+        /* a lesson with a demonstration has three buttons, and no language's
+           three fit beside the two tools: these stand on a line of their own */
+        #app.training.panel-open:has(#sec-learn:not([hidden]) #lesson-demo:not([hidden])):has(:is(#btn-hint, #undo):not(.slot-empty)) .acts { margin-bottom: calc(var(--ctl-h-lg) + 12px); }
+        .training:has(:is(#btn-hint, #undo):not(.slot-empty)) #sec-learn:has(#lesson-demo:not([hidden])) .lesson-controls { padding: calc(var(--ctl-h-lg) + 24px) 0 0; }
       }
     }
     /* what the row of four (or the result's two buttons) stands on */
@@ -1520,6 +1526,11 @@
   cursor: pointer; font-size: 0.875rem; color: var(--muted); line-height: var(--lh-body);
   padding: calc((var(--ctl-h-sm) - 0.875rem * var(--lh-body)) / 2) 0;
 }
+/* 33.0: a fold is a word and the app's own chevron, never the browser's triangle */
+.ng-custom-sum, .ach-all > summary, .lib-filters > summary { display: flex; align-items: center; gap: 8px; list-style: none; }
+:is(.ng-custom-sum, .ach-all > summary, .lib-filters > summary)::-webkit-details-marker { display: none; }
+:is(.ng-custom-sum, .ach-all > summary, .lib-filters > summary)::after { content: "›"; transition: transform var(--dur-quick) var(--ease); }
+details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::after { transform: rotate(90deg); }
     /* the custom clock's two numbers, beside their units */
     .clock-custom { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 8px; }
     .clock-field { display: inline-flex; align-items: center; gap: 8px; font-size: 0.8125rem; color: var(--muted); }
@@ -1791,6 +1802,9 @@
       min-height: var(--ctl-h-lg);
       padding: 0 24px;
     }
+    /* a row with the filled button in it is that button's height throughout */
+    :is(.close-row, .btn-pair, .go-acts):has(> .primary) > :is(.act-btn, .tool-btn) { min-height: var(--ctl-h-lg); }
+    .close-row:has(> .primary) > .btn-pair > .act-btn { min-height: var(--ctl-h-lg); }
     .act-btn.primary:hover { background: color-mix(in srgb, var(--accent) 88%, var(--text)); border-color: transparent; }
     /* Not dimmed — gone. `opacity: 0.3` leaves a hole in the row that still
        occupies its width and still names an action it will not perform, which
@@ -3650,7 +3664,7 @@ span[data-icon] { display: inline-grid; place-items: center; }
     #app.panel-open #board-wrap:has(> .go-card:not([hidden])) > .pstrip.at-bottom { visibility: visible; }
     #app.panel-open #board-wrap:has(> .go-card:not([hidden])) > .pstrip.at-top .ps-result:not([hidden]) { display: inline; }
     /* the card's text, measured (play-layout.js watchResult), and a line's air */
-    #app.panel-open:has(.go-card:not([hidden])) #pane-play { padding-top: calc(var(--go-h, 160px) + 16px); }
+    #app.panel-open:has(.go-card:not([hidden])) #pane-play { padding-top: calc(var(--go-h) + 16px); }
     #app.panel-open:has(.go-card:not([hidden])) .opening-line { margin: 0 0 12px; }
     #app.panel-open:has(.go-card:not([hidden])) :is(.ol-eco, .ol-var) { display: none; }
     #app.panel-open:has(.go-card:not([hidden])) .ol-name { font-size: 0.875rem; font-weight: 400; color: var(--muted); }
@@ -4323,8 +4337,11 @@ span[data-icon] { display: inline-grid; place-items: center; }
 #row-opponent { padding: 8px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 #row-opponent > .setting-k { display: none; }
 #row-opponent > .tool-txt {
-  align-self: flex-start; margin-left: -16px; padding: 0 16px; border: 0; border-radius: var(--radius-full);
+  /* under the faces, on the line the segments below start from */
+  align-self: flex-start; margin-left: calc(104px + 12px - 16px); padding: 0 16px; border: 0; border-radius: var(--radius-full);
 }
+#row-opponent > .setting-note { margin-left: calc(104px + 12px); }
+@media (max-width: 599px) { #row-opponent > .tool-txt { margin-left: calc(72px + 4px - 16px); } #row-opponent > .setting-note { margin-left: calc(72px + 4px); } }
 .ng-set > .close-row { margin-top: 24px; }
 @media (max-width: 900px) {
   #newgame-modal { place-items: start center; }

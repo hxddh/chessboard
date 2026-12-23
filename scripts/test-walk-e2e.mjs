@@ -81,7 +81,9 @@ const target = await page.evaluate(() => {
     const r = b.getBoundingClientRect();
     return r.top >= mr.top && r.bottom <= mr.bottom;
   });
-  const b = bs[6];
+  // 33.0: the rows are taller and fewer; near the top of what shows, so that
+  // wherever the list scrolls there is still a move under the pointer
+  const b = bs[2];
   const r = b.getBoundingClientRect();
   return { i: b.dataset.i, x: r.left + r.width / 2, y: r.top + r.height / 2, st: ml.scrollTop };
 });

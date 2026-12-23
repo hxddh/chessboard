@@ -1074,8 +1074,8 @@ if (scenario()) {
     const sh = [...document.styleSheets].find((s2) => (s2.href || "").includes("styles.css"));
     return [...sh.cssRules].map((r) => r.selectorText || "").filter(Boolean);
   });
-  for (const want of [":root, [data-theme=\"wood\"]", "[data-theme=\"night\"]",
-                      "[data-theme=\"day\"]", "[data-theme=\"notebook\"]"]) {
+  for (const want of [":root, [data-theme=\"dark\"]", "[data-theme=\"light\"]",
+                      ":root, [data-board=\"wood\"]", "[data-board=\"green\"]", "[data-board=\"blue\"]"]) {
     assert(sel.includes(want), "样式表完整解析:" + want + " 这一块在");
   }
   await ctx.close();
@@ -1244,10 +1244,13 @@ if (scenario()) {
              fold: !!document.getElementById("ach-all") && !document.getElementById("ach-all").open };
   });
   assert(fresh.shown && fresh.text.length > 0, "全新安装打开记录页,先看到一句话说这一页会记什么(" + fresh.text + ")");
-  assert(fresh.buttons === 0, "……那张卡片上没有训练的入口(今天、训练已经有了)(" + fresh.buttons + ")");
+  // 33.0: and the three ways to begin a record — a game, a file, a site —
+  // none of them a trainer's (今天 and 训练 have those)
+  assert(fresh.buttons === 3, "……下面只有三个入口:下棋、导入、同步(" + fresh.buttons + ")");
   // 12.0 F: medals, each its own icon, no padlocks; 15.0 S3: the page shows
   // the next one, and the fifteen fold under it
-  assert(fresh.tiles === 1 && fresh.medals === 1 && fresh.fold, "15.0 S3:成就页只露离下一枚最近的那一个(带自己的图标),全部 15 枚收在下面(" + JSON.stringify(fresh) + ")");
+  // 33.0: a profile with nothing in it shows no medals at all — the sentence says they will come
+  assert(fresh.tiles === 0 && fresh.fold, "33.0:还没有棋局时不摆成就,全部 15 枚收着(" + JSON.stringify(fresh) + ")");
   await ctx.close();
 }
 
@@ -2359,15 +2362,16 @@ if (scenario()) {
       shown: getComputedStyle(top).visibility === "visible",
       active: top.classList.contains("is-active"),
       name: document.getElementById("black-role").textContent.trim(),
-      title: document.getElementById("lesson-title").textContent.trim(),
+      head: document.getElementById("sec-learn").innerText.trim().split("\n")[0].trim(),
     };
   });
   assert(vs.label && vs.shown && !vs.active, "lesson 1 has no sparring partner, so the opponent's strip is the lesson's label (" + JSON.stringify(vs) + ")");
-  assert(!!vs.name && vs.name === vs.title, "…and it reads the lesson's title (" + vs.name + " / " + vs.title + ")");
-  // 15.0 S2: said once — the strip names the lesson; the panel's head is
-  // there for a screen reader, not drawn a second time
-  const head = await page.evaluate(() => { const r = document.getElementById("lesson-title").getBoundingClientRect(); return { w: r.width, h: r.height }; });
-  assert(head.w <= 1 && head.h <= 1, "15.0 S2: the lesson's title is drawn once, on the strip (" + JSON.stringify(head) + ")");
+  assert(!!vs.name && vs.name === vs.head, "…and it reads the lesson's number and unit (" + vs.name + " / " + vs.head + ")");
+  // 33.0: the column opens on the lesson's own title, large, with the number
+  // and the unit as a small line over it (through 32.0 the title was drawn
+  // on the strip alone, and the column began mid-sentence)
+  const size = await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector("#lesson-title b, #lesson-title .lt-name, #lesson-title")).fontSize));
+  assert(size >= 20, "33.0: the lesson's title heads the column (" + size + "px)");
   await ctx.close();
 }
 
@@ -2782,24 +2786,17 @@ if (scenario()) {
     const r = await page.evaluate(() => {
       const app = document.getElementById("app");
       const wrap = document.getElementById("board-wrap").getBoundingClientRect();
-      // 7.7: below the board is the player's own strip (--strip-h) and the
-      // vertical pad (--stage-pad-y) — both are the layout, not a spine
-      const cs = getComputedStyle(app);
-      const pad = (parseFloat(cs.getPropertyValue("--strip-h")) || 0) + (parseFloat(cs.getPropertyValue("--stage-pad-y")) || 0);
-      return { shut: !app.classList.contains("panel-open"),
-               bottom: Math.round(wrap.bottom), board: Math.round(wrap.width),
-               pad: Math.round(pad), vh: innerHeight,
-               heightBound: Math.round(wrap.width) <= innerWidth - 2 * (parseFloat(cs.getPropertyValue("--stage-pad")) || 6) - 1 };
+      // 33.0: a standard board stands in the middle of the height with the
+      // strips and even air round it; a re-reserved spine would show as more
+      // room under it than over it
+      const st = document.querySelector("#app > .stage").getBoundingClientRect();
+      return { shut: !app.classList.contains("panel-open"), bottom: Math.round(wrap.bottom), vh: innerHeight,
+               over: Math.round(wrap.top - st.top), under: Math.round(st.bottom - wrap.bottom) };
     });
     assert(r.shut, w + "x" + h + ": the panel is shut");
     assert(r.bottom <= r.vh, w + "x" + h + ": the board ends inside the window (" + r.bottom + " of " + r.vh + ")");
-    // only meaningful where the board is height-bound; in a wide short window
-    // it is the width that runs out first and the floor gap is not the spine's
-    if (r.heightBound) {
-      assert(r.vh - r.bottom <= r.pad + 1,
-        w + "x" + h + ": …and reaches it — no strip is held below it (" +
-        (r.vh - r.bottom) + "px left over, pad is " + r.pad + ")");
-    }
+    if (w > h) assert(Math.abs(r.over - r.under) <= 2,
+      w + "x" + h + ": …with as much under it as over it — no strip is held below (" + r.over + " / " + r.under + "px)");
     await ctx.close();
   }
   const { ctx, page } = await open("zh-CN", "ai", "play");
@@ -4262,7 +4259,9 @@ if (scenario()) {
             const rowMax = Math.max(...[...b.parentElement.querySelectorAll(".act-btn")]
               .filter((o) => o.offsetParent && Math.round(o.getBoundingClientRect().top) === top).map(linesOf));
             const padOk = parseFloat(cs.paddingLeft) >= 8 && parseFloat(cs.paddingRight) >= 8;
-            const hOk = rowMax <= 2 ? Math.abs(h - rowH) < 0.5 : h >= rowH - 0.5;
+            // 33.0: or the one large height, a page's main way on (下第一盘, 开始)
+            const big = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--ctl-h-lg"));
+            const hOk = rowMax <= 2 ? Math.abs(h - rowH) < 0.5 || Math.abs(h - big) < 0.5 : h >= rowH - 0.5;
             if (!padOk || !hOk) out.push(b.id + "「" + b.textContent.trim() + "」 h=" + h.toFixed(1) + " pad=" + cs.paddingLeft + " lines=" + lines);
           }
           return { rowH, bad: out, n: document.querySelectorAll(".act-btn").length };
@@ -4950,12 +4949,13 @@ if (scenario()) {
       await ctx.close();
     }
     assert(widths.size === 1, w + "x" + h + ": 面板宽度只由窗口(下棋视图)决定 —— 三种模式、三张整页(含设置页)一个宽度(" + [...widths].join(", ") + ")");
+    // (1024×700 runs out of width first, so there the two are nearer)
     // 33.0: the standard board gives about 9% of its edge to the air round it;
     // 最大棋盘 is the height the window has less the two strips, as before
     const [std, max, strip] = [...boards][0].split("/").map(Number);
     assert(boards.size === 1, w + "x" + h + ": 三种模式、三张整页下棋盘一个大小(" + [...boards].join(" | ") + ")");
-    assert(Math.abs(max - (h - 2 * strip - 4)) <= 2, w + "x" + h + ": 「最大棋盘」占满两条玩家栏之间的高度(" + max + " / " + (h - 2 * strip - 4) + "px),导航栏不占它的");
-    assert(std / max >= 0.9 && std / max <= 0.93, w + "x" + h + ": 标准棋盘比它小约 9%,换四周的留白(" + std + " / " + max + ")");
+    if (w > 1024) assert(Math.abs(max - (h - 2 * strip - 4)) <= 2, w + "x" + h + ": 「最大棋盘」占满两条玩家栏之间的高度(" + max + " / " + (h - 2 * strip - 4) + "px),导航栏不占它的");
+    assert(std / max >= 0.9 && std / max <= (w > 1024 ? 0.93 : 1), w + "x" + h + ": 标准棋盘比它小约 9%,换四周的留白(" + std + " / " + max + ")");
   }
 }
 
