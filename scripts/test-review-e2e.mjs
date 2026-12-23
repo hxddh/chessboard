@@ -1292,7 +1292,7 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
   assert(!lc.replaced && !lc.mutated && lc.drift === 0,
     "持续分析每 30ms 换一次主变，按住的那一着既没被换成新节点、没被改写，也没挪", JSON.stringify(lc));
   const badgeL = await pgH.evaluate(() => document.getElementById("preview-badge").hidden);
-  assert(lc.clicked && !badgeL, "……松开就是一次点击：棋盘走进了那条线");
+  assert(lc.clicked && !badgeL, "……松开就是一次点击：棋盘走进了那条线 (点到 " + lc.clicked + "，预览标 " + !badgeL + ")");
   await pgH.keyboard.press("Escape");
   assert(errsH.length === 0, "按住不挪：全程没有页面异常 — " + errsH.join(" / "));
   await ctxH.close();
