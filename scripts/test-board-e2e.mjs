@@ -751,7 +751,7 @@ for (const f of "abcdefgh") for (let r = 1; r <= 8; r++) SQUARES.push(f + r);
     const { ctx, page } = await setup("w", "merida", false);
     await click(page, "a7"); await click(page, "a8");
     const s = await chooser(page);
-    assert(s.open && s.pieces.every((x) => x.svg.includes('viewBox="0 0 50 50"')),
+    assert(s.open && s.pieces.every((x) => x.svg.includes('viewBox="-4.07 -4.07 58.14 58.14"')), // 33.0: the men in 86% of the square
       "§1c 换成 Merida,选择器里画的也是 Merida");
     await ctx.close();
   }
@@ -938,7 +938,8 @@ for (const f of "abcdefgh") for (let r = 1; r <= 8; r++) SQUARES.push(f + r);
   const afterResign = await rows();
   // v8-0-plan A5: the result card floats over the board's middle now; put it
   // away, so the taps below land on the squares and not on its buttons
-  await page.click("#go-close"); await settle(page);
+  if (await page.isVisible("#go-close")) await page.click("#go-close"); // 33.0: beside the board the result covers nothing, and has no ✕
+  await settle(page);
   await mv("f1", "c4");
   assert((await rows()) === afterResign, "认输之后棋盘冻住,走不动");
 
@@ -1564,8 +1565,9 @@ for (const appearance of ["light", "dark"]) {
       `${w}×${h} 盘内:字色与所在格子反色(a1 深格写浅色 ${g.aInk},b1 浅格写深色 ${g.bInk},a8 浅格写深色 ${g.r8Ink})`);
     // v8-0-plan A4: level with the frame, not with the squares (it ran from
     // the squares' top edge, 17px under the frame's)
-    const gaugeOk = g.gauge.r <= B.x + 0.5 && Math.abs(g.gauge.y - g.wrapY) <= 1 && Math.abs(g.gauge.b - g.wrapB) <= 1;
-    assert(gaugeOk, `${w}×${h} 盘内:竖评估条仍在棋盘左侧、与外框上下对齐(条 ${g.gauge.x.toFixed(0)}–${g.gauge.r.toFixed(0)} × ${g.gauge.y.toFixed(0)}–${g.gauge.b.toFixed(0)},格子从 ${B.x.toFixed(0)} 起,框 ${g.wrapY.toFixed(0)}–${g.wrapB.toFixed(0)})`);
+    // 33.0: right of the board, between it and the column
+    const gaugeOk = g.gauge.x >= B.x + 8 * g.geo.step - 0.5 && Math.abs(g.gauge.y - g.wrapY) <= 1 && Math.abs(g.gauge.b - g.wrapB) <= 1;
+    assert(gaugeOk, `${w}×${h} 盘内:竖评估条在棋盘右侧、与外框上下对齐(条 ${g.gauge.x.toFixed(0)}–${g.gauge.r.toFixed(0)} × ${g.gauge.y.toFixed(0)}–${g.gauge.b.toFixed(0)},格子到 ${(B.x + 8 * g.geo.step).toFixed(0)} 止,框 ${g.wrapY.toFixed(0)}–${g.wrapB.toFixed(0)})`);
     assert(!out.errs.length && !inn.errs.length, `${w}×${h} 坐标两种位置:没有页面异常`);
   }
   // a light theme: same rules, its own square colours
@@ -1696,12 +1698,11 @@ for (const appearance of ["light", "dark"]) {
   // well they play, so the pick is somebody weak (level.js), not 中级
   const cardsNow = () => page.evaluate(() => [...document.querySelectorAll("#op-grid .op-card")].filter((b) => !b.hidden)
     .map((b) => b.dataset.op + (b.classList.contains("active") && b.getAttribute("aria-pressed") === "true" ? "*" : "")).join(","));
-  assert(order[0] === "ai" && order[1] === "pvp" && order.slice(2, 8).join() === "pip,tomo,lina,kai,ada,op-all" && order[order.length - 2] === "ng-cancel" && order[order.length - 1] === "ng-start" && wrapped === "人机" && back === "ng-start",
-    `Tab 顺序:对手(人机 / 双人) → 五张角色卡 → 全部 → … → 棋钟 → 取消 → 开始,从「开始」再 Tab 回到第一个(${order.slice(0, 8).join(",")}…${order.slice(-2).join(",")};${wrapped} / ${back})`);
+  assert(order[0] === "ai" && order[1] === "pvp" && order.slice(2, 7).join() === "pip,tomo,lina,kai,ada" && order[order.length - 2] === "ng-cancel" && order[order.length - 1] === "ng-start" && wrapped === "人机" && back === "ng-start",
+    `Tab 顺序:对手(人机 / 双人) → 二十一张角色卡 → … → 棋钟 → 取消 → 开始,从「开始」再 Tab 回到第一个(${order.slice(0, 8).join(",")}…${order.slice(-2).join(",")};${wrapped} / ${back})`);
   assert(!(await page.$("#op-seg")), "S2: 角色卡上面没有「入门 / 进阶 / 高手」分段了");
   // change the opponent and start: one step, the strip and the dialog's cards agree
-  // 19.0 S5: 马克斯 is past the five around 索尔 — 全部 first, as a person would
-  await page.click("#op-all"); await settle(page);
+  // 33.0: every opponent is on the page (19.0–32.0 five were, the rest behind 全部)
   await page.click('#ng-host #op-grid .op-card[data-op="max"]'); await settle(page);
   await page.keyboard.press("Enter"); await page.waitForTimeout(500);
   s = await state();
@@ -1710,30 +1711,14 @@ for (const appearance of ["light", "dark"]) {
     `新档位写进设置、对话框里亮的是这张卡、对阵条上是「${s.level}」`);
   assert(s.rowsHome, "……控件仍是对话框自己的,设置页上没有");
 
-  // 9.0 S2: the eight cards are a window on the ladder that holds the pick and
-  // moves with it. 10.0 M0: 更多选项 open shows the whole ladder — the one
-  // place a rung is chosen (the two rows of rung names under it are gone)
+  // 33.0: all twenty-one, in ladder order, the pick lit where it stands; 更多选项
+  // holds the rarer clocks and changes no card (10.0 M0: no second row of rungs)
   await page.evaluate(() => document.getElementById("btn-new").click()); await settle(page);
   const w0 = await cardsNow();
-  // 19.0 S5: five (no rating yet, so the window is around the pick)
-  assert(w0 === "leo,ivy,max*,iris,otto", `S5:选了马克斯(高级)再开对话框,五张卡是他和他两边的人,他亮着(${w0})`);
+  assert(w0.split(",").length === 21 && w0.includes("max*") && w0.startsWith("pip,tomo,lina,"), `33.0:选了马克斯(高级)再开,21 位都在、按强弱排,他亮着(${w0})`);
   await page.click("#ng-custom > summary"); await settle(page);
   const w1 = await cardsNow();
-  assert(w1.split(",").length === 21 && w1.includes("max*") && !(await page.$("#diff-seg, #diff-seg-engine")),
-    `10.0 M0:打开「更多选项」,角色卡展开成全部 21 位,马克斯亮着,下面不再有第二排档位(${w1})`);
-  await page.click('#ng-host #op-grid .op-card[data-op="pip"]'); await settle(page);
-  await page.click("#ng-custom > summary"); await settle(page);
-  const w2 = await cardsNow();
-  assert(w2 === "pip*,tomo,lina,kai,ada", `S5:选了皮普再收起,五张卡挪到梯子底,皮普亮着(${w2})`);
-  await page.click('#ng-host #op-grid .op-card[data-op="kai"]'); await settle(page);
-  const w3 = await cardsNow();
-  // 24.0 (review-23.0 W7): 凯 is on screen — picked where he is, the five stay
-  assert(w3 === "pip,tomo,lina,kai*,ada", `24.0 W7:收起时选凯(已在屏上),五张卡原地不动(${w3})`);
-  await page.keyboard.press("Escape"); await settle(page);
-  s = await state();
-  assert(!s.open && s.settings.difficulty === "hard", `……Esc 不开始:设置里还是高级(${s.settings.difficulty})`);
-
-  // no moves: no warning. 随机 is offered, and remembered
+  assert(w1 === w0 && !(await page.$("#diff-seg, #diff-seg-engine")), `10.0 M0:打开「更多选项」,角色卡不变,下面没有第二排档位(${w1})`);
   await page.evaluate(() => document.getElementById("btn-new").click()); await settle(page);   // hidden with no moves on the board; N and the menu reach the same handler
   s = await state();
   assert(s.open && !s.warn, "没有着法时不写「会结束当前这盘」");
@@ -1831,7 +1816,7 @@ for (const appearance of ["light", "dark"]) {
   }));
 
   // (a) move 0: a visible way in, in both playing modes
-  for (const [mode, label, focus] of [["ai", "新对局", "tomo"], ["pvp", "新对局", "ng-start"]]) {
+  for (const [mode, label, focus] of [["ai", "换一位对手", "tomo"], ["pvp", "新对局", "ng-start"]]) {
     const { ctx, page, errs } = await seeded(mode);
     const b = await page.evaluate(() => {
       const e = document.getElementById("idle-new");
@@ -2381,8 +2366,9 @@ for (const appearance of ["light", "dark"]) {
     assert(!digits[0] && !digits[1], "27.0 W9：退回一步，玩家栏上的「1」「0」也让开（" + digits + "）");
     await page.click("#rep-end");
     await page.waitForTimeout(600);
-    await page.click("#go-close");
-    await settle(page);
+    // 33.0: beside the board the result covers nothing and has no ✕; with the column shut it is a bar, and has
+    await page.click("#toggle-panel"); await settle(page);
+    await page.click("#go-close"); await settle(page);
     const closed = await page.evaluate(() => document.getElementById("go-card").hidden);
     assert(closed && near(await paintAt(page, "e1", false, "badge"), bad), "A5 终局：✕ 收起结果卡，王上的徽标还在");
     assert(errs.length === 0, `A5 终局：没有页面异常${errs.length ? " — " + errs[0] : ""}`);

@@ -317,7 +317,6 @@ if (scenario()) {
   const where = await page.evaluate(() => {
     const seg = document.getElementById("mode-seg");
     return {
-      inChrome: !!(seg && seg.closest(".chrome")),
       inPanel: !!(seg && seg.closest(".side")),
       navRowsInPanel: document.querySelectorAll(".side .mode-nav, .side .side-tabs").length,
       // 9.0 S3: 训练's segment switch is the panel's only row of ways in, and
@@ -327,7 +326,6 @@ if (scenario()) {
       rail: [...document.querySelectorAll("#rail button[data-view]")].map((b) => b.dataset.view).join(","),
     };
   });
-  assert(!where.inChrome, "the mode switch is off the bar over the board");
   // v8-0-plan A1: and off the panel — 人机 / 双人 with the new game, the
   // trainers on the rail
   assert(!where.inPanel && where.inDialog, "…off the panel, in the new-game dialog");
@@ -341,28 +339,19 @@ if (scenario()) {
   assert(where.navRowsInPanel === 0,
     "the panel has no navigation row of its own (" + where.navRowsInPanel + ")");
 
-  // …and the chrome carries one meaning per element: whose move, the two
-  // actions for the move being made, the panel toggle. The wordmark and the
-  // unlabelled move counter went in 2.0; mode, flip and new game went here.
-  // 7.9 §1a: the two actions went to the opponent's strip, so the bar holds
-  // the panel toggle alone.
+  // …and over the board there is the opponent's strip and nothing else (the
+  // top bar went in 33.0): the actions for the move being made and the panel
+  // toggle, none of them filled. 33.0: the game's own actions — 提和 / 认输 —
+  // stand with them, at the board, ☰ last.
   const chrome = await page.evaluate(() => ({
-    brand: document.querySelectorAll(".chrome .brand").length,
-    counter: document.querySelectorAll(".chrome #moves").length,
     pill: (document.getElementById("status") || {}).textContent || "",
-    ids: [...document.querySelectorAll(".chrome button")].map((b) => b.id),
-    // the one filled button in the app was "new game", over the board
-    primaries: document.querySelectorAll(".chrome .primary, #strip-tools .primary").length,
+    primaries: document.querySelectorAll("#strip-tools .primary").length,
     tools: [...document.querySelectorAll("#strip-tools button")].map((b) => b.id),
   }));
-  assert(chrome.brand === 0, "the wordmark is gone from the chrome");
-  assert(chrome.counter === 0, "…and so is the unlabelled move counter");
   assert(chrome.pill.length <= 16,
     "the status pill holds a phrase, not a sentence (" + chrome.pill.length + " chars: " + chrome.pill + ")");
-  // 9.0 V3: ☰ is the strip's last control; the bar has no buttons left
-  assert(chrome.ids.length === 0, "the bar has no buttons (" + chrome.ids.join(", ") + ")");
-  assert(JSON.stringify(chrome.tools) === JSON.stringify(["undo", "btn-hint", "toggle-panel"]),
-    "…and the strip's tools are take-back, hint, ☰ — in that order (" + chrome.tools.join(", ") + ")");
+  assert(JSON.stringify(chrome.tools) === JSON.stringify(["btn-hint", "undo", "btn-offerdraw", "btn-claimdraw", "btn-resign", "toggle-panel"]),
+    "the strip's tools are hint, take-back, the game's actions, ☰ — in that order (" + chrome.tools.join(", ") + ")");
   assert(chrome.primaries === 0,
     "nothing over the board is styled as the action to take");
 
@@ -388,7 +377,7 @@ if (scenario()) {
   });
   const moved = shift.after.filter((a) => {
     const b = shift.before.find((x) => x.id === a.id);
-    return b && Math.abs(b.l - a.l) > 1;
+    return b && a.shown && b.shown && Math.abs(b.l - a.l) > 1;
   });
   const undoBefore = shift.before.find((b) => b.id === "undo");
   const undoAfter = shift.after.find((b) => b.id === "undo");
@@ -416,49 +405,28 @@ if (scenario()) {
 }
 
 // --- 3b2. one height, one baseline ----------------------------------------
-// The alignment this bar could never reach: 36 / 32 / 27.4px and baselines
-// 26.5 / 25.3, because the mode row sized from --row-h, the buttons were a
-// literal 32 and the pill was 4px of padding around whatever the text
-// measured. 9.0 V3: wider than 820px the bar holds nothing to see (☰ is the
-// strip's) and takes no height; at 820 and under it is the rail's row, and
-// that row is one height on one centre line, inside the bar.
+// 33.0: no bar over the board in any window. Wide, the rail is a column; at
+// 820 and under it is a row along the bottom, and that row is one height on
+// one centre line, every button inside it and a finger's size.
 if (scenario()) {
   for (const lang of LANGS) {
     const { ctx, page } = await open(lang, "ai", "play");
-    const wide = await page.evaluate(() => document.querySelector(".chrome").getBoundingClientRect().height);
-    assert(wide === 0, lang + ": 1400 wide, the bar takes no height (" + wide + ")");
     await page.setViewportSize({ width: 760, height: 900 });
     await settle(page);
     const bar = await page.evaluate(() => {
-      const ch = document.querySelector(".chrome");
-      const cr = ch.getBoundingClientRect();
-      const items = [...document.querySelectorAll(".rail .rail-btn")]
-        .filter((e) => e.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().width > 0);
-      const cs = getComputedStyle(ch);
-      return {
-        chrome: { t: cr.top, b: cr.bottom },
-        padL: parseFloat(cs.paddingLeft), padR: parseFloat(cs.paddingRight),
-        items: items.map((e) => {
-          const b = e.getBoundingClientRect();
-          return { id: e.id || e.dataset.view, h: Math.round(b.height * 10) / 10,
-                   mid: Math.round((b.top + b.bottom) / 2 * 10) / 10,
-                   past: Math.round((b.bottom - cr.bottom) * 10) / 10 };
-        }),
-      };
+      const nav = document.getElementById("rail").getBoundingClientRect();
+      return { t: nav.top, b: nav.bottom, items: [...document.querySelectorAll(".rail .rail-btn")]
+        .filter((e) => e.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().width > 0)
+        .map((e) => { const b = e.getBoundingClientRect();
+          return { id: e.id || e.dataset.view, h: Math.round(b.height * 10) / 10, mid: Math.round((b.top + b.bottom) / 2 * 10) / 10,
+                   inside: b.top >= nav.top - 0.5 && b.bottom <= nav.bottom + 0.5 }; }) };
     });
-    const heights = [...new Set(bar.items.map((i) => i.h))];
-    const mids = [...new Set(bar.items.map((i) => i.mid))];
-    assert(bar.items.length >= 5 && heights.length === 1,
-      lang + ": 760 wide, everything in the bar is one height (" + heights.join(", ") + ")");
-    assert(mids.length === 1,
-      lang + ": …on one centre line (" + mids.join(", ") + ")");
-    const barMid = Math.round((bar.chrome.t + bar.chrome.b) / 2 * 10) / 10;
-    assert(Math.abs(mids[0] - barMid) <= 0.5,
-      lang + ": …which is the bar's own (" + mids[0] + " vs " + barMid + ")");
-    for (const i of bar.items)
-      assert(i.past <= 0, lang + ": " + i.id + " stays inside the bar (past by " + i.past + ")");
-    assert(bar.padL === bar.padR,
-      lang + ": the bar's insets match (" + bar.padL + " / " + bar.padR + ")");
+    const heights = [...new Set(bar.items.map((i) => i.h))], mids = [...new Set(bar.items.map((i) => i.mid))];
+    assert(bar.items.length >= 5 && heights.length === 1 && heights[0] >= 44,
+      lang + ": 760 wide, everything in the bottom row is one height, 44px or more (" + heights.join(", ") + ")");
+    assert(mids.length === 1, lang + ": …on one centre line (" + mids.join(", ") + ")");
+    assert(Math.abs(bar.b - 900) <= 0.5 && bar.items.every((i) => i.inside),
+      lang + ": …at the window's foot, every button inside it (" + JSON.stringify(bar) + ")");
     await ctx.close();
   }
 }
@@ -618,7 +586,6 @@ if (scenario()) for (const [w, h] of [[1400, 900], [900, 700], [520, 520]]) {
     await startNewGame(page);
     if (w <= 820) { await page.keyboard.press("p"); await settle(page); }
     const r = await page.evaluate(() => {
-      const ch = document.querySelector(".chrome");
       const wrap = document.getElementById("board-wrap").getBoundingClientRect();
       const one = (side) => {
         const s = document.getElementById("strip-" + side), b = s.getBoundingClientRect();
@@ -626,17 +593,14 @@ if (scenario()) for (const [w, h] of [[1400, 900], [900, 700], [520, 520]]) {
         return { over: s.scrollWidth - s.clientWidth, l: b.left, r: b.right, clkR: clk.right, clkW: clk.width,
                  inView: b.top >= 0 && b.bottom <= innerHeight };
       };
-      return { chromeOver: ch.scrollWidth - ch.clientWidth, wrap: { l: wrap.left, r: wrap.right }, w: one("w"), b: one("b"),
-               wide: document.getElementById("app").classList.contains("pv-wide") };
+      return { wrap: { l: wrap.left, r: wrap.right }, w: one("w"), b: one("b") };
     });
     const at = lang + " " + w + "x" + h + ": ";
-    assert(r.chromeOver <= 0, at + "顶栏没有被撑破(溢出 " + r.chromeOver + "px)");
     for (const side of ["w", "b"]) {
       const s = r[side];
       assert(s.over <= 0, at + side + " 对阵条没有溢出(" + s.over + "px)");
-      // v8-0-plan A2: in the wide layout a strip is a card of the column left of the board
-      if (r.wide) assert(s.l >= 0 && s.r <= r.wrap.l - 1, at + side + " 对阵条（宽布局的卡片）在棋盘左边的信息栏里");
-      else assert(s.l >= r.wrap.l - 1 && s.r <= r.wrap.r + 1, at + side + " 对阵条不超出棋盘宽度");
+      // 33.0: one layout — the strips are the board's in every window
+      assert(s.l >= r.wrap.l - 1 && s.r <= r.wrap.r + 1, at + side + " 对阵条不超出棋盘宽度");
       assert(s.clkW > 0 && s.clkR <= s.r + 1, at + side + " 棋钟在条内(" + Math.round(s.clkR) + " ≤ " + Math.round(s.r) + ")");
       assert(s.inView, at + side + " 对阵条在窗口里");
     }
@@ -838,7 +802,7 @@ if (scenario()) {
         const host = b.parentElement.closest("[id]");
         const attr = [...b.attributes].find((a) => a.name.startsWith("data-") && !a.name.startsWith("data-i18n") && a.name !== "data-icon");
         return "#" + CSS.escape(host.id) + " button" + (attr ? "[" + attr.name + '="' + attr.value + '"]' : "");
-      }), cfg.sel || "#side button[id], .chrome button[id], #strip-tools button[id]");
+      }), cfg.sel || "#side button[id], #strip-tools button[id]");
     await c0.close();
     assert(ids.length >= (cfg.min || 4), label + ":这个状态下数得到可以按的控件(" + ids.length + " 个)");
 
@@ -1196,7 +1160,7 @@ if (scenario()) for (const theme of ["wood", "night", "day", "notebook"]) {
   const low = [];
   for (const cat of CATS) { await showCat(page, cat); low.push(...(await measure("#page-settings *")).map((l) => cat + ":" + l)); }
   await page.click('.rail-btn[data-view="play"]'); await settle(page);
-  low.push(...await measure(".chrome *, #strip-tools *"));
+  low.push(...await measure("#strip-tools *"));
   await openNewGame(page);
   low.push(...(await measure("#newgame-modal *")).map((l) => "newgame:" + l));
   await page.keyboard.press("Escape"); await settle(page);
@@ -1339,7 +1303,7 @@ if (scenario()) {
     }));
   }, sel);
   // 19.0 S1: 棋谱's cards are 我的's now (the library, the history; the book is under 训练 · 开局)
-  for (const [tab, sel] of [["me", "#page-me .page-cols > .page-sec"], ["home", "#page-home .today-row .today-card"]]) {
+  for (const [tab, sel] of [["me", "#page-me .page-sec"], ["home", "#page-home .today-card"]]) {
     const { ctx, page } = await open("zh-CN", "ai", tab);
     await settle(page);
     const rs = await rows(page, sel);
@@ -3727,7 +3691,7 @@ if (scenario()) {
       for (const [w, h] of WIDTHS) {
         await page.setViewportSize({ width: w, height: h });
         const r = await page.evaluate(() => new Promise((res) => requestAnimationFrame(() => {
-          const leaves = [...document.querySelectorAll(".chrome *, .pstrip.at-top *")]
+          const leaves = [...document.querySelectorAll(".pstrip.at-top *")]
             .filter((e) => e.offsetParent && !e.children.length && e.getBoundingClientRect().width > 0)
             .map((e) => ({ t: (e.textContent || e.id).trim().slice(0, 8), r: e.getBoundingClientRect() }));
           const out = [];
@@ -3932,12 +3896,13 @@ if (scenario()) {
     const last = list.lastElementChild.getBoundingClientRect();
     const vis = (e) => !!e.offsetParent;
     return { nav: document.getElementById("replay-seg").getBoundingClientRect().top - last.bottom,
+             foot: Math.round(document.getElementById("side").getBoundingClientRect().bottom - document.getElementById("replay-seg").getBoundingClientRect().bottom),
              rows: list.children.length,
              review: vis(document.getElementById("review-actions")),
              reviewKey: vis(document.getElementById("review-open")),
              // 9.0 S1: the plan left the panel for 今天 — nothing of it is in the panel
              daily: [...document.querySelectorAll("#side #today-go, #side .daily-plan, #side [id^='daily-']")].filter(vis).map((e) => e.id),
-             primaries: [...document.querySelectorAll("#side .primary, .chrome .primary")].filter(vis).map((b) => b.id),
+             primaries: [...document.querySelectorAll("#side .primary, #strip-tools .primary")].filter(vis).map((b) => b.id),
              // 9.0 S2: the row is five fixed places; 编辑局面 is under 更多
              toolRow: [...document.querySelectorAll("#tool-row button")].map((b) => b.id),
              tertiary: ["review-open", "explorer-open", "pgn-copy", "pgn-download", "more-tools"].map((id) => {
@@ -3952,7 +3917,7 @@ if (scenario()) {
   // v8-0-plan A2 supersedes "the list takes ≥ 45% of the column": taking the
   // height left the bar 380px under five rows. The list is its rows now and
   // the bar follows the last one (a long game: see the A2 section)
-  assert(r.rows === 1 && r.nav >= 0 && r.nav <= 16, "对局中,翻谱栏紧跟最后一行棋谱(" + r.nav + "px ≤ 16)");
+  assert(r.rows === 1 && r.nav >= 0 && r.foot <= 16, "33.0:对局中,翻谱栏在右栏最底下、不随棋谱变长往下走(离栏底 " + r.foot + "px)");
   assert(!r.review && r.reviewKey, "…复盘的按钮收在「复盘」键后面,不是对局中的常驻家具");
   assert(r.daily.length === 0, "…「今天的训练」不在对局的面板里(" + r.daily.join(", ") + ")");
   assert(r.primaries.length === 0, "…对局中没有主按钮(" + r.primaries.join(", ") + ")");
@@ -4073,7 +4038,10 @@ if (scenario()) {
     const { ctx, page } = await open("en", "pvp", "play", "day", { width: 1440, height: 900 });
     for (const sq of ["f2", "f3", "e7", "e5", "g2", "g4", "d8", "h4"]) await mv(page, sq);
     await page.waitForTimeout(500);
-    await page.click("#go-close");
+    // 33.0: the ✕ is the bar's, with the column shut; beside the board the result covers nothing
+    await page.click("#toggle-panel"); await settle(page);
+    await page.click("#go-close"); await settle(page);
+    await page.click("#toggle-panel");
     await settle(page);
     const s = await cardState(page);
     assert(!s.shown && s.primaries.length === 1 && s.primaries[0] === "an-run",
@@ -4128,7 +4096,7 @@ if (scenario()) {
     };
     await paste();
     const first = (await cardState(page)).shown;
-    await page.click("#go-close");
+    if (await page.isVisible("#go-close")) await page.click("#go-close"); // 33.0: beside the board the result covers nothing, and has no ✕
     await settle(page);
     await paste();
     assert(first && (await cardState(page)).shown, "同一局已完的棋谱再导入一次：终局卡重新出现，上一次的 ✕ 不算数");
@@ -4606,7 +4574,7 @@ if (scenario()) {
           san: [...new Set([...document.querySelectorAll(".move-list .mlmove")].map((e) => getComputedStyle(e).fontSize))],
           // 9.0 S5: the panel's tabs are gone; the tabs now are the settings
           // page's categories, whose names are body text too
-          tab: getComputedStyle(document.querySelector("#cat-general .set-cat-txt b")).fontSize,
+          tab: getComputedStyle(document.querySelector("#cat-general .set-cat-txt")).fontSize,
           // 9.0 V1: 12px is a role again — the aside, in the muted ink — and
           // nothing in the panel is smaller but a badge or a tool's name (11)
           twelve: texts.filter((e) => getComputedStyle(e).fontSize === "12px" &&
@@ -4706,19 +4674,11 @@ if (scenario()) {
         const tools = [...document.querySelectorAll("#strip-tools button")]
           .filter((b) => getComputedStyle(b).visibility === "visible")
           .map((b) => { const r = b.getBoundingClientRect(); return { id: b.id, mid: (r.top + r.bottom) / 2, r: r.right, h: r.height }; });
-        const chromeBtns = [...document.querySelectorAll(".chrome button")].map((b) => b.id);
-        // v8-0-plan A2: in the wide layout the strip is a card and the tools
-        // are a line of it, so their centre line is their own and their right
-        // edge is the card's content edge
-        const wide = document.getElementById("app").classList.contains("pv-wide");
-        const tb = top.getBoundingClientRect(), cs = getComputedStyle(top);
-        const inner = tb.right - parseFloat(cs.paddingRight) - parseFloat(cs.borderRightWidth);
         return { inTop: !!top.querySelector("#strip-tools"),
-                 rowMid: wide && tools.length ? tools[0].mid : (av.top + av.bottom) / 2,
-                 frameR: wide ? inner : wrap.right, tools, chromeBtns };
+                 rowMid: (av.top + av.bottom) / 2, frameR: wrap.right, tools };
       });
       assert(a.inTop, at + "§1a 悔棋/提示在对手那一行（上方的对阵条）里");
-      assert(a.tools.map((t) => t.id).join() === "undo,btn-hint,toggle-panel", at + "§1a 两步之后悔棋、提示都在，☰ 在它们右边（" + a.tools.map((t) => t.id).join(", ") + "）");
+      assert(a.tools.map((t) => t.id).pop() === "toggle-panel" && ["btn-hint", "undo"].every((id) => a.tools.some((t) => t.id === id)), at + "§1a 两步之后悔棋、提示都在，☰ 在它们右边（" + a.tools.map((t) => t.id).join(", ") + "）");
       const offMid = a.tools.map((t) => Math.abs(t.mid - a.rowMid));
       assert(offMid.every((d) => d <= 1),
         at + "§1a 控件的垂直中线 = 对手那一行的中线 ±1px（差 " + offMid.map((d) => d.toFixed(1)).join(" / ") + "）");
@@ -4726,7 +4686,6 @@ if (scenario()) {
       assert(Math.abs(rightmost - a.frameR) <= 1,
         at + "§1a 最右一个控件的右缘 = 棋盘外框右缘 ±1px（" + rightmost.toFixed(1) + " vs " + a.frameR.toFixed(1) + "）");
       assert(a.tools.every((t) => Math.abs(t.h - 32) < 0.5), at + "§1e 这三个控件是 --ctl-h-sm（" + a.tools.map((t) => t.h).join(", ") + "）");
-      assert(a.chromeBtns.length === 0, at + "9.0 V3 顶栏没有按钮（" + a.chromeBtns.join(", ") + "）");
 
       // Two states: the live position, where 本局 is 提和 / 新局 / 认输 and
       // English used to break 「Offer draw」; and one move back with 更多
@@ -4995,8 +4954,9 @@ if (scenario()) {
       const r = document.getElementById("rail").getBoundingClientRect();
       return { w: Math.round(r.width), h: Math.round(r.height), x: Math.round(r.left), y: Math.round(r.top) };
     });
-    if (vp.width > 820) assert(shape.x === 0 && shape.y === 0 && shape.w <= 72 && shape.h === vp.height, tag + ": 宽窗是左侧通高的窄栏(" + JSON.stringify(shape) + ")");
-    else assert(shape.y === 0 && shape.h <= 32, tag + ": 窄窗是 32px 顶栏里的一行(" + JSON.stringify(shape) + ")");
+    if (vp.width > 820) assert(shape.x === 0 && shape.y === 0 && shape.w <= 76 && shape.h === vp.height, tag + ": 宽窗是左侧通高的窄栏(" + JSON.stringify(shape) + ")");
+    // 33.0: a row along the bottom, where a thumb is (the 32px top bar is gone)
+    else assert(shape.x === 0 && shape.w === vp.width && shape.h <= 64 && shape.y + shape.h === vp.height, tag + ": 窄窗是窗底的一行(" + JSON.stringify(shape) + ")");
     assert(errs.length === 0, tag + ": 没有页面异常 " + errs.join(" / "));
     await ctx.close();
   }
@@ -5019,22 +4979,24 @@ if (scenario()) {
     for (const [mode, tab] of [["ai", "play"], ["ai", "settings"], ["puzzle", "play"], ["learn", "play"], ["ai", "me"], ["ai", "library"]]) {
       const { ctx, page } = await open("zh-CN", mode, tab, "wood", { width: w, height: h });
       const r = await page.evaluate(() => {
-        const css = getComputedStyle(document.documentElement);
-        const px = (n) => parseFloat(css.getPropertyValue(n));
-        const side = document.getElementById("side").getBoundingClientRect().width;
-        // 7.9's #board-wrap: min(100vw − side − 2·pad, 100vh − bar − 2·strip − pad-y)
-        const old = Math.min(innerWidth - side - 2 * px("--stage-pad"),
-          innerHeight - px("--chrome-h") - 2 * px("--strip-h") - px("--stage-pad-y"));
-        return { side: Math.round(side), wrap: Math.round(document.getElementById("board-wrap").getBoundingClientRect().width), old: Math.round(old),
-                 wide: document.getElementById("app").classList.contains("pv-wide") };
+        const size = () => Math.round(document.getElementById("board-wrap").getBoundingClientRect().width);
+        const side = Math.round(document.getElementById("side").getBoundingClientRect().width), std = size();
+        const root = document.documentElement, was = root.dataset.size;
+        root.dataset.size = "max";
+        const max = size();
+        if (was) root.dataset.size = was; else delete root.dataset.size;
+        return { side, std, max, strip: parseFloat(getComputedStyle(document.getElementById("board-wrap")).getPropertyValue("--strip-h")) };
       });
-      widths.add(r.side); boards.add(r.wrap + "/" + r.old + "/" + r.wide);
+      widths.add(r.side); boards.add([r.std, r.max, r.strip].join("/"));
       await ctx.close();
     }
     assert(widths.size === 1, w + "x" + h + ": 面板宽度只由窗口(下棋视图)决定 —— 三种模式、三张整页(含设置页)一个宽度(" + [...widths].join(", ") + ")");
-    const [wrap, old, wide] = [...boards][0].split("/");
-    assert(boards.size === 1 && (wide === "true" ? Number(wrap) >= Number(old) : wrap === old),
-      w + "x" + h + ": 导航栏不占棋盘:棋盘框 " + wrap + "px " + (wide === "true" ? "≥" : "=") + " 没有栏时两栏公式的 " + old + "px" + (wide === "true" ? "(宽布局)" : "") + " " + [...boards].join(" | "));
+    // 33.0: the standard board gives about 9% of its edge to the air round it;
+    // 最大棋盘 is the height the window has less the two strips, as before
+    const [std, max, strip] = [...boards][0].split("/").map(Number);
+    assert(boards.size === 1, w + "x" + h + ": 三种模式、三张整页下棋盘一个大小(" + [...boards].join(" | ") + ")");
+    assert(Math.abs(max - (h - 2 * strip - 4)) <= 2, w + "x" + h + ": 「最大棋盘」占满两条玩家栏之间的高度(" + max + " / " + (h - 2 * strip - 4) + "px),导航栏不占它的");
+    assert(std / max >= 0.9 && std / max <= 0.93, w + "x" + h + ": 标准棋盘比它小约 9%,换四周的留白(" + std + " / " + max + ")");
   }
 }
 
@@ -5297,19 +5259,14 @@ if (scenario()) {
     }
     const was = before[w + "x" + h];
     const at = `A2 ${w}×${h}：`;
-    // M2 (A1 × A2): beside the 64px rail the wide layout fits only 1920 of
-    // the five; at 1280 / 1440 the two-column panel takes the board's
-    // leftover instead (styles.css #app --side-w), so the band holds there too
-    assert(m.band <= 48, at + `非内容空带 ${m.band}px ≤ 48（之前 ${was.band}）`);
-    assert(m.share >= was.share, at + `棋盘占比 ${m.share} ≥ 之前的 ${was.share}（边长 ${was.board} → ${m.board}）`);
-    // …and of the whole window, rail included: the rail is not paid for
-    // with board (before, window and play view were the same box)
-    assert(m.shareWin >= was.share, at + `棋盘占整个窗口 ${m.shareWin} ≥ 之前的 ${was.share}`);
-    assert(m.nav != null && m.nav >= 0 && m.nav <= 16, at + `翻谱栏在最后一行棋谱下 ${m.nav}px（≤ 16；之前 ${was.nav}）`);
+    // 33.0: the standard board is about 9% smaller by the owner's choice, the
+    // edge spent on air — so its share is held to (0.91)² of what it was, and
+    // the air to being even: the same left of the board as right of the panel
+    assert(m.share >= was.share * 0.8, at + `棋盘占比 ${m.share}（32.0 之前 ${was.share}，标准棋盘让出约 9% 的边长；${was.board} → ${m.board}）`);
+    const air = await page.evaluate(() => { const x = (q) => document.querySelector(q).getBoundingClientRect(); const st = x("#app > .stage");
+      return [x("#board-wrap").left - st.left, st.right - x("#side").right]; });
+    if (w > h) assert(Math.abs(air[0] - air[1]) <= 2, at + `留白左右相等（棋盘左 ${Math.round(air[0])}px，右栏右 ${Math.round(air[1])}px）`);
     if (w === 1440) assert(m.gutter != null && m.gutter <= 40, at + `棋谱两列间距 ${m.gutter}px（≤ 40；之前 ${was.gutter}）`);
-    // the rule is the play view's (window less the rail), not the window's
-    assert(!m.wide || (m.view.w >= 1280 && m.view.w > m.view.h), at + "宽布局只在下棋视图 ≥ 1280 的横窗里（" + m.wide + "，视图 " + m.view.w + "）");
-    assert(m.wide === (w === 1920), at + "五档里只有 1920 的下棋视图（1856）放得下宽布局（" + m.wide + "）");
     if (w < h) {
       // the drawer's first screen: the move on the board is on it, whole
       const s = await page.evaluate(() => {
@@ -5390,7 +5347,7 @@ if (scenario()) {
     assert(r.rows >= 60, at + "棋谱有 " + r.rows + " 行");
     if (!r.curInList) console.error("A2 timeline " + at + JSON.stringify(await page.evaluate(() => window.__mlLog.filter((e, i, a) => i === 0 || e.slice(2).join() !== a[i - 1].slice(2).join() || e[1] !== "raf"))));
     assert(r.curInList, at + "当前一着在棋谱的可见范围里（" + JSON.stringify({ cur: r.curBox, list: r.listBox }) + "）");
-    assert(r.nav >= 0 && r.nav <= 16, at + "翻谱栏紧跟棋谱（" + r.nav + "px）");
+    assert(r.nav >= -0.5, at + "翻谱栏不压着棋谱（" + r.nav + "px）");
     if (w > h) {
       assert(r.scrolls, at + "棋谱自己滚动");
       assert(r.barInPane && r.paneTop === 0, at + "翻谱栏不用滚动面板就在屏上（" + JSON.stringify(r) + "）");
@@ -5451,18 +5408,10 @@ if (scenario()) {
   await p.ctx.close();
 }
 
-// The wide layout's info column, and the 7.7 invariants re-proved in it.
-// 7.7 §1g said "the panel's width is a function of the window and of nothing
-// else" and §2 "the strips hug the board's top and bottom edges". A2 keeps the
-// first — the panel is a function of the play view's size (width AND height
-// now: the board is height-bound and the panel takes what it leaves), never
-// of a tab, a mode or the content — and replaces the second for the wide
-// layout: the strips are the info column's top and bottom cards, flush with
-// the board's top and bottom edges, one --info-gap to its left.
-// (M2: a 1504×900 window, whose play view beside the 64px rail is the
-// 1440×900 the branch measured without one. 9.0 V3: the top bar's 32px went
-// to the board, and at 1440×900 the two-column board (816) is now the larger
-// one, so the wide layout starts at a 1463px view: 1664×900, view 1600×900.)
+// 33.0: there is one landscape layout. Through 32.0 a play view wide enough
+// (1463px) moved the two strips into an info column left of the board; they
+// are the board's in every window now, so what A2 asked of the column is
+// asked of the strips at the width where it used to begin.
 if (scenario()) {
   const { ctx, page } = await open("zh-CN", "pvp", "play", "wood", { width: 1664, height: 900 });
   for (const sq of A2_ITALIAN) await mv(page, sq);
@@ -5470,38 +5419,24 @@ if (scenario()) {
   const read = () => page.evaluate(() => {
     const box = (e) => { const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: b.top, b: b.bottom, w: b.width }; };
     const top = document.querySelector(".pstrip.at-top"), bot = document.querySelector(".pstrip.at-bottom");
-    const tools = [...document.querySelectorAll("#strip-tools button")].filter((b) => getComputedStyle(b).visibility === "visible").map(box);
-    return { wide: document.getElementById("app").classList.contains("pv-wide"),
-             wrap: box(document.getElementById("board-wrap")), board: box(document.getElementById("board")),
+    const o = document.getElementById("opening-line");
+    return { wrap: box(document.getElementById("board-wrap")), board: box(document.getElementById("board")),
              top: box(top), bot: box(bot), topId: top.id, side: box(document.getElementById("side")),
-             toolsIn: tools.length === 3 && tools.every((b) => b.l >= box(top).l && b.r <= box(top).r && b.t >= box(top).t && b.b <= box(top).b),
-             opening: (() => { const o = document.getElementById("info-opening"); return o.hidden ? null : { text: o.textContent, ...box(o) }; })(),
-             panelOpening: getComputedStyle(document.getElementById("opening-line")).display,
-             gap: parseFloat(getComputedStyle(document.getElementById("app")).getPropertyValue("--info-gap")) };
+             opening: { text: o.textContent, shown: o.checkVisibility() } };
   });
   const r = await read();
-  assert(r.wide, "A2 1664×900（下棋视图 1600×900）：宽布局");
-  assert(Math.abs(r.top.t - r.wrap.t) <= 1 && Math.abs(r.bot.b - r.wrap.b) <= 1,
-    "A2：对手卡片顶 = 棋盘外框顶，自己的卡片底 = 棋盘外框底（" + [r.top.t, r.wrap.t, r.bot.b, r.wrap.b].map(Math.round).join(" / ") + "）");
-  assert([r.top, r.bot].every((c) => Math.abs(c.r - (r.wrap.l - r.gap)) <= 1 && c.l >= 0),
-    "A2：两张卡片在棋盘左边一个 --info-gap 处，在窗口里");
-  assert(r.toolsIn, "A2：悔棋 / 提示 / ☰ 在对手的卡片里");
-  assert(!!r.opening && r.opening.text.startsWith("C54") && r.opening.r <= r.wrap.l && r.opening.t > r.top.b && r.opening.b < r.bot.t,
-    "A2：开局名在两张卡片之间（" + JSON.stringify(r.opening) + "）");
-  assert(r.panelOpening === "none", "A2：…面板里那一行让位，不说两遍");
+  const hugs = (x) => [x.top, x.bot].every((c) => c.l >= x.wrap.l - 1 && c.r <= x.wrap.r + 1) && x.top.b <= x.wrap.t + 1 && x.bot.t >= x.wrap.b - 1;
+  assert(hugs(r), "33.0 1664×900：两条玩家栏在棋盘上下、和棋盘一样宽（" + JSON.stringify([r.top, r.wrap, r.bot].map((b) => [b.l, b.t, b.r, b.b].map(Math.round))) + "）");
+  assert(r.opening.shown && r.opening.text.includes("C54"), "33.0：开局名在右栏棋谱上方（" + r.opening.text.trim() + "）");
   await page.keyboard.press("f");
   await settle(page);
   const flipped = await read();
-  assert(flipped.topId === "strip-w" && Math.abs(flipped.top.t - flipped.wrap.t) <= 1, "A2：翻转棋盘，白方的卡片到上面");
+  assert(flipped.topId === "strip-w" && hugs(flipped), "A2：翻转棋盘，白方的一条到上面");
   await page.keyboard.press("f");
   await page.keyboard.press("p");
   await settle(page);
   const shut = await read();
-  // shut, the board may take the panel's room (as in the two-column layout
-  // since 7.x) and the column goes with it
-  assert(shut.wide && shut.board.w >= r.board.w && Math.abs(shut.top.t - shut.wrap.t) <= 1 &&
-    Math.abs(shut.top.r - (shut.wrap.l - shut.gap)) <= 1 && shut.top.l >= 0,
-    "A2：宽布局里收起面板，棋盘不变小，信息栏仍贴着它（" + r.board.w + " → " + shut.board.w + "）");
+  assert(shut.board.w >= r.board.w && hugs(shut), "A2：收起右栏，棋盘不变小，玩家栏仍贴着它（" + r.board.w + " → " + shut.board.w + "）");
   await ctx.close();
 
   // the panel's width, by the play view's size and nothing else — the same
@@ -5525,11 +5460,8 @@ if (scenario()) {
   }
 }
 
-// The cards at their narrowest (a 1320×800 play view — 9.0 V3: the
-// narrowest that is wide at 800 high now the top bar's 32px is the board's), in three
-// languages, with a persona, a clock and both tools: nothing overflows a card
-// and no two of its pieces lie on each other (the same pairwise test as 5c).
-// (M2: the window is 1384×800, the play view beside the 64px rail 1320×800.)
+// The strips in three languages, with a persona, a clock and both tools:
+// nothing overflows one and no two of its pieces lie on each other.
 if (scenario()) {
   for (const lang of LANGS) {
     const { ctx, page } = await open(lang, "ai", "play", "wood", { width: 1384, height: 800 });
@@ -5550,41 +5482,32 @@ if (scenario()) {
       }
       const box = s.getBoundingClientRect();
       const out = leaves.filter((l) => l.r.left < box.left - 0.5 || l.r.right > box.right + 0.5).map((l) => l.t);
-      return { id: s.id, wide: document.getElementById("app").classList.contains("pv-wide"), over: s.scrollWidth - s.clientWidth, hits, out };
+      return { id: s.id, over: s.scrollWidth - s.clientWidth, hits, out };
     }));
     for (const c of r) {
-      assert(c.wide && c.over <= 0 && c.hits.length === 0 && c.out.length === 0,
-        `A2 ${lang} 1384×800（视图 1320×800）：${c.id} 卡片里没有溢出、没有叠在一起的东西（${JSON.stringify(c)}）`);
+      assert(c.over <= 0 && c.hits.length === 0 && c.out.length === 0,
+        `A2 ${lang} 1384×800：${c.id} 玩家栏里没有溢出、没有叠在一起的东西（${JSON.stringify(c)}）`);
     }
     await ctx.close();
   }
 }
 
-// The layout is decided by the play view's own box, not the window's: the
-// navigation rail beside it (v8-0-plan A1, 64px from 821px wide) takes width
-// the play view does not have. With the real rail (the branch simulated it by
-// narrowing #app): a 1340 window is a 1276 play view and stays two-column, a
-// 1600 one is 1536 and goes wide — and whichever it is, the rail, the board
-// and the panel sit side by side without overlapping.
+// The play view is the window less the navigation rail (76px since 33.0), and
+// rail, board and panel sit side by side without overlapping.
 if (scenario()) {
-  for (const [w, wide] of [[1340, false], [1600, true]]) {
+  for (const w of [1340, 1600]) {
     const { ctx, page } = await open("zh-CN", "pvp", "play", "wood", { width: w, height: 900 });
     await settle(page);
     const r = await page.evaluate(() => {
-      const a = document.getElementById("app");
       const box = (id) => document.getElementById(id).getBoundingClientRect();
-      const col = [...document.querySelectorAll(".pstrip, #info-col > *")].filter((e) => e.getBoundingClientRect().width > 0)
-        .map((e) => e.getBoundingClientRect().left);
-      return { wide: a.classList.contains("pv-wide"), pv: a.style.getPropertyValue("--pv-w"),
+      return { pv: document.getElementById("app").style.getPropertyValue("--pv-w"),
                stage: document.querySelector("#app > .stage").clientWidth, railR: box("rail").right,
-               sideR: box("side").right, wrapR: box("board-wrap").right, wrapL: box("board-wrap").left, sideL: box("side").left,
-               colL: col.length ? Math.min(...col) : null };
+               sideR: box("side").right, wrapR: box("board-wrap").right, wrapL: box("board-wrap").left, sideL: box("side").left };
     });
-    assert(r.stage === w - 64 && r.pv === r.stage + "px",
-      `A1 × A2：窗口 ${w} 的下棋视图是去掉 64px 导航栏的 ${r.stage}，--pv-w 量的就是它（${r.pv}）`);
-    assert(r.wide === wide, `A2：窗口 ${w}、下棋视图 ${r.stage} → ${wide ? "" : "不"}用宽布局（按视图自己的宽度）`);
-    assert(r.sideR <= w + 0.5 && r.wrapR <= r.sideL + 0.5 && r.wrapL >= r.railR && (r.colL == null || r.colL >= r.railR - 0.5),
-      `A1 × A2：导航栏、信息栏、棋盘、面板左右排开互不压盖（栏右缘 ${Math.round(r.railR)}，信息栏左缘 ${r.colL == null ? "-" : Math.round(r.colL)}，棋盘 ${Math.round(r.wrapL)}–${Math.round(r.wrapR)}，面板 ${Math.round(r.sideL)}–${Math.round(r.sideR)}）`);
+    assert(r.stage === w - 76 && r.pv === r.stage + "px",
+      `A1 × A2：窗口 ${w} 的下棋视图是去掉 76px 导航栏的 ${r.stage}，--pv-w 量的就是它（${r.pv}）`);
+    assert(r.sideR <= w + 0.5 && r.wrapR <= r.sideL + 0.5 && r.wrapL >= r.railR,
+      `A1 × A2：导航栏、棋盘、右栏左右排开互不压盖（栏右缘 ${Math.round(r.railR)}，棋盘 ${Math.round(r.wrapL)}–${Math.round(r.wrapR)}，右栏 ${Math.round(r.sideL)}–${Math.round(r.sideR)}）`);
     await ctx.close();
   }
 }
@@ -5617,26 +5540,24 @@ if (scenario()) {
         const w = box(document.getElementById("board-wrap")), b = box(document.getElementById("eval-bar"));
         const hit = (a, c) => !(a.right <= c.left || a.left >= c.right || a.bottom <= c.top || a.top >= c.bottom);
         const others = [document.getElementById("rail"), document.getElementById("side"),
-          ...document.querySelectorAll("#info-col > *, .pstrip")].filter((e) => e && e.offsetParent && box(e).width > 0);
+          ...document.querySelectorAll(".pstrip")].filter((e) => e && e.offsetParent && box(e).width > 0);
         const side = document.getElementById("side");
         const sr = box(side);
         const past = [...document.querySelectorAll("#eval-wrap *")].filter((e) => e.offsetParent && box(e).width > 0 && box(e).right > sr.right + 1)
           .map((e) => e.id || e.className);
-        return { layout: document.getElementById("app").classList.contains("pv-wide") ? "wide" : "two",
-          wt: w.top, wb: w.bottom, bt: b.top, bb: b.bottom, bl: b.left,
+        return { wt: w.top, wb: w.bottom, bt: b.top, bb: b.bottom, bl: b.left,
           num: (() => { const n = box(document.getElementById("eval-bar-text")); return { l: n.left, w: n.width, r: n.right }; })(),
           // the rail beside the board (portrait's is a bar below it)
           railR: (() => { const x = document.getElementById("rail"); const q = x && x.offsetParent ? box(x) : null;
             return q && q.top < w.bottom && q.bottom > w.top ? q.right : 0; })(),
           on: others.filter((e) => hit(b, box(e))).map((e) => e.id || e.className),
-          inset: document.getElementById("eval-bar-row").classList.contains("is-inset"),
           scroll: side.scrollWidth - side.clientWidth, past,
           km: !!document.getElementById("rv-km") && !document.getElementById("rv-km").hidden, report: !document.getElementById("report-card").hidden };
       });
-      const tag = `${vp.width}×${vp.height} ${frame}（${r.layout}${r.inset ? "，贴框内" : ""}）`;
+      const tag = `${vp.width}×${vp.height} ${frame}`;
       assert(Math.abs(r.bt - r.wt) <= 1 && Math.abs(r.bb - r.wb) <= 1,
         `A4：${tag} 评估条与棋盘外框上下对齐（框 ${Math.round(r.wt)}–${Math.round(r.wb)}，条 ${Math.round(r.bt)}–${Math.round(r.bb)}）`);
-      assert(r.bl >= 0 && r.on.length === 0, `A4：${tag} 评估条不压导航栏、信息栏、面板（${r.on.join(", ") || "无"}）`);
+      assert(r.bl >= 0 && r.on.length === 0, `A4：${tag} 评估条不压导航栏、玩家栏、右栏（${r.on.join(", ") || "无"}）`);
       // 14.0 A1: in the window and clear of the rail — 「+5.6」 read 「.6」 under it
       assert(r.num.w <= 1 || (r.num.l >= r.railR && r.num.r <= vp.width),
         `A4：${tag} 评估条的分数要么整个露在导航栏右边，要么交给曲线和读屏（${Math.round(r.num.l)}–${Math.round(r.num.r)}，导航栏到 ${Math.round(r.railR)}）`);
@@ -5737,11 +5658,11 @@ if (scenario()) {
       });
       const tag = `T1 对手卡 (${lang}, ${viewport.width}×${viewport.height})`;
       const r = await measure();
-      // 19.0 S5: five cards (eight through 18.0), and the dialog's controls
-      // as it opens — mode, cards, 全部, side, clock, 更多选项, cancel, start — at most 20
-      assert(r.ladder > 5 && r.cards === 5, `${tag}: 阶梯 ${r.ladder} 位对手里露出 5 张卡 (${r.cards})`);
-      assert(r.picked.length === 1, `${tag}: 选中的那位在这 5 张里 (${r.picked.join(", ") || "—"})`);
-      assert(r.controls <= 20, `${tag}: 对话框打开时可点的控件不超过 20 个 (${r.controls})`);
+      // 33.0: the page shows all twenty-one, nothing behind 全部; what is counted
+      // is what else there is to press
+      assert(r.ladder === 21 && r.cards === 21, `${tag}: 阶梯 ${r.ladder} 位对手全在页上 (${r.cards})`);
+      assert(r.picked.length === 1, `${tag}: 选中的只有一位 (${r.picked.join(", ") || "—"})`);
+      assert(r.controls - r.cards <= 20, `${tag}: 对手之外可点的控件不超过 20 个 (${r.controls - r.cards})`);
       assert(r.cardSpill.length === 0 && r.past === 0 && r.sideways <= 0,
         `${tag}: ${r.cards} 张卡片都在对话框里、名字和分数没被截 (${r.cardSpill.join(", ") || "—"}; ${r.sideways}px)`);
       assert(r.more === 0, `${tag}: 「更多选项」收着时里面的按钮一个也不露 (${r.more})`);
@@ -5753,7 +5674,7 @@ if (scenario()) {
       assert(o.more >= 5 && o.moreSpill.length === 0 && o.morePast === 0 && o.sideways <= 0,
         `${tag}: 打开「更多选项」，${o.more} 个按钮都在对话框里、字不出按钮、不横向滚动 (${o.moreSpill.join(", ") || "—"}; ${o.sideways}px)`);
       assert(o.cards === 21 && o.cardSpill.length === 0 && o.past === 0,
-        `${tag}: …对手卡展开成全部 ${o.cards} 张，都在对话框里、没被截 (${o.cardSpill.join(", ") || "—"})`);
+        `${tag}: …对手卡仍是 ${o.cards} 张，都在对话框里、没被截 (${o.cardSpill.join(", ") || "—"})`);
       assert(errs.length === 0, `${tag}: 没有页面异常 — ` + errs.join(" / "));
       await ctx.close();
     }

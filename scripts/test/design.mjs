@@ -142,7 +142,10 @@ export async function run() {
     {
       const bar = /\.replay-bar\s*\{([^}]*)\}/.exec(stripped);
       assert(!!bar, ".replay-bar is styled");
-      assert(/background:\s*transparent/.test(bar[1]), "the replay bar carries no fill");
+      // 33.0: it stands at the foot of the column while the list scrolls under
+      // it, so it is painted — in the column's own colour, which is no slab
+      assert(/background:\s*var\(--pane-bg\)/.test(bar[1]) && /position:\s*sticky/.test(bar[1]) && /bottom:\s*0/.test(bar[1]),
+        "the replay bar stands at the column's foot in the column's own colour, no fill of its own");
       // 16.0 K: and no box — four quiet buttons, not an outlined bar
       assert(!/\bborder:/.test(bar[1]) && /gap:\s*4px/.test(bar[1]),
         "…and is a group of quiet buttons, not an outlined container (16.0 K)");

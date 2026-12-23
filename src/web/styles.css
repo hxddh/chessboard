@@ -467,6 +467,9 @@
     [data-theme="dark"][data-board="wood"] {
       --sq-light: #e5d8c1;
       --sq-dark: #a48264;
+      /* a deeper square under the same ink: the dot goes darker to stay as plain */
+      --sq-dot: rgba(12, 6, 0, var(--mark-soft));
+      --sq-ring: rgba(12, 6, 0, var(--mark-soft));
     }
     /* Board mark strength — one scale, three steps, all four boards.
 
@@ -515,7 +518,7 @@
          play-layout.js writes the measured --pv-w / --pv-h (see .stage).
          Through 32.0 the panel was glued to the window's right edge, the board
          sat 4px from the top and the bottom, and a wide window grew a third
-         column on the left (pv-wide) for the names and the clocks. */
+         column on the left for the names and the clocks. */
       --bd-k: .912;
       /* v8-0-plan A1: the navigation's column on a wide window, or its row at
          the foot of a narrow one (--nav-h; 33.0: the foot, where a thumb and
@@ -925,6 +928,7 @@
        one. A heading at the top, what it is about in the middle, what you can
        do at the foot. (A narrow window lays it over the board instead, and
        there it is a sheet with a surface: see the media rules below.) */
+    .side { --pane-bg: var(--panel); }
     .side {
       position: absolute; right: 0; top: 0; bottom: var(--nav-h);
       width: var(--side-w); z-index: 30;
@@ -943,6 +947,7 @@
           right: auto; bottom: auto;
           left: calc(var(--rail-w) + var(--lead, 0px) + var(--bd) + var(--gap));
           top: calc((var(--pv-h) - var(--bd)) / 2); height: calc(var(--bd) + var(--ext, 0px));
+          --pane-bg: var(--bg);
           background: transparent; padding: 0;
           transform: none; opacity: 0; visibility: hidden;
           transition: opacity var(--dur-base) var(--ease);
@@ -1157,7 +1162,7 @@
     .opening-line[hidden] { display: none; }
     /* 7.8 §1b: blank but still taking its line, so the notation does not move */
     .opening-line.vacant {
-      visibility: hidden; height: calc(32px + 2.125rem + 4px + 1.3125rem);
+      visibility: hidden; height: calc(var(--ctl-h-sm) + 1.625rem * var(--lh-tight) + 4px + 0.875rem * var(--lh-body));
     }
     /* 9.0 S5: no tab row — the panel is one page (its 设置 tab is the
        settings page now), and the pane starts at the panel's top */
@@ -1170,7 +1175,6 @@
     @media (max-aspect-ratio: 1/1) { .side-pane .lesson-controls { position: static; } }
     @media (min-width: 821px) {
       @media not all and (max-aspect-ratio: 1/1) {
-        .training { --pane-bg: var(--bg); }
         .training .side-pane { margin-bottom: 0; }
         #app.training.panel-open .acts { grid-template-columns: 64px 64px; width: auto; height: var(--ctl-h-lg); }
         .training:has(#btn-hint:not(.slot-empty)) .side-pane .lesson-controls { padding-left: calc(var(--ctl-h-lg) + 24px); }
@@ -1658,9 +1662,12 @@
     /* the replay keys: the last line of the column, with a hairline under it */
     .replay-bar {
       flex: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px;
-      margin-top: auto; padding: 8px 0;
+      /* last whatever else the column holds, so ◀ ▶ stay under the pointer
+         while the game is walked through; a long column scrolls behind them */
+      order: 1; margin-top: auto; padding: 8px 0;
+      position: sticky; bottom: 0; z-index: 1;
       border-bottom: 1px solid var(--line);
-      background: transparent;
+      background: var(--pane-bg);
     }
     .replay-bar button {
       appearance: none; border: 0; background: transparent;
@@ -1900,7 +1907,7 @@
     .lesson-controls {
       display: flex; gap: 12px;
       position: sticky; bottom: 0; margin-top: auto; padding-top: 16px;
-      background: var(--pane-bg, transparent);
+      background: var(--pane-bg);
     }
     :is(#pz-run, #pz-vis, #sec-editor) .lesson-controls { position: static; }
     .lesson-controls .tool-btn { flex: 1; }
@@ -2865,7 +2872,7 @@
        screen. Held and dragged sideways it scrubs the game; a vertical
        swipe still scrolls the panel. */
     #eval-curve {
-      display: block; width: 100%; height: 112px; border-radius: 0; background: transparent; touch-action: pan-y;
+      display: block; width: 100%; height: 120px; border-radius: 0; background: transparent; touch-action: pan-y;
     }
     /* 7.8 §2: what the pointer is over on the curve — move and score — above
        the curve at the pointer's x. Not interactive: it must never be what
@@ -3628,7 +3635,10 @@ span[data-icon] { display: inline-grid; place-items: center; }
     }
     #app.panel-open .go-card > .go-mark { display: none; }
     #app.panel-open .go-txt { flex: none; height: auto; display: grid; justify-content: stretch; }
-    #app.panel-open .go-card .go-sub { order: -1; height: var(--ctl-h-sm); padding: calc((var(--ctl-h-sm) - 0.8125rem * var(--lh-tight)) / 2) calc(4 * 40px) 0 0; line-height: var(--lh-tight); font-size: 0.8125rem; white-space: nowrap; }
+    #app.panel-open .go-card .go-sub { display: contents; }
+    #app.panel-open .go-card .go-rating:not([hidden])::before { content: none; }
+    #app.panel-open .go-card .go-rating { order: 1; margin: 4px 0 0; font-size: 0.8125rem; line-height: var(--lh-body); color: var(--muted); }
+    #app.panel-open .go-card .go-reason { order: -1; height: var(--ctl-h-sm); padding: calc((var(--ctl-h-sm) - 0.8125rem * var(--lh-tight)) / 2) calc(4 * 40px) 0 0; line-height: var(--lh-tight); font-size: 0.8125rem; white-space: nowrap; }
     #app.panel-open .go-card .go-result { font-size: 2.875rem; }
     #app.panel-open .go-say:not([hidden]) { display: block; margin: 8px 0 0; font-size: 0.875rem; line-height: var(--lh-prose); color: var(--muted); }
     #app.panel-open .go-ach { align-self: flex-start; margin-top: 12px; }
@@ -4012,20 +4022,11 @@ span[data-icon] { display: inline-grid; place-items: center; }
 /* 偏好 is not a view: it stands apart at the foot of the column */
 .rail-end { margin-top: auto; }
 
-/* 26.0 C: where the page moves the window. WebView2 with
-   IsNonClientRegionSupportEnabled (src/native/webview2_host.cpp) answers a
-   press on `app-region: drag` as the title bar's: it moves the window, a
-   double-click maximizes it. Only the narrow layout has a bar of its own,
-   the rail's row along the top; its buttons, and whatever can lie over that
-   row (the panel, a page, the toast, the storage notice, a dialog, the move
-   menu), are no-drag — a no-drag box later in the document is cut out of the
-   drag box, and an overlay without one would lose its clicks there.
-   WKWebView ignores the property: the Mac's drag strip is native
-   (src/native/mac_chrome.m). */
-@media (max-width: 820px) {
-  .rail { -webkit-app-region: drag; app-region: drag; }
-  .rail-btn, .side, .page, .toast, .storage-fault, .modal-bg, .move-menu { -webkit-app-region: no-drag; app-region: no-drag; }
-}
+/* 33.0: no part of the page moves the window. 26.0's one drag region was the
+   narrow layout's row of navigation along the top; that row is at the foot of
+   the window now, where nobody drags from, and the system's title bar is
+   above the page in every window (WebView2's non-client support stays on in
+   webview2_host.cpp, with nothing to answer for). */
 
 @media (max-width: 820px) {
   /* over the drawer and its scrim: the way out of either to anywhere else is

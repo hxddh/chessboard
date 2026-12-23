@@ -9,7 +9,7 @@
  *                     of the board and its column is worked out from
  *                     (styles.css #app). 33.0: there is one landscape layout;
  *                     through 32.0 a wide window had a third column on the
- *                     left (pv-wide), decided here.
+ *                     left, decided here.
  *   the move strip    In a portrait window the drawer's first screen used to
  *                     be tabs and the opening name, with the notation below
  *                     the fold. A strip of the mainline, one line that

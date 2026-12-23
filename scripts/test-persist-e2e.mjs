@@ -271,7 +271,7 @@ const PLACEMENT = STUDY.split(" ")[0];
     chunks: performance.getEntriesByType("resource").filter((e) => /chunk-(merida|pieces-\w+)\.js$/.test(e.name)).map((e) => e.name.split("/").pop()),
     drawn: window.__chess.board().imageRedraws,
   }));
-  assert(r.attrs === "day/wood/frame", "S8: an 18.0 marble board opens on wood, the rest of the look kept (" + r.attrs + ")");
+  assert(r.attrs === "light/wood/frame", "S8: an 18.0 marble board opens on wood, the rest of the look kept (" + r.attrs + ")");
   assert(r.chunks.join() === "chunk-merida.js" && r.drawn >= 1,
     "S8: an 18.0 Fantasy opens on Merida — its chunk fetched and drawn, no removed set's asked for (" + r.chunks.join(", ") + "; " + r.drawn + " draws)");
   await page.click('.rail-btn[data-view="settings"]');

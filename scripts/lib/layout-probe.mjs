@@ -14,10 +14,9 @@
  *
  *   band   A band is a strip of the play view with no content anywhere
  *          along it: an x-interval that no content box crosses at any height
- *          under the top bar (1920 wide: "左右各空 258px" is two of these), or
+ *          (1920 wide: "左右各空 258px" is two of these), or
  *          a y-interval that none crosses at any x. Content is the board and
- *          its frame, the player strips, the left info column's cards, the
- *          notation strip and the side panel while it is open. `band` is the
+ *          its frame, the player strips, the notation strip and the side panel while it is open. `band` is the
  *          widest one.
  *   share  the board's squares (the canvas) as a fraction of the play view.
  *   shareWin  …and of the whole window, rail included (M2: with a 64px rail
@@ -49,15 +48,13 @@ export function layoutProbe() {
   // the play view: .stage, which is #app less the navigation rail (M2, A1);
   // on 107838a ("before") there was no rail and the two were the same box
   const A = r(document.querySelector("#app > .stage") || app);
-  const chrome = document.querySelector(".chrome");
-  const top = A.top + (chrome && shown(chrome) ? r(chrome).height : 0);
+  const top = A.top;
   const side = document.getElementById("side");
   const open = app.classList.contains("panel-open");
   const boxes = [];
   const add = (e) => { if (shown(e)) boxes.push(r(e)); };
   add(document.getElementById("board-wrap"));
   for (const e of document.querySelectorAll(".pstrip")) add(e);
-  for (const e of document.querySelectorAll("#info-col > *")) add(e);
   add(document.getElementById("move-strip"));
   if (open && side) {
     const b = r(side);
@@ -134,6 +131,5 @@ export function layoutProbe() {
     side: open && side ? round(r(side).width) : null,
     rows: rows.length, gutter: round(gutter), pitch: round(pitch), nav: round(nav),
     first: cells.filter(inView).length, moves: cells.filter((e) => e.closest("#move-list")).length,
-    wide: app.classList.contains("pv-wide"),
   };
 }
