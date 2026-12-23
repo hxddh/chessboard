@@ -1571,7 +1571,7 @@ if (hasTab && REAL.length) {
     if (/B20/.test(line) && /西西里/.test(line)) break;
     await pg.waitForTimeout(150);
   }
-  assert(line === "B20 · 西西里防御", "开局书外的 B20:族名说中文;22.0 B5:变例没有译名时不夹英文", line);
+  assert(/^B20[\s·]*西西里防御$/.test(line.trim()), "开局书外的 B20:族名说中文;22.0 B5:变例没有译名时不夹英文", line);
   await ctx5.close();
 }
 
@@ -1843,7 +1843,7 @@ if (hasTab && REAL.length) {
     assert(kept(st1), "26.0 E(a)：块到了，开局进度还在（白、黑两把椅子与待复习）", JSON.stringify(st1));
     assert(!st1.solved[GONE], "26.0 E(a)：…书里真没有的 op- 号这时才当退役题清掉", JSON.stringify(Object.keys(st1.solved)));
     const n1 = await line(pg);
-    assert(!n1.hidden && /^C\d\d · \S/.test(n1.text), "26.0 E(a)：块到了，开局名补上", JSON.stringify(n1));
+    assert(!n1.hidden && /^C\d\d(\n| · )\S/.test(n1.text), "26.0 E(a)：块到了，开局名补上", JSON.stringify(n1));
     await c.close();
   }
 

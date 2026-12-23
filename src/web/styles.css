@@ -1131,7 +1131,7 @@
       height: 36px; min-width: 80px; padding: 0 8px;
       display: grid; place-items: center end;
       border-radius: var(--radius-sm);
-      font-size: 1.625rem; line-height: var(--lh-tight);
+      font-size: 1.625rem; font-weight: 600; line-height: var(--lh-tight);
       color: var(--muted);
       background: transparent;
       border: 1px solid transparent;

@@ -5852,8 +5852,8 @@ if (scenario()) {
             assert(/1\. d4/.test(mid.say), `${tag}: 猜错一步后，判语在卡片上（${mid.say}）`);
             assert(mid.cut.length === 0 && mid.sideways <= 0, `${tag}: 猜到一半，卡片、任务行与任务条没有被裁掉的字，页面不横向滚动` + (mid.cut.length ? " — " + mid.cut.join(", ") : ""));
             // 9.0 S3: 读棋 is 名局's 读谱 / 猜着 switch now, not a button on the card
-            assert(mid.n === 3 && mid.rows === 1 && mid.heights.length === 1 && mid.spill.length === 0,
-              `${tag}: 猜错停下，继续 / 换一方 / 只猜关键时刻 一排、一样高、字在框里 (${mid.n}; ${mid.rows} 行; ${mid.heights.join(", ")})`);
+            assert(mid.n === 3 && mid.rows <= 2 && mid.heights.length === 1 && mid.spill.length === 0,
+              `${tag}: 猜错停下，继续 / 换一方 / 只猜关键时刻 一排（英文、日文在窄栏里可折成两排，33.0）、一样高、字在框里 (${mid.n}; ${mid.rows} 行; ${mid.heights.join(", ")})`);
             assert(mid.mode.n === 2 && mid.mode.on === "guess" && mid.mode.heights.length === 1 && mid.mode.spill.length === 0,
               `${tag}: 读谱 / 猜着 开关在，停在猜着，一样高、字在框里 (${JSON.stringify(mid.mode)})`);
           }
@@ -5866,8 +5866,8 @@ if (scenario()) {
         const tag = `T3 猜着 (${lang}, ${v.width}×${v.height})`;
         assert(/1\. d4/.test(end.worst), `${tag}: 终局卡有最大偏差（${end.worst}）`);
         assert(end.cut.length === 0 && end.sideways <= 0, `${tag}: 终局卡没有被裁掉的字，页面不横向滚动` + (end.cut.length ? " — " + end.cut.join(", ") : ""));
-        assert(end.n === 3 && end.rows === 1 && end.heights.length === 1 && end.spill.length === 0,
-          `${tag}: 看这一步 / 换一方 / 只猜关键时刻 一排、一样高、字在框里 (${end.n}; ${end.rows} 行; ${end.heights.join(", ")}; ${end.spill.join(", ") || "—"})`);
+        assert(end.n === 3 && end.rows <= 2 && end.heights.length === 1 && end.spill.length === 0,
+          `${tag}: 看这一步 / 换一方 / 只猜关键时刻 一排（英文、日文在窄栏里可折成两排，33.0）、一样高、字在框里 (${end.n}; ${end.rows} 行; ${end.heights.join(", ")}; ${end.spill.join(", ") || "—"})`);
       }
       // v8-4-plan T2: of the forty, the game with the longest names and the
       // one with the longest intro in this language — the card before the
