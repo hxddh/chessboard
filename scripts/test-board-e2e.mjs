@@ -1566,8 +1566,8 @@ for (const appearance of ["light", "dark"]) {
     // v8-0-plan A4: level with the frame, not with the squares (it ran from
     // the squares' top edge, 17px under the frame's)
     // 33.0: right of the board, between it and the column
-    const gaugeOk = g.gauge.x >= B.x + 8 * g.geo.step - 0.5 && Math.abs(g.gauge.y - g.wrapY) <= 1 && Math.abs(g.gauge.b - g.wrapB) <= 1;
-    assert(gaugeOk, `${w}×${h} 盘内:竖评估条在棋盘右侧、与外框上下对齐(条 ${g.gauge.x.toFixed(0)}–${g.gauge.r.toFixed(0)} × ${g.gauge.y.toFixed(0)}–${g.gauge.b.toFixed(0)},格子到 ${(B.x + 8 * g.geo.step).toFixed(0)} 止,框 ${g.wrapY.toFixed(0)}–${g.wrapB.toFixed(0)})`);
+    const gaugeOk = g.gauge.x >= B.x + 8 * s - 0.5 && Math.abs(g.gauge.y - g.wrapY) <= 1 && Math.abs(g.gauge.b - g.wrapB) <= 1;
+    assert(gaugeOk, `${w}×${h} 盘内:竖评估条在棋盘右侧、与外框上下对齐(条 ${g.gauge.x.toFixed(0)}–${g.gauge.r.toFixed(0)} × ${g.gauge.y.toFixed(0)}–${g.gauge.b.toFixed(0)},格子到 ${(B.x + 8 * s).toFixed(0)} 止,框 ${g.wrapY.toFixed(0)}–${g.wrapB.toFixed(0)})`);
     assert(!out.errs.length && !inn.errs.length, `${w}×${h} 坐标两种位置:没有页面异常`);
   }
   // a light theme: same rules, its own square colours
@@ -1765,7 +1765,9 @@ for (const appearance of ["light", "dark"]) {
     `双人模式只显示「谁执白」、棋钟和「更多选项」(${s.rows.join(",")})`);
   await page.click('#ng-host #color-seg button[data-color="b"]'); await settle(page);
   // 9.0 S2: 5+3 is under 更多选项, which stays in 双人 (its style row hides)
-  await page.click("#ng-custom > summary"); await settle(page);
+  // (it keeps the state it was left in, so it is opened only if shut)
+  if (!await page.evaluate(() => document.getElementById("ng-custom").open)) await page.click("#ng-custom > summary");
+  await settle(page);
   await page.click('#ng-custom #clock-seg-more button[data-tc="5+3"]'); await settle(page);
   await page.click("#ng-start"); await settle(page);
   s = await state();
@@ -2142,10 +2144,11 @@ for (const appearance of ["light", "dark"]) {
     const at = vp.width + "×" + vp.height;
     const flat = await open(null, vp);
     const g = await geometry(flat.page);
-    assert(g.attrs === "day/wood/flat", `A3 ${at} 新用户:浅色系统下是浅色外壳、木盘、平盘(${g.attrs})`);
+    assert(g.attrs === "light/wood/flat", `A3 ${at} 新用户:浅色系统下是浅色外壳、木盘、平盘(${g.attrs})`);
     assert(g.frame === 0 && g.wrapBg === "none", `A3 ${at} 平盘没有木框(外框 ${g.frame}px,背景 ${g.wrapBg})`);
-    assert(g.radius >= 2 && g.radius <= 4, `A3 ${at} 平盘圆角 2–4px(${g.radius}px)`);
-    assert(g.coords === "in", `A3 ${at} 平盘坐标写在格子里(data-coords=${g.coords})`);
+    assert(g.radius >= 4 && g.radius <= 6, `A3 ${at} 平盘圆角 4–6px,33.0(${g.radius}px)`);
+    // 33.0: by default the coordinates stand outside the flat board, over no man
+    assert(g.coords === "out", `A3 ${at} 平盘坐标默认在盘外(data-coords=${g.coords})`);
     const rects = [];
     for (const via of [null, "board", "general"]) rects.push(await rectOn(flat.page, via));
     assert(new Set(rects).size === 1, `A3 ${at} 平盘:去一趟设置页再回来,棋盘矩形逐像素不变(${[...new Set(rects)].join(" / ")})`);
@@ -2154,7 +2157,7 @@ for (const appearance of ["light", "dark"]) {
     // the wooden frame is still there, one choice away, as it was
     const framed = await open({ mode: "pvp", langId: "zh-CN", appearance: "dark", boardId: "wood", boardFrame: "frame" }, vp);
     const h = await geometry(framed.page);
-    assert(h.attrs === "wood/wood/frame" && h.frame === 17 && /gradient/.test(h.wrapBg) && h.coords === "out",
+    assert(h.attrs === "dark/wood/frame" && h.frame === 17 && /gradient/.test(h.wrapBg) && h.coords === "out",
       `A3 ${at} 选木框:17px 木框、渐变、坐标印在框上,与 7.x 相同(${h.attrs},${h.frame}px,${h.coords})`);
     assert(g.step > h.step, `A3 ${at} 平盘的格子比木框大(${h.step.toFixed(1)} → ${g.step.toFixed(1)})`);
     await framed.ctx.close();
@@ -2213,7 +2216,7 @@ for (const appearance of ["light", "dark"]) {
         pressed: [on("#appearance-seg button"), on("#board-pick-seg button"), on("#frame-seg button")].map((x) => x.join("")).join("/") };
     });
     let st = await state();
-    assert(st.attrs === "wood/wood/flat" && st.pressed === "跟随系统/木/平盘",
+    assert(st.attrs === "dark/wood/flat" && st.pressed === "跟随系统/木/平盘",
       `A3 选择器:深色系统下跟随系统 = 深色外壳(${st.attrs};按下的是 ${st.pressed})`);
     // the pickers live on the settings page (9.0 S5; the preferences window of
     // v8-0-plan A1 before it), opened the way a person opens it: board, frame
@@ -2222,8 +2225,8 @@ for (const appearance of ["light", "dark"]) {
     const pick = async (sel) => { await page.click(sel); await settle(page); };
     await pick('#board-pick-seg button[data-board-id="green"]');
     st = await state();
-    assert(st.attrs === "night/green/flat" && st.saved.startsWith("system/green/flat"),
-      `A3 选绿盘:冷色棋盘配冷色外壳(${st.attrs}),设置里记下(${st.saved})`);
+    assert(st.attrs === "dark/green/flat" && st.saved.startsWith("system/green/flat"),
+      `A3 选绿盘:外壳仍是深色那一套,不跟着棋盘变(${st.attrs}),设置里记下(${st.saved})`);
     const appIn = await page.evaluate(() => !!document.querySelector("#set-general #appearance-seg"));
     assert(appIn, "9.0 S5 浅色 / 深色在设置页的「通用」里,不在「棋盘」里");
     await pick("#cat-general");
@@ -2231,7 +2234,7 @@ for (const appearance of ["light", "dark"]) {
     await pick("#cat-board");
     await pick('#frame-seg button[data-frame="frame"]');
     st = await state();
-    assert(st.attrs === "notebook/green/frame" && st.saved.startsWith("light/green/frame") && st.pressed === "浅色/绿/木框",
+    assert(st.attrs === "light/green/frame" && st.saved.startsWith("light/green/frame") && st.pressed === "浅色/绿/木框",
       `A3 选浅色、木框:${st.attrs},${st.saved},按下 ${st.pressed}`);
     // the board chosen is the board drawn: blue's colours on the canvas,
     // flat (17.0 T). 9.0 S5: the settings page covers the board, so it is
@@ -2346,11 +2349,11 @@ for (const appearance of ["light", "dark"]) {
       const r = c.getBoundingClientRect(), b = w.getBoundingClientRect();
       const cv = document.getElementById("board").getBoundingClientRect();
       const s = document.querySelector(".pstrip.at-bottom");
-      return { shown: !!c.offsetParent, clear: r.top >= cv.bottom - 0.5, under: Math.abs(r.left - b.left) <= 1 && Math.abs(r.right - b.right) <= 1,
+      return { shown: !!c.offsetParent, clear: r.left >= cv.right, under: r.top >= cv.top - 1 && r.bottom <= cv.bottom + 1,
         strip: getComputedStyle(s).visibility, result: document.getElementById("go-result").textContent };
     });
-    assert(card.shown && card.clear && card.under && card.strip === "hidden",
-      `9.0 M1 终局：结果条在棋盘下沿、占底部玩家栏的位置，不压 64 格（${JSON.stringify(card)}）`);
+    assert(card.shown && card.clear && card.under && card.strip === "visible",
+      `33.0 终局：结果在棋盘右边那一栏里，不出棋盘上下沿，不压 64 格，玩家栏还在（${JSON.stringify(card)}）`);
     // 10.0 M0: the score on the strip says what it is
     const score = await page.evaluate(() => { const r = document.getElementById("result-b"); return [r.textContent, r.title]; });
     assert(score[0] === "1" && score[1].startsWith("本局得分：1"), "10.0 M0 终局：玩家栏上的比分有说明（" + score + "）");
@@ -2458,9 +2461,13 @@ for (const appearance of ["light", "dark"]) {
     const f = kingSq.charCodeAt(0) - 97, rk = 8 - Number(kingSq[1]);
     const ki = (flip ? 7 - rk : rk) * 8 + (flip ? 7 - f : f);
     assert(shifts[ki] < 20, `A5 做题：解出（将杀）之后，被杀的王格上没有将军的红光 —— 成功不用红色（红移 ${shifts[ki]}）`);
-    // nowhere on the board, in fact
-    const red = shifts.filter((x) => x >= 20).length;
-    assert(red === 0, `A5 做题：解出时整块棋盘上没有一格发红（${red} 格）`);
+    // nowhere on the board, in fact. The gold of the last move shifts 20 on
+    // the 33.0 palette, a real check 44: the line stands between the two
+    const RED = 30;
+    const red = shifts.filter((x) => x >= RED).length;
+    // named, so a failure says where: index → square as drawn, and its shift
+    const redAt = shifts.map((x, i) => [i, x]).filter(([, x]) => x >= RED).map(([i, x]) => { const c = i % 8, r = i >> 3; return "abcdefgh"[flip ? 7 - c : c] + (flip ? r + 1 : 8 - r) + ":" + x; });
+    assert(red === 0, `A5 做题：解出时整块棋盘上没有一格发红（${red} 格${red ? "，" + redAt.join(" ") + "，王 " + kingSq + "，着法 " + mate.san + "，" + fen : ""}）`);
     if (SHOTS) await page.screenshot({ path: SHOTS + "/puzzle-right.png" });
     // (3) the achievement the first solve unlocks: its badge's icon, and it stays
     await page.waitForFunction(() => /成就/.test(document.getElementById("toast").textContent), null, { timeout: 6000 }).catch(() => {});

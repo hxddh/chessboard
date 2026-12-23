@@ -3877,6 +3877,8 @@ span[data-icon] { display: inline-grid; place-items: center; }
   margin-top: 0; margin-bottom: 0;
 }
 #sec-puzzle > .pz-group { margin-top: 12px; }
+/* a result is a new block, not a second line of the heading */
+#sec-puzzle > #puzzle-feedback { margin-top: 16px; }
 /* the score of a run starts under the 「solved」 count, not through it, and
    each card stands clear of the next */
 #sec-puzzle > :is(#pz-run, #pz-vis, #pz-vis ~ #pz-more) { margin-top: 24px; }
