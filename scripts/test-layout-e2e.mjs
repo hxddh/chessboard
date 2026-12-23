@@ -476,9 +476,9 @@ if (scenario()) {
   assert(!fresh.spine && !fresh.bar, "no spine, no match bar in the chrome — the strips hold the match");
   assert(fresh.w.shown && fresh.b.shown, "two strips, both drawn");
   assert(!fresh.w.top && fresh.b.top, "White (the side at the bottom of an unflipped board) has the bottom strip");
-  // 33.0: one --air (12px) off the board, the same above as below
+  // 33.0: one --air (16px, clear of the file letters) off the board, the same above as below
   const airs = (top, bot, board) => [board.t - top.b, bot.t - board.b];
-  const even = ([a, b]) => Math.abs(a - b) <= 1 && a >= 0 && a <= 13;
+  const even = ([a, b]) => Math.abs(a - b) <= 1 && a >= 0 && a <= 17;
   assert(even(airs(fresh.b, fresh.w, fresh.board)),
     "…and they stand the same small way off the board's top and bottom edges (" + [fresh.b.b, fresh.board.t, fresh.w.t, fresh.board.b].map(Math.round).join(" / ") + ")");
   assert(fresh.w.h === 40 && fresh.b.h === 40, "…40px each (" + fresh.w.h + " / " + fresh.b.h + ")");
@@ -6114,7 +6114,8 @@ if (scenario()) {
 if (scenario()) {
   for (const theme of ["wood", "night", "day", "notebook"]) {
     const { ctx, page, errs } = await open("zh-CN", "ai", "record", theme);
-    await page.evaluate(() => { const it = document.querySelector(".ach-item"); if (it) it.classList.add("got"); const all = document.querySelector(".ach-all"); if (all) all.open = true; });
+    await page.evaluate(() => { const it = document.querySelector(".ach-item"); if (it) it.classList.add("got"); const all = document.querySelector(".ach-all"); if (all) all.open = true;
+      document.getElementById("record-empty").hidden = true; }); // (33.0: a new archive shows only the ways to begin)
     await settle(page);
     const ic = page.locator(".ach-item.got .ach-ic").first();
     const png = decodePng(await ic.screenshot());
