@@ -847,12 +847,11 @@ export function createPuzzlesUI(d) {
     paintDrill(sec);
     const task = document.getElementById("puzzle-task");
     if (task) {
-      // the goal, the detail and the rating (「第 N 题」 is the chip's, 7.3 B4);
-      // the goal alone is the trainers' bar's (15.0 S3: the strip has the rating)
+      // the goal; the strip over the board has the rating (15.0 S3)
       task.dataset.goal = puzzleGoalText();
       task.textContent = store.session.puzzle.done && !store.session.puzzle.run
         ? t(store.session.puzzle.usedAnswer ? "pz.answeredNext" : "pz.solvedNext")
-        : tdot(puzzleGoalText(), store.session.puzzle.shownR != null && tf("pz.ratingOf", [store.session.puzzle.shownR]));
+        : puzzleGoalText();
     }
     renderPuzzleLine();
     renderPuzzleFeedback();

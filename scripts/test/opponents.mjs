@@ -142,8 +142,9 @@ export async function run() {
     // in ladder order, so a window of the list is a stretch of the ladder
     assert(O.PERSONAS.every((p, i) => i === 0 || O.LEVELS.indexOf(p.level) > O.LEVELS.indexOf(O.PERSONAS[i - 1].level)),
       "S2: the personas run in ladder order, so five in a row are neighbours");
-    assert(/const SHOWN = 5;/.test(fs.readFileSync(path.join(root, "src/web/js/opponents-ui.js"), "utf8")),
-      "19.0 S5: the dialog shows five opponent cards (eight through 18.0)");
+    // 33.0: all of them, in the ladder's six bands — nothing to unfold
+    assert(!/SHOWN|op-all/.test(fs.readFileSync(path.join(root, "src/web/js/opponents-ui.js"), "utf8")),
+      "33.0: the dialog shows every opponent (five with the rest folded through 32.0)");
     assert(new Set(O.PERSONAS.map((p) => p.level)).size === O.PERSONAS.length && O.PERSONAS.every((p) => O.LEVELS.includes(p.level)),
       "B4: each persona is its own rung of the ladder");
     assert(O.PERSONAS.every((p) => ctx.ChessPersona.IDS.includes(p.style)), "B4: each persona's style is one persona.js plays");

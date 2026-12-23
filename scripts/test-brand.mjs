@@ -149,8 +149,8 @@ function legibility(img) {
   const rel = (c) => { const x = c / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
   const L = ([r, g, b]) => 0.2126 * rel(r) + 0.7152 * rel(g) + 0.0722 * rel(b);
   const ratio = (a, b) => { const [x, y] = [L(a), L(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
-  for (const theme of ["wood", "night", "day", "notebook"]) {
-    const sel = theme === "wood" ? ':root, [data-theme="wood"]' : '[data-theme="' + theme + '"]';
+  for (const theme of ["dark", "light"]) {
+    const sel = theme === "dark" ? ':root, [data-theme="dark"]' : '[data-theme="' + theme + '"]';
     const start = css.indexOf(sel + " {");
     const blk = start >= 0 ? css.slice(start, css.indexOf("\n    }", start)) : "";
     const raw = new RegExp("--" + theme + "-brand: (#[0-9a-f]{6});").exec(blk);

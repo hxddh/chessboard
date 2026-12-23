@@ -120,9 +120,12 @@ async function importFile(page, text, button) {
   const file = path.join(HERE, "..", "node_modules", ".cache", "lib-e2e.pgn");
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, text);
+  // 33.0: a profile with nothing in it has one import, on the page's own first screen
+  if (!button) await page.waitForSelector("#page-me .ach-item", { state: "attached", timeout: 15000 }).catch(() => {}); // the page is drawn by its chunk
+  const first = !button && await page.isVisible("#me-first-import");
   const [chooser] = await Promise.all([
     page.waitForEvent("filechooser"),
-    page.click(button || "#lib-import"),
+    page.click(button || (first ? "#me-first-import" : "#lib-import")),
   ]);
   await chooser.setFiles(file);
   await page.waitForTimeout(600);
@@ -244,7 +247,7 @@ async function openFilters(page) {
   await page.waitForTimeout(300);
   const r = Object.assign({}, onLib, { cards: onMe.cards.concat(onLib.cards), outside: onMe.outside.concat(onLib.outside) });
   // 30.0 心智减法: 对局历史 is the library's 「最近在本机下的」, absent while empty — no card of its own
-  assert(r.cards.length >= 3 && !r.cards.some((c) => c.id === "hist-body"), "§4a 全新档案的记录页:入口、棋谱库、开局书,三张空状态卡片(19.0 S3: 统计那一张随它去掉;30.0: 对局历史并进棋谱库)",
+  assert(r.cards.length >= 1 && !r.cards.some((c) => c.id === "hist-body"), "§4a 全新档案的记录页:空状态只有开局书那一张;「我的」是一句话和三个入口(33.0: 两张空卡片合成一处)",
     JSON.stringify(r.cards));
   // 9.0 V1: no dashed boxes anywhere; an empty state is an icon, a line and
   // one action on the surface it sits on (no box), the 我的 entry card aside
@@ -252,7 +255,7 @@ async function openFilters(page) {
     r.cards.filter((c) => c.id !== "record-empty").every((c) => c.dashed === "none"),
     "§4a …全是同一种:没有虚线，空状态不画框", JSON.stringify(r.cards));
   assert(r.cards.every((c) => c.primaries <= 1), "§4a …每张至多一个主按钮", JSON.stringify(r.cards));
-  assert(r.outside.length === 0, "§4a …卡片外面没有按钮", r.outside.join(", "));
+  assert(r.outside.join() === "me-first-game,me-first-import,me-first-sync", "§4a …「我的」上只有这三个入口", r.outside.join(", "));
   assert(r.libPrimary, "§4a 空棋谱库里「导入到库」是主按钮");
   assert(Math.abs(r.repBtns[0].w - r.repBtns[1].w) <= 1 && Math.abs(r.repBtns[0].top - r.repBtns[1].top) <= 1,
     "§4a 开局书的两个导入在卡片里并排、等宽", JSON.stringify(r.repBtns));
@@ -1809,7 +1812,7 @@ async function openFilters(page) {
     await ctx.close();
   }
 
-  // (c) the diagnosis: every value whole and inside the dialog
+  // (c) the diagnosis: every value whole and inside the block (33.0: no card, so no inset)
   const games = [];
   for (let i = 0; i < 25; i++) {
     const tags = [], losses = [];
@@ -1839,7 +1842,7 @@ async function openFilters(page) {
         for (const v of document.querySelectorAll("#lib-diag .stat-v")) {
           if (!v.textContent) continue;
           const r = v.getBoundingClientRect();
-          if (v.scrollWidth > v.clientWidth + 1 || r.right > box.right - 8 || r.left < box.left + 8)
+          if (v.scrollWidth > v.clientWidth + 1 || r.right > box.right + 0.5 || r.left < box.left - 0.5)
             out.push(v.textContent + " (" + (v.scrollWidth - v.clientWidth) + "px)");
         }
         // a name may be cut only where its whole text is on the title
@@ -2411,8 +2414,10 @@ function tenThousand() {
   const ctx = await c1Context({});
   const { page, errs } = await open(ctx);
   await c1Ready(page);
-  await page.click('#rail button[data-view="me"]');
-  await page.click("#lib-analyse-one");
+  // 33.0: a new archive's 我的 has three ways in; this one is under 今天's ⋯
+  await page.click('#rail button[data-view="home"]');
+  await page.evaluate(() => { document.getElementById("today-more").open = true; });
+  await page.click("#today-analyse");
   await page.fill("#an-text", '[White "Ann"]\n[Black "Bo"]\n[Result "1-0"]\n\n1. e4 e5 2. Qh5 Nc6 3. Bc4 Nf6 4. Qxf7# 1-0\n\n[White "Cy"]\n[Black "Di"]\n[Result "0-1"]\n\n1. f3 e5 2. g4 Qh4# 0-1\n');
   await page.click("#an-go");
   await page.waitForTimeout(300);

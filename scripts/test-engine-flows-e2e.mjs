@@ -276,6 +276,9 @@ const savedAt = (page, n, ms) => until(async () => {
 
 async function importVia(page, button, text, name) {
   const file = tmpFile(name, text);
+  // 33.0: a profile with nothing in it has one import, on 我的's own first screen
+  if (button === "#lib-import") await page.waitForSelector("#page-me .ach-item", { state: "attached", timeout: 15000 }).catch(() => {}); // the page is drawn by its chunk
+  if (button === "#lib-import" && await page.isVisible("#me-first-import")) button = "#me-first-import";
   const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.click(button)]);
   await chooser.setFiles(file);
   await page.waitForTimeout(700);
@@ -1428,41 +1431,28 @@ await scenario("对手角色", async () => {
     "对手角色：新对局对话框里每档一张角色卡，每张有头像、名字、等级分和风格", JSON.stringify(dlg.cards.slice(0, 3)));
   assert(dlg.cards.every((c, i) => i === 0 || c.rating > dlg.cards[i - 1].rating), "对手角色：等级分从弱到强排",
     dlg.cards.map((c) => c.rating).join(","));
-  // 9.0 S2: was T1's three segments 入门 / 进阶 / 高手, opening on the pick's
-  // one — now there are no segments: eight cards, the ladder around the pick
+  // 33.0: all of them are on the page, in ladder order (five around the pick
+  // through 32.0, the rest behind 全部 21 位对手)
   const mid = shownIds(dlg);
-  // 19.0 S5: five (eight through 18.0) — no rating yet, so around the pick
-  assert(!dlg.seg && mid.join() === "nico,vera,sol,leo,ivy",
-    "对手角色（S5）：没有分段，打开时显示当前对手（中级·索尔）和他两边的五张卡", mid.join(","));
+  assert(!dlg.seg && mid.length === 21 && dlg.cards.find((c) => c.id === "sol").on,
+    "对手角色（33.0）：没有分段，21 位全在，当前对手（中级·索尔）亮着", mid.join(","));
   assert(dlg.cards.filter((c) => c.on).length === 1 && dlg.focus === dlg.cards.find((c) => c.on).id,
     "对手角色：空棋盘的「新局」打开时，当前的角色亮着、焦点在它上面", JSON.stringify({ focus: dlg.focus }));
-  // a card by keyboard: focus it, Space (Enter in this dialog is 开始); the
-  // window moves with the pick, and focus stays on the card
-  // 19.0 S5: a card on screen — 艾薇, the window's right end (艾瑞丝 is past it now)
+  // a card by keyboard: focus it, Space (Enter in this dialog is 开始); nothing
+  // moves under the pick, and focus stays on the card
   await page.focus('#op-grid .op-card[data-op="ivy"]');
   await page.keyboard.press("Space");
   await page.waitForTimeout(150);
   const top = await dialog();
-  // 24.0 (review-23.0 W7): a card already on screen is picked where it is —
-  // the five no longer re-centre under the pointer (the picked card jumped)
-  assert(top.cards.find((c) => c.id === "ivy").on && shownIds(top).join() === "nico,vera,sol,leo,ivy" && top.focus === "ivy",
-    "对手角色（24.0 W7）：键盘空格选艾薇，五张卡原地不动，焦点留在她身上", JSON.stringify({ shown: shownIds(top), focus: top.focus }));
-  // 10.0 M0: 更多选项 open is the whole ladder on the cards — the one place a
-  // rung is chosen; 莉娜 is at its foot. 19.0 S5: 「全部 21 位对手」 opens it too
-  const allBtn = await page.evaluate(() => { const b = document.getElementById("op-all"); return b && !b.hidden ? b.textContent.trim() : ""; });
-  assert(allBtn === "全部 21 位对手", "对手角色（S5）：五张卡下面是「全部 21 位对手」", allBtn);
-  await page.click("#op-all");
-  await page.waitForTimeout(150);
-  const all = await dialog();
-  assert(shownIds(all).length === 21 && all.cards.find((c) => c.id === "ivy").on,
-    "对手角色（10.0 M0）：打开「全部」，二十一张卡全在，艾薇还亮着", JSON.stringify(shownIds(all)));
+  // 24.0 (review-23.0 W7): a card is picked where it is
+  assert(top.cards.find((c) => c.id === "ivy").on && shownIds(top).join() === mid.join() && top.focus === "ivy",
+    "对手角色（24.0 W7）：键盘空格选艾薇，卡片原地不动，焦点留在她身上", JSON.stringify({ shown: shownIds(top), focus: top.focus }));
+  const who = () => page.evaluate(() => ({ name: document.getElementById("op-pick").textContent.trim(), face: !!document.querySelector("#ng-face svg") }));
   await page.click('#op-grid .op-card[data-op="lina"]');
   await page.waitForTimeout(150);
-  await page.click("#ng-custom > summary");
-  await page.waitForTimeout(150);
-  const low = await dialog();
-  assert(shownIds(low).join() === "pip,tomo,lina,kai,ada" && low.cards.find((c) => c.id === "lina").on,
-    "对手角色（S5）：选了莉娜再收起，五张卡挪到梯子底，莉娜亮着", JSON.stringify(shownIds(low)));
+  const w = await who();
+  assert(/莉娜/.test(w.name) && w.face && (await dialog()).cards.find((c) => c.id === "lina").on,
+    "对手角色（33.0）：点莉娜，左边是她的头像和名字，她的卡亮着", JSON.stringify(w));
   await page.click("#ng-start");
   await page.waitForTimeout(600);
   const st = await page.evaluate(() => ({
@@ -1471,14 +1461,14 @@ await scenario("对手角色", async () => {
     level: document.getElementById("black-level").textContent.trim(),
     hello: document.getElementById("op-hello").hidden ? "" : document.getElementById("op-hello").textContent.trim(),
     card: document.getElementById("idle-name").textContent.trim(),
-    face: !!document.querySelector("#idle-av.portrait svg"),
+    face: !!document.querySelector(".pstrip.at-top svg"),
   }));
   assert(st.s.difficulty === "learner" && st.s.personaId === "principled" && st.role === "莉娜" && /练习 \d+ · 重原则/.test(st.level),
     "对手角色：选莉娜 = 练习档 × 重原则，对阵条写着名字、档位、等级分和风格", JSON.stringify(st));
   // 27.0 (review-26.0 §5.4): a persona picked is a persona kept — 跟着我的水平 off
   assert(st.s.oppAuto === false, "对手角色（27.0）：点了一位对手，「跟着我的水平」就关了", JSON.stringify({ oppAuto: st.s.oppAuto }));
   // v11-0-plan P: the card names her once, beside her face; the line is hers alone
-  assert(st.card === "莉娜" && st.face && st.hello && !/^莉娜/.test(st.hello), "对手角色：开局前，空棋盘的卡片上是她的头像、名字和开场白", JSON.stringify(st));
+  assert(st.card === "莉娜" && st.face && st.hello && !/^莉娜/.test(st.hello), "对手角色：开局前，空棋盘的右栏是她的名字和开场白，头像在棋盘上方", JSON.stringify(st));
   await page.evaluate(() => { window.__uci = []; });
   await clickMove(page, "e2", "e4");
   const n = await until(() => plies(page).then((p) => (p >= 2 ? p : 0)), 20000, 150);

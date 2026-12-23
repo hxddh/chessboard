@@ -26,7 +26,7 @@
 export const READING = [
   "#lesson-text", "#lesson-task", "#lesson-fb", "#puzzle-task", "#pz-about-rows",
   "#rv-summary", "#review-body", "#why-line", "#human-line", "#opening-line",
-  "#info-opening", "#go-say", "#go-reason", "#about-modal dd", ".hint", ".confirm-msg",
+  "#go-say", "#go-reason", "#about-modal dd", ".hint", ".confirm-msg",
 ].join(", ");
 
 const EDITABLE = "input, textarea, [contenteditable=''], [contenteditable='true']";

@@ -1068,9 +1068,17 @@ export function createLessonsRunner(d) {
     const loc = lessonText(L);
     const title = document.getElementById("lesson-title");
     if (title) {
-      title.textContent = tdot(!eg && !gs && tf("learn.lessonN", [store.session.learn.li + 1]), loc.part, loc.title);
-      // the line over the board names the game being guessed (app.js stripPeople)
-      if (L.game) title.dataset.strip = L.game; else delete title.dataset.strip;
+      // 33.0: which lesson of what, small, over its name; the line over the
+      // board says the first half — or the game being guessed (app.js stripPeople)
+      const lead = tdot(!eg && !gs && tf("learn.lessonN", [store.session.learn.li + 1]), loc.part);
+      const small = document.createElement("span");
+      small.className = "lt-lead";
+      small.textContent = lead;
+      const dot = document.createElement("span"); // for whoever reads it in one line
+      dot.hidden = true;
+      dot.textContent = lead && " · ";
+      title.replaceChildren(small, dot, loc.title.charAt(0).toUpperCase() + loc.title.slice(1));
+      title.dataset.strip = L.game || lead || loc.title;
     }
     // 7.7 (v7-7-plan §4): the lesson's tasks as a row of dots — done filled,
     // current ringed; a finished lesson is a full row

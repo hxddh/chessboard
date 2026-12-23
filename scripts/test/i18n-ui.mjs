@@ -518,14 +518,14 @@ export async function run() {
         "the setting is watched, not read once at startup");
     }
 
-    // The move list was capped at a flat 176px — seven move pairs whether the
-    // window was 800px tall or 1400px.
+    // The move list was once capped at a flat 176px — seven move pairs whether
+    // the window was 800px tall or 1400px. 33.0: beside the board it has no cap
+    // at all: it takes what the column has left and scrolls inside that.
     {
       const css = fs.readFileSync(path.join(root, "src/web/styles.css"), "utf8");
-      const rule = /\.move-list \{ max-height: ([^;]+); \}/.exec(css);
-      assert(rule, "the move list has an explicit height cap");
-      assert(/100vh/.test(rule[1]) && /176px/.test(rule[1]),
-        "the cap grows with the window and floors at the old 176px (" + rule[1] + ")");
+      const rule = /\n    \.move-list \{([^}]*)\}/.exec(css);
+      assert(rule && !/max-height/.test(rule[1]) && /overflow(-y)?:\s*auto/.test(rule[1]) && /flex:\s*1/.test(css.slice(rule.index, rule.index + 900)),
+        "the move list takes the column's free height, with no cap of its own");
     }
 
     // The shipped default window must not make the board smaller than the space
@@ -537,22 +537,20 @@ export async function run() {
       const css = fs.readFileSync(path.join(root, "src/web/styles.css"), "utf8");
       const num = (re, src) => { const m = re.exec(src); return m ? Number(m[1]) : NaN; };
       const w = num(/\.width = (\d+)/, zon), h = num(/\.height = (\d+)/, zon);
-      // 7.7 (v7-7-plan §1g): the panel is clamp(floor, Nvw, cap) — a function
-      // of the window — and the board's height also pays for the two player
-      // strips, so both enter the sum
-      // M2 (v8-0-plan A1 × A2): of the play view — the window less the rail,
-      // which a window this wide has (≥ 821px) — and the rail comes out of
-      // the board's free width too
+      // 33.0: the column is clamp(floor, N × the play view, cap) and the
+      // standard board .912 of the height the strips leave (styles.css #app);
+      // the play view is the window less the rail
       const sw = /--side-w:\s*clamp\((\d+)px,\s*([\d.]+) \* var\(--pv-w\),\s*(\d+)px\)/.exec(css);
-      const rail = w >= 821 ? num(/@media \(min-width: 821px\) \{\s*:root \{ --rail-w: (\d+)px/, css) : 0;
+      const rail = num(/--rail-w:\s*(\d\d)px; --nav-h: 0px/, css), pad = num(/--nav-h: 0px; --stage-pad:\s*(\d+)px/, css);
       const pv = w - rail;
       const side = sw ? Math.min(Number(sw[3]), Math.max(Number(sw[1]), pv * Number(sw[2]))) : NaN;
-      const chrome = num(/--chrome-h:\s*(\d+)px/, css) + 2 * num(/--strip-h:\s*(\d+)px/, css);
-      assert([w, h, rail, side, chrome].every(Number.isFinite),
-        "read the default window (" + w + "x" + h + ") and the panel metrics (" + side + "/" + chrome + ", rail " + rail + ")");
-      assert(pv - side >= h - chrome,
-        "the default window fits the rail and the panel without shrinking the board (" +
-        (pv - side) + "px of width vs " + (h - chrome) + "px of height)");
+      const gap = Math.min(64, Math.max(24, 0.038 * pv));
+      const high = num(/--bd-k:\s*(\.\d+)/, css) * (h - 2 * num(/--strip-h:\s*(\d+)px/, css) - 4);
+      assert([w, h, rail, side, high, pad].every(Number.isFinite),
+        "read the default window (" + w + "x" + h + ") and the column's metrics (" + side + "/" + high + ", rail " + rail + ")");
+      assert(pv - side - gap - 2 * pad >= high - 0.5,
+        "the default window fits the rail and the column without shrinking the board (" +
+        (pv - side - gap - 2 * pad).toFixed(1) + "px of width vs " + high.toFixed(1) + "px of height)");
     }
 
     // 9.0 S5: the panel is one pane (its 设置 tab became the settings page).
@@ -605,7 +603,9 @@ export async function run() {
         "lm.tip2", "ui.dot", "rv.dot", "ui.pair", "pz.catNo", "lib.sfPlayer",
         // the strongest rung (v9-0-plan S6): 全力 is the Japanese word too —
         // the ja persona lines said 「全力の Stockfish」 before it was a name
-        "diff.extreme"]),
+        "diff.extreme",
+        // 33.0: 最大 — one word in both
+        "size.max"]),
     };
     let untranslated = 0;
     for (const id of langs) {
@@ -1001,17 +1001,16 @@ export async function run() {
       const num = /\.mlnum \{([^}]*)\}/.exec(cssM2);
       const mvRule = /\n\s*\.mlmove \{([^}]*)\}/.exec(cssM2);
       const sizeOf = (r) => ((r && /font-size: ([\d.]+rem)/.exec(r[1])) || [])[1];
-      // 7.9 §2a: 15px now, both of them. 9.0 V1: 14px, the body step — the
-      // type scale lost its 15 (four roles: 30 / 16 / 14 / 12)
-      assert(num && sizeOf(num) === "0.875rem" && sizeOf(num) === sizeOf(mvRule),
-        "the move number is the same size as the move beside it (" + sizeOf(num) + " / " + sizeOf(mvRule) + ")");
+      // 33.0: the notation is the column's body, at 16; the number beside it
+      // is an index, not a move — 13, in the faintest ink, on the same line
+      assert(num && sizeOf(num) === "0.8125rem" && sizeOf(mvRule) === "1rem" && /color: var\(--faint\)/.test(num[1]),
+        "the moves are the text and the number is its margin (" + sizeOf(num) + " / " + sizeOf(mvRule) + ")");
       // 7.9 §2c: no chip behind the number, and set like the move so the
       // baselines agree (the measurement is in test-layout-e2e)
       assert(num && !/background/.test(num[1]) && !/border-radius/.test(num[1]),
         "…and it stands on the page, not in a box");
-      assert(num && /padding: 4px /.test(num[1]) && /height: var\(--row-h-sm\)/.test(num[1]) &&
-        /line-height: var\(--lh-tight\)/.test(num[1]),
-        "…set in the move's box and leading, so the two share a baseline");
+      assert(num && /line-height: var\(--lh-tight\)/.test(num[1]) && /\n\s*\.mlrow \{[^}]*align-items: baseline/.test(cssM2),
+        "…and the two stand on one baseline (the row aligns them on it)");
       assert(num && /tabular-nums/.test(num[1]), "…and still a column of figures");
       assert(!/\.mlnum num/.test(appSrc), "…without borrowing the mono stack for it");
     }
@@ -1231,7 +1230,9 @@ export async function run() {
       // contrast check reads the palette blocks rather than the cascade.
       for (const v of ["--sq-light", "--sq-dark", "--sq-sel", "--sq-check", "--coord-ink", "--board-frame"]) {
         const n = (cssM.match(new RegExp("\\n *" + v + ":", "g")) || []).length;
-        assert(n === MARK_BOARDS.length, v + " is declared once per board and nowhere else (" + n + ")");
+        // 33.0: and the wooden board's two squares once more, a shade deeper in the dark shell
+        const want = MARK_BOARDS.length + (/^--sq-(light|dark)$/.test(v) ? 1 : 0);
+        assert(n === want, v + " is declared once per board and nowhere else (" + n + ")");
       }
       for (const step of ["--mark-strong", "--mark-mid", "--mark-soft"]) {
         assert(new RegExp(step + ":").test(cssM), step + " is declared once");
@@ -1278,7 +1279,7 @@ export async function run() {
       const cssJ = fs.readFileSync(path.join(root, "src/web/styles.css"), "utf8");
       for (const v of ["--judge-soft", "--judge-mid", "--judge-bad", "--side-white", "--side-black"]) {
         const n = (cssJ.match(new RegExp(v + ":", "g")) || []).length;
-        assert(n === 4, "all four shells answer for " + v + " (" + n + ")");
+        assert(n === 2, "both shells answer for " + v + " (" + n + ")");
       }
       assert(/\.mvtag\.t-soft \{ color: var\(--judge-soft\)/.test(cssJ), "the move list reads the scale");
       assert(/background: var\(--side-black\)/.test(cssJ) && /background: var\(--side-white\)/.test(cssJ),

@@ -128,6 +128,8 @@ const server = http.createServer(async (req, res) => {
 await new Promise((r) => server.listen(0, r));
 const PORT = server.address().port;
 
+/** The strips' ratings: a puzzle's stands beside its opponent's name (33.0). */
+const levelText = (page) => page.evaluate(() => [...document.querySelectorAll(".pstrip .ps-level")].filter((e) => e.offsetParent).map((e) => e.textContent).join(" | "));
 let failed = 0;
 const assert = (cond, msg, extra) => {
   if (cond) console.log("ok:", msg, extra === undefined ? "" : extra);
@@ -815,9 +817,10 @@ async function solveCurrent(page, h) {
   const best = Math.min(...loadedLc.map((p) => Math.abs(p.rating - R)));
   assert(!!seated && seated.src === "lichess" && Math.abs(prOf(seated) - R) === best && Math.abs(prOf(seated) - R) < 100,
     "m: 分段到了再进杀棋，摆的是离 " + R + " 最近的题库题（内置题最高 1900）", JSON.stringify({ seated: seated && [seated.id, seated.rating], best, occ }));
-  assert(new RegExp("难度 " + (seated ? seated.rating : "?")).test(await h.text("#puzzle-task") || "") &&
+  // 33.0: the goal is the column's title; the rating is beside the opponent's name, over the board
+  assert(new RegExp("难度 " + (seated ? seated.rating : "?")).test(await levelText(page)) &&
     await page.evaluate(() => document.querySelector('#pz-groups button[data-group="mate"]').classList.contains("active")),
-    "m: 题面带着这道题的评级，杀棋这一块亮着", await h.text("#puzzle-task"));
+    "m: 棋盘上方带着这道题的评级，杀棋这一块亮着", await levelText(page));
   // solved: 下一题 stays in the pool
   if (seated) {
     h.view.flipped = seated.side === "b" || seated.fen.split(" ")[1] === "b";
@@ -842,7 +845,7 @@ async function solveCurrent(page, h) {
     // (read off the card's 难度: the squares alone can match a built-in puzzle first)
     const near2 = loadedLc.filter((p) => p.id !== seated.id).map((p) => p.rating);
     const best2 = Math.min(...near2.map((x) => Math.abs(x - R)));
-    const shown2 = Number((/难度 (\d+)/.exec(await h.text("#puzzle-task") || "") || [])[1]);
+    const shown2 = Number((/难度 (\d+)/.exec(await levelText(page) || "") || [])[1]);
     assert(near2.includes(shown2) && Math.abs(shown2 - R) === best2,
       "m: 「下一题」是离 " + R + " 最近的下一道，不是列表里的下一道", JSON.stringify({ shown2, best2 }));
   }
@@ -1587,8 +1590,7 @@ const visMoves = (page, ms = 20000) => page.waitForFunction(() => document.getEl
   for (let i = 0; i < 3; i++) {
     await page.click("#puzzle-next");
     await page.waitForTimeout(500);
-    const task = (await h.text("#puzzle-task")) || "";
-    const m = /难度 (\d+)/.exec(task);
+    const m = /难度 (\d+)/.exec(await levelText(page));
     seen.push(m ? Number(m[1]) : null);
   }
   assert(seen.every((r) => r != null && Math.abs(r - 1300) <= 150), "14.0 A2:「下一题」连着三题都离你的等级分（1300）不超过 150", seen.join(", "));
@@ -1679,7 +1681,7 @@ const visMoves = (page, ms = 20000) => page.waitForFunction(() => document.getEl
   assert(h0.ids.length === 1 && !h0.nth, "19.0 S6: 题头只有一个编号（「一步杀 #N」，没有「第 N 题」）", h0.txt);
   // the difficulty stands while the puzzle is on the board: a wrong first
   // answer moves the puzzle's rating, and the card does not follow it
-  const diff = async () => Number((/难度 (\d+)/.exec((await h.text("#puzzle-task")) || "") || [])[1]);
+  const diff = async () => Number((/难度 (\d+)/.exec(await levelText(page)) || [])[1]);
   const d0 = await diff();
   const occ = await h.occupied();
   const p = POOL.find((q) => q.cat === "m1" && (squaresOf(q.fen) === occ || mirror(squaresOf(q.fen)) === occ));

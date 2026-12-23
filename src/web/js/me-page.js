@@ -42,7 +42,7 @@ export function evalBadges(st, ls, games, book, lessons, seen) {
 export function createMePage(d) {
   const {
     Icons, evalAch, libPlayedAt, loadStats, store, t, tf, Library, LIB_MIN_GAMES, drawRatingTrend, libEcoName,
-    Endgames, Metrics, tdot, chartTokens, owedNow, Srs, ratingLabel, ratingTip, diag, exportText,
+    Endgames, Metrics, tdot, chartTokens, owedNow, Srs, ratingLabel, ratingTip, diag, exportText, playNext, pieceSrc, paintMini,
   } = d;
 
   function renderAchievements() {
@@ -102,15 +102,24 @@ export function createMePage(d) {
   }
 
   /**
-   * The records page, before there is anything to record: one sentence on
-   * what it will hold. 10.0 M0: it also had three doors (上第 1 课 / 做一道题 /
-   * 和引擎下一局) — the third copy of what 今天 and 训练 already offer; the
-   * achievements card under it names what is closest to unlocking.
+   * The records page, before there is anything to record: what it will hold,
+   * and the ways to begin — a first game, or the games played elsewhere.
+   * 33.0: that alone (styles.css .me-first), not a sentence over four empty
+   * cards. The buttons are the library's own and the board's.
    */
   function renderRecordEntry() {
     invalidate();
     const box = document.getElementById("record-empty");
-    if (box) box.hidden = hasRecord();
+    if (!box) return;
+    box.hidden = hasRecord();
+    if (box.hidden) return;
+    paintMini(document.getElementById("me-first-board"), "8/8/8/8/8/8/8/4K3 w - - 0 1", { pieceSrc, set: store.ui.pieceSet });
+    if (box.dataset.wired) return;
+    box.dataset.wired = "1";
+    const to = (id, f) => { document.getElementById(id).onclick = f; };
+    to("me-first-game", () => playNext());
+    to("me-first-import", () => document.getElementById("lib-import").click());
+    to("me-first-sync", () => document.getElementById("lib-sync").click());
   }
 
   function renderAchRows(rows, res, el) {
@@ -197,6 +206,15 @@ export function createMePage(d) {
   }
 
   const byId = (id) => document.getElementById(id);
+  /** A level, its figure large and the words round it small (33.0): the same text either way. */
+  const setBig = (node, s) => {
+    if (!node || node.textContent === s) return;
+    const x = /\d[\d–-]*/.exec(s);
+    if (!x) { node.textContent = s; return; }
+    const b = document.createElement("b");
+    b.textContent = x[0];
+    node.replaceChildren(s.slice(0, x.index), b, s.slice(x.index + x[0].length));
+  };
   const setTxt = (node, s) => { if (node && node.textContent !== s) node.textContent = s; };
 
   /**
@@ -214,7 +232,7 @@ export function createMePage(d) {
     if (hist.length) parts.push(ratingLabel());
     if (owed || tomorrow) parts.push(tf("rec.due", [owed, tomorrow]));
     head.hidden = !parts.length;
-    setTxt(meta, tdot(...parts));
+    setBig(meta, tdot(...parts));
     meta.title = hist.length ? ratingTip() : "";
     rcv.hidden = hist.length < 2;
     if (!rcv.hidden) drawRatingTrend(rcv, hist.map((h) => h.r));
@@ -236,7 +254,7 @@ export function createMePage(d) {
     byId("me-rating-head").hidden = !showRating;
     byId("me-rating").hidden = series.length < 2;
     if (showRating) {
-      setTxt(byId("me-rating-meta"), levelText(stats.rating || series[series.length - 1], tf));
+      setBig(byId("me-rating-meta"), levelText(stats.rating || series[series.length - 1], tf));
       if (series.length >= 2) drawRatingTrend(byId("me-rating"), series.map((p) => p.r));
     }
     rs.hidden = !pz && !showRating;

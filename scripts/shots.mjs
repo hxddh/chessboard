@@ -59,6 +59,26 @@ const TALL = { width: 600, height: 900 };
 // v8-0-plan A1: a narrow landscape window, where the rail is the top bar
 const NARROW = { width: 760, height: 600 };
 
+/** A month of use: games here and imported, puzzles, lessons, endgames (33.0). */
+function lived() {
+  const DAY = 864e5, now = Date.now();
+  const names = [["Tomo", "casual"], ["Lina", "beginner"], ["Kai", "easy"]];
+  const lib = Array.from({ length: 24 }, (_, i) => ({ id: "g" + i, t: now - (i % 12) * 2 * DAY, white: "me", black: "rival" + i, date: "", event: "", result: "1-0",
+    plies: 40, sans: "e4 e5 Nf3 Nc6", fen: "", side: "w", outcome: ["win", "draw", "loss"][i % 3], eco: i % 2 ? "C50" : "B01", ecoName: i % 2 ? "Italian Game" : "Scandinavian Defense", motifs: { 36: "fork" },
+    an: { acc: { w: 80, b: 70 }, acpl: { w: 30, b: 40 }, tags: Array.from({ length: 40 }, (_, k) => (k === 36 ? "??" : null)),
+      scalars: Array.from({ length: 41 }, (_, k) => (k === 20 ? (i % 2 ? 300 : -300) : 0)), losses: new Array(40).fill(10), bests: [], budget: 200 } }));
+  const th = (r, s, m) => ({ solve: s, miss: m, rating: { r, rd: 80, vol: 0.06 } });
+  const wave = [0, 14, 6, 22, 31, 18, 40, 52, 44, 61, 70, 58, 77, 90];
+  return {
+    "chess.library": { v: 1, names: ["me"], games: lib },
+    "chess.stats": { v: 2, rating: { r: 1180, rd: 70, vol: 0.06 }, games: wave.map((d, i) => ({ id: "s" + i, t: now - (wave.length - i) * DAY * 1.7, diff: names[i % 3][1],
+      color: i % 2 ? "b" : "w", result: ["win", "loss", "win", "draw"][i % 4], moves: 28 + i, pgn: '[Event "?"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 1/2-1/2', ending: "", acc: 78, acpl: 40, ra: 1090 + d })) },
+    "chess.puzzles": { v: 1, solved: {}, tally: { tac: { miss: 12, solve: 49 } }, rhist: wave.map((d, i) => ({ t: now - (wave.length - i) * DAY * 2.3, r: 1360 + d * 1.6 })),
+      rating: { r: 1504, rd: 70, vol: 0.06 },
+      themes: { fork: th(1700, 6, 1), pin: th(1350, 2, 4), skewer: th(1550, 4, 2), backRank: th(1420, 3, 3) } },
+  };
+}
+
 /** The centre of a square on the page, board orientation included. */
 async function sqXY(page, sq) {
   return page.evaluate((s) => {
@@ -152,6 +172,10 @@ const SHOTS = [
   { name: "me-1440-wood-en", vp: WIDE, lang: "en", theme: "wood", mode: "ai", view: "me" },
   { name: "today-1440-wood-zh", vp: WIDE, lang: "zh-CN", theme: "wood", mode: "ai", view: "home" },
   // 9.0 S1: 今天 with a game still being played — the hero card is that game
+  // 33.0: the same two pages with a month in them
+  { name: "today-lived-1440-wood-zh", vp: WIDE, lang: "zh-CN", theme: "wood", mode: "ai", view: "home", seed: lived },
+  { name: "me-lived-1440-day-zh", vp: WIDE, lang: "zh-CN", theme: "day", mode: "ai", view: "me", seed: lived },
+  { name: "me-lived-600-wood-en", vp: TALL, lang: "en", theme: "wood", mode: "ai", view: "me", seed: lived },
   { name: "today-live-1440-day-en", vp: WIDE, lang: "en", theme: "day", mode: "pvp",
     at: async (page) => {
       await play(page, ITALIAN.slice(0, 6));
@@ -274,6 +298,7 @@ for (const [i, s] of SHOTS.entries()) {
   const ctx = await browser.newContext({ viewport: s.vp, locale: s.lang, deviceScaleFactor: Number(process.env.DPR) || 1 });
   // 9.0 S5: `cat` is the settings page's open category (setCat); the
   // panel's tab (`tab`, sideTab) is gone with the tabs
+  if (s.seed) await ctx.addInitScript((ks) => { for (const [k, v] of Object.entries(ks)) if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify(v)); }, s.seed());
   await ctx.addInitScript(([l, m, c, th, po, v]) => {
     localStorage.setItem("chess.settings", JSON.stringify(Object.assign({
       mode: m, langId: l, setCat: c, soundOn: false, view: v }, th)));

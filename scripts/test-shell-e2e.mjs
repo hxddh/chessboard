@@ -128,9 +128,10 @@ const state = (page) => page.evaluate(() => {
   assert(rail && JSON.stringify(rail.labels.slice(0, 4)) === JSON.stringify(["今天", "下棋", "训练", "我的"]),
     "A1 × S1 × S3 × 19.0 S1: 四个入口的字(" + (rail && rail.labels.join(" / ")) + ")");
   assert(rail && rail.settings, "S5: 栏尾是「设置」的入口(" + JSON.stringify(rail && rail.labels) + ")");
-  assert(rail && rail.x === 0 && rail.w > 0 && rail.w <= 72 && rail.h === WIDE.height,
-    "A1: 宽窗是左侧窄栏,不超过 72px 宽、通高(" + JSON.stringify(rail) + ")");
-  assert(rail && rail.pill === 32, "A1: 图标底是 --ctl-h-sm(" + (rail && rail.pill) + "px)");
+  assert(rail && rail.x === 0 && rail.w === 76 && rail.h === WIDE.height,
+    "A1: 宽窗是左侧窄栏,76px 宽(--rail-w)、通高(" + JSON.stringify(rail) + ")");
+  // 33.0: the icon stands by itself — no pill under it, the current one says so in ink and accent
+  assert(rail && rail.pill >= 20 && rail.pill <= 24, "33.0: 图标单独站着,没有底(" + (rail && rail.pill) + "px)");
   const s = await state(page);
   assert(s.view === "play" && s.current === "play", "A1: 人机模式打开时在「下棋」,栏上标着当前项(" + JSON.stringify(s) + ")");
   assert(!s.segShown, "S3: 下棋时没有训练的分段(" + JSON.stringify(s) + ")");
@@ -138,23 +139,24 @@ const state = (page) => page.evaluate(() => {
   await ctx.close();
 }
 
-// --- 2. narrow: the same entries, as a row in the top bar ---------------------
+// --- 2. narrow: the same entries, as a row at the bottom (33.0; through 32.0 a
+// 32px bar over the board, words without icons) ------------------------------
 {
   const { ctx, page, errs } = await open({}, NARROW);
   const bar = await page.evaluate(() => {
     const nav = document.getElementById("rail");
     const r = nav.getBoundingClientRect();
-    const chrome = document.querySelector(".chrome").getBoundingClientRect();
     const btns = [...nav.querySelectorAll("button")].map((b) => b.getBoundingClientRect());
+    const board = document.getElementById("board").getBoundingClientRect();
     return {
-      top: Math.round(r.top), h: Math.round(r.height), chromeH: Math.round(chrome.height),
+      bottom: Math.round(window.innerHeight - r.bottom), h: Math.round(r.height), n: btns.length,
       oneRow: new Set(btns.map((b) => Math.round(b.top))).size === 1,
-      inside: btns.every((b) => b.right <= window.innerWidth && b.bottom <= chrome.bottom + 0.5),
-      toggle: (() => { const t = document.getElementById("toggle-panel").getBoundingClientRect(); return btns.every((b) => b.right <= t.left); })(),
+      inside: btns.every((b) => b.left >= 0 && b.right <= window.innerWidth && b.bottom <= window.innerHeight),
+      clear: board.bottom <= r.top, tall: btns.every((b) => b.height >= 44),
     };
   });
-  assert(bar.top === 0 && bar.h <= bar.chromeH, "A1: 窄窗是顶栏,落在 32px 的条里(" + JSON.stringify(bar) + ")");
-  assert(bar.oneRow && bar.inside && bar.toggle, "A1: 一行排开,不出窗口、不压 ☰(" + JSON.stringify(bar) + ")");
+  assert(bar.bottom === 0 && bar.h === 60, "33.0: 窄窗是底栏,60px 高(--nav-h)(" + JSON.stringify(bar) + ")");
+  assert(bar.n === 5 && bar.oneRow && bar.inside && bar.clear && bar.tall, "33.0: 五个入口一行排开,不出窗口、不压棋盘、每个至少 44px 高(" + JSON.stringify(bar) + ")");
   assert(errs.length === 0, "narrow: 没有页面异常 " + errs.join(" / "));
   await ctx.close();
 }
@@ -295,7 +297,7 @@ const state = (page) => page.evaluate(() => {
   const { ctx, page, errs } = await open({ view: "library" });
   const s0 = await state(page);
   const here = await page.evaluate(() => ({
-    lib: (() => { const e = document.getElementById("sec-library"); return !!e && !!e.closest("#page-me") && e.getClientRects().length > 0; })(),
+    lib: (() => { const e = document.getElementById("sec-library"); return !!e && !!e.closest("#page-me"); })(),   // 33.0: folded away while the profile is empty
     hist: (() => { const e = document.getElementById("hist-body"); return !!e && !!e.closest("#page-me #sec-library"); })(),   // 30.0: inside 棋谱库
     rail: !document.querySelector('#rail button[data-view="library"]'),
   }));
@@ -795,7 +797,7 @@ const state = (page) => page.evaluate(() => {
   await page.waitForTimeout(200);
   const look = await page.evaluate(() => ({ theme: document.documentElement.getAttribute("data-theme"), board: document.documentElement.getAttribute("data-board"),
     pressed: document.querySelector('#appearance-seg button[data-appearance="dark"]').getAttribute("aria-pressed") }));
-  assert(lit.theme !== "night" && lit.pressed === "true" && look.theme === "night" && look.board === "green" && look.pressed === "true",
+  assert(lit.theme === "light" && lit.pressed === "true" && look.theme === "dark" && look.board === "green" && look.pressed === "true",
     "A1 × A3 × S5: 在设置页里换外观(浅 → 深)与棋盘照样生效(" + JSON.stringify({ lit, look }) + ")");
   // the page is remembered as a view, on the category last open
   await page.click("#cat-board");
@@ -1266,7 +1268,7 @@ for (const v of ["home", "me", "settings"]) {
       empty: vis("record-empty"), growth: vis("sec-ratings") || vis("sec-cal"), rating: vis("me-rating"), cal: vis("me-cal"),
       pz: vis("trend-rating") || vis("me-pz-head"), sw: vis("me-sw"), metrics: !!m, diag: vis("sec-diag"),
       // the record's blocks, in the page's order, and the five that left it
-      blocks: [...document.querySelectorAll("#page-me .page-cols > .page-sec")].filter((e) => !e.hidden && e.getClientRects().length > 0)
+      blocks: [...document.querySelectorAll("#page-me .page-cols > * > .page-sec")].filter((e) => !e.hidden && e.getClientRects().length > 0)
         .map((e) => e.id).filter((id) => !["sec-diag", "sec-library"].includes(id)),
       gone: ["sec-stats", "stats-body", "puzzle-tally-body", "trend-head", "trend-acc", "me-metrics", "me-phase", "sec-vis", "sec-growth"].filter((id) => document.getElementById(id)),
       calMeta: (document.getElementById("me-cal-meta") || {}).textContent || "",
@@ -1570,8 +1572,8 @@ for (const v of ["home", "me", "settings"]) {
     const vis = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden";
     return [...document.querySelectorAll("#side button, #side summary")].filter(vis).filter((b) => !b.closest("#move-list")).map((b) => b.id || b.closest("[id]").id);
   });
-  assert(panel.join() === "rep-start,rep-prev,rep-next,rep-end,btn-offerdraw,btn-resign,review-open,more-tools",
-    "15.0 S2：对局中面板只有四个步进、提和、认输、复盘和 ⋯(" + panel.join() + ")");
+  assert(panel.join() === "rep-start,rep-prev,rep-next,rep-end,review-open,more-tools",
+    "15.0 S2：对局中面板只有四个步进、复盘和 ⋯；提和、认输在底下那排（33.0）(" + panel.join() + ")");
   // …the file tools are in ⋯, as words
   await page.click("#more-tools");
   await page.waitForTimeout(200);

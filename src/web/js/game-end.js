@@ -24,9 +24,9 @@ export function createGameEnd(d) {
     appGameOver, resultFromFile, gameResultToken, timeoutIsDraw, autoDrawReason, isLive, kingSquare, onMainline,
   } = d;
 
-  /** The bottom strip's name in a loaded two-player game, "" otherwise (the wide layout keeps that strip). */
+  /** The bottom strip's name in a loaded two-player game, "" otherwise: under the board the bar covers that strip; in the column (33.0) it does not. */
   function coveredName() {
-    if (store.session.mode !== "pvp" || !stripPeople || appEl.classList.contains("pv-wide")) return "";
+    if (store.session.mode !== "pvp" || !stripPeople || el("go-card").offsetLeft > 0) return "";
     const p = stripPeople()[bottomSide()];
     return p && p.name !== t("vs.p1") && p.name !== t("vs.p2") ? p.name : "";
   }

@@ -192,19 +192,16 @@ assert(start.text !== end.text, "the bar reads the position the board is standin
     const g = r(document.getElementById("eval-bar"));
     const f = r(document.getElementById("eval-bar-fill"));
     const wrap = r(document.getElementById("board-wrap"));
-    return { bt: board.top, bh: board.height, gt: g.top, gh: g.height, gl: g.left, gr: g.right,
+    return { bt: board.top, bh: board.height, br: board.right, gt: g.top, gh: g.height, gl: g.left, gr: g.right,
       wl: wrap.left, ft: f.top, fb: f.bottom, fh: f.height,
-      inset: document.getElementById("eval-bar-row").classList.contains("is-inset"),
-      railR: (() => { const x = document.getElementById("rail"); return x && x.offsetParent ? r(x).right : 0; })() };
+      sideL: r(document.getElementById("side")).left };
   });
   const a = await geo();
   assert(Math.abs(a.gh - a.bh) <= 1 && Math.abs(a.gt - a.bt) <= 1,
     "the gauge is exactly as tall as the board and level with it (" + a.gh + " vs " + a.bh + ")");
-  // 14.0 A1: beside the frame where there is room left of it, else on the
-  // frame's own edge — never under the rail (at 1400 wide the frame is 6px
-  // from it, and the gauge used to sit half under it)
-  assert(a.inset ? a.gl >= a.wl : a.gr <= a.wl, "…standing to the left of the frame, or on its edge, not on the squares (" + JSON.stringify({ gl: a.gl, gr: a.gr, wl: a.wl, inset: a.inset }) + ")");
-  assert(a.gl >= a.railR, "…and clear of the rail (" + a.gl + " ≥ " + a.railR + ")");
+  // 33.0: in the gap between the board and the column, where the numbers it
+  // belongs to are — the ranks have the board's left edge now
+  assert(a.gl >= a.br && a.gr < a.sideL, "…standing between the board and the column, touching neither (" + JSON.stringify({ br: a.br, gl: a.gl, gr: a.gr, side: a.sideL }) + ")");
   assert(Math.abs(a.fb - (a.gt + a.gh)) <= 1 && a.fh > a.gh / 2,
     "White ahead: the white fill rises from the bottom, White's side (" + Math.round(a.fh) + " of " + Math.round(a.gh) + ")");
   // 19.0 S4: the settings page's 方向 buttons are gone — F turns the board
@@ -1290,12 +1287,26 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
   await setLive(pgH, false);
   await setLive(pgH, true);
   await pgH.waitForTimeout(800);
+  // 33.0: the replay keys are held at the column's foot; in a lower window a
+  // move scrolled or tabbed to must stop above them, not under them
+  for (const h of [860, 820, 780, 900]) {
+    await pgH.setViewportSize({ width: 1400, height: h });
+    await pgH.waitForTimeout(400);
+    const hit = await pgH.evaluate(() => {
+      const chips = () => document.querySelector('#live-line .pv-row[data-line="0"] button.pv-chip[data-k="1"]');
+      document.getElementById("pane-play").scrollTop = 0;
+      chips().scrollIntoView({ block: "nearest" });
+      const r = chips().getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      return e ? e.id || e.className : "";
+    });
+    assert(/pv-chip/.test(hit), "33.0 窗口高 " + h + "：滚到的引擎着法停在翻谱键上方，按得到 (" + hit + ")");
+  }
   const lc = await heldClick(pgH, '#live-line .pv-row[data-line="0"] button.pv-chip[data-k="1"]', { hold: 600 });
   console.log("  持续分析中按住引擎线上的着法：位移 " + lc.drift + "px，节点" + (lc.replaced ? "被换掉了" : "还是原来那个"));
   assert(!lc.replaced && !lc.mutated && lc.drift === 0,
     "持续分析每 30ms 换一次主变，按住的那一着既没被换成新节点、没被改写，也没挪", JSON.stringify(lc));
   const badgeL = await pgH.evaluate(() => document.getElementById("preview-badge").hidden);
-  assert(lc.clicked && !badgeL, "……松开就是一次点击：棋盘走进了那条线");
+  assert(lc.clicked && !badgeL, "……松开就是一次点击：棋盘走进了那条线 (点到 " + lc.clicked + "，预览标 " + !badgeL + ")");
   await pgH.keyboard.press("Escape");
   assert(errsH.length === 0, "按住不挪：全程没有页面异常 — " + errsH.join(" / "));
   await ctxH.close();
@@ -1489,7 +1500,8 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
       area: cv.width * cv.height, bg: getComputedStyle(cv).backgroundColor };
   });
   const close = (a, b, tol) => a.every((v, i) => Math.abs(v - b[i]) <= tol);
-  assert(graph.h >= 160, "A4：胜率图够大（" + graph.h + "px ≥ 160）");
+  // 33.0: 120 — the notation under it took the rest (160 left three moves in view)
+  assert(graph.h >= 120, "A4：胜率图够大（" + graph.h + "px ≥ 120）");
   assert(graph.ys.join("|") === "100%|50%|0%" && graph.xs.length >= 3 && graph.xs.every((x) => /^\d+$/.test(x)),
     "A4：有纵轴（" + graph.ys.join(" ") + "）和回合数横轴（" + graph.xs.join(" ") + "）");
   // 9.0 M2: a thin line over a faint fill — no block of White's colour
@@ -1567,13 +1579,14 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
       if (cur) cur.classList.add("current");
       return { ...graded,
         wantBad: rgb(css.getPropertyValue("--judge-bad")), wantGood: rgb(css.getPropertyValue("--judge-good")),
-        cur: curInk, wantCur: rgb(css.getPropertyValue("--on-accent")),
+        cur: curInk, wantCur: [rgb(css.getPropertyValue("--text")), rgb(css.getPropertyValue("--judge-good"))],
         n: document.querySelectorAll("#move-list .mlmove[class*=' g-']").length };
     });
     assert(ml.n === OPERA.length, "A4：棋谱里每一着都带分级（" + ml.n + " / " + OPERA.length + "）");
     assert(!!ml.bad && ml.bad === ml.wantBad && ml.good === ml.wantGood && ml.best !== ml.wantBad,
       "A4：棋谱按分级着色 —— ?? 是 --judge-bad，!! 是 --judge-good（" + [ml.bad, ml.good, ml.best].join(" / ") + "）");
-    assert(!!ml.cur && ml.cur === ml.wantCur, "9.0 V1：当前着是强调色底、--on-accent 字（" + ml.cur + " / " + ml.wantCur + "）");
+    // 33.0: the current move lies on a tint of the accent, so its grade still reads (a filled one hid it)
+    assert(!!ml.cur && ml.wantCur.includes(ml.cur), "33.0：当前着在强调色的淡底上，字还是它自己的分级色（" + ml.cur + " / " + ml.wantCur.join(" · ") + "）");
   }
 
   // (6) key moments: three a side, stepped through, each with its three actions
@@ -1851,9 +1864,9 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
     const g = await pg.evaluate(() => {
       const r = (id) => document.getElementById(id).getBoundingClientRect();
       const w = r("board-wrap"), b = r("eval-bar"), c = r("board");
-      return { wt: w.top, wb: w.bottom, bt: b.top, bb: b.bottom, br: b.right, cl: c.left };
+      return { wt: w.top, wb: w.bottom, bt: b.top, bb: b.bottom, bl: b.left, cr: c.right };
     });
-    assert(Math.abs(g.bt - g.wt) <= 1 && Math.abs(g.bb - g.wb) <= 1 && g.br <= g.cl + 1,
+    assert(Math.abs(g.bt - g.wt) <= 1 && Math.abs(g.bb - g.wb) <= 1 && g.bl >= g.cr - 1,
       "A4：评估条与棋盘外框对齐（" + frame + "：框 " + Math.round(g.wt) + "–" + Math.round(g.wb) + "，条 " + Math.round(g.bt) + "–" + Math.round(g.bb) + "），不压在格子上");
   }
   await pg.evaluate(() => { const b = document.querySelector('#frame-seg button[data-frame="flat"]'); if (b) b.click(); });
@@ -2072,13 +2085,16 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
     result: document.getElementById("go-result").textContent }));
   const n1 = await names();
   assert(n1.w === "Morphy" && n1.b === "Allies", "14.0 A1：粘贴的对局，两条名牌是文件里的白方、黑方", JSON.stringify(n1));
-  // …and the result bar, which stands in the bottom strip's place, keeps that
-  // strip's name (it hid 「Li Ming」 under 「1–0 白方胜」)
-  // (22.0 A1: the review opened on its first key moment; the result bar is the last position's)
+  // …and at the last position, with the result out, both names are still read
+  // (33.0: the result stands in the column beside the board and covers no
+  // strip; through 32.0 it lay over one and had to repeat its name)
   await pg.keyboard.press("End");
   await settle(pg);
-  const reason = await pg.evaluate(() => { const c = document.getElementById("go-card"); return c && !c.hidden ? document.getElementById("go-reason").textContent : null; });
-  assert(reason != null && /^Morphy · /.test(reason), "14.0 A1：结果条盖住的那一方的名字留在结果条上", reason);
+  const named = await pg.evaluate(() => { const c = document.getElementById("go-card").getBoundingClientRect();
+    return ["white-role", "black-role"].map((id) => { const e = document.getElementById(id), r = e.getBoundingClientRect();
+      const over = c.width > 0 && r.left < c.right && r.right > c.left && r.top < c.bottom && r.bottom > c.top;
+      return !over && e.checkVisibility() ? e.textContent : ""; }).join(); });
+  assert(named === "Morphy,Allies", "14.0 A1：终局结果不盖住任何一方的名字", named);
   // …and a paste with no headers at all is 玩家 1 / 玩家 2, White won — not 「尼可 · 你赢了」
   await pg.click('#rail button[data-view="home"]');
   await pg.evaluate(() => { document.getElementById("today-more").open = true; }); await pg.click("#today-analyse");
@@ -2095,8 +2111,9 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
   await pg.waitForTimeout(900);
   await pg.evaluate((x) => { window.__lichessPgn = x; const E = window.__chess.engine; E.init = () => Promise.resolve(); E.retry = () => {}; E.isReady = () => true; }, pgn);
   await scriptOpera(pg);
-  await pg.click('#rail button[data-view="me"]');   // 19.0 S1: the library is on 我的
-  await pg.click("#lib-analyse-one");
+  // 33.0: 我的 with nothing in it is one screen of three ways to start; 复盘一局 is on 今天
+  await pg.click('#rail button[data-view="home"]');
+  await pg.evaluate(() => { document.getElementById("today-more").open = true; }); await pg.click("#today-analyse");
   await pg.fill("#an-text", "https://lichess.org/q7ZvsdUF/black#12");
   await pg.click("#an-go");
   await pg.waitForTimeout(700);

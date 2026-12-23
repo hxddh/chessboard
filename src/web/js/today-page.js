@@ -173,6 +173,24 @@ export function createTodayPage(d) {
     renderContHead();
   }
 
+  /**
+   * 33.0: a first week's road — the eleven lessons before a first game, one
+   * mark each (planner.js FIRST_WEEK) — in the place of the three doors a
+   * beginner is not shown yet (32.0).
+   */
+  function renderPath() {
+    const sec = $("today-path"), pips = $("today-pips");
+    if (!sec || !pips) return;
+    const dn = (store.session.learnState || {}).done || {}, road = ChessPlanner.FIRST_WEEK;
+    sec.hidden = !$("today-cont").closest("section").hidden;
+    if (sec.hidden) return;
+    const n = road.filter((id) => dn[id]).length;
+    put($("today-path-h"), tf("today.path", [road.length]));
+    put($("today-path-n"), n + "/" + road.length);
+    if (pips.childElementCount !== road.length) pips.replaceChildren(...road.map(() => doc.createElement("i")));
+    [...pips.children].forEach((i, k) => i.classList.toggle("done", !!dn[road[k]]));
+  }
+
   /** 22.0 A2: 「继续」 only over something begun; a profile that has begun none of the three reads 「从这里开始」. */
   function renderContHead() {
     const begun = [...doc.querySelectorAll("#today-cont .today-c:not([hidden]) .today-bar")].some((b) => !b.classList.contains("fresh"));
@@ -257,6 +275,7 @@ export function createTodayPage(d) {
     renderHead(now);
     renderProgress(now);
     renderContinue();
+    renderPath();
     renderGames();
     renderRatings();
     // 18.0 T: a profile with no game and no rating yet has nothing for this

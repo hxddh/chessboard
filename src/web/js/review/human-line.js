@@ -161,6 +161,7 @@ export function createHumanLine(d) {
     const prevPol = prevFens ? answer(b, prevFens) : null;
     const prevUci = prevFens ? uciAt(vi - 1) : null;
     const key = JSON.stringify([b, near(), fen, pol && pol.slice(0, 3), next, prevPol && prevUci, store.ui.langId]);
+    if (pol && !pol.length && !prevPol) { box.hidden = true; return; } // mate or stalemate: nobody plays on
     box.hidden = false;
     if (box.dataset.key === key) return;
     box.dataset.key = key;
