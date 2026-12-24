@@ -193,23 +193,80 @@ for (const [w, h, want] of [[1440, 900, true], [1024, 700, true], [600, 900, fal
   await pg.waitForTimeout(1200);
   await sq("a1"); await sq("a8");                 // solved once, in 复习
   await pg.waitForTimeout(1200);
-  const toasts = [];
-  await pg.exposeFunction("__toast", (x) => toasts.push(x));
-  await pg.evaluate(() => {
-    new MutationObserver(() => {
-      for (const e of document.querySelectorAll("[role=status], #toast")) {
-        const x = e.textContent.trim();
-        if (x && e.__said !== x) { e.__said = x; window.__toast(x); }
-      }
-    }).observe(document.body, { subtree: true, childList: true, characterData: true });
-  });
   await pg.click("#puzzle-next");
   await pg.waitForTimeout(1200);
-  const said = toasts.join(" | ");
-  assert(!/清光/.test(said) && /今天的复习做完了/.test(said),
-    "R5: solved once and due tomorrow, 下一题 says today's review is done — not 「错题都清光了」", said);
+  // 34.0: on the review's last page, not a toast over 一步杀 #1
+  const end = await pg.evaluate(() => ({ text: (document.getElementById("pz-end") || {}).innerText || "",
+    keys: [...document.querySelectorAll("#pz-end button")].map((b) => b.textContent + (b.classList.contains("primary") ? "*" : "")),
+    others: [...document.getElementById("sec-puzzle").children].filter((e) => e.id !== "pz-end" && e.offsetParent).map((e) => e.id || e.className) }));
+  assert(!/清光/.test(end.text) && /今天的复习做完了/.test(end.text) && /做完 1 道，一遍就对 1 道/.test(end.text) && /明天再考/.test(end.text),
+    "R5 / 34.0: solved once and due tomorrow, 下一题 says today's review is done and when it comes back", end.text.replace(/\s+/g, " "));
+  assert(end.keys.join() === "下一盘试试*,再练几道" && end.others.length === 0, "34.0: that page stands alone, with one main button: the next game", JSON.stringify(end));
+  await pg.click("#pz-end-more");
+  await pg.waitForTimeout(900);
+  assert(!(await pg.$("#pz-end")) && (await pg.evaluate(() => !!window.__chess.puzzle())), "34.0: 再练几道 puts a puzzle on the board and the page away");
   assert(pe.length === 0, "R5: no page errors — " + pe.join(" / "));
   await c.close();
+}
+
+// --- 34.0: 教练 beside the game --------------------------------------------
+// One checkable fact about the exchange just made, or nothing; 走之前提醒 names
+// the man in danger and says the game is not rated; 关 says nothing.
+{
+  const LOST = "1. e4 e5 2. Bb5 c6 3. a3 cxb5", AHEAD = "1. e4 e5 2. Bb5 c6", QUIET = "1. e4 e5 2. Nf3 Nc6";
+  const card = async (set, pgn, extra) => {
+    const c = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: "zh-CN" });
+    await c.addInitScript(([set, pgn]) => {
+      if (sessionStorage.getItem("seeded")) return;
+      sessionStorage.setItem("seeded", "1");
+      localStorage.setItem("chess.settings", JSON.stringify({ mode: "ai", langId: "zh-CN", soundOn: false, humanColor: "w", difficulty: "beginner", ob: { n: 1, done: true }, ...set }));
+      localStorage.setItem("chess.save", JSON.stringify({ v: 1, pgn, savedAt: Date.now() }));
+    }, [set, pgn]);
+    const pg = await c.newPage(), pe = [];
+    pg.on("pageerror", (e) => pe.push(e.message));
+    await pg.goto(`http://127.0.0.1:${PORT}/`);
+    await pg.waitForTimeout(1000);
+    await pg.click('.rail-btn[data-view="play"]');
+    await pg.waitForTimeout(700);
+    if (extra) { await extra(pg); await pg.waitForTimeout(400); }
+    const text = await pg.evaluate(() => { const e = document.getElementById("coach-card"); return e && e.offsetParent ? e.innerText.replace(/\s+/g, " ") : ""; });
+    await c.close();
+    return { text, pe };
+  };
+  const [lost, quiet, off, ahead, asAfter, back] = await Promise.all([
+    card({}, LOST), card({}, QUIET), card({ coachSay: "off" }, LOST), card({ coachSay: "before" }, AHEAD), card({}, AHEAD),
+    card({}, LOST, (pg) => pg.click("#rep-prev"))]);
+  assert(/刚才这一步/.test(lost.text) && /你丢了一个象/.test(lost.text) && /b5/.test(lost.text) && /保它的子 ?0/.test(lost.text), "34.0 教练: 丢了哪个子、在哪、谁攻谁保", lost.text);
+  assert(!quiet.text && !off.text, "34.0 教练: 没有可说的就不说；关了也不说", JSON.stringify([quiet.text, off.text]));
+  assert(/走之前看一眼/.test(ahead.text) && /不计等级分/.test(ahead.text) && !asAfter.text, "34.0 教练: 只有选了「走之前提醒」才提前说，并写明这盘不计分", JSON.stringify([ahead.text, asAfter.text]));
+  assert(!back.text, "34.0 教练: 往回翻棋谱时不说话", back.text);
+  assert([lost, quiet, off, ahead, asAfter, back].every((x) => !x.pe.length), "34.0 教练: 没有页面异常", JSON.stringify([lost.pe, ahead.pe]));
+}
+
+// --- 34.0: a large window is larger type, and the first question is a page ----
+{
+  const at = async (w, h) => {
+    const c = await browser.newContext({ viewport: { width: w, height: h }, locale: "zh-CN" });   // nothing seeded: a new install
+    const pg = await c.newPage(), asked = [], pe = [];
+    pg.on("pageerror", (e) => pe.push(e.message));
+    pg.on("request", (r) => asked.push(r.url()));
+    await pg.goto(`http://127.0.0.1:${PORT}/`);
+    await pg.waitForSelector("#pick-modal.show");
+    await pg.waitForTimeout(700);
+    const r = await pg.evaluate(() => {
+      const m = document.getElementById("pick-modal"), b = [...m.querySelectorAll("button")].filter((x) => x.offsetParent);
+      const box = b.map((x) => x.getBoundingClientRect());
+      return { root: parseFloat(getComputedStyle(document.documentElement).fontSize), page: m.classList.contains("door-ask"),
+        answers: m.querySelectorAll("#pick-list .pick-item").length, inside: box.every((q) => q.left >= 0 && q.top >= 0 && q.right <= innerWidth && q.bottom <= innerHeight),
+        over: document.documentElement.scrollWidth - innerWidth };
+    });
+    await c.close();
+    return { ...r, card: asked.some((u) => /chunk-(reportcard|reviewend|playcoach|lesson)/.test(u)), pe };
+  };
+  const [big, mid, small] = await Promise.all([at(1920, 1080), at(1440, 900), at(1024, 700)]);
+  assert(big.root === 18 && mid.root === 16 && small.root === 16, "34.0: at 1920 × 1080 the type is 18, at 1440 and 1024 it is 16", JSON.stringify([big.root, mid.root, small.root]));
+  assert([big, mid, small].every((r) => r.page && r.answers >= 3 && r.inside && r.over <= 0), "34.0: 「你会下棋吗？」 is a page with its answers whole in three windows", JSON.stringify([big, mid, small]));
+  assert([big, mid, small].every((r) => !r.card && !r.pe.length), "34.0: a first open asks for none of the report card, the review's end, the coach or the lesson", JSON.stringify([big, mid, small]));
 }
 
 // --- 18.0 R6: 今天's 继续 moves on ---------------------------------------

@@ -2367,7 +2367,8 @@ if (scenario()) {
     };
   });
   assert(vs.label && vs.shown && !vs.active, "lesson 1 has no sparring partner, so the opponent's strip is the lesson's label (" + JSON.stringify(vs) + ")");
-  assert(!!vs.name && vs.name === vs.head, "…and it reads the lesson's number and unit (" + vs.name + " / " + vs.head + ")");
+  // 34.0: the strip says the unit and the column the number — through 33.0 both said both
+  assert(!!vs.name && !/第 \d+ 课/.test(vs.name) && /^第 1 课/.test(vs.head) && !vs.head.includes(vs.name), "…and it reads the unit, the column the lesson's number, neither twice (" + vs.name + " / " + vs.head + ")");
   // 33.0: the column opens on the lesson's own title, large, with the number
   // and the unit as a small line over it (through 32.0 the title was drawn
   // on the strip alone, and the column began mid-sentence)

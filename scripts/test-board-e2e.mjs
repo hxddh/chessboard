@@ -1673,8 +1673,8 @@ for (const appearance of ["light", "dark"]) {
   // v8-0-plan B4: the opponent is a persona card first; rung and style are
   // folded under 自定义 (9.0 S5: after the side and the clock, and the
   // dialog's own rows rather than nodes borrowed from the settings page)
-  assert(JSON.stringify(s.rows) === JSON.stringify(["row-opponent", "row-color", "row-clock", "ng-custom"]) && s.rowsHome,
-    `……里面是角色卡、执子、棋钟和「更多选项」(${s.rows.join(",")})`);
+  assert(JSON.stringify(s.rows) === JSON.stringify(["row-opponent", "row-color", "row-clock", "row-coachsay", "ng-custom"]) && s.rowsHome,
+    `……里面是角色卡、执子、棋钟、教练和「更多选项」(${s.rows.join(",")})`);
   assert(s.focus === "ng-start", `……焦点在「开始」上,直接回车就是再来一盘同样的(${s.focus})`);
   // the draft is not the game: choosing 执黑 here changes nothing until 开始
   await page.click('#ng-host #color-seg button[data-color="b"]'); await settle(page);
@@ -1690,16 +1690,18 @@ for (const appearance of ["light", "dark"]) {
     return [...m.querySelectorAll("button")].filter((b) => !b.hidden && b.offsetParent).map((b) => b.id || b.dataset.mode || (b.dataset.seg && "seg" + b.dataset.seg) || b.dataset.op || b.dataset.diff || b.dataset.persona || b.dataset.color || b.dataset.tc);
   });
   await page.keyboard.press("Tab"); await settle(page);
+  const next = (await state()).focus;
+  await page.keyboard.press("Tab"); await settle(page);
   const wrapped = (await state()).focus;
-  await page.keyboard.press("Shift+Tab"); await settle(page);
+  await page.keyboard.press("Shift+Tab"); await page.keyboard.press("Shift+Tab"); await settle(page);
   const back = (await state()).focus;
   // v8-1-plan T1 → 9.0 S2: no segment tabs (入门 / 进阶 / 高手) any more — the
   // cards around the pick come straight after 人机 / 双人. 32.0: nobody has said how
   // well they play, so the pick is somebody weak (level.js), not 中级
   const cardsNow = () => page.evaluate(() => [...document.querySelectorAll("#op-grid .op-card")].filter((b) => !b.hidden)
     .map((b) => b.dataset.op + (b.classList.contains("active") && b.getAttribute("aria-pressed") === "true" ? "*" : "")).join(","));
-  assert(order[0] === "ai" && order[1] === "pvp" && order.slice(2, 7).join() === "pip,tomo,lina,kai,ada" && order[order.length - 2] === "ng-cancel" && order[order.length - 1] === "ng-start" && wrapped === "人机" && back === "ng-start",
-    `Tab 顺序:对手(人机 / 双人) → 二十一张角色卡 → … → 棋钟 → 取消 → 开始,从「开始」再 Tab 回到第一个(${order.slice(0, 8).join(",")}…${order.slice(-2).join(",")};${wrapped} / ${back})`);
+  assert(order[0] === "ai" && order[1] === "pvp" && order.slice(2, 7).join() === "pip,tomo,lina,kai,ada" && order[order.length - 2] === "ng-start" && order[order.length - 1] === "ng-cancel" && next === "ng-cancel" && wrapped === "人机" && back === "ng-start",
+    `Tab 顺序:对手(人机 / 双人) → 二十一张角色卡 → … → 棋钟 → 教练 → 开始 → 取消（34.0：开始在取消前面）,从「取消」再 Tab 回到第一个(${order.slice(0, 8).join(",")}…${order.slice(-2).join(",")};${wrapped} / ${back})`);
   assert(!(await page.$("#op-seg")), "S2: 角色卡上面没有「入门 / 进阶 / 高手」分段了");
   // change the opponent and start: one step, the strip and the dialog's cards agree
   // 33.0: every opponent is on the page (19.0–32.0 five were, the rest behind 全部)
@@ -1947,6 +1949,16 @@ for (const appearance of ["light", "dark"]) {
     const st = await page.evaluate(() => ({ pz: JSON.parse(localStorage.getItem("chess.puzzles") || "{}"), set: JSON.parse(localStorage.getItem("chess.settings") || "{}") }));
     // 22.0 A5: the result is a card — the level in its head, the opponent in the line under it
     const sub = await page.evaluate(() => document.getElementById("pz-run-best").textContent);
+    // 34.0: and over it, a page: about where you are, who you meet first, one main button
+    const door = await page.evaluate(() => { const m = document.getElementById("pick-modal"); return { on: m.classList.contains("show") && m.classList.contains("door-placed"),
+      num: (m.querySelector(".door-num") || {}).textContent, name: (m.querySelector(".ng-name") || {}).textContent, face: !!m.querySelector(".ng-face svg"),
+      keys: [...m.querySelectorAll("button")].filter((b) => b.offsetParent).map((b) => b.textContent.trim() + (b.classList.contains("primary") ? "*" : "")) }; });
+    assert(door.on && door.num === "525" && door.name === "皮普" && door.face && door.keys.join() === "和皮普下一盘*,换一位对手,先去今天",
+      "34.0 定级结果:整页写着约 525、第一位对手皮普,一个主按钮「和皮普下一盘」", JSON.stringify(door));
+    await page.click("#pick-cancel");
+    await page.waitForTimeout(600);
+    await page.click('.rail-btn[data-view="train"]');
+    await page.waitForTimeout(500);
     const primaries = await page.evaluate(() => [...document.querySelectorAll("#sec-puzzle button.primary")].filter((b) => b.offsetParent).map((b) => b.id));
     assert(primaries.join() === "pz-run-again", "22.0 A5:定级结束后这一屏只有一个主按钮「去今天」", primaries.join());
     assert(/^你的水平约 525$/.test(done) && /定级完成。先配一位好上手的对手：皮普/.test(sub) && st.pz.rating && st.pz.rating.r === 525 && st.pz.placed && !st.pz.placed.soft &&

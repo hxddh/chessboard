@@ -1128,7 +1128,7 @@ if (hasTab && REAL.length) {
       localStorage.setItem("chess.puzzles", JSON.stringify({ v: 1, idv: 2, solved: {}, missed: { "mine:t5": { s: 0, n: 1, due: 0, ivl: 0 } }, cat: "m1" }));
     });
     const h = await todayHero(pg);
-    assert(h.title === "先清复习 1 题" && /昨天那局第 23 步的失误/.test(h.meta) && h.steps.length >= 1 && h.steps.length <= 2,
+    assert(h.title === "再走一次昨天那步棋" && /昨天那局第 23 步的失误/.test(h.meta) && h.steps.length >= 1 && h.steps.length <= 2,
       "T2 / T5:到期的错题排在第一,写明是昨天那局第 23 步;连主卡在内最多三项", JSON.stringify(h));
     const dots = await pg.evaluate(() => [...document.querySelectorAll("#daily-plan .daily-dot")].map((x) => x.textContent));
     // 22.0 A2: before it starts the card's title is step 1, so the list begins at 2
@@ -1236,6 +1236,11 @@ if (hasTab && REAL.length) {
   assert(await pg.evaluate(() => document.getElementById("puzzle-next").classList.contains("primary")),
     "解出之后「下一题」是那个醒目的按钮");
   await pg.click("#puzzle-next");
+  await pg.waitForTimeout(900);
+  // 34.0: the review's last page stands between, and its one main button is the plan's next step
+  assert(await pg.evaluate(() => { const b = document.getElementById("pz-end-go"); return !!b && !!b.offsetParent && b.classList.contains("primary"); }),
+    "34.0 复习这一步做完:先是收尾页,主按钮去计划的下一步");
+  await pg.click("#pz-end-go");
   await pg.waitForTimeout(700);
   const st2 = await pg.evaluate(() => ({
     mode: JSON.parse(localStorage.getItem("chess.settings")).mode,

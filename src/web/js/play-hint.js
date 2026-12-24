@@ -36,14 +36,14 @@ export function createPlayHint(d) {
 
   // 34.0: the coach beside the game and 提示's reasons — play-coach.js, a chunk
   // asked for once a game against the engine has a move
-  let real = null, asked = null;
-  const chunk = () => asked || (asked = loadChunk("chunk-playcoach.js", "CHESS_PLAY_COACH").then((m) => { real = m.createPlayCoach(Object.assign({ Chess, el: (id) => document.getElementById(id) }, d)); sync(); return m; }, (e) => { asked = null; throw e; }));
+  const lz = { real: null, asked: null };
+  const chunk = () => lz.asked || (lz.asked = loadChunk("chunk-playcoach.js", "CHESS_PLAY_COACH").then((m) => { lz.real = m.createPlayCoach(Object.assign({ Chess, el: (id) => document.getElementById(id) }, d)); sync(); return m; }, (e) => { lz.asked = null; throw e; }));
 
   /** Paint the coach's card; true while it stands where the opening's name does. */
   function coach() {
     const s = store.session, on = s.mode === "ai" && s.coachSay !== "off" && !s.analysisBoard && !store.game.imported && game.history().length > 0 && isLive() && !appGameOver();
-    if (on && !real) chunk().catch(() => {});
-    return !!real && real.paint(on);
+    if (on && !lz.real) chunk().catch(() => {});
+    return !!lz.real && lz.real.paint(on);
   }
 
   /** The ring the first press put on the board, while its position stands. */
@@ -96,7 +96,7 @@ export function createPlayHint(d) {
   /** The board's circles plus the ring of a first press, if one stands. */
   function withRing(s) {
     const p = piece();
-    const sq = !p && real && real.ring();
+    const sq = !p && lz.real && lz.real.ring();
     return p || sq ? { arrows: s.arrows, circles: s.circles.concat({ sq: sq || p.from, color: sq ? "R" : "G" }) } : s;
   }
 

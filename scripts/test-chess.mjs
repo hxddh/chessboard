@@ -37,6 +37,7 @@ import * as syncChartsSounds from "./test/sync-charts-sounds.mjs";
 import * as realGate from "./test/real-gate.mjs";
 import * as miniGames from "./test/mini-games.mjs";
 import * as firstWeek from "./test/first-week.mjs";
+import * as coach from "./test/coach.mjs";
 
 for (const domain of [
   rules, content, keyboard, design, opponents, review, drills, tools, trainer,
