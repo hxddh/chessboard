@@ -6269,7 +6269,9 @@ if (scenario()) {
     const hit = await page.evaluate(() => {
       const row = document.getElementById("eval-bar-row"), g = document.querySelector(".eval-gauge"), n = document.getElementById("eval-bar-text"), had = [row.hidden, g.className, n.textContent], out = [];
       row.hidden = false; n.textContent = "+12.3";
-      const q = (e) => e.getBoundingClientRect(), a = [...document.querySelectorAll(".pstrip, #board, #side, #coord-files > span")].filter((e) => q(e).width);
+      // a letter's box is its whole file's: the glyph is measured
+      const q = (e) => { if (e.parentElement.id !== "coord-files") return e.getBoundingClientRect(); const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); };
+      const a = [...document.querySelectorAll(".pstrip, #board, #side, #coord-files > span")].filter((e) => q(e).width);
       for (const c of ["white-ahead", "black-ahead", "white-ahead is-flipped", "black-ahead is-flipped"]) {
         g.className = "eval-gauge " + c; const t = q(n);
         if (!t.height) out.push(c + " 没画出来");
