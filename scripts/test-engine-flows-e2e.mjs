@@ -2290,7 +2290,7 @@ await scenario("第一盘棋", async () => {
   // 悔棋: the game goes on, unrated, and the page says so while it happens
   await page.click("#undo");
   await page.waitForTimeout(400);
-  assert(await page.evaluate(() => window.__toasts.includes("用过提示或悔棋，这盘不计分")), "帮忙不计分：第一次悔棋时说一声这盘不计分");
+  assert(await page.evaluate(() => window.__toasts.includes("用过提示、悔棋或走前提醒，这盘不计分")), "帮忙不计分：第一次悔棋时说一声这盘不计分");
   assert(!errs.length, "第一周：页面没有报错", errs.join(" / "));
   await ctx.close();
 });
@@ -2301,7 +2301,7 @@ await scenario("帮忙不计分", async () => {
   await page.waitForFunction(() => !!window.CHESS_OPPONENTS, null, { timeout: 10000 }).catch(() => {});
   const before = await nameAbove(page);
   await page.click("#btn-hint");
-  assert(await until(() => page.evaluate(() => window.__toasts.some((x) => /用过提示或悔棋，这盘不计分/.test(x))), 15000), "帮忙不计分：第一次提示时说一声这盘不计分");
+  assert(await until(() => page.evaluate(() => window.__toasts.some((x) => /用过提示、悔棋或走前提醒，这盘不计分/.test(x))), 15000), "帮忙不计分：第一次提示时说一声这盘不计分");
   await page.keyboard.press("Escape");
   await clickMove(page, "h5", "f7");
   await page.waitForTimeout(900);

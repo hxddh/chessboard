@@ -87,9 +87,7 @@ export function createOnboarding(d) {
       para(art, "ng-name", who.name); para(art, "ng-say", who.level);
       para(say, "cc-eye", L("eye")); para(say, "door-num num", String(Math.round(r))); para(say, "ng-say", L("say"));
     });
-    const asked = pickFromList(L("eye") + " " + Math.round(r), [{ label: L("play").replace("{0}", who.name) }, { label: L("other") }], { cancelLabel: L("today") });
-    document.querySelector("#pick-list .pick-item").classList.add("primary");
-    const choice = await asked;
+    const choice = await pickFromList(L("eye") + " " + Math.round(r), [{ label: L("play").replace("{0}", who.name), primary: true }, { label: L("other") }], { cancelLabel: L("today") });
     undo();
     if (choice === 0) playNow(); else if (choice === 1) chooseOpponent(); else goHome();
   }

@@ -201,7 +201,7 @@ export function createIO(d) {
     items.forEach((it, i) => {
       const b = document.createElement("button");
       b.type = "button";
-      b.className = "pick-item";
+      b.className = "pick-item" + (it.primary ? " primary" : "");
       b.dataset.i = String(i);
       b.textContent = it.label;
       if (it.tag) {
