@@ -45,6 +45,14 @@ const server = http.createServer((req, res) => {
 await new Promise((r) => server.listen(0, r));
 const PORT = server.address().port;
 
+// 36.0: the engine here is a stub, so the app says it did not start — at whatever
+// moment it is first needed — and the page moves down a row for the banner. What
+// is compared to the pixel is measured without it (test-layout-e2e has its own).
+const noFaultBanner = () => {
+  new MutationObserver(() => { const f = document.getElementById("engine-fault"); if (f && !f.hidden) f.hidden = true; })
+    .observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["hidden"] });
+};
+
 // 15.0 S2: mid-game the file tools and 新对局 leave the surface — ⋯ holds the
 // first as words, N is the second; this goes whichever way the screen offers
 async function surface(page, id) {
@@ -751,7 +759,7 @@ for (const f of "abcdefgh") for (let r = 1; r <= 8; r++) SQUARES.push(f + r);
     const { ctx, page } = await setup("w", "merida", false);
     await click(page, "a7"); await click(page, "a8");
     const s = await chooser(page);
-    assert(s.open && s.pieces.every((x) => x.svg.includes('viewBox="-4.07 -4.07 58.14 58.14"')), // 33.0: the men in 86% of the square
+    assert(s.open && s.pieces.every((x) => x.svg.includes('viewBox="0 0 50 50"')), // 36.0: the whole square again
       "§1c 换成 Merida,选择器里画的也是 Merida");
     await ctx.close();
   }
@@ -1481,6 +1489,7 @@ for (const appearance of ["light", "dark"]) {
 {
   const rectsFor = async (w, h, coordsIn, theme) => {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, locale: "zh-CN" });
+    await ctx.addInitScript(noFaultBanner);
     // v8-0-plan A3: 盘外 / 盘内 is a choice on the wooden frame only (a flat
     // board has nothing to print on), so these two runs are framed
     await ctx.addInitScript((th) => {
@@ -2116,6 +2125,7 @@ for (const appearance of ["light", "dark"]) {
 {
   const open = async (settings, vp, scheme) => {
     const ctx = await browser.newContext({ viewport: vp || { width: 1200, height: 900 }, locale: "zh-CN", colorScheme: scheme || "light" });
+    await ctx.addInitScript(noFaultBanner);
     await ctx.addInitScript((s) => {
       if (s) localStorage.setItem("chess.settings", JSON.stringify(s));
       localStorage.setItem("chess.panelOpen", "1");
@@ -2382,6 +2392,8 @@ for (const appearance of ["light", "dark"]) {
     await page.click("#rep-end");
     await page.waitForTimeout(600);
     // 33.0: beside the board the result covers nothing and has no ✕; with the column shut it is a bar, and has
+    // (36.0: a narrower one — a wide window keeps the result beside the board either way)
+    await page.setViewportSize({ width: 900, height: 700 }); await settle(page);
     await page.click("#toggle-panel"); await settle(page);
     await page.click("#go-close"); await settle(page);
     const closed = await page.evaluate(() => document.getElementById("go-card").hidden);

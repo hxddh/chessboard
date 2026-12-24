@@ -56,10 +56,14 @@ export function textFit() {
   // a layer over the page (a menu, a dialog) covers it on purpose: only what is on top at its own middle counts
   const top = ({ e, seen }) => seen.some((r) => { const h = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2); return h && (h === e || e.contains(h) || h.contains(e)); });
   const live = runs.filter(top);
+  // 36.0: …and so does a bar that stays at the foot of what scrolls, where it has a ground of its own to cover it with
+  const bar = (e) => { for (let p = e; p && p !== document.body; p = p.parentElement) { const c = getComputedStyle(p); if (c.position === "sticky") return /^rgba\(.*, 0(\.\d+)?\)$|transparent/.test(c.backgroundColor) ? null : p; } return null; };
+  const under = (a, b) => { const p = bar(a.e); return !!p && !p.contains(b.e); };
   for (let i = 0; i < live.length; i++) {
     for (let j = i + 1; j < live.length; j++) {
       const a = live[i], b = live[j];
       if (a.e.contains(b.e) || b.e.contains(a.e)) continue;
+      if (under(a, b) || under(b, a)) continue;
       const hit = a.seen.some((r) => b.seen.some((s) => Math.min(r.right, s.right) - Math.max(r.left, s.left) > 2 && Math.min(r.bottom, s.bottom) - Math.max(r.top, s.top) > 5));
       if (hit) out.push("重叠 " + a.label + " × " + b.label);
     }

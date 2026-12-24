@@ -21,7 +21,7 @@
  * @module review/retry
  */
 
-import { showLine } from "./show-line.js";
+import { showLine, showSmall } from "./show-line.js";
 import { positionalFact } from "../positional.js";
 
 /** 32.0: the one longer search a mistake with nothing to show gets, ms a position */
@@ -175,12 +175,18 @@ export function createRetry(d) {
     if (memo.has(key)) return memo.get(key);
     const h = sanHistory(), fen = gameAt(i).fen(), words = (s) => (s || "").split(" ").filter(Boolean);
     const ask = (line, bestLine) => showLine({ fen, played: h[i], line, bestLine }, Chess);
-    const quick = ask(ChessExplain.lineAfter(a.pvs || [], h, i), words(a.pvs && a.pvs[i]));
+    const line = ChessExplain.lineAfter(a.pvs || [], h, i), bestLine = words(a.pvs && a.pvs[i]), quick = ask(line, bestLine);
+    // 36.0: with no man lost or missed anywhere, the smaller things: a man driven off, a king that cannot castle
+    const small = (l, b) => showSmall({ fen, played: h[i], line: l, bestLine: b }, Chess);
     // a sentence with a reason in it does not need the board to make its case
     const said = ChessExplain.explainKey(ex);
     if (!quick && (said && said !== "ex.better" || store.session.analyzing)) return null;
-    memo.set(key, quick);
-    if (quick || !ChessEngine || !ChessEngine.isReady || !ChessEngine.isReady()) return quick;
+    if (quick || !ChessEngine || !ChessEngine.isReady || !ChessEngine.isReady()) {
+      const s = quick || small(line, bestLine);
+      memo.set(key, s);
+      return s;
+    }
+    memo.set(key, null);
     const g = new Chess(fen);
     g.move(h[i]);
     const sans = (e, f) => {
@@ -190,7 +196,8 @@ export function createRetry(d) {
     };
     const search = (f) => ChessEngine.analyze(f, SHOW_MS, { bg: true });
     search(g.fen()).then((after) => search(fen).then((before) => {
-      const deep = ask(sans(after, g.fen()), sans(before, fen));
+      const l = sans(after, g.fen()), b = sans(before, fen);
+      const deep = ask(l, b) || small(l, b) || small(line, bestLine);
       if (!deep) return;
       memo.set(key, deep);
       if (analysisFor() === a) sync();
@@ -217,7 +224,8 @@ export function createRetry(d) {
     };
     step(0);
   }
-  const SHOWN = { mated: "rv.show.mated", loses: "rv.show.loses", losesFor: "rv.show.losesFor", missed: "rv.show.missed", missedFor: "rv.show.missedFor", missedMate: "rv.show.missedMate" };
+  const SHOWN = { mated: "rv.show.mated", loses: "rv.show.loses", losesFor: "rv.show.losesFor", missed: "rv.show.missed", missedFor: "rv.show.missedFor", missedMate: "rv.show.missedMate",
+    chased: "rv.show.chased", chase: "rv.show.chase", uncastled: "rv.show.uncastled" };
   /** 「走到这里，你丢了马。」 — the men, by name (review/show-line.js) */
   function showSays(s) {
     const names = (l) => tdot(...l.map((k) => t("piece." + k)));

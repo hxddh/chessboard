@@ -7,9 +7,8 @@
  *   the play view     its own box — the window less the navigation — goes to
  *                     the stylesheet as --pv-w / --pv-h, which every length
  *                     of the board and its column is worked out from
- *                     (styles.css #app). 33.0: there is one landscape layout;
- *                     through 32.0 a wide window had a third column on the
- *                     left, decided here.
+ *                     (styles.css #app). A window wide enough for
+ *                     a column with the panel shut is .is-wide (36.0).
  *   the move strip    In a portrait window the drawer's first screen used to
  *                     be tabs and the opening name, with the notation below
  *                     the fold. A strip of the mainline, one line that
@@ -41,6 +40,10 @@ function watchShape(app, view) {
     last = w + "x" + h;
     app.style.setProperty("--pv-w", w + "px");
     app.style.setProperty("--pv-h", h + "px");
+    // 36.0: with the panel shut, a window at least 4 wide to 3 high
+    // keeps the players and the tools in a narrow column beside the board; a
+    // squarer one has more room over and under it (styles.css, .is-wide)
+    app.classList.toggle("is-wide", window.innerWidth > 820 && window.innerWidth * 3 >= window.innerHeight * 4);
   };
   apply();
   // a frame later, not in the observer's own pass: writing here resizes boxes

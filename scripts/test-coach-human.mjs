@@ -3,7 +3,7 @@
  *
  * Its cases were written by hand until now, and on people's own games one
  * 「你丢了一个子」 in nine was wrong — the man was taken straight back. This
- * holds it to the exchanges of 212 Lichess games (CC0, the games of fixtures/human-positions.json,
+ * holds it to the exchanges of 506 Lichess games (CC0,
  * players around 1100 and 1500), each exchange judged once by the bundled
  * engine: 600,000 nodes, its line played until nothing is left hanging.
  *
@@ -12,9 +12,9 @@
  *   said    of the losses that count — two pawns or more, still gone at the end
  *           of the line, ten points of win chance — how many it speaks of
  *
- * `dev` is what the rule was chosen on, `hold` games it had never seen; both
- * are printed, and the bars stand on all of them (docs/v35-0-plan.md has the
- * numbers apart, and which of them fell short).
+ * `dev` and `hold` are what the rules were chosen on; `new` is 294 games (36.0)
+ * nobody had looked at when they were fixed. The bars stand on `new` alone and
+ * on all of them together (docs/v36-0-plan.md).
  *   node scripts/test-coach-human.mjs
  */
 import fs from "node:fs";
@@ -27,7 +27,7 @@ const LOSS = new Set(["lost", "less", "run"]);
 let failed = 0;
 const assert = (ok, m) => { if (!ok) failed++; console[ok ? "log" : "error"]((ok ? "ok: " : "FAIL: ") + m); };
 
-const T = { dev: [0, 0, 0, 0, 0], hold: [0, 0, 0, 0, 0] }, slow = [];
+const T = { dev: [0, 0, 0, 0, 0], hold: [0, 0, 0, 0, 0], new: [0, 0, 0, 0, 0] }, slow = [];
 for (const g of F.games) {
   const t = T[g.set], game = new Chess(), hist = [], truth = new Map(g.at.map(([j, d, ev]) => [j, { d, ev }]));
   for (const san of g.san.split(" ")) {
@@ -42,11 +42,12 @@ for (const g of F.games) {
   }
 }
 const pct = (a, b) => (100 * a / b).toFixed(1) + "%";
-for (const k of ["dev", "hold"]) console.log(`${k}: 该说的丢子 ${T[k][0]} 处,说出 ${T[k][1]}(${pct(T[k][1], T[k][0])});说了 ${T[k][2]} 次丢子,说错 ${T[k][3]}(${pct(T[k][3], T[k][2])})`);
-const [ev, said, cards, wrong, blind] = T.dev.map((x, i) => x + T.hold[i]);
-assert(blind === 0, "35.0 教练:每一句「丢了」都有引擎核对过的答案(没核对的 " + blind + " 句)");
-assert(wrong / cards <= 0.015, `35.0 教练:${F.games.length} 盘真人对局,说错 ${wrong}/${cards} = ${pct(wrong, cards)}(要 ≤ 1.5%)`);
-assert(said / ev >= 0.75, `35.0 教练:该说的丢子说出 ${said}/${ev} = ${pct(said, ev)}(要 ≥ 75%)`);
+for (const k of ["dev", "hold", "new"]) console.log(`${k}: 该说的丢子 ${T[k][0]} 处,说出 ${T[k][1]}(${pct(T[k][1], T[k][0])});说了 ${T[k][2]} 次丢子,说错 ${T[k][3]}(${pct(T[k][3], T[k][2])})`);
+for (const [name, [ev, said, cards, wrong, blind]] of [["没见过的对局", T.new], ["全部 " + F.games.length + " 盘", T.dev.map((x, i) => x + T.hold[i] + T.new[i])]]) {
+  assert(blind === 0, "35.0 教练,"+ name + ":每一句「丢了」都有引擎核对过的答案(没核对的 " + blind + " 句)");
+  assert(wrong / cards <= 0.015, `36.0 教练,${name}:说错 ${wrong}/${cards} = ${pct(wrong, cards)}(要 ≤ 1.5%)`);
+  assert(said / ev >= 0.75, `36.0 教练,${name}:该说的丢子说出 ${said}/${ev} = ${pct(said, ev)}(要 ≥ 75%)`);
+}
 slow.sort((a, b) => a - b);
 console.log(`一次判断 ${slow[slow.length >> 1].toFixed(0)} ms(中位),${slow[Math.floor(slow.length * 0.95)].toFixed(0)} ms(95%)`);
 
@@ -62,15 +63,19 @@ console.log(`一次判断 ${slow[slow.length >> 1].toFixed(0)} ms(中位),${slow
     const ex = C.ChessExplain.explainMistake({ fen, played, best, bestLine, line: words(line), evalBefore: a, evalAfter: b }, C.Chess);
     let k = C.kindOf(C.ChessExplain.explainKey(ex), C.ChessExplain.explainMotif(ex));
     if (k.head === "plain") {
-      const s = C.showLine({ fen, played, line: words(line), bestLine: words(bestLine) }, C.Chess) || (after && C.showLine({ fen, played, line: words(after), bestLine: words(before) }, C.Chess));
+      const s = C.showLine({ fen, played, line: words(line), bestLine: words(bestLine) }, C.Chess) || (after && C.showLine({ fen, played, line: words(after), bestLine: words(before) }, C.Chess))
+        || (after && C.showSmall({ fen, played, line: words(after), bestLine: words(before) }, C.Chess)) || C.showSmall({ fen, played, line: words(line), bestLine: words(bestLine) }, C.Chess);
       if (s) k = C.kindShown(s);
     }
     heads[k.head] = (heads[k.head] || 0) + 1;
     all[set] = (all[set] || 0) + 1;
     if (k.head === "plain") none[set] = (none[set] || 0) + 1;
   }
-  const n = Object.values(heads).reduce((x, y) => x + y, 0);
-  console.log("短课标题:" + Object.entries(heads).sort((x, y) => y[1] - x[1]).map((x) => x.join(" ")).join(",") + ";说不出原因的 " + Object.keys(all).map((s) => s + " " + pct(none[s] || 0, all[s])).join(","));
-  assert((heads.plain || 0) / n <= 0.15, `35.0 短课:${n} 次复盘里说不出原因的 ${heads.plain}(${pct(heads.plain, n)},要 ≤ 15%)`);
+    console.log("短课标题:" + Object.entries(heads).sort((x, y) => y[1] - x[1]).map((x) => x.join(" ")).join(",") + ";说不出原因的 " + Object.keys(all).map((s) => s + " " + pct(none[s] || 0, all[s])).join(","));
+  const fresh = Object.keys(all).filter((k) => /^new/.test(k)), sum = (h, ks) => ks.reduce((x, k) => x + (h[k] || 0), 0);
+  for (const [name, ks] of [["没见过的对局", fresh], ["全部", Object.keys(all)]]) {
+    const m = sum(all, ks), p = sum(none, ks);
+    assert(p / m <= 0.12, `36.0 短课,${name}:${m} 次复盘里说不出原因的 ${p}(${pct(p, m)},要 ≤ 12%)`);
+  }
 }
 if (failed) process.exit(1);

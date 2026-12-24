@@ -436,7 +436,7 @@
       "chrome.answer": "Answer", "chrome.thinking": "Thinking",
       "side.color": "Side",
       "side.clock": "Clock", "side.sound": "Sound",
-      "look.appearance": "Appearance", "look.system": "System", "look.light": "Light", "look.dark": "Dark", "tip.look.appearance": "A light or a dark interface; System follows the system's dark mode", "look.board": "Board", "look.size": "Board size", "size.std": "Standard", "size.max": "Largest", "tip.look.size": "Standard: room round the board. Largest: the board fills the window height, with coordinates in the squares", "look.frame": "Frame", "frame.flat": "Flat", "frame.frame": "Wooden frame", "tip.look.frame": "Flat: no frame. Wooden frame: coordinates printed on the frame",
+      "look.appearance": "Appearance", "look.system": "System", "look.light": "Light", "look.dark": "Dark", "tip.look.appearance": "A light or a dark interface; System follows the system's dark mode", "look.board": "Board", "look.frame": "Frame", "frame.flat": "Flat", "frame.frame": "Wooden frame", "tip.look.frame": "Flat: no frame. Wooden frame: coordinates printed on the frame",
       "side.textSize": "Text size", "text.s": "Small", "text.m": "Standard", "text.l": "Large", "tip.textSize": "Text size across the whole interface",
       "side.pieces": "Piece set", "pieces.cburnett": "Burnett", "pieces.merida": "Merida", "pieces.classic": "Classic",
       // 32.0
@@ -454,7 +454,7 @@
       "rv.show.go": "Show their reply",
       "rv.show.goMissed": "Show what you missed",
       "rv.show.mated": "By here you are checkmated.",
-      "rv.show.missedMate": "By here you could have given checkmate.",
+      "rv.show.missedMate": "By here you could have given checkmate.", "rv.show.uncastled": "By here your king has moved and can no longer castle.", "rv.show.chased": "By here your {0} has been chased away, and they gained a move.", "rv.show.chase": "By here their {0} would have been chased away, and you gained a move.",
       "rv.show.loses": "By here you have lost, for nothing: {0}.",
       "rv.show.losesFor": "By here you have lost {0} and got only {1} back.",
       "rv.show.missed": "By here you could have won, for nothing: {0}.",

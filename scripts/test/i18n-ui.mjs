@@ -537,20 +537,16 @@ export async function run() {
       const css = fs.readFileSync(path.join(root, "src/web/styles.css"), "utf8");
       const num = (re, src) => { const m = re.exec(src); return m ? Number(m[1]) : NaN; };
       const w = num(/\.width = (\d+)/, zon), h = num(/\.height = (\d+)/, zon);
-      // 33.0: the column is clamp(floor, N × the play view, cap) and the
-      // standard board .912 of the height the strips leave (styles.css #app);
-      // the play view is the window less the rail
+      // 36.0: the board is as high as the window or as wide as the column
+      // leaves it (styles.css #app); in the window the app opens at, nine tenths
       const sw = /--side-w:\s*clamp\((\d+)px,\s*([\d.]+) \* var\(--pv-w\),\s*(\d+)px\)/.exec(css);
       const rail = num(/--rail-w:\s*(\d\d)px; --nav-h: 0px/, css), pad = num(/--nav-h: 0px; --stage-pad:\s*(\d+)px/, css);
       const pv = w - rail;
       const side = sw ? Math.min(Number(sw[3]), Math.max(Number(sw[1]), pv * Number(sw[2]))) : NaN;
-      const gap = Math.min(64, Math.max(24, 0.038 * pv));
-      const high = num(/--bd-k:\s*(\.\d+)/, css) * (h - 2 * num(/--strip-h:\s*(\d+)px/, css) - 4);
-      assert([w, h, rail, side, high, pad].every(Number.isFinite),
-        "read the default window (" + w + "x" + h + ") and the column's metrics (" + side + "/" + high + ", rail " + rail + ")");
-      assert(pv - side - gap - 2 * pad >= high - 0.5,
-        "the default window fits the rail and the column without shrinking the board (" +
-        (pv - side - gap - 2 * pad).toFixed(1) + "px of width vs " + high.toFixed(1) + "px of height)");
+      const wide = pv - side - Math.min(40, Math.max(24, 0.024 * pv)) - 2 * pad;
+      assert([w, h, rail, side, pad].every(Number.isFinite),
+        "read the default window (" + w + "x" + h + ") and the column's metrics (" + side + ", rail " + rail + ")");
+      assert(wide >= 0.84 * h, "the default window's board is at least 84% of its height (" + wide.toFixed(1) + "px of " + h + ")");
     }
 
     // 9.0 S5: the panel is one pane (its 设置 tab became the settings page).

@@ -467,7 +467,7 @@ import { LANG_IDS, LANG_NAMES, FALLBACK_LANG, detectLang as detectFrom } from ".
       "chrome.answer": "答案", "chrome.thinking": "思考中",
       "side.color": "执子",
       "side.clock": "棋钟", "side.sound": "音效",
-      "look.appearance": "外观", "look.system": "跟随系统", "look.light": "浅色", "look.dark": "深色", "tip.look.appearance": "界面用浅色还是深色；跟随系统时随系统的深色模式切换", "look.board": "棋盘", "look.size": "棋盘大小", "size.std": "标准", "size.max": "最大", "tip.look.size": "标准：棋盘四周留出空白；最大：棋盘占满窗口高度，坐标写在格子里", "look.frame": "边框", "frame.flat": "平盘", "frame.frame": "木框", "tip.look.frame": "平盘：没有边框；木框：木质边框，坐标印在框上",
+      "look.appearance": "外观", "look.system": "跟随系统", "look.light": "浅色", "look.dark": "深色", "tip.look.appearance": "界面用浅色还是深色；跟随系统时随系统的深色模式切换", "look.board": "棋盘", "look.frame": "边框", "frame.flat": "平盘", "frame.frame": "木框", "tip.look.frame": "平盘：没有边框；木框：木质边框，坐标印在框上",
       "side.textSize": "字号", "text.s": "小", "text.m": "标准", "text.l": "大", "tip.textSize": "整个界面的文字大小",
       "side.pieces": "棋子样式", "pieces.cburnett": "伯内特", "pieces.merida": "梅里达", "pieces.classic": "经典",
       // 32.0
@@ -485,7 +485,7 @@ import { LANG_IDS, LANG_NAMES, FALLBACK_LANG, detectLang as detectFrom } from ".
       "rv.show.go": "看对方怎么走",
       "rv.show.goMissed": "看错过了什么",
       "rv.show.mated": "走到这里，你被将死了。",
-      "rv.show.missedMate": "走到这里，本可以将死对方。",
+      "rv.show.missedMate": "走到这里，本可以将死对方。", "rv.show.uncastled": "走到这里，你的王动过了，不能再易位。", "rv.show.chased": "走到这里，你的{0}被赶走，对方白得一步。", "rv.show.chase": "走到这里，对方的{0}被赶走，你白得一步。",
       "rv.show.loses": "走到这里，你白丢了：{0}。",
       "rv.show.losesFor": "走到这里，你丢了 {0}，只换回 {1}。",
       "rv.show.missed": "走到这里，你本可以白得：{0}。",

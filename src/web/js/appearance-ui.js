@@ -11,7 +11,7 @@
  * its own and cannot disagree with the app:
  *
  *   deps.t(key)            the interface string
- *   deps.getLook()         {appearance, boardId, boardFrame, boardSize, pieceSet}
+ *   deps.getLook()         {appearance, boardId, boardFrame, pieceSet}
  *   deps.setLook(patch)    apply and save a change (app.js)
  *   deps.pieceSvgs(id)     Promise of a set's twelve SVGs (board.js setSvgs)
  *
@@ -25,13 +25,12 @@
  * nothing is rebuilt under a pointer between its down and its up.
  * @module appearance-ui
  */
-import { APPEARANCES, BOARD_IDS, BOARD_SIZES, FRAMES, PIECE_SET_IDS } from "./look.js";
+import { APPEARANCES, BOARD_IDS, FRAMES, PIECE_SET_IDS } from "./look.js";
 
 /** The labels, by value: the i18n keys the rows are built from. */
 const LABELS = {
   appearance: { system: "look.system", light: "look.light", dark: "look.dark" },
   frame: { flat: "frame.flat", frame: "frame.frame" },
-  size: { std: "size.std", max: "size.max" },
 };
 
 /**
@@ -118,11 +117,6 @@ export function mount(container, deps) {
   frame.title = t("tip.look.frame");
   for (const f of FRAMES) label(button(frame, "frame", f), LABELS.frame[f]);
 
-  // 棋盘大小 (33.0): with room round it, or as large as the window allows
-  const size = row("board-size", "look.size", "theme-row");
-  size.setAttribute("data-i18n-title", "tip.look.size");
-  size.title = t("tip.look.size");
-  for (const z of BOARD_SIZES) label(button(size, "size", z), LABELS.size[z]);
 
   // 棋子: every set, as its two kings
   const pieces = row("piece-pick", "side.pieces", "theme-row wrap look-grid");
@@ -161,7 +155,7 @@ export function mount(container, deps) {
   // one click handler for the groups; each patch is one field. On the
   // groups, not the container: the host may move a row out of it (9.0 S5 —
   // light / dark is the settings page's 通用, the others its 棋盘)
-  const groups = [appearance, boards, frame, size, pieces];
+  const groups = [appearance, boards, frame, pieces];
   const onPick = (ev) => {
     const b = ev.target.closest("button");
     if (!b || !groups.some((g) => g.contains(b))) return;
@@ -170,7 +164,6 @@ export function mount(container, deps) {
     if (b.dataset.appearance && b.dataset.appearance !== look.appearance) patch = { appearance: b.dataset.appearance };
     else if (b.dataset.boardId && b.dataset.boardId !== look.boardId) patch = { boardId: b.dataset.boardId };
     else if (b.dataset.frame && b.dataset.frame !== look.boardFrame) patch = { boardFrame: b.dataset.frame };
-    else if (b.dataset.size && b.dataset.size !== look.boardSize) patch = { boardSize: b.dataset.size };
     else if (b.dataset.pieceSet && b.dataset.pieceSet !== look.pieceSet) patch = { pieceSet: b.dataset.pieceSet, pieceSetPicked: true };
     if (patch) deps.setLook(patch);
   };
@@ -189,7 +182,6 @@ export function mount(container, deps) {
     mark("button[data-appearance]", (b) => b.dataset.appearance === look.appearance);
     mark("button[data-board-id]", (b) => b.dataset.boardId === look.boardId);
     mark("button[data-frame]", (b) => b.dataset.frame === look.boardFrame);
-    mark("button[data-size]", (b) => b.dataset.size === look.boardSize);
     mark("button[data-piece-set]", (b) => b.dataset.pieceSet === look.pieceSet);
   }
   /**

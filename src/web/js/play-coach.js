@@ -105,9 +105,13 @@ export function happened(Chess, fen, hist, side) {
   const dear = (a, b) => VAL[b] - VAL[a];
   if (long) Object.assign(f, { men: lost.sort(dear), got: won.sort(dear) });
   if (net <= -MARGIN && wide <= -MARGIN) {
-    // what can still be won back, here or elsewhere, is not lost yet: a third
-    // of it or more within reach, or too much to look at, and nothing is said
-    if (!(settle(fen, AHEAD) * 3 < -Math.max(net, wide))) return null;
+    // what can still be won back, here or elsewhere, is not lost yet: more than
+    // a third of it within reach — by the takes on the board alone, or three
+    // plies on — or too much to look at, and nothing is said. 36.0: a third
+    // exactly (a pawn for the bishop) is spoken of when it is there to be taken
+    // now; one that has to be worked for may turn out to be more
+    const all = -Math.max(net, wide), now = settle(fen, 0) * 3, soon = settle(fen, AHEAD) * 3;
+    if (!(now <= all && (soon < all || (soon === all && now === soon)))) return null;
     if (long) return Object.assign(f, { kind: "run" });
     if (end !== n - 1 || won.length) return Object.assign(f, { kind: "less" });
     // the man as it stood: put back, and counted
