@@ -169,6 +169,8 @@ export function createPersist(host, onWriteFailure) {
    */
   let foundEmpty = null;
   let foundAt = null;
+  let foundBag = null;
+  let recovering = null;
 
   /**
    * Read every key, once.
@@ -189,6 +191,7 @@ export function createPersist(host, onWriteFailure) {
     // bridge, so by the time recover() compares, the live stamp has always
     // moved; what says "the store already holds this profile" is the stamp
     // as found. The boot writes themselves are dirty and flush as usual.
+    if (!foundBag) foundBag = Object.assign({}, bag);
     if (foundAt == null) foundAt = Number(host.storageGet(STAMP_KEY) || 0) || 0;
     if (host.storageGet(SCHEMA_KEY) !== String(SCHEMA)) host.storageSet(SCHEMA_KEY, String(SCHEMA));
     return bag;
@@ -567,7 +570,11 @@ export function createPersist(host, onWriteFailure) {
    *   should reload the page; "unrestored" means the cache refused the
    *   restore part-way and the file was left untouched
    */
-  async function recover() {
+  function recover() { return (recovering = recoverOnce()); }
+  /** recover()'s answer: "restored" means the page is about to reload. */
+  function recovered() { return Promise.resolve(recovering); }
+
+  async function recoverOnce() {
     // v8-0-plan F3: unless the store is provably at the cache's revision,
     // every key is owed to it — a store written by nothing yet, one a crash
     // or a failed write left behind, or one this launch could not read.
@@ -653,6 +660,15 @@ export function createPersist(host, onWriteFailure) {
     return !!last && theirs.length > 0 && theirs.length < mine.length && !theirs.some((g) => g && g.id === last.id && g.t === last.t);
   }
 
+  /**
+   * 34.0: is a newer store the profile this launch found, word for word? A
+   * WebView commits localStorage seconds late, so an app that ended right
+   * after a write finds an old stamp; only a real difference is worth a reload.
+   */
+  function sameAsFound(doc) {
+    return Object.keys(KEYS).every((n) => n === "quarantine" || n === "panelOpen" || (doc.keys[n] == null ? null : doc.keys[n]) === (foundBag[n] == null ? null : foundBag[n]));
+  }
+
   async function recoverInner() {
     if (!keyed) return "none";
     const src = await readStore();
@@ -679,7 +695,7 @@ export function createPersist(host, onWriteFailure) {
     }
     const doc = await src.load();
     if (!doc || !isProfileDoc(doc)) { blockMirror(); return "corrupt"; }
-    if (!foundEmpty && forked(doc)) { scheduleMirror(); return "kept"; }
+    if (!foundEmpty && (sameAsFound(doc) || forked(doc))) { scheduleMirror(); return "kept"; }
     // 19.1 F1: a restore the cache refused part of (the quota, most often)
     // leaves the cache holding half of the file. The mirror must stay shut:
     // releasing it would write the cache's gaps over the complete file and
@@ -972,7 +988,7 @@ export function createPersist(host, onWriteFailure) {
   function corruptKeys() { return corrupt.slice(); }
 
   return { load, get, read, set, setJson, remove, clearAll, isBroken, swapSelftestMarker, wasEmpty, corruptKeys,
-    recover, flushMirror, exportAll, restoreAll, isProfileDoc, freeze, releaseMirror,
+    recover, recovered, flushMirror, exportAll, restoreAll, isProfileDoc, freeze, releaseMirror,
     attachBulk, touchBulk, readBulk, bulkSettled, ACCEPT, KEYS, SCHEMA,
     /**
      * is there a native per-key store (readBulk's null then means a failed read, not "none").

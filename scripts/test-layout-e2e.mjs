@@ -3302,10 +3302,13 @@ if (scenario()) {
   const openDialogBridge = async (answer, supported) => {
     const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, locale: "zh-CN" });
     await ctx.addInitScript(([a, sup]) => {
-      localStorage.setItem("chess.settings", JSON.stringify({
-        mode: "ai", langId: "zh-CN", soundOn: false, appearance: "dark", boardId: "wood" }));
-      localStorage.setItem("chess.panelOpen", "1");
-      localStorage.setItem("chess.stats", JSON.stringify({ v: 1, games: 3 }));
+      if (!sessionStorage.getItem("seeded")) { // once: 34.0 clears by starting the page again
+        sessionStorage.setItem("seeded", "1");
+        localStorage.setItem("chess.settings", JSON.stringify({
+          mode: "ai", langId: "zh-CN", soundOn: false, appearance: "dark", boardId: "wood" }));
+        localStorage.setItem("chess.panelOpen", "1");
+        localStorage.setItem("chess.stats", JSON.stringify({ v: 1, games: 3 }));
+      }
       window.__asked = [];
       window.zero = {
         on: () => () => {}, invoke: async () => ({}),

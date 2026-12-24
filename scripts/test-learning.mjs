@@ -141,7 +141,7 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
 {
   const S = ctx.ChessSrs;
   const DAY = S.DAY;
-  const T0 = Date.UTC(2026, 0, 10);
+  const T0 = new Date(2026, 0, 10).getTime(); // a local midnight: 34.0 counts days by the local date
 
   // the count axis alone, without a clock: null on graduation
   let e = S.onMiss(undefined);

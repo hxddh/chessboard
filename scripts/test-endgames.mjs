@@ -274,9 +274,9 @@ function camp(learnState) {
   assert(!store.session.learnState.eg.done["kp-keysq"], "没达成就不算做过");
   E.record("kp-keysq", true, false, T0 + 1000);
   const s2 = store.session.learnState.eg.srs["kp-keysq"];
-  assert(store.session.learnState.eg.done["kp-keysq"] === T0 + 1000 && s2.s === 1 && s2.due === T0 + 1000 + DAY,
+  assert(store.session.learnState.eg.done["kp-keysq"] === T0 + 1000 && s2.s === 1 && s2.due === Srs.daysOn(T0 + 1000, 1),
     "干净地达成 → 记为做过，复习往后排 1 天（srs.js 的阶梯）");
-  assert(E.due(T0 + 2000).length === 0 && E.due(T0 + 1000 + DAY).length === 1, "明天才再到期");
+  assert(E.due(T0 + 2000).length === 0 && E.due(Srs.daysOn(T0, 1) - 1).length === 0 && E.due(Srs.daysOn(T0, 1)).length === 1, "明天一到（本地零点）才再到期");
   E.record("kp-sixth", true, true, T0);
   assert(store.session.learnState.eg.done["kp-sixth"] && store.session.learnState.eg.srs["kp-sixth"].due === T0,
     "用了悔棋或提示才达成 → 算做过，但排进复习");

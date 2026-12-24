@@ -1252,6 +1252,20 @@ for (const how of ["restore", "clear"]) {
   x = await launch(h, games(40), 8000);
   assert(x.r === "restored" && x.n === 0, "34.0: …and so is one whose games were cleared (" + JSON.stringify(x) + ")");
 
+  // an app that ended right after a write: localStorage lost the stamp, not the content
+  x = await launch(store(40, 9000), games(40), 8000);
+  assert(x.r === "kept" && x.n === 40 && x.st === 40, "34.0: a newer store that holds the same profile is no reason to reload (" + JSON.stringify(x) + ")");
+  // …and when content was lost with it, the store's comes back, and recovered() says so
+  {
+    const h2 = store(41, 9000);
+    h2.m.set(LS("stats"), games(40)); h2.m.set("chess.writtenAt", "8000");
+    const P2 = createPersist(h2, () => {});
+    P2.load();
+    const before = await P2.recovered();
+    P2.recover();
+    assert(before === null && (await P2.recovered()) === "restored", "34.0: recovered() waits for the answer the page reloads on");
+  }
+
   const back = mem(), ahead = Date.now() + 3 * 86400000;
   back.m.set("chess.writtenAt", String(ahead));
   const P = createPersist(back, () => {});
