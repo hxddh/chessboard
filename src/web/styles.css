@@ -1570,7 +1570,7 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
     /* 34.0: who sits across is in the strip over the board; the panel's heading is what to do */
     .idle-turn { order: -1; font-size: 1.625rem; line-height: var(--lh-tight); text-wrap: balance; }
     /* 35.0: the ⋯ of the file's tools stands at the end of this line */
-    .idle-card > .idle-turn, .idle-card:not(:has(> .idle-turn)) > .op-hello { padding-right: 40px; }
+    .idle-turn, .idle-card:not(:has(.idle-turn)) :is(.op-hello, .idle-v) { padding-right: 40px; }
     /* the engine's draw offer: a quiet bar in the panel, never over the board */
     .offer-bar {
       display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; padding: 0 0 16px; border-bottom: 1px solid var(--line);

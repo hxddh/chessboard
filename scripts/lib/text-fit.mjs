@@ -22,7 +22,9 @@ export function textFit() {
   for (const e of document.querySelectorAll("body *")) {
     if (!e.getClientRects().length || e.closest(skip)) continue;
     const texts = [...e.childNodes].filter((n) => n.nodeType === 3 && n.textContent.trim());
-    const icon = !texts.length && e.matches("button, summary") && !e.textContent.trim();
+    // a button that shows only its drawing: what words it has are for a screen reader (skipped above, or a pixel wide)
+    const icon = !texts.length && e.matches("button, summary") && !!e.querySelector("svg") &&
+      ![...e.querySelectorAll("*")].some((x) => !x.closest(skip) && [...x.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()) && x.getBoundingClientRect().width > 1);
     if ((!texts.length && !icon) || !shown(e)) continue;
     let rects = [];
     if (icon) rects = [...e.querySelectorAll("svg")].map((s) => { const b = s.getBoundingClientRect(); return new DOMRect(b.x - 4, b.y, b.width + 8, b.height); }); // a word that touches one is over it
