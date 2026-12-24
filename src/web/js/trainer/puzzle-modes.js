@@ -752,6 +752,12 @@ export function createPuzzleModes(d) {
       // the level large, what follows from it under it, and one way on
       const placedNow = place && run.why === "placed";
       card.classList.toggle("pz-placed", placedNow);
+      // 34.0: while it runs the panel is the question alone — where it is of six, 不会 and the way out
+      const testing = place && !run.over, again = el("pz-run-again");
+      card.classList.toggle("is-place", testing);
+      if (testing) card.style.setProperty("--k", String(run.k + 1));
+      again.classList.toggle("primary", !testing);
+      setText(el("pz-run-stop"), t(testing ? "run.quit" : "run.stop"));
       if (!run.own) setText(el("pz-run-head"), placedNow ? tf("run.placed", [Math.round(run.est)])
         : run.over ? t("run.over." + (run.why || "stopped"))
         : place ? tf("run.rule.place", [run.k + 1, Runs.RUN_RULES.place.steps.length]) : t("run.rule." + run.kind));
@@ -762,12 +768,11 @@ export function createPuzzleModes(d) {
       if (!run.own) setText(strikes, tf("run.strikes", [run.strikes, Runs.RUN_RULES[run.kind].strikes]));
       paintClock(run);
       if (run.over) avail(el("pz-run-clock"), false);
-      setText(el("pz-run-best"), placedNow ? tf("run.placedSub", [run.opp || "—"]) : place ? "" : run.over && run.newBest ? tf("run.newBest", [run.score]) : tf("run.best", [Runs.bestOf(st, run.kind)]));
-      avail(el("pz-run-best"), !place || placedNow);
+      setText(el("pz-run-best"), placedNow ? tf("run.placedSub", [run.opp || "—"]) : place ? t("run.placeWhy") : run.over && run.newBest ? tf("run.newBest", [run.score]) : tf("run.best", [Runs.bestOf(st, run.kind)]));
       avail(el("pz-run-stop"), !run.over);
       // a placement is not played again: its end goes to 今天, where the plan is
-      avail(el("pz-run-again"), run.over);
-      setText(el("pz-run-again"), t(place ? "run.toToday" : "run.again"));
+      avail(again, run.over || testing);
+      setText(again, t(testing ? "run.skip" : place ? "run.toToday" : "run.again"));
       // practice's own controls stand down while a run owns the board (the
       // panel's paint sets the last three afresh on every sync)
       avail(el("row-op-side"), false);
@@ -813,7 +818,7 @@ export function createPuzzleModes(d) {
     const again = el("pz-run-again");
     if (again) again.onclick = () => {
       const run = store.session.run;
-      if (run && run.kind === "place") goHome();
+      if (run && run.kind === "place") { if (run.over) goHome(); else runAnswer(); }
       else if (run) startRun(run.kind);
     };
     const open = el("pz-themes-open");

@@ -1351,9 +1351,9 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     loadLibraryEntry: (e) => loadLibraryEntry(e),
     dailyJump: (s) => dailyJump(s),
     dailyStepIsHere: (s) => dailyStepIsHere(s),
-    renderPuzzleTally: () => renderPuzzleTally(), goHome: () => Shell.go("home"),
+    renderPuzzleTally: () => renderPuzzleTally(), goHome: () => Shell.go("home"), playNext: () => { switchMode("ai"); requestNewGame({ again: true }); },
     // the opponent sits 300 below the placed puzzle rating: a puzzle rating runs ahead of a whole game's
-    onPlaced: (r) => placeOpponent(r),
+    onPlaced: (r) => { const o = placeOpponent(r); runOnboarding(r); return o; }, // 34.0: and its result is a page
   });
   const {
     onMinedArrived, ALL_PUZZLES, Library, Mistakes, loadMines, saveMines, Progress, Planner,
@@ -3161,12 +3161,12 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     store.session.difficulty = "beginner"; store.session.personaId = OppUI.styleOf("beginner") || "off"; saveSettings();
   }
   // v10-0-plan T1: the first-run question and its placement (onboarding.js, chunk-onboarding.js)
-  const runOnboarding = () => loadChunk("chunk-onboarding.js", "createOnboarding").then((create) => create({
+  const runOnboarding = (r) => loadChunk("chunk-onboarding.js", "createOnboarding").then((create) => create({
     t, store, startLearn, setPanelOpen, panelCoversBoard, saveSettings, maybeEngineTurn,
-    pickFromList: (...a) => pickFromList(...a), startPlacement, savePuzzleState, goHome: () => Shell.go("home"), goPlay: () => Shell.go("play"),
+    pickFromList: (...a) => pickFromList(...a), startPlacement, savePuzzleState, goHome: () => Shell.go("home"), goPlay: () => Shell.go("play"), paintMini, pieceSrc: (k, px) => BoardView.pieceSrc(k, px), setPortrait, opponent: () => OppUI.strip(store.session.difficulty, store.session.personaId), playNow: () => { switchMode("ai"); Shell.go("play"); }, chooseOpponent: () => { switchMode("ai"); requestNewGame(); },
     // 25.4: 会走子 starts where its placement would have — a provisional guess (runs.js PLACE_RD's spread), then a game
     startAtBoard: (r) => { const st = store.session.puzzleState; if (!st.rating) st.rating = { r, rd: 350, vol: 0.06 }; st.placed = { r, at: Date.now(), soft: true }; savePuzzleState(); placeOpponent(r); },
-  }).run(), () => {});
+  })[r == null ? "run" : "placed"](r), () => {});
 
   // --- position editor + FEN loading ---
   // 25.4: the panel, palette and FEN dialog are chunk-editor.js (editor-ui.js),

@@ -105,8 +105,12 @@ export const CHUNKS = [
   // v8-0-plan A4 + F5: the review's picture and its key-moments card (lazy-content.js REVIEW_CHUNKS)
   { entry: "src/web/js/report.js", out: "src/web/js/chunk-report.js", global: "ChessReport", min: 3000 },
   { entry: "src/web/js/review/moments.js", out: "src/web/js/chunk-moments.js", global: "createMoments", min: 3000 },
+  // 34.0: the report card — accuracies, marks, the export — once a game has an analysis (review/panel.js)
+  { entry: "src/web/js/review/report-card.js", out: "src/web/js/chunk-reportcard.js", global: "createReportCard", min: 5000 },
   // 30.0: 为什么错 / 再试一次 — once a game has an analysis (review/retry-lazy.js)
   { entry: "src/web/js/review/retry.js", out: "src/web/js/chunk-retry.js", global: "createRetry", min: 5000 },
+  // 34.0: the page a finished review ends on — asked for once a review answer is counted (trainer/puzzles.js End)
+  { entry: "src/web/js/trainer/review-end.js", out: "src/web/js/chunk-reviewend.js", global: "createReviewEnd", min: 1500 },
   // 34.0: the coach beside a game, and 提示's reasons (play-hint.js)
   { entry: "src/web/js/play-coach.js", out: "src/web/js/chunk-playcoach.js", global: "CHESS_PLAY_COACH", min: 5000 },
   // 32.0: 朗读 — the system's voice for the coach's sentence, off unless turned on (app.js said)

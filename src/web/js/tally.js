@@ -108,7 +108,9 @@ function today(st, ls, games, now) {
   const lesson = Object.values(ls.done || {}).filter(at).length + Object.values((ls.eg && ls.eg.done) || {}).filter(at).length;
   // 24.0 W6: the placement's answers count — its entry carries how many it took
   const puzzle = ((st && Array.isArray(st.rhist)) ? st.rhist : []).filter((h) => Number(h.t) >= from)
-    .reduce((n, h) => n + (h.place ? Number(h.n) || 0 : 1), 0);
+    .reduce((n, h) => n + (h.place ? Number(h.n) || 0 : 1), 0)
+    // 34.0: and the reviews — three done from 「先清复习 3 题」 read 题 0/5
+    + (st && st.rvd && Number(st.rvd.t) >= from ? Number(st.rvd.n) || 0 : 0);
   const game = (games || []).filter((g) => Number(g.t) >= from).length;
   const c = { lesson, puzzle, game };
   c.done = Object.keys(TODAY_GOALS).every((k) => c[k] >= TODAY_GOALS[k]);

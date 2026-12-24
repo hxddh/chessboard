@@ -185,7 +185,7 @@ function stepDone(step, before, after) {
     // in review answers of their own (puzzleState.rv) — the tallies take a
     // puzzle's first answer only, which a review never is, and 「先清复习 3 题」
     // stood through seven right ones. An emptied queue completes it regardless.
-    case "review": return after.owed === 0 || dall(after) - dall(before) + (after.reviewed || 0) - (before.reviewed || 0) >= step.n;
+    case "review": return after.owed === 0 || Math.max(dall(after) - dall(before), (after.reviewed || 0) - (before.reviewed || 0)) >= step.n; // a drill's first solve is in both
     case "mine": return dcat("mine") >= step.n;
     case "weak": return dcat(step.cat) >= step.n;
     case "motif": return ((after.byMotif || {})[step.motif] || 0) - ((before.byMotif || {})[step.motif] || 0) >= step.n;

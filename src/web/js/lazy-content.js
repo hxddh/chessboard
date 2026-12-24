@@ -68,6 +68,7 @@ import { readLook } from "./look.js";
   export const REVIEW_CHUNKS = {
     report: { file: "chunk-report.js", global: "ChessReport" },
     moments: { file: "chunk-moments.js", global: "createMoments" },
+    card: { file: "chunk-reportcard.js", global: "createReportCard" },
   };
 
   /** Where the settings live — persist.js KEYS.settings, read raw by chunk-boot.js. */

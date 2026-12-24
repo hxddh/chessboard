@@ -69,7 +69,7 @@ export function createPuzzlesUI(d) {
     gameReset, invalidateEngine, kingSquare, loadHistoryRecord, loadLibraryEntry, loadStats, maybeEngineTurn,
     motifKeyOf, moveSound, puzzleIdea, puzzleMotif, puzzleName, goalName, renderPuzzleTally, renderRepertoire,
     resetClocks, sanHistory, saveGame, saveSettings, selectSquare, setIcon, setText, setViewIndex, sideName,
-    startLearn, stopLearn, store, sync, t, tf, toast, switchMode, setSideTab, drawRatingTrend,
+    startLearn, stopLearn, store, sync, t, tf, toast, switchMode, setSideTab, drawRatingTrend, playNext,
   } = d;
 
   // v8-2-plan F1: the parts, in the order the old file ran them. The book
@@ -149,6 +149,7 @@ export function createPuzzlesUI(d) {
   function seatPuzzle(cat, idx, p, run) {
     if (!p) p = puzzlesInCat(cat)[idx];
     if (!p) return;
+    End.on = false;
     // 19.0 S6: `shownR` is the difficulty as the puzzle started (the first answer moves it; a retry keeps it)
     const was = store.session.puzzle, shownR = was && was.p.id === p.id && was.cat === cat ? was.shownR : puzzleRatingOf(p);
     store.session.puzzle = { cat, idx, p, g: p.fen ? new Chess(p.fen) : new Chess(), stage: 0, done: false, misses: 0, usedAnswer: false, helpArrow: null, last: null, rated: false, opPath: isOpeningCat(p.cat) ? [] : null, run: run || null, shownR };
@@ -207,7 +208,7 @@ export function createPuzzlesUI(d) {
     if (idx < 0) idx = 0;
     startPuzzleAt(cat, idx);
   }
-  function stopPuzzles() { Modes.endRun(); store.session.run = null; store.session.puzzle = null; }
+  function stopPuzzles() { End.off(); Modes.endRun(); store.session.run = null; store.session.puzzle = null; }
 
   function puzzleModel() {
     const g = store.session.puzzle.g;
@@ -702,6 +703,26 @@ export function createPuzzlesUI(d) {
     };
   }
 
+  /** 34.0: the page a review ends on (chunk-reviewend.js; without it, the toast as before). */
+  const End = {
+    on: false, real: null,
+    show() {
+      const make = window.createReviewEnd, log = store.session.rvLog;
+      if (!make || !log || !Object.keys(log).length) return false;
+      if (!End.real) End.real = make({ doc: document, store, t, go: End.go, step: () => { const d = store.session.daily; return (d && d.steps[d.i]) || null; },
+        left: () => puzzlesInCat("review").length, more: () => { End.off(); smartNext(); } });
+      End.on = true;
+      sync();
+      return true;
+    },
+    off() { End.on = false; store.session.rvLog = null; },
+    go() {
+      const d = store.session.daily, step = d && d.steps[d.i];
+      End.off();
+      if (step && dailyJump(step)) store.commit("session", "sync"); else playNext();
+    },
+  };
+
   function nextPuzzle() {
     // 19.0 S6: 下一题 is the panel's one way on (为你出一题 and 先清复习 were
     // two more): from a finished run's card or an empty board, the picker's
@@ -716,7 +737,10 @@ export function createPuzzlesUI(d) {
     // item. Where the current step is this category, that is still the move.
     const d = store.session.daily;
     const step = d && d.steps[d.i];
+    // 34.0: a review ends in what it came to (review-end.js), not in the next thing
+    if (step && !dailyStepIsHere(step) && !End.on && store.session.puzzle.cat === "review" && End.show()) return;
     if (step && !dailyStepIsHere(step) && dailyJump(step)) { store.commit("session", "sync"); return; }
+    if (End.on) { End.go(); return; }
     if (store.session.puzzle.cat === "review" && reviewWaits(nextPuzzle)) return;
     // (a puzzle just solved after a miss is still owed, but not again at once)
     const pc = store.session.puzzle.cat, here = store.session.puzzle.done && Srs.isDue(store.session.puzzleState.missed[store.session.puzzle.p.id], Date.now());
@@ -737,6 +761,7 @@ export function createPuzzlesUI(d) {
     if (store.session.puzzle.cat === "review") {
       // a clean re-solve shrinks the queue; graduate to m1 when it empties
       if (!list.length) {
+        if (End.show()) return;
         const left = Object.keys(store.session.puzzleState.missed || {}).length; // 18.0 R5: today ≠ cleared
         toast(left ? tf("pz.reviewTodayDone", [left]) : t("pz.reviewEmptyDone")); store.session.puzzleState.cat = "m1"; savePuzzleState();
         startPuzzles();
@@ -845,6 +870,7 @@ export function createPuzzlesUI(d) {
         : tf("pz.solvedCount", solvedOf());
     }
     syncOpSideSeg(store.session.puzzle.cat);
+    if (End.real) End.real.paint(End.on);
     paintDrill(sec);
     const task = document.getElementById("puzzle-task");
     if (task) {
