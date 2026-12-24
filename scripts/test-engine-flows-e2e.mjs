@@ -1470,7 +1470,9 @@ await scenario("对手角色", async () => {
   // v11-0-plan P: the card names her once, beside her face; the line is hers alone
   assert(st.card === "莉娜" && st.face && st.hello && !/^莉娜/.test(st.hello), "对手角色：开局前，空棋盘的右栏是她的名字和开场白，头像在棋盘上方", JSON.stringify(st));
   await page.evaluate(() => { window.__uci = []; });
-  await clickMove(page, "e2", "e4");
+  // h3, not e4: 31.0 gave a styled opponent an opening book, and it answers e4
+  // from it, with no engine at all, whenever its chunk is here in time
+  await clickMove(page, "h2", "h3");
   const n = await until(() => plies(page).then((p) => (p >= 2 ? p : 0)), 20000, 150);
   const uci = await page.evaluate(() => window.__uci);
   // 19.0 T5: 练习 is a Maia rung — the net draws the move; Stockfish only

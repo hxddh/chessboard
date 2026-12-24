@@ -375,6 +375,13 @@ jobs:
     environment: release
     steps:
       - uses: actions/checkout@v7
+      # 33.0: `needs` did not see a cancelled job inside a called workflow
+      # (run 51344658444), so the job list itself is asked, before anything
+      # else happens here
+      - name: every job of this run passed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/release-jobs-gate.mjs
       # v8 (v8-1-plan F1) decides whether to unzip by the blob's content-type
       # instead of always unzipping, and fails on a digest mismatch by
       # default. Both artifacts are uploaded archived (upload-artifact's

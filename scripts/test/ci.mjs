@@ -367,6 +367,33 @@ export async function run() {
       "抽样档少的是搜索量，不是脚本数 —— 抽样不等于少跑几个套件");
   }
 
+  // --- 33.0: a cancelled job inside a called build workflow stops the release ---
+  {
+    const { badJobs, REQUIRED } = await import("../release-jobs-gate.mjs");
+    const wf = (f) => fs.readFileSync(path.join(root, ".github/workflows", f), "utf8").replace(/\r\n/g, "\n");
+    const job = (name, conclusion = "success") => ({ name, status: "completed", conclusion });
+    const green = [...REQUIRED.map((n) => job(n)), job("static"), job("browser (webkit, lessons)"), job("engine (node x.mjs)"),
+      job("build-macos / publish", "skipped"), job("build-windows / publish", "skipped"), { name: "publish", status: "in_progress", conclusion: null }];
+    const but = (name, conclusion) => green.map((j) => (j.name === name ? job(name, conclusion) : j));
+    const cases = [
+      [badJobs(green).length === 0, "全部通过：放行"],
+      [badJobs([...green.filter((j) => !/^(static|browser)/.test(j.name)), job("static", "skipped"), job("browser", "skipped")]).length === 0, "static、browser 因 main 已绿而跳过：放行"],
+      [REQUIRED.every((n) => ["cancelled", "failure", "skipped"].every((c) => badJobs(but(n, c)).length === 1)), "两个平台的打包或自动化检查被取消、失败、跳过：拦下"],
+      [REQUIRED.every((n) => badJobs(green.filter((j) => j.name !== n)).length === 1), "少了其中一个任务：拦下"],
+      [badJobs(but("engine (node x.mjs)", "skipped")).length === 1 && badJobs(but("static", "cancelled")).length === 1, "别的任务被取消或不该跳过的跳过了：拦下"],
+      [badJobs(green.map((j) => (j.name === "static" ? { name: "static", status: "in_progress", conclusion: null } : j))).length === 1, "还没跑完：拦下"],
+    ];
+    for (const [ok, what] of cases) assert(ok, "release-jobs-gate.mjs：" + what);
+    const rel = wf("release.yml"), pub = rel.slice(rel.indexOf("\n  publish:\n"));
+    const at = pub.indexOf("run: node scripts/release-jobs-gate.mjs");
+    assert(at > 0 && at < pub.indexOf("actions/download-artifact") && at < pub.indexOf("git push") && /^  actions: read$/m.test(rel),
+      "publish 先跑 release-jobs-gate.mjs，再取包、打 tag");
+    assert(["macos", "windows"].every((os) => {
+      const t = wf("build-" + os + ".yml");
+      return /^  build:\n/m.test(t) && /^    name: automation \(not released\)$/m.test(t);
+    }), "build-*.yml 的任务名与 release-jobs-gate.mjs 里要求的一致");
+  }
+
   // --- 26.0 (已定第 5 条): no release without this version's checklist walked ---
   {
     const { gate } = await import("../release-gate.mjs");
