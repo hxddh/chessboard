@@ -2349,16 +2349,17 @@ await scenario("一件事", async () => {
   await until(() => page.evaluate(() => (JSON.parse(localStorage.getItem("chess.stats") || "{}").games || []).some((x) => x.acc != null)), 60000);
   await page.evaluate(() => { const b = [...document.querySelectorAll("#go-card button")].find((x) => /复盘/.test(x.textContent)); if (b) b.click(); });
   // 34.0: the review of your own game opens as a short lesson — one thing, ask, answer, wrap
+  // (a piece is a figure here, not a letter: Bxf6 reads 「xf6」)
   const ls = () => page.evaluate(() => { const e = document.getElementById("ls"); return e && e.offsetParent ? e.innerText.replace(/\s+/g, " ") : null; });
   const said = await until(ls, 15000);
-  assert(/第 13 步/.test(said || "") && !/Bxf6/.test(said || ""), "34.0 短课：第一屏只说一件事，不说答案（" + said + "）");
+  assert(/第 13 回合/.test(said || "") && !/xf6/.test(said || ""), "34.0 短课：第一屏只说一件事，不说答案（" + said + "）");
   assert(!(await page.isVisible("#rv-km")), "34.0 短课：完整报告这时不在屏上");
   await page.click("#ls-go");
   await page.waitForTimeout(700);
   const ask = await ls();
-  assert(/找一步更好的/.test(ask || "") && !/Bxf6/.test(ask || ""), "34.0 短课：第二屏请你自己走，答案不露出来", ask);
+  assert(/找一步更好的/.test(ask || "") && !/xf6/.test(ask || ""), "34.0 短课：第二屏请你自己走，答案不露出来", ask);
   await clickMove(page, "g5", "f6");
-  const ans = await until(async () => { const x = await ls(); return /Bxf6/.test(x || "") && !/找一步更好的/.test(x) ? x : null; }, 20000);
+  const ans = await until(async () => { const x = await ls(); return /找到了\s*xf6/.test(x || "") && !/找一步更好的/.test(x) ? x : null; }, 20000);
   assert(!!ans, "34.0 短课：走对 Bxf6 之后才说答案和原因", await ls());
   // on through any second question to the last page
   for (let k = 0; k < 6 && !(await page.isVisible("#ls-again")); k++) {
