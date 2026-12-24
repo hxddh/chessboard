@@ -3207,11 +3207,11 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
     @media (min-width: 821px) {
       @media not all and (max-aspect-ratio: 1/1) {
         /* 36.0: there is no room over or under the board: the number reads down
-           the gauge's side, at the end that is ahead */
+           the gauge's side, at the end that is ahead, clear of the player there */
         #app:is(.panel-open, .is-wide) .eval-gauge { left: calc(100% + 4px); }
-        #app:is(.panel-open, .is-wide) .eval-bar-text { left: calc(100% + 1px); transform: none; writing-mode: vertical-rl; line-height: var(--lh-tight); bottom: auto; top: 0; }
+        #app:is(.panel-open, .is-wide) .eval-bar-text { left: calc(100% + 1px); transform: none; writing-mode: vertical-rl; line-height: var(--lh-tight); bottom: auto; top: var(--who); }
         #app:is(.panel-open, .is-wide) .eval-gauge.white-ahead:not(.is-flipped) .eval-bar-text,
-        #app:is(.panel-open, .is-wide) .eval-gauge.black-ahead.is-flipped .eval-bar-text { top: auto; bottom: 0; }
+        #app:is(.panel-open, .is-wide) .eval-gauge.black-ahead.is-flipped .eval-bar-text { top: auto; bottom: var(--who); }
       }
     }
     @media (prefers-reduced-motion: reduce) {

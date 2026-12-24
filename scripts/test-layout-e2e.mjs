@@ -6262,6 +6262,25 @@ if (scenario()) {
     const r = await page.evaluate(() => { const q = (e) => e.getBoundingClientRect(), s = document.querySelector(".pstrip.at-top .ps-result"); return { shown: s.checkVisibility(), text: s.textContent.trim(), gap: Math.round(q(document.getElementById("toggle-panel")).left - q(s).right) }; });
     assert(r.shown && r.text && r.gap >= 4, "36.0：终局时对手的比分「" + r.text + "」和 ☰ 分开（" + r.gap + "px，右栏" + (on ? "开" : "关") + "）");
   }
+  // the gauge's number stands beside it, clear of the board and of the player at that end
+  await panel(true);
+  for (const [width, height] of [[1024, 700], [1440, 820]]) {
+    await page.setViewportSize({ width, height }); await settle(page);
+    const hit = await page.evaluate(() => {
+      const row = document.getElementById("eval-bar-row"), g = document.querySelector(".eval-gauge"), n = document.getElementById("eval-bar-text"), had = [row.hidden, g.className, n.textContent], out = [];
+      row.hidden = false; n.textContent = "+12.3";
+      const q = (e) => e.getBoundingClientRect(), a = [...document.querySelectorAll(".pstrip .ps-av, #board")];
+      for (const c of ["white-ahead", "black-ahead", "white-ahead is-flipped", "black-ahead is-flipped"]) {
+        g.className = "eval-gauge " + c; const t = q(n);
+        if (!t.height) out.push(c + " 没画出来");
+        for (const e of a) { const r = q(e); if (t.left < r.right && r.left < t.right && t.top < r.bottom && r.top < t.bottom) out.push(c + " × " + (e.id || "头像")); else if (e.id !== "board" && Math.max(r.left - t.right, t.top - r.bottom, r.top - t.bottom) < 4) out.push(c + " 离头像不到 4px"); }
+      }
+      [row.hidden, g.className, n.textContent] = had;
+      return out;
+    });
+    assert(hit.length === 0, "36.0 " + width + "×" + height + "：评分条的数字不碰棋盘和棋手 " + hit.join("；"));
+  }
+  await page.setViewportSize({ width: 1440, height: 820 }); await settle(page);
   // a banner has a row of its own: over no square, no player, no page; and closing it gives the row back
   const was = (await box()).b;
   await page.evaluate(() => { const f = document.createElement("div"); f.className = "storage-fault"; f.id = "t-fault"; f.textContent = "保存失败"; document.body.appendChild(f); });
