@@ -37,6 +37,7 @@ export function createReviewPanel(d) {
   const document = doc;
 
   function setAnalyzeUI() {
+    if (store.session.analyzing && !card.asked) ensureCard().catch(() => {}); // here by the time the pass is over
     const btn = document.getElementById("an-run");
     // while a run is in flight the primary button becomes the stop control —
     // a deep pass over a long game is a minute of engine time to be stuck in
@@ -134,7 +135,7 @@ export function createReviewPanel(d) {
    * analysis, so it is a chunk; the modules it reads are the bundle's own.
    */
   const REPORT_BOXES = ["review-body", "report-card", "acc-line", "rv-mistakes", "rv-full"];
-  const card = { real: null, asked: null };
+  const card = { real: null, asked: null, due: false };
   function ensureCard() {
     if (!card.asked) {
       const { file, global } = REVIEW_CHUNKS.card;
@@ -147,7 +148,10 @@ export function createReviewPanel(d) {
   function renderReview() {
     if (card.real) { card.real.renderReview(); return; }
     if (!analysisFor()) { for (const id of REPORT_BOXES) { const b = document.getElementById(id); if (b) b.hidden = true; } return; }
-    if (!card.asked) ensureCard().then(() => card.real.renderReview(), () => {});
+    // asked for as the pass started and not here yet: painted once, when it comes
+    if (card.due) return;
+    card.due = true;
+    ensureCard().then(() => { card.due = false; card.real.renderReview(); }, () => { card.due = false; });
   }
   const failed = () => { toast(t("msg.file.readFailed"), "fault"); };
   const exportReport = () => ensureCard().then((c) => c.exportReport(), failed);

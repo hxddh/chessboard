@@ -322,8 +322,13 @@ async function runAn(page, sel, ms) {
   await page.click(sel);
   await until(() => anBusy(page), 3000, 50);
   await until(async () => !(await anBusy(page)), ms);
-  return Date.now() - t0;
+  const took = Date.now() - t0;
+  await cardIn(page);
+  return took;
 }
+
+/** 34.0: the report card is a chunk of its own, asked for as the pass starts: painted before it is read. */
+const cardIn = (page) => until(() => page.evaluate(() => { const e = document.getElementById("acc-line"); return !!e && !e.hidden && !!e.textContent.trim(); }), 5000, 50);
 
 /** What the page shows of an analysis: the marks (with their ply), the accuracy line. */
 const readAn = (page) => page.evaluate(() => {
@@ -485,7 +490,9 @@ await scenario("分析/精析", async () => {
     await page.click(sel);
     await until(busy, 3000, 50);
     await until(async () => !(await busy()), ms);
-    return Date.now() - t0;
+    const took = Date.now() - t0;
+    await cardIn(page);
+    return took;
   };
   const read = () => page.evaluate(() => {
     const acc = document.getElementById("acc-line");
@@ -514,6 +521,25 @@ await scenario("分析/精析", async () => {
   assert(!/停/.test(r.btn) && r.tags.some((t) => t === "?" || t === "??") && !!r.acc,
     "精析：" + (msDeep / 1000).toFixed(1) + " 秒完成，标注和精准度都还在", JSON.stringify(r));
   assert(!errs.length, "分析：页面没有报错", errs.join(" / "));
+  await ctx.close();
+});
+
+// 34.0: the report card asked for as the pass starts, and painted once it comes — even after the pass is over
+await scenario("报告卡晚到", async () => {
+  const { ctx, page, errs } = await openPage({ mode: "pvp" });
+  const held = { go: null, asked: 0 };
+  await page.route(/chunk-reportcard\.js/, async (route) => { held.asked++; await new Promise((r) => { held.go = r; }); await route.continue(); });
+  await openPgn(page, TRAP);
+  assert(held.asked === 0, "报告卡晚到：没分析就不去取报告卡", held.asked);
+  await page.click("#an-run");
+  assert(await until(() => held.asked, 3000, 50) && await anBusy(page), "报告卡晚到：分析一开始就去取，不等它结束", held.asked);
+  await until(async () => !(await anBusy(page)), 60000);
+  const before = (await readAn(page)).acc;
+  held.go();
+  await cardIn(page);
+  const after = (await readAn(page)).acc;
+  assert(!before && /%/.test(after) && held.asked === 1, "报告卡晚到：分析结束之后才到，也照样画出来", JSON.stringify({ before, after, asked: held.asked }));
+  assert(!errs.length, "报告卡晚到：页面没有报错", errs.join(" / "));
   await ctx.close();
 });
 
