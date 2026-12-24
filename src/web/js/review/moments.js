@@ -78,6 +78,9 @@ export function createMoments(d) {
     return m[me].slice().sort(byPly);
   }
 
+  /** The one the review is about: the pass's own choice where it made one (35.0) */
+  const oneOf = (list) => { const a = analysisFor(); return Grade.oneThing(list, a ? a.one : null); };
+
   /** The mark a moment carries: its glyph where it has one, else its tag. */
   function markOf(m) {
     return Grade.GLYPH[m.grade] || m.tag || "";
@@ -115,7 +118,7 @@ export function createMoments(d) {
       // game still being played here keeps its board on the move to be made.
       const over = store.game.imported || (!!result && result() !== "*");
       // 32.0: on the one the review is about — the costliest, not the earliest
-      const lead = Grade.oneThing(list) || list[0];
+      const lead = oneOf(list) || list[0];
       if (lead) v.at = list.indexOf(lead);
       if (fresh && over && list.length && store.game.viewIndex === sanHistory().length && !store.session.analyzing && !store.session.retry) {
         setViewIndex(lead.ply + 1);
@@ -136,8 +139,8 @@ export function createMoments(d) {
     if (here >= 0 && here !== v.at) Object.assign(v, { at: here, whyOpen: null });
     if (v.at >= list.length) v.at = 0;
     const at = v.at;
-    if (Lesson.paint(a, Grade.oneThing(list), !!a && !inModal() && !!you() && result() !== "*")) {
-      const r = store.session.retry, one = Grade.oneThing(list);
+    if (Lesson.paint(a, oneOf(list), !!a && !inModal() && !!you() && result() !== "*")) {
+      const r = store.session.retry, one = oneOf(list);
       const sh = one && !r && store.game.viewIndex === one.ply + 1 ? Retry.causeShapes(one.ply) : null;
       setKmShapes(sh && (sh.arrows.length || sh.circles.length) ? { vi: one.ply + 1, arrows: sh.arrows, circles: sh.circles } : null);
       return;
@@ -176,7 +179,9 @@ export function createMoments(d) {
     // 7.6: rebuilt only when what it shows changes — the step keys are
     // written once in the page and never rebuilt, so they can be pressed
     // again and again while the card under them turns
-    const key = JSON.stringify([list.map((x) => [x.ply, x.grade, x.swing]), at, whyOpen, canRetry, store.ui.langId, !!ex, long, show && show.kind, fact]);
+    // 35.0: a game files one drill by itself; any other ? / ?? of yours is filed from here
+    const bank = !good0 && !store.session.retry && you() && m.side === you() ? Retry.bankState(m.ply) : null;
+    const key = JSON.stringify([list.map((x) => [x.ply, x.grade, x.swing]), at, whyOpen, canRetry, store.ui.langId, !!ex, long, show && show.kind, fact, bank]);
     const pos = box.querySelector(".km-pos");
     if (pos) pos.textContent = (at + 1) + " / " + list.length;
     const prev = box.querySelector(".km-prev"), next = box.querySelector(".km-next");
@@ -249,6 +254,10 @@ export function createMoments(d) {
       const pv = document.getElementById("pv-line");
       if (pv && !pv.hidden && pv.scrollIntoView) pv.scrollIntoView({ block: "nearest" });
     });
+    if (bank) {
+      const b = act("bank", bank === "have" ? "rv.bankDup" : "rv.bank", () => Retry.bank(m.ply));
+      b.disabled = bank === "have";
+    }
     card.appendChild(acts);
 
     const why = document.createElement("p");
@@ -354,7 +363,7 @@ export function createMoments(d) {
    * is to play it again. The lesson, where that move's motif has one.
    */
   function oneOn(list) {
-    const m = Grade.oneThing(list);
+    const m = oneOf(list);
     if (!m) return null;
     const { motif, li } = courseOf(m.ply);
     return { m, li, motif: li < 0 ? null : motif, can: !store.session.retry && list[view().at] !== m && // on it, the card's own 再试一次 is right below

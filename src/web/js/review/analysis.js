@@ -226,6 +226,14 @@ export function createAnalysis(d) {
     LibraryUI.adoptBoardAnalysis({ fens, sans: h, scalars, bests, pvs, budget: perMove }, !hasYou);
     const rev = { budget: perMove, src: "auto", from: boardDrillSource() };
     const pass = { fens, sans: h, tags, bests, scalars, pvs, losses: plyLosses(fens, scalars) };
+    // 35.0: the one move this review is about, chosen here once (review-grade.js
+    // oneThing) — the lesson, the board and the drill are all that move
+    const an = store.session.analysis;
+    const km = Grade.keyMoments({ sans: h, scalars, bests, seconds: an.seconds || [] }, an.grades, baseGame().turn(), (i) => i);
+    if (hasYou) {
+      const one = Grade.oneThing(km[store.session.humanColor], (i) => ChessExplain.hasReason(pass, i, Chess));
+      if (one) { an.one = one.ply; fileAnalysis(fens[0], h, an); }
+    }
     const cands = hasYou ? withMotifs(Mistakes.candidatesFrom(pass, store.session.humanColor, Chess, rev)) : [];
     // 27.0 §5.1 / 28.0 M0: the player's ? / ?? plies and their unified motif (refutation first, then missed tactic)
     recordAccuracy(tags.flatMap((tag, i) => (Mistakes.MINED.has(tag) && fens[i].split(" ")[1] === store.session.humanColor
@@ -235,12 +243,12 @@ export function createAnalysis(d) {
     // side is this player (ai mode); a pvp or imported game has no "you".
     let mined = 0, revised = 0, withdrawn = 0;
     if (hasYou) {
-      const solvedIds = new Set(Object.keys(store.session.puzzleState.solved).filter((k) => k.startsWith("mine:")));
+      const solvedIds = Mistakes.learnedIds(store.session.puzzleState, ChessSrs.GRADUATE);
       // 5.1: a deeper pass first corrects what the book already says about
       // this game — a changed answer, a ?? that did not survive the depth —
       // and only then adds what is new (audit F2)
       const rv = Mistakes.reviseMines(store.session.mines, cands, pass, store.session.humanColor, rev);
-      const r = Mistakes.addMines(rv.list, Mistakes.capPerGame(cands, Mistakes.PER_GAME, rv.list), Date.now(), solvedIds); // 21.0 T5
+      const r = Mistakes.addMines(rv.list, Mistakes.capPerGame(cands, Mistakes.PER_GAME, rv.list, an.one), Date.now(), solvedIds); // 21.0 T5
       const dropped = rv.retired.concat(r.dropped);
       if (r.added || dropped.length || rv.updated.length || rv.filled.length) {
         store.session.mines = r.list;
@@ -263,8 +271,6 @@ export function createAnalysis(d) {
     // 25.0 (review-24.0 N5, 一本账): the count is the key moments card's own
     // list — the same call, the same side — not a second tally of ?/?? tags
     // (24.0 still said 「1 处失着」 over a card of 「2 / 2」: a ?! and a good move)
-    const an = store.session.analysis;
-    const km = Grade.keyMoments({ sans: h, scalars, bests, seconds: an.seconds || [] }, an.grades, baseGame().turn(), (i) => i);
     const you = youSide(store), bad = you ? km[you].length : km.w.length + km.b.length;
     // Stop while deepening (p.deepCut): graded and filed all the same (review of PR #87)
     const say = tdot(bad ? tf("msg.analysis.doneMoments", [bad]) : t("msg.analysis.doneClean"), mined ? tf("msg.mined", [mined]) : "");
@@ -309,6 +315,7 @@ export function createAnalysis(d) {
   function keyMoment() {
     const a = store.session.analysis;
     if (!a || !a.tags) return null;
+    if (a.one != null) return a.one + 1; // 35.0: the pass chose it
     const first = baseGame().turn();
     // only a game with a "you" filters by side — 25.1: the key moments card's
     // test (app-state.js youSide), so 复盘这局 lands on the card it opens

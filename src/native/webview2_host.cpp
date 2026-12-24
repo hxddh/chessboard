@@ -5587,6 +5587,7 @@ static bool windowsAppsUseDarkTheme() {
  * all, so both stay out of this. Older builds reject the attribute and
  * keep the system default. */
 extern "C" int chess_win_chrome_custom_active(void);
+extern "C" void chess_win_window_created(HWND hwnd);
 
 static void applyStandardTitlebarColorScheme(Window &window) {
     if (!window.hwnd || windowUsesHiddenTitlebar(window) || windowIsChromeless(window)) return;
@@ -6204,6 +6205,7 @@ static bool createNativeWindow(Host *host, Window &window) {
         window.hwnd = nullptr;
         return false;
     }
+    chess_win_window_created(hwnd); // 35.0: icon, desktop fit, menu bar colours (win_chrome.c)
     if (!window.show_on_first_present && !window.policy_hidden) {
         showWindowImplicit(window);
     }

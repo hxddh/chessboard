@@ -654,7 +654,38 @@ export function createRetry(d) {
     box.appendChild(row);
   }
 
-  return { renderMistakeList, renderWhyLine, startRetry, retryModel, retryClick, renderRetry, clockNote, clockThought,
+  // --- a mistake into the book, by hand (report-card.js's until 35.0) ----------
+  /** The drill ply `i` would be filed as — what the automatic miner makes (mistakes.js drillFrom) — or null. */
+  function drillAt(i) {
+    const a = analysisFor(), uci = a && a.bests ? a.bests[i] : null, g = uci ? gameAt(i) : null;
+    if (!g) return null;
+    // the budget's fallback describes a record written before `budget` existed
+    const cand = ChessMistakes.drillFrom(g.fen(), sanHistory()[i], uci, Math.round(Review.lossAt(a.scalars, i, g.turn())), i, Chess,
+      { budget: a.budget || 120, src: "hand", from: d.boardDrillSource() });
+    if (cand && a.pvs && typeof a.pvs[i] === "string") cand.pv = a.pvs[i];
+    return cand;
+  }
+  const inBook = (cand) => store.session.mines.some((m) => m.id === cand.id);
+  /** "have" when it is in the book, "can" when it could be, null when there is nothing to drill */
+  function bankState(i) {
+    const cand = drillAt(i);
+    return cand ? (inBook(cand) ? "have" : "can") : null;
+  }
+  function bank(i) {
+    const cand = drillAt(i), ps = store.session.puzzleState;
+    if (!cand) { toast(t("rv.bankNone"), "fix"); return; }
+    if (inBook(cand)) { toast(t("rv.bankDup")); return; }
+    const solvedIds = ChessMistakes.learnedIds(ps, d.Srs.GRADUATE);
+    const r = ChessMistakes.addMines(store.session.mines, [cand], Date.now(), solvedIds);
+    store.session.mines = r.list;
+    d.saveMines();
+    for (const id of r.dropped) { delete ps.solved[id]; delete ps.missed[id]; }
+    if (ChessMistakes.queueFresh(ps.missed, r.ids, Date.now(), d.Srs.onMiss) || r.dropped.length) d.savePuzzleState();
+    store.commit("session", "sync");
+    toast(tf("rv.banked", [cand.solution[0]]));
+  }
+
+  return { renderMistakeList, bank, bankState, renderWhyLine, startRetry, retryModel, retryClick, renderRetry, clockNote, clockThought,
     mistakeFacts, shownLine, playShown, shownFact, retryFacts, writeWhy, showAnswer, plyLabel, learnPlies, startLearn, mistakePlies,
     /** 28.0 M2: red refutation arrow & threatened squares for ply `i`, or empty shapes */
     causeShapes: (i) => { const ex = mistakeFacts(i); return ex ? ChessExplain.causeShapes(ex, gameAt(i).fen(), Chess) : { arrows: [], circles: [] }; },

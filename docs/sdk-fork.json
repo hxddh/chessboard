@@ -211,6 +211,12 @@
    "file": "src/native/webview2_host.cpp",
    "kind": "ours",
    "title": "WebView2：开 ICoreWebView2Settings9::IsNonClientRegionSupportEnabled，页面 CSS 的 app-region: drag / no-drag 决定哪里拖动窗口；旧运行时没有这个接口就跳过（26.0 C）"
+  },
+  {
+   "id": "B21",
+   "file": "src/native/webview2_host.cpp",
+   "kind": "ours",
+   "title": "窗口建好、还没显示时交给应用自己的外壳：图标、首次大小、菜单栏配色（win_chrome.c）"
   }
  ],
  "hunks": [
@@ -7873,6 +7879,7 @@
    "up": [],
    "ours": [
     "extern \"C\" int chess_win_chrome_custom_active(void);",
+    "extern \"C\" void chess_win_window_created(HWND hwnd);",
     ""
    ],
    "after": [
@@ -7897,6 +7904,41 @@
    "after": [
     "    const DwmApi &dwm = dwmApi();",
     "    if (!dwm.set_window_attribute) return;"
+   ]
+  },
+  {
+   "group": "B15",
+   "file": "build.zig",
+   "at": 2881,
+   "before": [
+    "            },",
+    "        }"
+   ],
+   "up": [],
+   "ours": [
+    "        // 35.0: the icon, in the exe itself (it had none: a blank page in the title bar and the taskbar)",
+    "        app_mod.addWin32ResourceFile(.{ .file = b.path(\"src/native/chessboard.rc\") });"
+   ],
+   "after": [
+    "        app_mod.linkSystemLibrary(\"c\", .{});",
+    "        app_mod.linkSystemLibrary(\"c++\", .{});"
+   ]
+  },
+  {
+   "group": "B21",
+   "file": "src/native/webview2_host.cpp",
+   "at": 6115,
+   "before": [
+    "        return false;",
+    "    }"
+   ],
+   "up": [],
+   "ours": [
+    "    chess_win_window_created(hwnd); // 35.0: icon, desktop fit, menu bar colours (win_chrome.c)"
+   ],
+   "after": [
+    "    if (!window.show_on_first_present && !window.policy_hidden) {",
+    "        showWindowImplicit(window);"
    ]
   }
  ]

@@ -32,7 +32,7 @@ const DOORS = {
   startRetry: undefined, showAnswer: undefined, startLearn: undefined, retryClick: undefined,
   retryModel: null, mistakeFacts: null, retryFacts: null, mistakeMotif: null, mistakeKey: null, shownLine: null, playShown: undefined, shownFact: "",
   writeWhy: undefined, plyLabel: "", clockNote: null, clockThought: null, learnPlies: [], mistakePlies: [],
-  causeShapes: { arrows: [], circles: [] },
+  causeShapes: { arrows: [], circles: [] }, bankState: null, bank: undefined,
 };
 
 /**

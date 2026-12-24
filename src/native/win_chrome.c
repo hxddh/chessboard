@@ -50,6 +50,248 @@ static DwmSetWindowAttributeFn chess_dwm_set(void) {
     return fn;
 }
 
+/* ------------------------------------------------------------------------
+ * 35.0: what the title bar's colours stopped short of — the menu bar under
+ * it, the window's icon, and where the window opens.
+ *
+ * The menu bar is an HMENU, which Windows draws light whatever the immersive
+ * dark mode says: a white band between a dark caption and a dark board. The
+ * theme draws it through two messages of its own (WM_UAHDRAWMENU and
+ * WM_UAHDRAWMENUITEM — not in the SDK headers, unchanged since Vista, and
+ * what Notepad++ and other Win32 apps answer for the same reason). The
+ * window's procedure is wrapped to answer them in the page's colours; where
+ * the theme does not send them (high contrast, classic) nothing is drawn here
+ * and the menu is the system's. The drop-downs are asked of uxtheme by the
+ * ordinals Windows' own apps use, from 1903 on, where those ordinals mean
+ * this; earlier they stay light.
+ * ------------------------------------------------------------------------ */
+#define CHESS_WM_UAHDRAWMENU 0x0091
+#define CHESS_WM_UAHDRAWMENUITEM 0x0092
+#define CHESS_ICON_ID 1 /* chessboard.rc */
+#define CHESS_PROC_PROP L"dev.hxddh.chessboard.proc"
+
+typedef struct { HMENU hmenu; HDC hdc; DWORD flags; } ChessUahMenu;
+typedef struct { int position; DWORD metrics[8]; DWORD popup[5]; } ChessUahMenuItem;
+typedef struct { DRAWITEMSTRUCT dis; ChessUahMenu um; ChessUahMenuItem umi; } ChessUahDrawItem;
+
+static int chess_menu_on = 0;
+static COLORREF chess_menu_bg, chess_menu_fg;
+
+static COLORREF chess_blend(COLORREF a, COLORREF b, int pct) {
+    int r = (GetRValue(a) * (100 - pct) + GetRValue(b) * pct) / 100;
+    int g = (GetGValue(a) * (100 - pct) + GetGValue(b) * pct) / 100;
+    int l = (GetBValue(a) * (100 - pct) + GetBValue(b) * pct) / 100;
+    return RGB(r, g, l);
+}
+
+static void chess_fill(HDC dc, const RECT *r, COLORREF c) {
+    HBRUSH b = CreateSolidBrush(c);
+    if (!b) return;
+    FillRect(dc, r, b);
+    DeleteObject(b);
+}
+
+static BOOL chess_high_contrast(void) {
+    HIGHCONTRASTW hc = { sizeof hc, 0, NULL };
+    return SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof hc, &hc, 0) && (hc.dwFlags & HCF_HIGHCONTRASTON);
+}
+
+/* The menu bar in window coordinates (what a window DC draws in). */
+static BOOL chess_menu_rect(HWND hwnd, RECT *out) {
+    MENUBARINFO info = { sizeof info };
+    RECT w;
+    if (!GetMenuBarInfo(hwnd, OBJID_MENU, 0, &info) || !GetWindowRect(hwnd, &w)) return FALSE;
+    *out = info.rcBar;
+    OffsetRect(out, -w.left, -w.top);
+    return TRUE;
+}
+
+/* The one light line Windows leaves between the menu bar and the page. */
+static void chess_menu_underline(HWND hwnd) {
+    RECT r;
+    if (!GetMenu(hwnd) || IsIconic(hwnd) || !chess_menu_rect(hwnd, &r)) return;
+    RECT line = { r.left, r.bottom, r.right, r.bottom + 1 };
+    HDC dc = GetWindowDC(hwnd);
+    if (!dc) return;
+    chess_fill(dc, &line, chess_menu_bg);
+    ReleaseDC(hwnd, dc);
+}
+
+/* The system's menu font at this window's scale. */
+static HFONT chess_menu_font(HWND hwnd) {
+    typedef UINT (WINAPI *DpiFn)(HWND);
+    typedef BOOL (WINAPI *MetricsFn)(UINT, UINT, PVOID, UINT, UINT);
+    static HFONT font = NULL;
+    static UINT font_dpi = 0;
+    HMODULE user = GetModuleHandleW(L"user32.dll");
+    DpiFn dpi_of = user ? (DpiFn)(void *)GetProcAddress(user, "GetDpiForWindow") : NULL;
+    MetricsFn metrics = user ? (MetricsFn)(void *)GetProcAddress(user, "SystemParametersInfoForDpi") : NULL;
+    UINT dpi = dpi_of ? dpi_of(hwnd) : 96;
+    if (font && dpi == font_dpi) return font;
+    NONCLIENTMETRICSW m = { sizeof m };
+    if (!(metrics && metrics(SPI_GETNONCLIENTMETRICS, sizeof m, &m, 0, dpi)) &&
+        !SystemParametersInfoW(SPI_GETNONCLIENTMETRICS, sizeof m, &m, 0)) return font;
+    HFONT made = CreateFontIndirectW(&m.lfMenuFont);
+    if (!made) return font;
+    if (font) DeleteObject(font);
+    font = made;
+    font_dpi = dpi;
+    return font;
+}
+
+static void chess_menu_item(HWND hwnd, const ChessUahDrawItem *d) {
+    WCHAR text[128] = { 0 };
+    MENUITEMINFOW mi = { sizeof mi };
+    mi.fMask = MIIM_STRING;
+    mi.dwTypeData = text;
+    mi.cch = (UINT)(sizeof text / sizeof text[0]) - 1;
+    if (!GetMenuItemInfoW(d->um.hmenu, (UINT)d->umi.position, TRUE, &mi)) return;
+    UINT st = d->dis.itemState;
+    COLORREF bg = chess_menu_bg, fg = chess_menu_fg;
+    if (st & (ODS_HOTLIGHT | ODS_SELECTED)) bg = chess_blend(bg, fg, st & ODS_SELECTED ? 20 : 12);
+    if (st & (ODS_GRAYED | ODS_DISABLED | ODS_INACTIVE)) fg = chess_blend(fg, bg, 40);
+    RECT r = d->dis.rcItem;
+    chess_fill(d->um.hdc, &r, bg);
+    HFONT font = chess_menu_font(hwnd);
+    HGDIOBJ was = font ? SelectObject(d->um.hdc, font) : NULL;
+    int mode = SetBkMode(d->um.hdc, TRANSPARENT);
+    COLORREF old = SetTextColor(d->um.hdc, fg);
+    DrawTextW(d->um.hdc, text, -1, &r, DT_CENTER | DT_VCENTER | DT_SINGLELINE | (st & ODS_NOACCEL ? DT_HIDEPREFIX : 0));
+    SetTextColor(d->um.hdc, old);
+    SetBkMode(d->um.hdc, mode);
+    if (was) SelectObject(d->um.hdc, was);
+}
+
+static LRESULT CALLBACK chess_window_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
+    WNDPROC next = (WNDPROC)(void *)GetPropW(hwnd, CHESS_PROC_PROP);
+    if (!next) return DefWindowProcW(hwnd, msg, wp, lp);
+    if (chess_menu_on && lp && msg == CHESS_WM_UAHDRAWMENU) {
+        RECT r;
+        if (chess_menu_rect(hwnd, &r)) { chess_fill(((const ChessUahMenu *)lp)->hdc, &r, chess_menu_bg); return 0; }
+    }
+    if (chess_menu_on && lp && msg == CHESS_WM_UAHDRAWMENUITEM) {
+        chess_menu_item(hwnd, (const ChessUahDrawItem *)lp);
+        return 0;
+    }
+    if (msg == WM_NCDESTROY) {
+        RemovePropW(hwnd, CHESS_PROC_PROP);
+        SetWindowLongPtrW(hwnd, GWLP_WNDPROC, (LONG_PTR)next);
+    }
+    LRESULT out = CallWindowProcW(next, hwnd, msg, wp, lp);
+    if (chess_menu_on && (msg == WM_NCPAINT || msg == WM_NCACTIVATE)) chess_menu_underline(hwnd);
+    return out;
+}
+
+/* Open inside the desktop: the page asks for its own size, and on a 1366 x 768
+   or a scaled laptop screen that ran under the taskbar. Shrunk to the work
+   area where it is too big, and moved so that all of it shows. */
+static void chess_fit_to_desktop(HWND hwnd) {
+    MONITORINFO mon = { sizeof mon };
+    RECT r;
+    if (!GetMonitorInfoW(MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST), &mon) || !GetWindowRect(hwnd, &r)) return;
+    const RECT *a = &mon.rcWork;
+    int w = r.right - r.left, h = r.bottom - r.top, aw = a->right - a->left, ah = a->bottom - a->top;
+    int nw = w > aw ? aw : w, nh = h > ah ? ah : h;
+    int x = r.left, y = r.top;
+    if (nw != w || nh != h || x < a->left || y < a->top || x + nw > a->right || y + nh > a->bottom) {
+        x = a->left + (aw - nw) / 2;
+        y = a->top + (ah - nh) / 2;
+        SetWindowPos(hwnd, NULL, x, y, nw, nh, SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+}
+
+/* Called by the host for each window it makes, before the window is shown
+   (webview2_host.cpp createNativeWindow, B21 in docs/sdk-fork-notes.md). */
+void chess_win_window_created(HWND hwnd) {
+    if ((GetWindowLongPtrW(hwnd, GWL_STYLE) & WS_CAPTION) != WS_CAPTION) return;
+    HINSTANCE self = GetModuleHandleW(NULL);
+    HICON big = (HICON)LoadImageW(self, MAKEINTRESOURCEW(CHESS_ICON_ID), IMAGE_ICON, GetSystemMetrics(SM_CXICON), GetSystemMetrics(SM_CYICON), LR_SHARED);
+    HICON small_icon = (HICON)LoadImageW(self, MAKEINTRESOURCEW(CHESS_ICON_ID), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), LR_SHARED);
+    if (big) SendMessageW(hwnd, WM_SETICON, ICON_BIG, (LPARAM)big);
+    if (small_icon) SendMessageW(hwnd, WM_SETICON, ICON_SMALL, (LPARAM)small_icon);
+    chess_fit_to_desktop(hwnd);
+    LONG_PTR proc = GetWindowLongPtrW(hwnd, GWLP_WNDPROC);
+    if (proc && SetPropW(hwnd, CHESS_PROC_PROP, (HANDLE)proc))
+        SetWindowLongPtrW(hwnd, GWLP_WNDPROC, (LONG_PTR)chess_window_proc);
+}
+
+static void chess_menu_theme(int dark, int bg_rgb, int fg_rgb) {
+    typedef int (WINAPI *SetModeFn)(int);
+    typedef void (WINAPI *FlushFn)(void);
+    typedef LONG (WINAPI *VersionFn)(OSVERSIONINFOW *);
+    static SetModeFn set_mode = NULL;
+    static FlushFn flush = NULL;
+    static int tried = 0;
+    if (!tried) {
+        tried = 1;
+        OSVERSIONINFOW v = { sizeof v };
+        HMODULE nt = GetModuleHandleW(L"ntdll.dll");
+        VersionFn version = nt ? (VersionFn)(void *)GetProcAddress(nt, "RtlGetVersion") : NULL;
+        if (version && version(&v) == 0 && v.dwMajorVersion >= 10 && v.dwBuildNumber >= 18362) {
+            HMODULE ux = LoadLibraryW(L"uxtheme.dll");
+            if (ux) {
+                set_mode = (SetModeFn)(void *)GetProcAddress(ux, MAKEINTRESOURCEA(135)); /* SetPreferredAppMode */
+                flush = (FlushFn)(void *)GetProcAddress(ux, MAKEINTRESOURCEA(136)); /* FlushMenuThemes */
+            }
+        }
+    }
+    chess_menu_on = bg_rgb >= 0 && fg_rgb >= 0 && !chess_high_contrast();
+    if (chess_menu_on) {
+        chess_menu_bg = chess_rgb_to_colorref(bg_rgb);
+        chess_menu_fg = chess_rgb_to_colorref(fg_rgb);
+    }
+    if (set_mode) set_mode(dark ? 2 : 3); /* ForceDark, ForceLight */
+    if (flush) flush();
+}
+
+/* The first window of ours that carries a menu bar. */
+static BOOL CALLBACK chess_menu_window(HWND hwnd, LPARAM lp) {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(hwnd, &pid);
+    if (pid != GetCurrentProcessId() || !GetMenu(hwnd)) return TRUE;
+    *(HWND *)lp = hwnd;
+    return FALSE;
+}
+
+/*
+ * The menu bar in another language while it stands: `menu` is the bar's
+ * position, `item` the entry's in it (separators count, as in app.zon) or -1
+ * for the bar's own word. The shortcut after the tab is kept. Returns 1 when
+ * the words changed. menus.zig walks the manifest and calls this for each.
+ */
+int chess_win_relabel_menu(int menu, int item, const char *utf8, size_t len) {
+    HWND hwnd = NULL;
+    EnumWindows(chess_menu_window, (LPARAM)&hwnd);
+    HMENU bar = hwnd ? GetMenu(hwnd) : NULL;
+    HMENU at = item < 0 ? bar : bar ? GetSubMenu(bar, menu) : NULL;
+    UINT pos = (UINT)(item < 0 ? menu : item);
+    WCHAR old[160] = { 0 }, text[160] = { 0 };
+    int n = at ? MultiByteToWideChar(CP_UTF8, 0, utf8, (int)len, text, 100) : 0;
+    if (n <= 0) return 0;
+    MENUITEMINFOW mi = { sizeof mi };
+    mi.fMask = MIIM_STRING;
+    mi.dwTypeData = old;
+    mi.cch = (UINT)(sizeof old / sizeof old[0]) - 1;
+    if (!GetMenuItemInfoW(at, pos, TRUE, &mi)) return 0;
+    for (const WCHAR *p = old; *p; p++) {
+        if (*p != L'\t') continue;
+        lstrcpynW(text + n, p, (int)(sizeof text / sizeof text[0]) - n);
+        break;
+    }
+    mi.dwTypeData = text;
+    return SetMenuItemInfoW(at, pos, TRUE, &mi) ? 1 : 0;
+}
+
+/* …then the bar measured and drawn again, and the window's own name. */
+void chess_win_menu_done(const char *title, size_t len) {
+    HWND hwnd = NULL;
+    WCHAR text[128] = { 0 };
+    EnumWindows(chess_menu_window, (LPARAM)&hwnd);
+    if (!hwnd) return;
+    if (MultiByteToWideChar(CP_UTF8, 0, title, (int)len, text, 127) > 0) SetWindowTextW(hwnd, text);
+    DrawMenuBar(hwnd);
+}
+
 typedef struct {
     DwmSetWindowAttributeFn set;
     BOOL dark;
@@ -99,6 +341,7 @@ static BOOL CALLBACK chess_chrome_each(HWND hwnd, LPARAM lp) {
  * too — the Zig side reports both to the page's self-test, nothing else.
  */
 int chess_win_chrome_set(int dark, int bg_rgb, int fg_rgb, int border_rgb) {
+    chess_menu_theme(dark, bg_rgb, fg_rgb);
     DwmSetWindowAttributeFn set = chess_dwm_set();
     if (!set) return 0;
     chess_win_custom_chrome = 1;

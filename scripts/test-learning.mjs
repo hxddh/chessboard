@@ -148,12 +148,13 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
   assert(S.isDue(e), "count axis: a missed puzzle enters the queue");
   e = S.onSolve(e);
   assert(e && S.isDue(e) && e.s === 1, "count axis: one clean solve is not enough");
-  assert(S.onSolve(e) === null, "count axis: the second consecutive clean solve graduates");
+  e = S.onSolve(e);
+  assert(e && S.isDue(e) && S.onSolve(e) === null, "35.0 count axis: the third consecutive clean solve graduates");
   assert(S.entry(true) === null && !S.isDue(true), "count axis: what is not an entry is not in the queue");
   assert(S.onSolve(undefined) === null, "count axis: solving an unqueued puzzle is a no-op");
   assert(S.entry({ s: 1, n: 2 }).due === 0 && S.entry({ s: 1, n: 2 }).ivl === 0, "an entry without dates reads as overdue");
 
-  // the time axis: 1 → 3 → 7 → 21
+  // the time axis: 1 → 4 → 14 (35.0)
   let t = S.onMiss(undefined, T0);
   assert(t.due === T0 && t.ivl === 0 && S.isDue(t), "a miss is due at once");
   t = S.onSolve(t, T0);
@@ -161,16 +162,18 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
   assert(S.isDue(t), "…and still owed by count (streak 1 < GRADUATE)");
   assert(!S.isDue(t, T0 + 1000) && S.isDue(t, T0 + DAY), "…but with a clock it is not due until tomorrow");
   t = S.onSolve(t, T0 + DAY);
-  assert(t && t.s === 2 && t.ivl === 3 && t.due === T0 + 4 * DAY, "second clean solve: graduated by count, due again in 3 days");
+  assert(t && t.s === 2 && t.ivl === 4 && t.due === T0 + 5 * DAY && S.isDue(t), "second clean solve: due again in 4 days, not learned yet");
+  t = S.onSolve(t, T0 + 5 * DAY);
+  assert(t && t.s === 3 && t.ivl === 14 && t.due === T0 + 19 * DAY, "35.0: third clean solve: learned, asked once more in 14 days");
   assert(!S.isDue(t), "a graduated puzzle no longer owes the queue (picker rung 1 leaves it alone)");
-  assert(!S.dueBy(t, T0 + 3 * DAY) && S.dueBy(t, T0 + 4 * DAY), "…yet is due by date on its day, which is how the solve path lets it climb the ladder");
+  assert(!S.dueBy(t, T0 + 18 * DAY) && S.dueBy(t, T0 + 19 * DAY), "…yet is due by date on its day, which is how the solve path lets it climb the ladder");
   assert(S.progress(t)[0] === S.GRADUATE, "…and shows full progress");
-  assert(S.dueCount({ x: t }, T0 + 4 * DAY) === 1 && S.dueCount({ x: t }, T0 + 3 * DAY) === 0, "…but the retention check is counted on its day");
-  t = S.onSolve(t, T0 + 4 * DAY);
-  assert(t.ivl === 7, "third: 7 days");
-  t = S.onSolve(t, t.due);
-  assert(t.ivl === 21, "fourth: 21 days");
+  assert(S.dueCount({ x: t }, T0 + 19 * DAY) === 1 && S.dueCount({ x: t }, T0 + 18 * DAY) === 0, "…but the retention check is counted on its day");
   assert(S.onSolve(t, t.due) === null, "a clean solve on the last rung retires the puzzle");
+  // an entry stored by 34.0, on any rung of the old ladder, is read as it stands
+  const old = { s: 4, n: 6, ivl: 21, due: T0 + 9 * DAY }, mid = { s: 2, n: 3, ivl: 3, due: T0 + 3 * DAY };
+  assert(!S.dueBy(old, T0) && S.onSolve(old, old.due) === null && !S.dueBy(mid, T0) && S.onSolve(mid, mid.due).s === 3,
+    "35.0: 34.0's entries keep their dates — the last rung leaves at its next solve, the second goes on to the third");
   // a miss on the ladder resets everything
   const back = S.onMiss({ s: 3, n: 5, ivl: 7, due: T0 }, T0 + 9 * DAY);
   assert(back.s === 0 && back.ivl === 0 && back.due === T0 + 9 * DAY && back.n === 6 && S.isDue(back), "a miss at a retention check puts it back in the queue, due now");

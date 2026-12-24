@@ -28,11 +28,11 @@ pub fn commandDetail(buf: []u8, name: []const u8, window_id: native_sdk.WindowId
 //
 // The menu bar is comptime data from app.zon, handed to the Runtime once at
 // init (runner.zig); the Runtime this fork drives exposes no menu rebuild,
-// and a bridge handler holds no *Runtime anyway. So the language cannot be
-// applied live. What can be done: remember it, and build the menus in that
-// language at the NEXT launch — main() reads the `lang` file before
-// runWithOptions and passes localizedMenus(). The page tells the player a
-// restart is needed (the answer says restartRequired:true). The labels below
+// and a bridge handler holds no *Runtime anyway. So the choice is remembered,
+// and main() builds the next launch's menus from it (the `lang` file,
+// localizedMenus()); the bar that stands is relabelled in place through the
+// app's own shell code — macOS since 29.0, Windows since 35.0. Where neither
+// could, the answer says restartRequired:true and the page passes it on. The labels below
 // mirror app.zon's items by command id; a test holds the two together.
 
 const MenuText = struct { key: []const u8, en: []const u8, ja: []const u8 };
@@ -115,6 +115,29 @@ fn applyMacMenuLanguage(lang: []const u8) bool {
     return updated > 0;
 }
 
+extern fn chess_win_relabel_menu(menu: c_int, item: c_int, label: [*]const u8, len: usize) c_int;
+extern fn chess_win_menu_done(title: [*]const u8, len: usize) void;
+
+/// 35.0: the same on Windows, by position — the host appends the manifest's
+/// entries in order, separators included (webview2_host.cpp buildMenuBar).
+fn applyWinMenuLanguage(lang: []const u8) bool {
+    var storage: runner.MenuStorage = .{};
+    const is_zh = std.mem.eql(u8, lang, "zh");
+    var updated: c_int = 0;
+    for (storage.fromManifest(), 0..) |menu, m| {
+        const title = if (is_zh) menu.title else menuText(menu.title, lang, menu.title);
+        updated += chess_win_relabel_menu(@intCast(m), -1, title.ptr, title.len);
+        for (menu.items, 0..) |item, i| {
+            if (item.command.len == 0) continue;
+            const label = if (is_zh) item.label else menuText(item.command, lang, item.label);
+            updated += chess_win_relabel_menu(@intCast(m), @intCast(i), label.ptr, label.len);
+        }
+    }
+    const wt = windowTitleFor(lang);
+    chess_win_menu_done(wt.ptr, wt.len);
+    return updated > 0;
+}
+
 pub fn setMenuLanguage(context: *anyopaque, invocation: native_sdk.bridge.Invocation, output: []u8) anyerror![]const u8 {
     const self: *App = @ptrCast(@alignCast(context));
     var lang_buf: [8]u8 = undefined;
@@ -127,9 +150,10 @@ pub fn setMenuLanguage(context: *anyopaque, invocation: native_sdk.bridge.Invoca
     defer file.close(self.io);
     file.writeStreamingAll(self.io, lang) catch return error.HandlerFailed;
     // 29.0 M1: macOS updates [NSApp mainMenu] and window title immediately;
-    // Windows rebuilds the menu bar on the next launch.
+    // 35.0: Windows relabels its menu bar where it stands.
     var applied = false;
     if (comptime runner.mac_shell) applied = applyMacMenuLanguage(lang);
+    if (comptime runner.win_shell) applied = applyWinMenuLanguage(lang);
     return std.fmt.bufPrint(output, "{{\"ok\":true,\"applied\":{s},\"restartRequired\":{s}}}", .{
         if (applied) "true" else "false",
         if (applied) "false" else "true",

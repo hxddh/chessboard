@@ -36,6 +36,7 @@ import { ChessPgnParser } from "./pgn-parser.js";
 import { ChessProgress } from "./progress.js";
 import { ChessReview } from "./review.js";
 import { ChessReviewPass } from "./review-pass.js";
+import { ChessReviewGrade } from "./review-grade.js";
 import { ChessExplain } from "./explain.js";
 import { reconcile } from "./keyed.js";
 import { prefetchSummary, LIBDB_CHUNK, DB_NAME as LIBDB_NAME } from "./library-sum.js";
@@ -412,12 +413,15 @@ export function createLibraryUI(d) {
     if (!entry || !entry.side || !pass) return none;
     const rev = { budget, src: "lib", from: entry.id ? { kind: "lib", id: entry.id } : undefined };
     const cands = withMotifs(Mistakes.candidatesFrom(pass, entry.side, Chess, rev));
-    const solvedIds = new Set(Object.keys(store.session.puzzleState.solved).filter((k) => k.startsWith("mine:")));
+    // 35.0: the one the board's own review would be about (review-grade.js oneThing)
+    const one = ChessReviewGrade.oneThing(cands.map((c) => ({ ply: c.ply, tag: pass.tags[c.ply], swing: Review.winPctDrop(pass.scalars[c.ply], pass.scalars[c.ply + 1], entry.side) })),
+      (i) => ChessExplain.hasReason(pass, i, Chess));
+    const solvedIds = Mistakes.learnedIds(store.session.puzzleState, ChessSrs.GRADUATE);
     // …but the revision pass runs even with no candidates: "this game has no
     // ?? at 400ms" is exactly the sentence that withdraws the ones 200ms
     // minted, and returning early on an empty list would throw it away.
     const rv = Mistakes.reviseMines(store.session.mines, cands, pass, entry.side, rev);
-    const r = Mistakes.addMines(rv.list, Mistakes.capPerGame(cands, Mistakes.PER_GAME, rv.list), Date.now(), solvedIds); // 21.0 T5
+    const r = Mistakes.addMines(rv.list, Mistakes.capPerGame(cands, Mistakes.PER_GAME, rv.list, one && one.ply), Date.now(), solvedIds); // 21.0 T5
     const dropped = rv.retired.concat(r.dropped);
     if (!r.added && !dropped.length && !rv.updated.length && !rv.filled.length) return none;
     store.session.mines = r.list;

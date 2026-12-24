@@ -561,6 +561,8 @@ fn linkPlatform(b: *std.Build, target: std.Build.ResolvedTarget, app_mod: *std.B
         // with the theme, Mica on Windows 11 (src/native/win_chrome.c; chrome.zig
         // calls it on Windows). dwmapi is loaded at run time, not linked.
         app_mod.addCSourceFile(.{ .file = b.path("src/native/win_chrome.c"), .flags = &.{} });
+        // 35.0: the icon, in the exe itself (it had none: a blank page in the title bar and the taskbar)
+        app_mod.addWin32ResourceFile(.{ .file = b.path("src/native/chessboard.rc") });
         app_mod.linkSystemLibrary("c", .{});
         app_mod.linkSystemLibrary("c++", .{});
         app_mod.linkSystemLibrary("user32", .{});

@@ -6,7 +6,7 @@
 import { Chess, assert, ctx, loadModule } from "./harness.mjs";
 
 export async function run() {
-  for (const f of ["tally.js", "planner.js", "play-coach.js", "review/lesson.js", "trainer/review-end.js"]) loadModule(ctx, "src/web/js/" + f);
+  for (const f of ["tally.js", "planner.js", "settle.js", "play-coach.js", "review/lesson.js", "trainer/review-end.js"]) loadModule(ctx, "src/web/js/" + f);
 
   // --- beside the game ----------------------------------------------------------
   {
@@ -29,6 +29,22 @@ export async function run() {
     const d = ctx.danger(Chess, g.fen());
     assert(d && d.man === "b" && d.sq === "b5" && d.by === "p", "34.0 教练: 走之前提醒 names the man that can be lost (" + JSON.stringify(d) + ")");
     assert(ctx.danger(Chess, new Chess().fen()) === null, "34.0 教练: …and is silent when none can");
+
+    // 35.0: a run of takes is one exchange, and what can be won back decides what is said
+    // (positions from the players' games in fixtures/coach-human.json)
+    const long = said("e4 e6 d4 b6 Bc4 Bb7 d5 Nf6 dxe6 fxe6 e5 Bxg2 Nf3 Bxh1 exf6 Qxf6", "w");
+    assert(long && long.kind === "run" && long.men.join() === "r,p" && long.got.join() === "n" && long.net === -3, "35.0 教练: several men taken in a row are one exchange, dearest first (" + JSON.stringify(long) + ")");
+    const even = said("d4 d5 Nc3 Nf6 f3 e6 e4 Bb4 Bb5+ c6 Bd3 O-O Ne2 c5 Bg5 dxe4 fxe4 cxd4 Nxd4 Qxd4", "w");
+    assert(even && even.men.join() === "n" && !even.got.length, "35.0 教练: …with the men that cancel left out (" + JSON.stringify(even) + ")");
+    // 34.0 called this knight lost: it is taken back at once, by the bishop or the queen
+    assert(said("e4 e5 Qh5 Nf6 Qf5 d6 Qf3 Nc6 Bc4 g6 d3 Bg7 Bg5 O-O Bxf6", "b") === null, "35.0 教练: a man you are about to take back is not lost");
+    for (const l of ["zh-CN", "en", "ja"]) {
+      const w = ctx.factWords(long, "w", l), v = ctx.factWords(even, "w", l);
+      assert([w, v].every((x) => x.head && x.text && !/undefined|\{\d\}/.test(x.head + x.text)) && w.text !== v.text, "35.0 教练: …said in " + l + ", with what came back where something did (" + w.text + ")");
+    }
+    // the search itself: a mate on the back rank, a man that is only bait, and a position too big to finish
+    assert(ctx.settle("6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1", 3) > 90 && ctx.settle("4k3/8/2p5/3p4/8/4N3/8/4K3 w - - 0 1", 3) === 0 && ctx.settle("4k3/8/8/3p4/8/4N3/8/4K3 w - - 0 1", 3) === 1,
+      "35.0 settle: a mate, a guarded pawn left alone, a loose one taken");
   }
 
   // --- the review's one thing ---------------------------------------------------

@@ -1569,6 +1569,8 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
     .idle-card > .link-row > .act-btn:only-child { flex: 1; min-height: var(--ctl-h-lg); }
     /* 34.0: who sits across is in the strip over the board; the panel's heading is what to do */
     .idle-turn { order: -1; font-size: 1.625rem; line-height: var(--lh-tight); text-wrap: balance; }
+    /* 35.0: the ⋯ of the file's tools stands at the end of this line */
+    .idle-turn, .idle-card:not(:has(.idle-turn)) :is(.op-hello, .idle-v) { padding-right: 40px; }
     /* the engine's draw offer: a quiet bar in the panel, never over the board */
     .offer-bar {
       display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; padding: 0 0 16px; border-bottom: 1px solid var(--line);
@@ -1936,7 +1938,10 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
       background: var(--pane-bg);
     }
     :is(#pz-run, #pz-vis, #sec-editor) .lesson-controls { position: static; }
-    .lesson-controls .tool-btn { flex: 1; }
+    /* 35.0: equal shares while the words fit, more for the longer label when they do
+       not, and a second line before any label is cut (「Next endgame」 was) */
+    .lesson-controls:not(.quad) { flex-wrap: wrap; }
+    .lesson-controls .tool-btn { flex: 1 1 0; min-width: max-content; }
     /* all four of a lesson's: by their words, or 「Next lesson」 is cut */
     #sec-learn .lesson-controls:not(:has(> [hidden])) { display: flex; gap: 8px; }
     #sec-learn .lesson-controls:not(:has(> [hidden])) > .tool-btn { flex: 1 1 auto; }
@@ -3946,8 +3951,11 @@ span[data-icon] { display: inline-grid; place-items: center; }
    panel's width; on the empty card the two imports are a pair under 生成 */
 #sec-rep .close-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 #sec-rep .btn-pair { display: contents; }
-#sec-rep .rec-block.empty > .close-row { display: grid; grid-template-columns: 1fr 1fr; }
-#sec-rep .rec-block.empty #rep-seed { grid-column: 1 / -1; }
+/* 35.0: they were four 66px columns — .rec-block's auto-flow — with the labels
+   printed over each other; now 生成 on its own line and the imports share one, or stack */
+#sec-rep .rec-block.empty > .close-row { width: 100%; }
+#sec-rep .rec-block.empty .act-btn { flex: 1 1 calc(50% - 4px); min-width: max-content; }
+#sec-rep .rec-block.empty #rep-seed { flex-basis: 100%; }
 /* 19.0 S1: the library's empty card is half of 我的's width now, not a page —
    four labels in one row ran edge to edge in English; two by two they breathe */
 #sec-library .rec-block.empty > .close-row {
@@ -4007,6 +4015,10 @@ span[data-icon] { display: inline-grid; place-items: center; }
 }
 .train-seg > button { min-height: var(--ctl-h-sm); padding: 0 2px 12px; }
 .train-seg > button:hover { background: transparent; }
+/* 35.0: English's five words are 316px in a column that starts at 284 — 「Classics」
+   was cut in every window under 1440. A size down there keeps all five apart. */
+@media (max-width: 1420px) { .train-seg:lang(en) { gap: 2px; } .train-seg:lang(en) > button { font-size: 0.8125rem; padding-inline: 0; } }
+@media (max-width: 1340px) { .train-seg:lang(en) > button { font-size: 0.75rem; } }
 .train-seg.has-thumb::before {
   height: 2px; border-radius: 0; background: var(--accent);
   transform: translate(var(--thumb-x), calc(var(--thumb-y) + var(--thumb-h) - 1px));

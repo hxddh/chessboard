@@ -193,7 +193,7 @@ function drillFrom(fen, played, bestUci, loss, ply, Chess, rev) {
  * @param {object[]} list the current personal book
  * @param {object[]} cands candidatesFrom() output
  * @param {number} now timestamp for the new arrivals
- * @param {Set<string>} solvedIds ids already solved, for retirement order
+ * @param {Set<string>} solvedIds ids already learned (learnedIds), for retirement order
  * @returns {{list: object[], added: number, ids: string[], dropped: string[]}}
  *          `ids` are the new arrivals that survived the cap
  */
@@ -319,8 +319,12 @@ function reviseMines(list, cands, a, side, rev) {
  * 21.0 T5: how many drills one game may add to the book. The 20.0 walk-through
  * found a beginner's game filing 18 — the next morning's review was 19
  * puzzles from one bad game, homework enough to stop coming back.
+ *
+ * 35.0: one, the move the review was about. Three a game is a book nobody can
+ * keep up with (srs.js, Three right answers): a drill was pushed out before it
+ * was learned. The others are one press away on their own card (review/retry.js bank).
  */
-const PER_GAME = 3;
+const PER_GAME = 1;
 
 /**
  * 21.0 T5: the few of one game's candidates worth a new drill — the costliest
@@ -336,8 +340,9 @@ const PER_GAME = 3;
  * @param {object[]} cands candidatesFrom() of one game
  * @param {number} [max]
  * @param {object[]} [book] the personal book as it stands (after reviseMines)
+ * @param {number|null} [first] the ply the review is about: it goes before a costlier one
  */
-function capPerGame(cands, max = PER_GAME, book) {
+function capPerGame(cands, max = PER_GAME, book, first) {
   if (!Array.isArray(cands) || !cands.length) return [];
   const src = (m) => (m && m.from ? m.from.kind + ":" + m.from.id : null);
   const key = src(cands.find((c) => c.from));
@@ -351,14 +356,14 @@ function capPerGame(cands, max = PER_GAME, book) {
   const mine = Array.isArray(book) ? book.filter((m) => ids.has(m.id) || (key && src(m) === key)) : [];
   const have = new Set(mine.map((m) => m.id));
   const room = Math.max(0, max - mine.length);
-  const rank = (c) => (Number.isFinite(c.loss) ? c.loss : -1);
+  const rank = (c) => (first != null && c.ply === first ? Infinity : Number.isFinite(c.loss) ? c.loss : -1);
   return cands.filter((c) => !have.has(c.id)).sort((x, y) => rank(y) - rank(x)).slice(0, room).sort((x, y) => x.ply - y.ply);
 }
 
 /**
  * v10-0-plan T2: a new drill joins the review queue at once — the game was
  * the miss, so it is owed like any puzzle missed on the board, and the ladder
- * (1 → 3 → 7 → 21 days) takes it from its first clean solve. `onMiss` is
+ * (srs.js) takes it from its first clean solve. `onMiss` is
  * srs.js's, handed in to keep this module free of imports.
  * @returns {number} how many entries were queued
  */
@@ -451,4 +456,13 @@ function slice(list, sel, ecoOf, solved) {
   return (list || []).filter((m) => inIt(m) && !done[m.id]);
 }
 
-export const ChessMistakes = { slice, MAX_MINES, KEEP_PER_MOTIF, PER_GAME, MINED, capPerGame, mineId, candidatesFrom, drillFrom, addMines, reviseMines, queueFresh, isAccepted, judgeAlt, costOf };
+/**
+ * 35.0: the drills that may leave a full book first — learned: solved, and up
+ * the ladder (srs.js GRADUATE) or off it. A drill solved once counted until
+ * then, so what went first was what the player was in the middle of learning.
+ */
+function learnedIds(ps, graduate) {
+  return new Set(Object.keys(ps.solved).filter((k) => k.startsWith("mine:") && ps.solved[k] && (!ps.missed[k] || (ps.missed[k].s || 0) >= graduate)));
+}
+
+export const ChessMistakes = { slice, MAX_MINES, KEEP_PER_MOTIF, PER_GAME, MINED, capPerGame, mineId, candidatesFrom, drillFrom, addMines, reviseMines, queueFresh, learnedIds, isAccepted, judgeAlt, costOf };

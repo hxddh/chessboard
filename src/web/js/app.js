@@ -1425,7 +1425,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     doc: document, store, t, tf, tdot, sideName, analysisFor, sanHistory, gameAt, startFen, boardMoveNo, writeSan,
     setViewIndex, inModal, sync, draw, kingSquare, cursorSquare, bestArrowAt, choosePromotion,
     selectSquare, clearSelection, moveSound, evalScalar, SCAN_BUDGET, toast, playOn: (o) => GameCtl.playOnFrom(o),
-    pinLine, said,
+    pinLine, said, boardDrillSource, saveMines, savePuzzleState, Srs,
     // 32.0: a mistake found again in its own review: its drill moves up the ladder (srs.js), so it is asked in a few days
     found: (fen, played) => {
       const q = store.session.puzzleState.missed, id = Mistakes.mineId(fen, played), e = q[id], now = Date.now();
@@ -1458,9 +1458,9 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     // io.js is created further down (v8-1-plan F3): late bindings go in as forwarders
     savedToast: (name, path, revealed) => savedToast(name, path, revealed), pgnFileName: () => pgnFileName(),
     deskHead, lineRows, paintLineRow, reviewLines, savePvAsVariation, lockPgnEdits,
-    drawEvalCurve, drawEvalBar, judgeColours, renderWhyLine, renderRetry, renderMistakeList, renderMoments: Moments.render,
+    drawEvalCurve, drawEvalBar, judgeColours, renderWhyLine, renderRetry, renderMistakeList, bank: Retry.bank, bankState: Retry.bankState, renderMoments: Moments.render,
     io: () => IO, appVersion: () => APP_VERSION, // 30.0: the review's export (both declared further down)
-    boardDrillSource, saveMines, savePuzzleState, rep: { lines: (s) => RepUI.linesOf(s), add: (s, sans) => RepUI.edit(s, sans), bookAt: (s) => RepUI.bookAt(s), posKey: (fen) => ChessFide.positionKey(fen, null, Chess) },
+    rep: { lines: (s) => RepUI.linesOf(s), add: (s, sans) => RepUI.edit(s, sans), bookAt: (s) => RepUI.bookAt(s), posKey: (fen) => ChessFide.positionKey(fen, null, Chess) },
   });
   const { setAnalyzeUI, renderReview, exportReport, exportReviewText } = ReviewPanel;
 

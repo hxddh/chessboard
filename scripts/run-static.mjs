@@ -18,7 +18,7 @@ import { fileURLToPath } from "url";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const FIRST = "test-chess.mjs";
-const REST = ["test-pgn.mjs", "test-learning.mjs", "test-library.mjs", "test-library-db.mjs", "test-library-local.mjs",
+const REST = ["test-pgn.mjs", "test-learning.mjs", "test-review-load.mjs", "test-coach-human.mjs", "test-library.mjs", "test-library-db.mjs", "test-library-local.mjs",
   "test-explorer.mjs", "test-sync.mjs", "test-brand.mjs", "test-progress-metrics.mjs", "test-persist.mjs",
   "test-repertoire.mjs", "test-rep-book.mjs", "test-eco.mjs", "test-review-winpct.mjs", "test-explain.mjs",
   "test-classics.mjs", "test-endgames.mjs", "test-lessons-adv.mjs", "test-engine.mjs", "test-human.mjs",

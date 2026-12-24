@@ -37,7 +37,7 @@ import { ChessSrs } from "./srs.js";
  * you have solved four times can leave for good; a move of your own opening
  * is one you will be asked in a real game, so it keeps coming back, rarely.
  */
-const LADDER = ChessSrs.LADDER.concat([60, 180]);
+const LADDER = [1, 3, 7, 21, 60, 180]; // its own since 35.0: a book move is one of hundreds, not one of a game's mistakes
 const DAY = ChessSrs.DAY;
 /** The start position's key (the book's root). */
 const START_KEY = createReplay().key();
