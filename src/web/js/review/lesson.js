@@ -1,0 +1,239 @@
+/**
+ * 复盘是一堂短课（34.0）。
+ *
+ * The review of a game of yours opened on a report: a summary, a card of
+ * moments, a curve, a fold of tables, and its keys wherever the panel had
+ * scrolled to. This is the same facts as a lesson with a beginning and an
+ * end — the one mistake the review is about, said as what went wrong; you
+ * find the better move; what it was and why; what to look for next time and
+ * when it is asked again. At most three steps, one main key always at the
+ * foot of the panel. The report is one press away and unchanged.
+ *
+ * It draws; it decides nothing: which move (review-grade.js oneThing), why
+ * (explain.js through retry.js), whether a try is right (retry.js). A reason
+ * is said before the try only when it does not name the answer. Its words are
+ * its own: this is part of chunk-moments.js, and they are no part of the
+ * first paint.
+ * @module review/lesson
+ */
+const W = {
+  "zh-CN": {
+    eye: "这盘只讲一件事 · 第 {0} 回合", ask: "第 {0} 回合 · 轮到{1}", askH: "自己找一步更好的", found: "找到了", answer: "答案",
+    hanging: "{0}没有保护，你走了 {1}", cheap: "你走了 {1}，{0}会被{2}吃掉", mated: "你走了 {1}，让对方有了杀棋", missMate: "这里有杀棋，你走了 {1}",
+    motif: "你走了 {1}，漏看了{2}", lost: "你走了 {1}，丢了子", free: "这里能赢子，你走了 {1}", plain: "你走了 {1}，胜率掉得最多",
+    win: "这一步让你的胜率从 {0}% 掉到 {1}%。", ok: "{0} 走对了", okBest: "引擎更想走 {0}。", best: "这里该走 {0}", next: "接下来大概是", later: "隔几天会再问你一次这个局面。",
+    find: "自己找一步更好的", show: "直接看答案", same: "再看一处同样的错", more: "再看一处", wrap: "这盘学到什么", skip: "跳到最后", report: "完整报告", lesson: "回到短课",
+    done: "这盘的课上完了", clean: "这盘没有大失误", cleanP: "没有哪一步让胜率明显下滑。", again: "再来一盘", learn: "去学这一课", end: "回到终局", step: "第 {0} 步，共 3 步",
+    book: "放进复习", bookN: "{0} 道，都来自这盘", when: "什么时候再考", d0: "今天就能做", d1: "明天", dn: "{0} 天后", month: "这个月同样的错", nth: "第 {0} 次",
+    rCheap: "走之前先看：会不会被更小的子吃掉", rHang: "走之前先看：谁没人保", rMate: "走之前先看：对方能不能将死你", rMiss: "先看将军，再看别的", rFree: "轮到你时先看：能不能赢子", rAny: "走之前先看：对方最狠的一步",
+  },
+  en: {
+    eye: "One thing from this game · move {0}", ask: "Move {0} · {1} to play", askH: "Find a better move", found: "Found it", answer: "The answer",
+    hanging: "Your {0} had no defender when you played {1}", cheap: "{1} let a {2} take your {0}", mated: "{1} let them mate", missMate: "There was a mate here; you played {1}",
+    motif: "{1} missed a {2}", lost: "{1} lost material", free: "You could win material here; you played {1}", plain: "{1} cost you the most",
+    win: "Your winning chance went from {0}% to {1}%.", ok: "{0} is right", okBest: "The engine prefers {0}.", best: "The move here is {0}", next: "What probably follows", later: "You will be asked this position again in a few days.",
+    find: "Find a better move", show: "Show the answer", same: "One more like it", more: "One more", wrap: "What to take away", skip: "Skip to the end", report: "Full report", lesson: "Back to the lesson",
+    done: "That is the lesson from this game", clean: "No big mistakes in this game", cleanP: "No move cost you much of your winning chance.", again: "Play again", learn: "Take the lesson", end: "Final position", step: "Step {0} of 3",
+    book: "Added to review", bookN: "{0} from this game", when: "Asked again", d0: "Ready today", d1: "Tomorrow", dn: "In {0} days", month: "Same mistake this month", nth: "{0}",
+    rCheap: "Before you move: can a cheaper piece take one of yours?", rHang: "Before you move: what is undefended?", rMate: "Before you move: can they mate you?", rMiss: "Look at checks first", rFree: "On your turn: can you win material?", rAny: "Before you move: what is their best reply?",
+  },
+  ja: {
+    eye: "この対局の要点はひとつ · {0} 手目", ask: "{0} 手目 · {1}の番", askH: "もっと良い手を探す", found: "正解", answer: "答え",
+    hanging: "{0}に守りがないまま {1} と指した", cheap: "{1} で{0}を{2}に取られる", mated: "{1} で相手に詰みを許した", missMate: "ここで詰みがあったが {1} と指した",
+    motif: "{1} で{2}を見落とした", lost: "{1} で駒を失った", free: "駒得できたのに {1} と指した", plain: "{1} で勝率が最も下がった",
+    win: "この手で勝率が {0}% から {1}% に下がりました。", ok: "{0} で正解", okBest: "エンジンの第一候補は {0} です。", best: "ここは {0}", next: "この後の進行", later: "数日後にこの局面をもう一度出題します。",
+    find: "もっと良い手を探す", show: "答えを見る", same: "同じミスをもうひとつ", more: "もうひとつ見る", wrap: "まとめへ", skip: "最後へ", report: "詳しいレポート", lesson: "レッスンに戻る",
+    done: "この対局のレッスンは終わりです", clean: "大きなミスはありません", cleanP: "勝率を大きく下げた手はありませんでした。", again: "もう一局", learn: "この課を学ぶ", end: "終局図へ", step: "3 段階中 {0}",
+    book: "復習に追加", bookN: "この対局から {0} 問", when: "次の出題", d0: "今日できます", d1: "明日", dn: "{0} 日後", month: "今月の同じミス", nth: "{0} 回目",
+    rCheap: "指す前に見る：安い駒に取られる駒はないか", rHang: "指す前に見る：守りのない駒はどれか", rMate: "指す前に見る：詰まされないか", rMiss: "まず王手から見る", rFree: "自分の番で見る：駒得できるか", rAny: "指す前に見る：相手の最善の応手",
+  },
+};
+/** What the reason is about: its headline, the rule it ends on, and whether its sentence keeps the answer to itself. */
+export function kindOf(key) {
+  const k = String(key || "").replace(/^ex\./, "");
+  if (/^(hanging|threatHanging)$/.test(k)) return { head: "hanging", rule: "rHang", tells: false };
+  if (/^(hangingCheap|threatCheap)$/.test(k)) return { head: "cheap", rule: "rCheap", tells: false };
+  if (/^(allowsMate|threatMate)/.test(k)) return { head: "mated", rule: "rMate", tells: false };
+  if (/^mate/.test(k)) return { head: "missMate", rule: "rMiss", tells: true };
+  if (/^(motif|motifLoss|forkHits)$/.test(k)) return { head: "motif", rule: "rAny", tells: false };
+  if (k === "loss") return { head: "lost", rule: "rAny", tells: false };
+  if (/^(betterHanging|betterCheap|betterWins)$/.test(k)) return { head: "free", rule: "rFree", tells: true };
+  return { head: "plain", rule: "rAny", tells: k !== "perpetual" };
+}
+export const LESSON_WORDS = W;
+
+const DAY = 86400000;
+const midnight = (ms) => new Date(ms).setHours(0, 0, 0, 0);
+
+/**
+ * @param {object} d createMoments()'s bag, plus `lessonFor(ply)` (the course
+ *   that teaches that mistake, −1 for none) and `ending(a)` (how it ended)
+ */
+export function createLesson(d) {
+  const { doc, store, t, writeSan, analysisFor, sanHistory, Retry, sideName, boardMoveNo, setViewIndex, openLesson, loadStats } = d;
+  const L = (k, a) => (W[store.ui.langId] || W.en)[k].replace(/\{(\d)\}/g, (_, i) => (a && a[i] != null ? a[i] : ""));
+  const mk = (tag, cls, text) => { const e = doc.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const el = (id) => doc.getElementById(id);
+  /** A line with one move in it, drawn as the move list draws moves: `k`'s `{at}`. */
+  const withSan = (node, k, a, at, san, side) => {
+    const parts = (W[store.ui.langId] || W.en)[k].split("{" + at + "}");
+    const fill = (s) => s.replace(/\{(\d)\}/g, (_, i) => (a[i] != null ? a[i] : ""));
+    const s = mk("span", "why-san");
+    writeSan(s, san, side);
+    node.append(fill(parts[0]), s, fill(parts[1] || ""));
+    return node;
+  };
+  const state = { a: null, open: true, end: false, main: null, extra: false };
+
+  const shown = (r) => !!r && !!r.verdict && r.verdict !== "checking" && (r.verdict !== "wrong" || r.shown);
+  const motifAt = (ply) => Retry.mistakeMotif(ply) || kindOf(Retry.mistakeKey(ply)).head;
+  /** The other mistake worth a look: the same kind first. */
+  function another(ply) {
+    if (state.extra) return null;
+    const rest = Retry.learnPlies().filter((p) => p !== ply && p !== state.main);
+    const same = rest.find((p) => motifAt(p) === motifAt(ply));
+    return same != null ? { ply: same, same: true } : rest.length ? { ply: rest[0], same: false } : null;
+  }
+  /** The end's facts, each only where there is one: what was banked, when it is due, how often this month. */
+  function ledger(ply) {
+    const out = [], id = store.game.recordedId;
+    const mine = id ? store.session.mines.filter((m) => m.from && m.from.id === id) : [];
+    if (mine.length) {
+      out.push([L("book"), L("bookN", [mine.length])]);
+      const due = mine.map((m) => store.session.puzzleState.missed[m.id]).filter(Boolean).map((e) => e.due || 0);
+      if (due.length) {
+        const n = Math.max(0, Math.round((midnight(Math.min(...due)) - midnight(Date.now())) / DAY));
+        out.push([L("when"), n > 1 ? L("dn", [n]) : L("d" + n)]);
+      }
+    }
+    const motif = ply == null ? null : Retry.mistakeMotif(ply);
+    if (motif && loadStats) {
+      const now = new Date(), first = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+      let n = 0;
+      for (const g of loadStats().games || []) if (g.t >= first && Array.isArray(g.mx)) n += g.mx.filter((x) => Array.isArray(x) && x[1] === motif).length;
+      if (n) out.push([L("month"), L("nth", [n])]);
+    }
+    return out;
+  }
+
+  /** The two places it draws in: over the review, and the foot of the panel. */
+  function boxes() {
+    let top = el("ls"), foot = el("ls-foot");
+    if (!top) {
+      top = mk("section", "ls"); top.id = "ls";
+      el("eval-wrap").prepend(top);
+      foot = mk("div", "ls-foot"); foot.id = "ls-foot";
+      el("sec-moves").append(foot);
+    }
+    return [top, foot];
+  }
+  function off() {
+    const sec = el("sec-moves");
+    if (sec.dataset.lesson) delete sec.dataset.lesson;
+    for (const id of ["ls", "ls-foot"]) { const b = el(id); if (b) { b.hidden = true; b.dataset.key = ""; } }
+  }
+
+  /**
+   * Draw it, or stand down.
+   * @param {object|null} a the analysis
+   * @param {object|null} m the moment the review is about (oneThing), null for a clean game
+   * @param {boolean} fits a finished game of yours, on the play board
+   * @returns {boolean} whether the lesson is what the panel shows
+   */
+  function paint(a, m, fits) {
+    if (a !== state.a) Object.assign(state, { a, open: true, end: false, main: m ? m.ply : null, extra: false });
+    if (!a || !fits) { off(); return false; }
+    const r = store.session.retry;
+    // 从错误中学 is the report's own run
+    const on = state.open && !(r && r.run);
+    const step = !m || state.end ? "end" : !r ? "ask0" : shown(r) ? "told" : "try";
+    const [top, foot] = boxes();
+    const sec = el("sec-moves"), want = on ? step : "report";
+    if (sec.dataset.lesson !== want) sec.dataset.lesson = want;
+    const ply = r ? r.ply : state.main;
+    const key = JSON.stringify([want, ply, state.extra, r && [r.verdict, r.tried, r.later], store.ui.langId, step === "end" && ledger(ply)]);
+    if (top.dataset.key === key) return on;
+    top.dataset.key = key;
+    top.hidden = !on; foot.hidden = false;
+    top.replaceChildren(); foot.replaceChildren();
+    const quiet = mk("div", "ls-quiet"), cta = mk("div", "ls-cta");
+    foot.append(quiet, cta);
+    const btn = (box, id, label, fn, cls) => { const b = mk("button", cls, L(label)); b.type = "button"; b.id = "ls-" + id; b.onclick = fn; box.append(b); };
+    const link = (id, label, fn) => btn(quiet, id, label, fn, "ls-link");
+    const repaint = () => store.commit("session", "sync");
+    if (!on) { link("back", "lesson", () => { state.open = true; store.session.retry = null; repaint(); }); return false; }
+
+    if (m) {
+      const n = step === "end" ? 3 : step === "told" ? 2 : state.extra ? 2 : 1;
+      const dots = mk("div", "ls-dots");
+      dots.setAttribute("role", "img"); dots.setAttribute("aria-label", L("step", [n]));
+      for (let i = 1; i <= 3; i++) dots.append(mk("span", i <= n ? "on" : ""));
+      top.append(dots);
+    }
+    const eye = (text) => top.append(mk("div", "cc-eye", text));
+    const head = () => { const h = mk("h2", "cc-h"); top.append(h); return h; };
+    const p = (text) => { const e = mk("p", "cc-p", text); top.append(e); return e; };
+    const why = () => { const f = Retry.mistakeFacts(ply); if (f) Retry.writeWhy(p(), f, ply); };
+    link("report", "report", () => { state.open = false; repaint(); });
+    const finish = () => { state.end = true; store.session.retry = null; setViewIndex((state.main == null ? sanHistory().length - 1 : state.main) + 1); };
+
+    if (step === "ask0") {
+      const key0 = Retry.mistakeKey(ply), k = kindOf(key0), f = Retry.mistakeFacts(ply) || {};
+      const man = (f.threat && f.threat.piece) || (f.refute && f.refute.piece);
+      const by = (f.threat && f.threat.by) || (f.refute && f.refute.by), motif = f.refute && f.refute.motif;
+      const which = (k.head === "hanging" || k.head === "cheap") && !man || k.head === "cheap" && !by || k.head === "motif" && !motif ? "plain" : k.head;
+      eye(L("eye", [m.moveNo]));
+      withSan(head(), which, [man ? t("piece." + man) : "", null, k.head === "cheap" ? (by ? t("piece." + by) : "") : motif ? t("motif." + motif) : ""], 1, m.san, m.side);
+      if (key0 && !k.tells) why();
+      p(L("win", [Math.round(m.before), Math.round(m.after)]) + (d.ending(a) ? (store.ui.langId === "en" ? " " : "") + d.ending(a) : ""));
+      const can = !!(Retry.retryFacts(ply) || {}).better;
+      if (can) {
+        link("show", "show", () => Retry.showAnswer(ply));
+        btn(cta, "go", "find", () => Retry.startRetry(ply), "act-btn primary");
+      } else btn(cta, "go", "wrap", finish, "act-btn primary");
+    } else if (step === "try") {
+      // (retry.js's own box, under this, says what each try came to)
+      eye(L("ask", [boardMoveNo(ply), sideName(r.side)]));
+      head().textContent = L("askH");
+      link("skip", "skip", finish);
+      btn(cta, "show", "show", () => Retry.showAnswer(ply), "act-btn");
+    } else if (step === "told") {
+      const right = r.verdict === "right", best = r.ex.better.san;
+      eye(L(right ? "found" : "answer"));
+      withSan(head(), right ? "ok" : "best", [], 0, right ? r.tried : best, r.side);
+      if (right && r.tried !== best) withSan(p(), "okBest", [], 0, best, r.side);
+      if (!right || r.tried === best) why();
+      const pv = (a.pvs && a.pvs[ply] || "").split(" ").filter(Boolean).slice(0, 5);
+      if (pv.length > 1 && pv[0] === best) {
+        const box = mk("p", "cc-p ls-pv num"), white = r.side === "w";
+        box.append(mk("span", "", L("next")), mk("br"));
+        pv.forEach((san, i) => {
+          const s = mk("span", "why-san"), w = (i % 2 === 0) === white;
+          if (w || !i) box.append((boardMoveNo(ply) + Math.floor((i + (white ? 0 : 1)) / 2)) + (w ? ". " : "… "));
+          writeSan(s, san, w ? "w" : "b"); box.append(s, " ");
+        });
+        top.append(box);
+      }
+      if (r.later) p(L("later"));
+      const x = another(ply);
+      link("skip", "skip", finish);
+      if (x) btn(cta, "go", x.same ? "same" : "more", () => { state.extra = true; Retry.startRetry(x.ply); }, "act-btn primary");
+      else btn(cta, "go", "wrap", finish, "act-btn primary");
+    } else {
+      const at = m ? m.ply : null, k = kindOf(m && Retry.mistakeKey(at));
+      if (m) { eye(L("done")); head().textContent = L(k.rule); } else {
+        eye(L("done")); head().textContent = L("clean"); p(L("cleanP"));
+        const e = d.ending(a); if (e) p(e);
+      }
+      const rows = ledger(at), li = m ? d.lessonFor(at) : -1;
+      const box = mk("div", "ls-led");
+      for (const [a0, b0] of rows) { const row = mk("div", "cc-fact"); row.append(mk("span", "", a0), mk("b", "num", b0)); box.append(row); }
+      if (rows.length) top.append(box);
+      link("end", "end", () => { setViewIndex(sanHistory().length); });
+      btn(cta, "again", "again", () => el("go-again").click(), "act-btn primary");
+      if (li >= 0) btn(cta, "learn", "learn", () => openLesson(li), "act-btn");
+    }
+    return true;
+  }
+  return { paint };
+}

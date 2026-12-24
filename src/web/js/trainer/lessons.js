@@ -961,7 +961,8 @@ export function createLessonsRunner(d) {
     const from = e.best.slice(0, 2), to = e.best.slice(2, 4);
     const probe = new Chess(sig);
     const mv = probe.move({ from, to, promotion: e.best[4] || "q" });
-    const why = hintReason(sig, e.best, e.pv, t, tf);
+    const why = await hintReason(sig, e.best, e.pv, t, tf);
+    if (!store.session.learn || token !== store.session.learn.token || store.session.learn.g.fen() !== sig) return;
     store.session.learn.egHelped = true;
     store.session.learn.helpArrow = null;
     store.session.learn.helpPiece = { fen: sig, from, to, san: mv ? mv.san : e.best, why2: why.second };

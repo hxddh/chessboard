@@ -187,6 +187,7 @@ export function createGameController(d) {
       store.session.difficulty = d.difficulty;
       store.session.personaId = d.personaId;
       if (d.auto != null) store.session.oppAuto = d.auto; // 27.0: 跟着我的水平, or the persona picked (opponents-ui.js)
+      if (d.coach) store.session.coachSay = d.coach;
       store.session.humanColor = side;
     }
     store.game.flipped = side === "b";

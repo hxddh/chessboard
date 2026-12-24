@@ -44,16 +44,7 @@ export function createOpponentsUI(d) {
     // 27.0 (review-26.0 §5.4): 跟着我的水平 — back to the matched rung
     const auto = el("op-auto");
     if (auto) auto.onclick = () => { const ng = store.ui.newGame; if (ng) { autoInto(ng); repaint(); } };
-    let tier = -1;
     for (const p of Opponents.PERSONAS) {
-      // 15.0 F: the whole ladder is six rows by strength, a label at the head of each
-      const k = tierOf(p);
-      if (k !== tier) {
-        tier = k;
-        const lab = doc.createElement("span");
-        lab.className = "op-tier"; lab.dataset.tier = String(k);
-        grid.appendChild(lab);
-      }
       const b = doc.createElement("button");
       b.type = "button";
       b.className = "op-card";
@@ -84,6 +75,11 @@ export function createOpponentsUI(d) {
       const p = b && Opponents.personaById(b.dataset.op);
       if (p) choose(p);
     };
+    const say = el("coach-seg");
+    if (say) say.onclick = (ev) => {
+      const b = ev.target.closest("button[data-coach]");
+      if (b && store.ui.newGame) { store.ui.newGame.coach = b.dataset.coach; paint(); }
+    };
   }
 
   /** A card pressed: in the dialog it is the draft; elsewhere, the setting. */
@@ -104,9 +100,6 @@ export function createOpponentsUI(d) {
   }
 
   function styleName(style) { return t("persona." + (style || "off")); }
-  /** 新手 · 入门 · 进阶 · 中级 · 高级 · 最强, by the rung's measured rating */
-  const TIERS = [700, 1000, 1300, 1700, 2100];
-  function tierOf(p) { const r = Opponents.ratingOf(p.level) || 0; const k = TIERS.findIndex((x) => r < x); return k < 0 ? TIERS.length : k; }
 
   // --- 27.0 (review-26.0 §5.4): 跟着我的水平 -----------------------------------
 
@@ -168,14 +161,24 @@ export function createOpponentsUI(d) {
     const ng = store.ui.newGame;
     if (!ng) return;
     paintWho(ng, ai);
+    // 34.0: the coach goes with a game against the engine
+    const say = el("row-coachsay");
+    if (say) {
+      if (say.hidden === ai) say.hidden = !ai;
+      for (const b of say.querySelectorAll("button")) {
+        const act = b.dataset.coach === (ng.coach || store.session.coachSay);
+        b.classList.toggle("active", act);
+        b.setAttribute("aria-pressed", String(act));
+      }
+    }
     const pick = pickNow();
     const on = Opponents.personaFor(pick.difficulty, pick.personaId);
-    // 33.0: all twenty-one, in six rows by strength — the page has the room.
+    // 33.0: all twenty-one — the page has the room. 34.0: each with its name
+    // and rating under the face, seven to a row, weakest first
     // Through 32.0 the dialog opened on five of them (9.0 S2, 19.0 S5) and
     // the ladder was behind 全部 and 更多选项: two ways to one list, and the
     // fifth card alone on a row.
     for (const b of grid.children) {
-      if (b.dataset.tier) { setText(b, t("ng.tier." + b.dataset.tier)); continue; }
       const p = Opponents.personaById(b.dataset.op);
       if (!p) continue;
       const active = !!on && on.id === p.id;

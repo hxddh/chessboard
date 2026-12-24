@@ -21,6 +21,7 @@
  * module the bundle already carries.
  * @module review/moments
  */
+import { createLesson } from "./lesson.js";
 /**
  * @param {object} d everything this module borrows from app.js
  */
@@ -86,6 +87,9 @@ export function createMoments(d) {
       : m.tag === "??" ? "t-bad" : m.tag === "?" || m.grade === "miss" ? "t-mid" : "t-soft";
   }
 
+  // 34.0: a finished game of yours is a short lesson first, this report behind it
+  const Lesson = createLesson(Object.assign({}, d, { ending: (a) => endingNote(a), lessonFor: (ply) => courseOf(ply).li }));
+
   /** Step to moment `k`: the card turns, and the board stands after its move. */
   function go(list, k) {
     const v = view();
@@ -132,6 +136,12 @@ export function createMoments(d) {
     if (here >= 0 && here !== v.at) Object.assign(v, { at: here, whyOpen: null });
     if (v.at >= list.length) v.at = 0;
     const at = v.at;
+    if (Lesson.paint(a, Grade.oneThing(list), !!a && !inModal() && !!you() && result() !== "*")) {
+      const r = store.session.retry, one = Grade.oneThing(list);
+      const sh = one && !r && store.game.viewIndex === one.ply + 1 ? Retry.causeShapes(one.ply) : null;
+      setKmShapes(sh && (sh.arrows.length || sh.circles.length) ? { vi: one.ply + 1, arrows: sh.arrows, circles: sh.circles } : null);
+      return;
+    }
     renderLearn(row, a);
     renderSummary(a, list);
     if (!box) return;
@@ -332,6 +342,11 @@ export function createMoments(d) {
   /** …and, where the reason names no motif, the kind of sentence it is */
   const KIND_OF = (key) => !key ? null : /^ex\.allowsMate/.test(key) ? "mateThreat" : /^ex\.(hanging|hangingCheap|threatHanging|threatCheap)$/.test(key) ? "hanging"
     : /^ex\.(loss|motifLoss)$/.test(key) ? "loss" : null;
+  /** The course that teaches the mistake at `ply`, and the motif it is of; li −1: none does */
+  function courseOf(ply) {
+    const motif = Retry.mistakeMotif(ply) || KIND_OF(Retry.mistakeKey(ply));
+    return { motif, li: LESSONS && LESSON_OF[motif] ? LESSONS.findIndex((L) => L.id === LESSON_OF[motif]) : -1 };
+  }
   /**
    * 32.0: …and one is enough. It named the motif behind most of the marks
    * while the board stood on another move; now the summary, the card and the
@@ -341,8 +356,7 @@ export function createMoments(d) {
   function oneOn(list) {
     const m = Grade.oneThing(list);
     if (!m) return null;
-    const motif = Retry.mistakeMotif(m.ply) || KIND_OF(Retry.mistakeKey(m.ply));
-    const li = LESSONS && LESSON_OF[motif] ? LESSONS.findIndex((L) => L.id === LESSON_OF[motif]) : -1;
+    const { motif, li } = courseOf(m.ply);
     return { m, li, motif: li < 0 ? null : motif, can: !store.session.retry && list[view().at] !== m && // on it, the card's own 再试一次 is right below
          !!(Retry.retryFacts(m.ply) || {}).better };
   }

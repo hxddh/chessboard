@@ -14,8 +14,10 @@ ctx.globalThis = ctx;
 ctx.window = ctx;
 vm.createContext(ctx);
 vm.runInContext(compileModuleSync(path.join(root, "src/web/js/game-controller.js")), ctx, { filename: "game-controller.js" });
-vm.runInContext(compileModuleSync(path.join(root, "src/web/js/play-hint.js")), ctx, { filename: "play-hint.js" });
-const { makeCoachCache, hintReason } = ctx;
+vm.runInContext(compileModuleSync(path.join(root, "src/web/js/play-coach.js")), ctx, { filename: "play-coach.js" });
+for (const f of ["chess.js", "motif.js"]) vm.runInContext(compileModuleSync(path.join(root, "src/web/js", f)), ctx, { filename: f });
+const { makeCoachCache } = ctx;
+const hintReason = (...a) => ctx.hintReason({ Chess: ctx.Chess, lineMotif: ctx.lineMotif, mateMotif: ctx.mateMotif }, ...a);
 
 let failed = 0;
 function assert(cond, msg) {

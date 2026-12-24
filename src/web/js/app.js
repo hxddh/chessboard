@@ -908,7 +908,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
       if (["w", "b"].includes(s.humanColor)) store.session.humanColor = s.humanColor;
       if (typeof s.colorRandom === "boolean") store.session.colorRandom = s.colorRandom;
       if (s.timeControl === "off" || parseTc(s.timeControl)) store.game.timeControl = s.timeControl;
-      if (typeof s.coachOn === "boolean") store.session.coachOn = s.coachOn;
+      if (typeof s.coachOn === "boolean") store.session.coachOn = s.coachOn; if (["off", "after", "before"].includes(s.coachSay)) store.session.coachSay = s.coachSay;
       if (typeof s.autoFlipPvp === "boolean") store.ui.autoFlipPvp = s.autoFlipPvp;
       if (typeof s.haptics === "boolean") store.ui.haptics = s.haptics;
       if (I18n && typeof s.langId === "string") store.ui.langId = I18n.setLang(s.langId);
@@ -924,7 +924,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   }
   function saveSettings() {
     try {
-      Persist.setJson("settings", ({ soundOn: store.ui.soundOn, flipped: store.game.flipped, mode: store.session.mode, difficulty: store.session.difficulty, humanColor: store.session.humanColor, colorRandom: store.session.colorRandom, timeControl: store.game.timeControl, coachOn: store.session.coachOn, autoFlipPvp: store.ui.autoFlipPvp, haptics: store.ui.haptics, langId: store.ui.langId, setCat: store.ui.setCat, liveOn: store.session.liveOn, trainSeg: store.ui.trainSeg, classicMode: store.ui.classicMode, view: store.ui.view, playMode: store.ui.playMode, personaId: store.session.personaId, oppAuto: store.session.oppAuto,
+      Persist.setJson("settings", ({ soundOn: store.ui.soundOn, flipped: store.game.flipped, mode: store.session.mode, difficulty: store.session.difficulty, humanColor: store.session.humanColor, colorRandom: store.session.colorRandom, timeControl: store.game.timeControl, coachOn: store.session.coachOn, coachSay: store.session.coachSay, autoFlipPvp: store.ui.autoFlipPvp, haptics: store.ui.haptics, langId: store.ui.langId, setCat: store.ui.setCat, liveOn: store.session.liveOn, trainSeg: store.ui.trainSeg, classicMode: store.ui.classicMode, view: store.ui.view, playMode: store.ui.playMode, personaId: store.session.personaId, oppAuto: store.session.oppAuto,
         volume: store.ui.volume, coordsOn: store.ui.coordsOn, coordsIn: store.ui.coordsInside, engineArrows: store.ui.engineArrows, humanLine: store.ui.humanLine, autoReview: store.ui.autoReview, voice: store.ui.voice, blindfold: store.ui.blindfold, hash: store.ui.hash, multipv: store.ui.multipv, bgWorker: store.ui.bgWorker === true,
         textSize: store.ui.textSize, pieceSet: store.ui.pieceSet, pieceSetPicked: store.ui.pieceSetPicked === true || undefined, // 16.0 V: look.js readLook
         // v8-0-plan A3: the look
@@ -1075,7 +1075,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
 
   // 21.0 T3: the piece first, the move on the second press (play-hint.js)
   const PlayHint = createPlayHint({ store, t, tf, toast, game, isLive, appGameOver, engineOut, engineDownToast, stopLiveAnalysis: () => stopLiveAnalysis(),
-    learnHint: () => learnHint(), showPuzzleAnswer: () => showPuzzleAnswer(), sync: () => sync(), OppUI });
+    learnHint: () => learnHint(), showPuzzleAnswer: () => showPuzzleAnswer(), sync: () => sync(), OppUI, saveSettings });
   const requestHint = () => PlayHint.request();
 
   // --- two-player clock (base + Fischer increment; flag fall is terminal) ---
@@ -1286,7 +1286,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     // show, and the line collapsed — the notation under it moved 29px. While
     // the game as a whole has a name, the line keeps its box and goes blank.
     const held = !hit && !drill && !!openingFor(sanHistory().length);
-    el.hidden = !hit && !held;
+    el.hidden = PlayHint.coach() || (!hit && !held); // 34.0: the coach's card stands in the heading's place
     el.classList.toggle("vacant", held);
     // 33.0: the column's heading — the code, the family in large type, the
     // variation under it. One line each, so a new name moves nothing below it
@@ -1440,7 +1440,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   // v8-0-plan A4: the key moments and 从错误中学 live in review/moments.js, a chunk
   const Moments = createMomentsLazy({ doc: document, store, youSide, t, tf, tdot, sideName, analysisFor, sanHistory, startFen, boardMoveNo, draw, said,
     setViewIndex, writeSan, inModal, Retry, Review: ChessReview, result: () => gameResultToken(), LESSONS, lessonText, openLesson: (i) => { store.session.learnState.last = i; Shell.openTrain("course"); if (store.session.learn && store.session.learn.li !== i) startLesson(i); }, // 9.0 M2: the summary speaks as the game's opponent
-    oppName: () => { const o = store.game.opp; return OppUI.strip(o ? o.diff : store.session.difficulty, o ? o.style : store.session.personaId).name; }, momentLine: (ply, guess) => TodayUI.momentLine(ply, guess) });
+    oppName: () => { const o = store.game.opp; return OppUI.strip(o ? o.diff : store.session.difficulty, o ? o.style : store.session.personaId).name; }, momentLine: (ply, guess) => TodayUI.momentLine(ply, guess), loadStats: () => loadStats() });
 
   // v8-0-plan F4: the eval gauge, the curve and the marks' colours live in
   // review/eval-graph.js
