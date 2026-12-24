@@ -1222,5 +1222,42 @@ for (const how of ["restore", "clear"]) {
   assert(r.state === "corrupt", "…while lines that are not a list are not this record (" + r.state + ")");
 }
 
+// 34.0: an old folder opened once. Its boot writes (settings, the empty board)
+// before recover() answers; the revision that counts is the one it was found with
+{
+  const games = (n, from = 0) => JSON.stringify({ v: 2, games: Array.from({ length: n }, (_, i) => ({ id: "g" + (from + i), t: 1000 + from + i })) });
+  const store = (n, at) => {
+    const h = withStore();
+    h.store.set("stats", n == null ? "null" : games(n));
+    h.store.set(STORE_META, JSON.stringify({ app: "chessboard", schema: 3, writtenAt: at, keys: n == null ? [] : ["stats"], files: n == null ? {} : { stats: "stats" } }));
+    return h;
+  };
+  const launch = async (h, stats, at) => {
+    h.m.set(LS("stats"), stats); h.m.set("chess.writtenAt", String(at));
+    const P = createPersist(h, () => {});
+    P.load();
+    P.set("settings", "{}");
+    const r = await P.recover();
+    await tick(500);
+    return { r, n: JSON.parse(h.m.get(LS("stats"))).games.length, st: JSON.parse(valOf(h, "stats") || '{"games":[]}').games.length };
+  };
+  let x = await launch(store(40, 9000), games(5), 4000);
+  assert(x.r === "restored" && x.n === 40 && x.st === 40, "34.0: an old folder with 5 games takes the store's 40, though its boot wrote first (" + JSON.stringify(x) + ")");
+  // …and the damage an older version does the other way: 5 games over the store, stamped now
+  x = await launch(store(5, 9000), games(40), 8000);
+  assert(x.r === "kept" && x.n === 40 && x.st === 40, "34.0: a newer store holding an older profile does not undo 40 games (" + JSON.stringify(x) + ")");
+  x = await launch(store(41, 9000), games(40), 8000);
+  assert(x.r === "restored" && x.n === 41, "34.0: …one that went on from here is followed (" + JSON.stringify(x) + ")");
+  const h = store(0, 9000);
+  x = await launch(h, games(40), 8000);
+  assert(x.r === "restored" && x.n === 0, "34.0: …and so is one whose games were cleared (" + JSON.stringify(x) + ")");
+
+  const back = mem(), ahead = Date.now() + 3 * 86400000;
+  back.m.set("chess.writtenAt", String(ahead));
+  const P = createPersist(back, () => {});
+  P.load(); P.set("settings", "{}");
+  assert(Number(back.m.get("chess.writtenAt")) === ahead + 1, "34.0: a clock set back does not make this session older than the last");
+}
+
 if (failed) { console.error(failed + " 项失败"); process.exit(1); }
 console.log("all passed");

@@ -65,11 +65,20 @@
   function splitGames(text) {
     const t = String(text || "");
     if (!t.trim()) return [];
+    // 34.0: any tag line after a line that is not one, not [Event alone: one
+    // bad game in a file whose tags open with [White cost every other game
     const starts = [];
-    const re = /^\[Event\s/gm;
-    let m;
-    while ((m = re.exec(t))) starts.push(m.index);
+    let inTags = false;
+    for (let at = 0; at < t.length;) {
+      const nl = t.indexOf("\n", at), end = nl < 0 ? t.length : nl;
+      const line = t.slice(at, end).trim();
+      const isTag = /^\[[A-Za-z]\w*\s+"/.test(line);
+      if (isTag && (!inTags || /^\[Event\s/.test(line))) starts.push(at);
+      if (line) inTags = isTag;
+      at = end + 1;
+    }
     if (starts.length <= 1) return [t.trim()];
+    starts[0] = 0;
     const out = [];
     for (let i = 0; i < starts.length; i++) {
       const chunk = t.slice(starts[i], i + 1 < starts.length ? starts[i + 1] : undefined).trim();

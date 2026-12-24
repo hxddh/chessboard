@@ -479,6 +479,11 @@ export function createAnalysis(d) {
     const rec = store.game.recordedId
       ? s.games.find((g) => g.id === store.game.recordedId) : null;
     if (!rec) return;
+    // 34.0: 从这里续下 goes on under the same record, whose moves stay the first
+    // ending's: the accuracy of other moves is not that game's
+    const sans = String(rec.pgn || "").replace(/^\[[^\n]*\]\s*$/gm, "").replace(/\{[^}]*\}/g, " ").split(/\s+/)
+      .filter((x) => x && !/^(\d+\.+|1-0|0-1|1\/2-1\/2|\*)$/.test(x));
+    if (sans.length && sans.join(" ") !== sanHistory().join(" ")) return;
     rec.acc = mine;
     rec.acpl = acpl;
     // v8-0-plan B5: the game's best and worst moment from the player's chair,

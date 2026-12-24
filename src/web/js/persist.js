@@ -246,7 +246,7 @@ export function createPersist(host, onWriteFailure) {
     // 6.1: the stamp decides who wins in recover(). A cache that takes new
     // values under a frozen stamp reads as older than it is, and the file
     // then overwrites it — so a refused stamp is a refused write.
-    const stamped = ok && host.storageSet(STAMP_KEY, String(Date.now()));
+    const stamped = ok && host.storageSet(STAMP_KEY, String(nextStamp()));
     if (!stamped) { behind = true; fail(name); }
     scheduleMirror();
     return stamped;
@@ -349,6 +349,13 @@ export function createPersist(host, onWriteFailure) {
       // owed too — as a removal
       for (const name of Object.keys(committed || {})) if (BULK.test(name) && bulkKind(name) === kind) dirty.add(name);
     }
+  }
+  /**
+   * 34.0: the next revision — now, or one past the last when the clock has been
+   * set back: a session after that read as older than the file and was undone.
+   */
+  function nextStamp() {
+    return Math.max(Date.now(), (Number(host.storageGet(STAMP_KEY) || 0) || 0) + 1);
   }
   /** The revision stamp the cache carries, made if it has none. */
   function stamp() {
@@ -632,6 +639,20 @@ export function createPersist(host, onWriteFailure) {
     };
   }
 
+  /**
+   * 34.0: did the store get its newer stamp from another line of this profile?
+   * An older version opened from its old folder (any up to 33.0) writes the few
+   * games it knows over the store, stamped today. A store that really follows
+   * this cache holds the cache's last game, or has as many games of its own.
+   * One whose games were cleared holds none: that one is followed.
+   */
+  function forked(doc) {
+    const games = (v) => { try { const g = JSON.parse(v).games; return Array.isArray(g) ? g : []; } catch (_) { return []; } };
+    const mine = games(host.storageGet(KEYS.stats)), theirs = games(doc.keys.stats);
+    const last = mine[mine.length - 1];
+    return !!last && theirs.length > 0 && theirs.length < mine.length && !theirs.some((g) => g && g.id === last.id && g.t === last.t);
+  }
+
   async function recoverInner() {
     if (!keyed) return "none";
     const src = await readStore();
@@ -645,7 +666,11 @@ export function createPersist(host, onWriteFailure) {
     // overwriting the file is the caller's decision, not this one's.
     if (src.damaged) { blockMirror(); return "corrupt"; }
     if (src.none) { if (bag && !foundEmpty) scheduleMirror(); return "none"; }
-    const cacheAt = Number(host.storageGet(STAMP_KEY) || 0) || 0;
+    // 34.0: the stamp as found, not the live one. The boot has written by now
+    // (saveSettings, and saveGame on an empty board), so the live stamp is
+    // this moment and an old folder's cache passed for the newest there is:
+    // opened once, it wrote its old profile over the store every folder shares.
+    const cacheAt = foundAt || 0;
     // the cache wins whenever it has anything and is not provably older: a
     // file must not undo what the player did in a session the file missed
     if (wiped || (!foundEmpty && (!cacheAt || src.at <= cacheAt))) {
@@ -654,6 +679,7 @@ export function createPersist(host, onWriteFailure) {
     }
     const doc = await src.load();
     if (!doc || !isProfileDoc(doc)) { blockMirror(); return "corrupt"; }
+    if (!foundEmpty && forked(doc)) { scheduleMirror(); return "kept"; }
     // 19.1 F1: a restore the cache refused part of (the quota, most often)
     // leaves the cache holding half of the file. The mirror must stay shut:
     // releasing it would write the cache's gaps over the complete file and
@@ -688,7 +714,7 @@ export function createPersist(host, onWriteFailure) {
     if (frozen) return true;
     for (const name of names) { if (BULK.test(name)) { dirty.add(name); removed.delete(name); } }
     // 25.4: a refused stamp (a full cache) does not keep them from the file
-    const ok = host.storageSet(STAMP_KEY, String(Date.now()));
+    const ok = host.storageSet(STAMP_KEY, String(nextStamp()));
     if (!ok) { behind = true; fail("library"); }
     scheduleMirror();
     return ok;
@@ -797,7 +823,7 @@ export function createPersist(host, onWriteFailure) {
     // lost the "cleared" history came back from the file.
     // (Frozen after a restore, the stamp is the restored profile's and stays.)
     if (frozen) return;
-    if (!host.storageSet(STAMP_KEY, String(Date.now()))) { behind = true; fail(name); }
+    if (!host.storageSet(STAMP_KEY, String(nextStamp()))) { behind = true; fail(name); }
     scheduleMirror();
   }
 

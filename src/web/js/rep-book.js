@@ -145,7 +145,7 @@ function grade(card, ok, now) {
   const rung = LADDER[Math.min(s, LADDER.length) - 1];
   // 30.0: srs.js's difficulty rule — from the second lapse, half the rung
   const ivl = e.l >= 2 ? Math.max(1, Math.ceil(rung / 2)) : rung;
-  const out = { s, n: e.n + 1, due: now + ivl * DAY, ivl };
+  const out = { s, n: e.n + 1, due: ChessSrs.daysOn(now, ivl), ivl };
   if (e.l) out.l = e.l;
   return out;
 }
@@ -188,7 +188,7 @@ function dose(records, now, cap) {
   const due = dueCards(records, now);
   const moved = [];
   for (let i = n; i < due.length; i++) {
-    due[i].card = ChessSrs.defer(due[i].card, now + (Math.floor((i - n) / n) + 1) * DAY);
+    due[i].card = ChessSrs.defer(due[i].card, ChessSrs.daysOn(now, Math.floor((i - n) / n) + 1));
     moved.push(due[i]);
   }
   return { today: due.slice(0, n), moved };

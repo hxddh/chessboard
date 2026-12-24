@@ -601,6 +601,7 @@ export function createPuzzlesUI(d) {
     store.session.analysis = null;
     store.game.recordedId = null;
     gameReset();
+    store.game.imported = false; store.session.sparBook = null; // 34.0: left from a .pgn on the board, the engine never answered (ownSide)
     gameLoadPgn(line, { sloppy: true });
     store.game.selection = null;
     store.session.hintMove = null;

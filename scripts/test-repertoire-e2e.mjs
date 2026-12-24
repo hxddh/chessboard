@@ -430,7 +430,7 @@ async function playRow(page, san) {
   const fb = await page.textContent("#puzzle-feedback");
   let recs = await records(page);
   const start = recs["w|" + keyAfter([])];
-  assert(start.card.s === 1 && start.card.ivl === 1 && start.card.due > Date.now() + 23 * 3600e3, "答对：这张卡上一级、一天后到期", JSON.stringify(start.card));
+  assert(start.card.s === 1 && start.card.ivl === 1 && start.card.due === new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() + 1).getTime(), "答对：这张卡上一级、明天到期", JSON.stringify(start.card));
   assert(fb.trim().length > 0, "反馈卡说对了", fb.trim());
   const dueNow = await page.evaluate(() => window.__chess.rep().dueCount());
   assert(dueNow === total - 1, `答对的那张离开到期列表：${total} → ${dueNow}`);
@@ -635,7 +635,7 @@ let big = null;
   await tapAt(page, mv.from); await tapAt(page, mv.to);
   await page.waitForTimeout(400);
   const card = await page.evaluate((id) => window.__chess.rep().records().get(id).card, p0.card);
-  assert(p0.pre.length === 0 && card.s === 1 && card.due > Date.now() + 23 * 3600e3, "复习：答对一张，排到明天", JSON.stringify(card));
+  assert(p0.pre.length === 0 && card.s === 1 && card.due === new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() + 1).getTime(), "复习：答对一张，排到明天", JSON.stringify(card));
   // 导出 PGN
   await toBook(page);   // 19.0 S1: 训练 · 开局
   const want = await records(page);

@@ -129,6 +129,8 @@ export const CHUNKS = [
   { entry: "src/web/js/editor-ui.js", out: "src/web/js/chunk-editor.js", global: "createEditorUI", min: 2000 },
   // 22.0 C1: the sounds' code — asked for once the page is up (audio-lazy.js)
   { entry: "src/web/js/audio.js", out: "src/web/js/chunk-audio.js", global: "ChessAudio", min: 8000 },
+  // 34.0: 设置's look pickers, once the page is up (prefs-ui.js)
+  { entry: "src/web/js/appearance-ui.js", out: "src/web/js/chunk-look.js", global: "ChessAppearanceUI", min: 2000 },
   // v10-0-plan A3: the ⌘K panel, on the key's first press (palette-lazy.js)
   { entry: "src/web/js/palette.js", out: "src/web/js/chunk-palette.js", global: "createPalette", min: 2000 },
   // v8-0-plan B4: the ladder, personas, rating and styles (opponents-lazy.js)

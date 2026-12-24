@@ -62,8 +62,9 @@ export async function run() {
     assert(/recordedId = null/.test(newGame), "a new game is not the last game's record");
     assert(/analysis = null/.test(newGame), "a new game forgets the last game's analysis");
     const clearSave = appSrc.slice(appSrc.indexOf('Persist.clearAll()'));
-    assert(/recordedId = null/.test(clearSave.slice(0, 900)),
-      "clearing the save clears it too");
+    // 34.0: the page starts again, so every copy in memory goes with it — and nothing is written meanwhile
+    assert(/Persist\.freeze\(\);[\s\S]*flushMirror\(\);[\s\S]*location\.reload\(\)/.test(clearSave.slice(0, 900)),
+      "clearing the save clears it too: frozen, flushed, reloaded");
     // and the accuracy write-back must not hand its number to an older game that
     // happens to have been played the same way
     const rec = fn("recordAccuracy");

@@ -122,14 +122,7 @@ export function createCoach(d) {
     // 27.0 (R3): an opening line's family is in its id (drills.js drillId), so
     // the count needs no book — counted off the loaded list, it read 0 until
     // chunk-mined.js joined and an item started then was done on arrival
-    const byMotif = Object.assign({}, Tally.attempts(st.mtally));
-    const th = st.themes || {};
-    const thN = (k) => (th[k] ? (th[k].solve || 0) + (th[k].miss || 0) : 0);
-    for (const [m, k] of [["hanging", "hanging"], ["backRank", "backRank"], ["discoveredAttack", "discoveredAttack"],
-      ["promotion", "promotion"], ["mateThreat", "def"]]) {
-      byMotif[m] = (byMotif[m] || 0) + thN(k);
-    }
-    return { byMotif, egDone: Object.keys((eg && eg.done) || {}).length,
+    return { byMotif: Tally.motifAttempts(st), egDone: Object.keys((eg && eg.done) || {}).length,
       opSolved: (f) => Tally.opSolved(st, f) };
   }
   /** This week's focus — composed once a week from the diagnosis, then kept with the puzzle state. */

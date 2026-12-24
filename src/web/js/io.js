@@ -24,7 +24,7 @@ import { ChessDeepLink } from "./deeplink.js";
 export function createIO(d) {
   const {
     Chess, ChessDialog, ChessEditor, ChessTree, ChessHost, ChessPgnParser, ChessPgn, tdot,
-    doc, t, tf, Persist, game, store, gameLoad, gameLoadPgn, sanHistory, startFen, baseGame, toast,
+    doc, t, tf, Persist, game, store, gameLoad, gameLoadPgn, sanHistory, startFen, headerPairs, baseGame, toast,
     confirmNative, saveSettings, saveGame, OppUI, invalidateEngine, maybeEngineTurn, tcTag, resetClocks,
     loadLearnState, Mistakes, loadMines, Progress, loadPuzzleState, restoreAnalysis, statsCache, renderStats,
     LibraryUI, RepUI, loadAchSeen, syncAutoFlip, gameResultToken, clearEndingFlags, adoptHeaderResult,
@@ -57,8 +57,15 @@ export function createIO(d) {
       ["Black", black],
       ["Result", result],
     ];
+    // 34.0: a game that came in with its own names keeps them. Copied out, 阿罗尼扬
+    // against 阿南德 was 「Player」 against 「Stockfish」, dated today
+    const own = store.game.imported ? headerPairs().filter(([k, v]) => v && !["Result", "SetUp", "FEN"].includes(k)) : [];
+    if (own.some(([k, v]) => (k === "White" || k === "Black") && !/^\?*$/.test(v))) {
+      for (const [k, v] of own) { const p = tagPairs.find((x) => x[0] === k); if (p) p[1] = v; else tagPairs.push([k, v]); }
+      for (const k of ["Event", "Site", "Date", "Round", "White", "Black"]) if (!own.some((x) => x[0] === k)) tagPairs.find((x) => x[0] === k)[1] = k === "Date" ? "????.??.??" : "?";
+    } else
     tagPairs.push(["TimeControl", tcTag()]);
-    if (result !== "*") {
+    if (result !== "*" && !own.length) {
       tagPairs.push(["Termination", store.game.flagFall ? "time forfeit" : "normal"]);
     }
     const sf = startFen();
@@ -457,8 +464,8 @@ export function createIO(d) {
       const f = input.files && input.files[0];
       if (!f) return;
       const reader = new FileReader();
-      reader.onload = () => take(String(reader.result || ""), f.name);
-      reader.readAsText(f);
+      reader.onload = () => take(Host.decodeText(reader.result), f.name);
+      reader.readAsArrayBuffer(f);
     };
     input.click();
   }
@@ -535,6 +542,9 @@ export function createIO(d) {
       saveGame();
       saveSettings();
       await LibraryUI.ready(); await RepUI.ready();   // v8-0-plan C1: the games are in the export once the library is loaded; the repertoire's records once its chunk is (M3 评审)
+      // 34.0: a library that could not be read is left out of the file, and importing
+      // such a file deletes the library there is: no backup rather than that one
+      if (store.session.libUnreadable) { toast(t("msg.allData.noLib"), "fault"); return; }
       // compact (v8-0-plan F3): the values are JSON strings already, so the
       // two-space indent only padded the envelope — and every byte of the file
       // crosses the bridge

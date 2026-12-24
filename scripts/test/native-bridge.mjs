@@ -126,7 +126,7 @@ export async function run() {
       ["the open dialog", /Host\.openPgn\(\{ title: t\("dlg\.openPgn"\), recent: true \}\)/],
       // 25.1 (review-25.0 §2): awaited, and only a file that did go on the board
       ["a dropped file", /if \(await importPgnText\(await Host\.readTextFile\(p\), p\)\) Host\.addRecentDocument\(p\);/],
-      ["clearing the save", /Persist\.clearAll\(\);[\s\S]{0,320}?Host\.clearRecentDocuments\(\);/],
+      ["clearing the save", /Persist\.clearAll\(\);[\s\S]{0,800}?Host\.clearRecentDocuments\(\);/],
     ]) assert(re.test(appSrc), "recent documents is recorded from " + what);
     assert(/if \(!store\.ui\.appForeground\) Host\.notify\(/.test(appSrc),
       "the analysis notification only fires when the app is in the background");

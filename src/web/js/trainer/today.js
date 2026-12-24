@@ -33,9 +33,9 @@ export function createTodayUI(d) {
   function dailySnapSrc() {
     const st = store.session.puzzleState;
     return {
-      owed: owedNow(),
+      owed: owedNow(), reviewed: Number(st.rv) || 0,
       // 26.0 F: the first answers and the solves are the one ledger's (tally.js)
-      byCat: Tally.attempts(st.tally), byMotif: Tally.attempts(st.mtally),
+      byCat: Tally.attempts(st.tally), byMotif: Tally.motifAttempts(st),
       lessonsDone: Object.keys(store.session.learnState.done || {}).length,
       repDue: rep.due(),
       focus: Object.fromEntries(focusItems().map((it) => [Planner.focusKey(it), it.at])),

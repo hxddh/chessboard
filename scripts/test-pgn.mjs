@@ -16,11 +16,11 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(__dirname, "..");
 const FIXTURES = path.join(root, "scripts/fixtures/pgn");
 
-const ctx = { console, Date, performance, JSON };
+const ctx = { console, Date, performance, JSON, TextDecoder, Uint8Array };
 ctx.globalThis = ctx;
 ctx.window = ctx;
 vm.createContext(ctx);
-for (const rel of ["src/web/js/chess.js", "src/web/js/pgn-parser.js", "src/web/js/game-tree.js", "src/web/js/fide.js"]) {
+for (const rel of ["src/web/js/chess.js", "src/web/js/pgn-parser.js", "src/web/js/game-tree.js", "src/web/js/fide.js", "src/web/js/pgn.js", "src/web/js/host.js"]) {
   vm.runInContext(compileModuleSync(path.join(root, rel)), ctx, { filename: path.basename(rel) });
 }
 const { Chess, ChessPgnParser: P, ChessTree: T, ChessFide: Fide } = ctx;
@@ -677,6 +677,20 @@ function mainlineSans(root) {
 // 31.0 §3.1: what the move list shows of a comment — the commands are data
 assert(P.visibleComment("[%clk 0:03:00]") === "" && P.visibleComment("Good [%clk 0:01:02] move [%eval 0.3]") === "Good move" && P.visibleComment("{x} [%emt 0:00:04]") === "{x}" && P.visibleComment(null) === "",
   "31.0 visibleComment drops [%clk] / [%eval] / any [%cmd …] and keeps the words");
+
+// 34.0: results as word processors write them; a comment after the result; a
+// file with one bad game whose tags open with [White; and older encodings
+{
+  const res = (r) => { try { return P.parsePgn("1. e4 e5 " + r).games.map((g) => g.result).join(); } catch (e) { return "threw"; } };
+  assert(["1\u20130", "0\u20131", "\u00bd-\u00bd", "1/2\u20131/2"].map(res).join(" ") === "1-0 0-1 1/2-1/2 1/2-1/2", "34.0 1\u20130 and \u00bd-\u00bd are results");
+  const two = '[White "A"]\n\n1. e4 1-0 {White resigned} $1\n\n[White "B"]\n\n1. d4 0-1\n';
+  assert(P.splitGames(two).length === 2, "34.0 a comment after the result is not a game (" + P.splitGames(two).length + ")");
+  const bad = '[White "A"]\n[Black "B"]\n\n1. e4 { never closed\n\n[White "C"]\n\n1. d4 d5 *\n\n[Event "E"]\n[White "D"]\n\n1. c4 *\n';
+  assert(ctx.ChessPgn.splitGames(bad).length === 3, "34.0 one unreadable game does not take the file with it (" + ctx.ChessPgn.splitGames(bad).length + ")");
+  const D = (...b) => ctx.ChessHost.decodeText(new Uint8Array(b));
+  assert(D(0xcd, 0xf5, 0xd4, 0xc2) === "\u738b\u6708" && D(0x4d, 0xfc, 0x6c, 0x6c, 0x65, 0x72) === "M\u00fcller" && D(0xe7, 0x8e, 0x8b) === "\u738b" && D(0xff, 0xfe, 0x41, 0) === "A",
+    "34.0 GB18030, Windows-1252, UTF-8 and UTF-16 files all read");
+}
 
 if (failed) {
   console.error(failed + " test(s) failed");

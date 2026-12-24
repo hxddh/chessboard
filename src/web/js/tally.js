@@ -78,6 +78,18 @@ function attempts(table) {
   return out;
 }
 
+/**
+ * …per motif, the theme sets included: the motifs no banked puzzle carries
+ * are drilled there. 34.0: one count for this week's focus (coach.js) and
+ * today's step — counted off `mtally` alone, a 「悬子」 step never ended.
+ */
+function motifAttempts(st) {
+  const out = attempts((st && st.mtally) || {}), th = attempts((st && st.themes) || {});
+  for (const [m, k] of [["hanging", "hanging"], ["backRank", "backRank"], ["discoveredAttack", "discoveredAttack"],
+    ["promotion", "promotion"], ["mateThreat", "def"]]) if (th[k]) out[m] = (out[m] || 0) + th[k];
+  return out;
+}
+
 /** Midnight of `now`'s day, local time. */
 function dayStart(now) {
   const x = new Date(now);
@@ -159,4 +171,4 @@ export function badges(list, s, seen) {
   return out;
 }
 
-export const ChessTally = { TODAY_GOALS, solvedIn, opSolved, progressIn, solvedTotal, first, attempts, dayStart, today, placement };
+export const ChessTally = { TODAY_GOALS, solvedIn, opSolved, progressIn, solvedTotal, first, attempts, motifAttempts, dayStart, today, placement };
