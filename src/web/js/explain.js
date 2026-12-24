@@ -514,8 +514,15 @@ export function causeShapes(ex, fenBefore, Chess) {
   return out;
 }
 
+/** 35.0: is there a reason for the mistake at ply `i` of a pass — more than 「更好的是 X」? */
+function hasReason(p, i, Chess) {
+  const key = explainKey(explainMistake({ fen: p.fens[i], played: p.sans[i], best: p.bests[i], bestLine: p.pvs[i],
+    line: lineAfter(p.pvs, p.sans, i), evalBefore: p.scalars[i], evalAfter: p.scalars[i + 1] }, Chess));
+  return !!key && !/^ex\.(better$|pos)/.test(key);
+}
+
 export const ChessExplain = {
   facts,
-  MATERIAL_ONLY, explainMistake, explainParts, explainText, explainKey, explainMotif,
+  MATERIAL_ONLY, explainMistake, explainParts, explainText, explainKey, hasReason, explainMotif,
   mistakeMotifOf, causeShapes, figurine, retryQuick, lineAfter, LOSS_PLIES,
 };

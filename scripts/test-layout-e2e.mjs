@@ -40,6 +40,7 @@ import { seedLibrary } from "./lib/library-view.mjs";
 import { makeScenarioGate } from "./e2e-shard.mjs";
 import { PAGE_HOOK, makeFrameWatch } from "./lib/frame-watch.mjs";
 import { layoutProbe } from "./lib/layout-probe.mjs";
+import { textFit } from "./lib/text-fit.mjs";
 import { playOpera, analyseOpera } from "./lib/opera-fixture.mjs";
 import { loadAppModules } from "./lib/app-module.mjs";
 import { settle } from "./lib/settle.mjs";
@@ -6159,6 +6160,38 @@ if (scenario()) {
   assert(bad.length === 0, "17.0 P 一行按钮铺满整行,没有空出来的列(" + bad.join("; ") + ")");
   assert(errs.length === 0, "17.0 P:没有页面异常 " + errs.join(" / "));
   await ctx.close();
+}
+
+// --- 35.0: no text cut off, none over other text ----------------------------
+// 34.0 shipped 「Classics」 cut in every English window under 1440, the three
+// buttons of an empty opening book printed over each other, and the title of
+// an unbegun game under the ⋯. Each was one language at one width; so this is
+// every page in three languages, at the widths windows come in.
+if (scenario()) {
+  await Promise.all(["zh-CN", "en", "ja"].map(async (lang) => {
+    const { ctx, page, errs } = await open(lang, "ai", "home", "wood", { width: 1200, height: 828 });
+    const go = async (v) => {
+      await page.evaluate((v) => document.querySelector('.rail-btn[data-view="' + (/^(home|play|me|settings)$/.test(v) ? v : "train") + '"]').click(), v);
+      await settle(page);
+      await page.evaluate((v) => { const b = document.querySelector('#train-seg button[data-seg="' + v + '"]'); if (b) b.click(); }, v);
+      await settle(page);
+    };
+    const segs = await (async () => { await go("puzzle"); return page.evaluate(() => [...document.querySelectorAll("#train-seg button")].map((b) => b.dataset.seg)); })();
+    assert(segs.length === 5, "35.0 (" + lang + "):训练有五页 " + segs);
+    const bad = new Map();
+    for (const v of ["home", "play", ...segs, "me", "settings"]) {
+      await go(v);
+      for (const [width, height] of [[900, 700], [1024, 720], [1200, 828], [1280, 720], [1366, 768], [1440, 900], [1680, 1050], [1920, 1080]]) {
+        await page.setViewportSize({ width, height });
+        if (v === "play") await page.evaluate(() => { const b = document.getElementById("toggle-panel"); if (b && getComputedStyle(document.getElementById("sec-moves")).visibility === "hidden") b.click(); });
+        await settle(page);
+        for (const x of await page.evaluate(textFit)) bad.set(v + " " + x, (bad.get(v + " " + x) || []).concat(width));
+      }
+    }
+    assert(bad.size === 0, "35.0 (" + lang + "):九页 × 八种窗口,没有字被截断或叠在一起 " + [...bad].map(([k, w]) => k + " @" + w).join("; "));
+    assert(errs.length === 0, "35.0 (" + lang + "):没有页面异常 " + errs.join(" / "));
+    await ctx.close();
+  }));
 }
 
 const { shard, total } = scenario.done();

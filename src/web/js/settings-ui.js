@@ -272,8 +272,7 @@ export function createSettingsUI(d) {
           store.ui.langId = I18n.setLang(want);
           saveSettings();
           applyLanguage();
-          // the native menu is built at launch from a per-language table; the
-          // shell records the choice and applies it on the next start (Q1.6)
+          // the shell relabels its menu bar at once, and says so if it could not (Q1.6; 35.0 on Windows too)
           Host.setMenuLanguage(store.ui.langId.split("-")[0]).then((r) => {
             if (r && r.restartRequired) toast(t("msg.menuLang.restart"));
           }).catch(() => {});

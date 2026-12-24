@@ -255,5 +255,18 @@ export async function run() {
     assert(wakeBufs >= 2 && !/WCHAR\s+\w+\[MAX_PATH\]/.test(winChrome) && !/DWORD n = MAX_PATH;/.test(winChrome)
       && /#define CHESS_EXE_PATH_MAX 32768/.test(winChrome),
       "30.0 the single-instance wake's image-path buffers are long-path sized (32,768), not MAX_PATH");
+    // 35.0: the window's icon, its first size, the menu bar's colours and its language
+    const build = read("build.zig"), rc = read("src/native/chessboard.rc"), menus = read("src/menus.zig");
+    const made = wv.indexOf("    chess_win_window_created(hwnd);"), shown = wv.indexOf("        showWindowImplicit(window);", made);
+    assert(made > wv.indexOf("static bool createNativeWindow(") && shown > made && shown - made < 260,
+      "35.0 the shell gets each window before it is first shown (createNativeWindow)");
+    assert(/addWin32ResourceFile\(\.\{ \.file = b\.path\("src\/native\/chessboard\.rc"\) \}\)/.test(build) && /^1 ICON "\.\.\/\.\.\/assets\/icon\.ico"$/m.test(rc) && fs.existsSync(path.join(root, "assets/icon.ico"))
+      && /#define CHESS_ICON_ID 1 /.test(winChrome) && (winChrome.match(/WM_SETICON/g) || []).length >= 2, "35.0 the icon is in the exe and on the window, both sizes");
+    const fit = fnBody(winChrome, "static void chess_fit_to_desktop(");
+    assert(/mon\.rcWork/.test(fit) && !/rcMonitor/.test(fit), "35.0 the first window is held to the work area, not to the screen under the taskbar");
+    const theme = fnBody(winChrome, "static void chess_menu_theme(");
+    assert(/>= 18362/.test(theme) && /!chess_high_contrast\(\)/.test(theme), "35.0 uxtheme's ordinals are asked only where they mean this (1903 on), and high contrast keeps the system's menu");
+    assert(/if \(comptime runner\.win_shell\) applied = applyWinMenuLanguage\(lang\);/.test(menus) && /for \(menu\.items, 0\.\.\) \|item, i\|/.test(menus),
+      "35.0 a language change relabels the Windows menu bar where it stands");
   }
 }

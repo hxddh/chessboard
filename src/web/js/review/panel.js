@@ -16,8 +16,6 @@ import { loadChunk } from "../chunk.js";
 import { REVIEW_CHUNKS } from "../lazy-content.js";
 import { Chess } from "../chess.js";
 import { ChessHost } from "../host.js";
-import { ChessMistakes } from "../mistakes.js";
-import { ChessSrs } from "../srs.js";
 import { ChessReview } from "../review.js";
 import { ChessReviewGrade as Grade } from "../review-grade.js";
 import { ChessRepertoire } from "../repertoire.js";
@@ -140,7 +138,7 @@ export function createReviewPanel(d) {
     if (!card.asked) {
       const { file, global } = REVIEW_CHUNKS.card;
       card.asked = loadChunk(file, global).then((create) => (card.real = create(Object.assign({
-        Chess, Host: ChessHost, Mistakes: ChessMistakes, Srs: ChessSrs, Review: ChessReview, Grade, Rep: ChessRepertoire, Explain: ChessExplain, tdot, youSide, loadChunk, REPORT: REVIEW_CHUNKS.report,
+        Chess, Host: ChessHost, Review: ChessReview, Grade, Rep: ChessRepertoire, Explain: ChessExplain, tdot, youSide, loadChunk, REPORT: REVIEW_CHUNKS.report,
       }, d))), (e) => { card.asked = null; throw e; });
     }
     return card.asked;

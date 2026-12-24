@@ -1,0 +1,2 @@
+// 35.0: the app's icon in the exe — Explorer, the taskbar, Alt+Tab and the title bar (win_chrome.c CHESS_ICON_ID)
+1 ICON "../../assets/icon.ico"

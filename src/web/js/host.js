@@ -730,10 +730,10 @@ const global = typeof window !== "undefined" ? window : globalThis;
   /**
    * Tell the native shell which UI language the menus should use.
    *
-   * The menu bar is built once at launch from app.zon and the Runtime has no
-   * rebuild, so the native side stores the choice and applies it at the next
-   * launch; the answer says so (`applied: false, restartRequired: true`) and
-   * the caller should tell the player. null when there is no bridge.
+   * The native side stores the choice for the next launch and relabels the bar
+   * that stands (macOS since 29.0, Windows since 35.0: menus.zig). Where it
+   * could not, the answer says so (`applied: false, restartRequired: true`)
+   * and the caller should tell the player. null when there is no bridge.
    * @param {"zh"|"en"|"ja"} lang
    * @returns {Promise<{ok: boolean, applied: boolean, restartRequired: boolean}|null>}
    */

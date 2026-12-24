@@ -22,7 +22,8 @@
  *   5. lesson / opening — forward motion: the next unfinished lesson, or an
  *      unsolved opening line when the course is done.
  *   6. game   — play, if today has had none. Training that never becomes a
- *      game is the opening-trainer mistake all over again.
+ *      game is the opening-trainer mistake all over again. 35.0: always the
+ *      last of the three then, whatever else is owed.
  *
  * v10-0-plan T5: the sitting is at most `MAX_STEPS` of these, taken in the
  * order above with the repertoire's due moves (`repdue`) between the
@@ -135,7 +136,10 @@ function plan(sig) {
   if (sig.libQueued > 0) steps.push({ kind: "lib", n: sig.libQueued });
   if (sig.lessonNext >= 0) steps.push({ kind: "lesson", i: sig.lessonNext });
   else if (sig.opUnsolved) steps.push({ kind: "op" });
-  if (!sig.playedToday) steps.push({ kind: "game" });
+  // 35.0: a day without a game has one in it. With reviews, a focus and a book
+  // of one's own the three places were gone before the game was reached —
+  // under a goal, on the same page, that asks for one
+  if (!sig.playedToday) return { steps: steps.slice(0, MAX_STEPS - 1).concat({ kind: "game" }) };
   return { steps: steps.slice(0, MAX_STEPS) };
 }
 

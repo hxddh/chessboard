@@ -16,21 +16,19 @@
  * Graduation stays **count-based** (design-constraints §6): this is a local,
  * offline app people open irregularly, and a schedule that graduated by the
  * calendar would either dump everything at once after a fortnight away or
- * hide the queue entirely during a long session. "Two clean solves in a row"
- * is something the player can always finish today, whatever the date says.
+ * hide the queue entirely during a long session.
  *
  * What the calendar *adds* is the second axis, kept separate so the first
  * keeps its meaning: every entry now carries `due` (ms epoch) and `ivl`
  * (days). A miss is due at once. A clean solve pushes the next ask out along
- * a fixed ladder — 1 → 3 → 7 → 21 days, SM-2 with the ease factor removed,
+ * a fixed ladder — 1 → 4 → 14 days (35.0; 1 → 3 → 7 → 21 before), SM-2 with the ease factor removed,
  * because with one puzzle per idea there is nothing for an ease factor to
  * learn from. So the streak still says whether the puzzle *owes* the queue
  * (`isDue`), and the date says whether today is the day to ask
  * (`dueQueue`). A puzzle that has graduated by count but still has rungs on
  * the ladder is no longer owed — the picker's rung 1 leaves it alone — yet
- * it comes back for retention checks at 3, 7 and 21 days; a miss at any of
- * those puts it back in the queue with the streak reset, and a clean solve
- * on the last rung retires it.
+ * it comes back for one more check, fourteen days on; a miss there puts it
+ * back in the queue with the streak reset, and a clean solve retires it.
  *
  * The daily cap is the other thing a time axis makes possible: fourteen days
  * away leave fourteen days of dues, and `dueQueue` serves at most `cap`
@@ -57,12 +55,24 @@
  * the trainer answers with the lesson on its theme. Both fields are written
  * only when non-zero, so an entry that never lapsed or waited is stored as
  * before, and an older build that reads a newer one simply ignores them.
+ *
+ * ## Three right answers (35.0)
+ *
+ * The ladder was 1 → 3 → 7 → 21 and a game put three drills on it. Played out
+ * day by day (one game and five reviews a day, four answers in five right),
+ * nothing was ever learned: 450 of half a year's 540 drills were pushed out
+ * of the book half-way up. A puzzle is learned now at its third clean solve
+ * in a row — the first, one a day later, one four days after that — and is
+ * asked once more, a fortnight on, before it leaves. With one drill a game
+ * (mistakes.js PER_GAME) the same player learns most of them
+ * (scripts/test-review-load.mjs). An entry further up the old ladder leaves at its next
+ * clean solve; the repertoire keeps the old steps (rep-book.js).
  * @module srs
  */
   /** consecutive clean solves needed before a puzzle leaves the review queue */
-  const GRADUATE = 2;
+  const GRADUATE = 3;
   /** next-ask interval in days after the s-th consecutive clean solve */
-  const LADDER = [1, 3, 7, 21];
+  const LADDER = [1, 4, 14];
   const DAY = 86400000;
   /**
    * `days` after `now`, from that day's local midnight. 34.0: it was the same

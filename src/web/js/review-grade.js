@@ -365,10 +365,24 @@ function keyMoments(p, grades, firstMover, moveNo) {
  * 32.0: the one moment a review is about — the player's own ? or ?? that
  * gave away the most, the earlier of two equals; null for a clean game. The
  * summary, the card and the board all open on it.
+ *
+ * 35.0: a costliest move nothing can be said about — 「更好的是 X」 and no
+ * reason — gives way to one that cost nearly as much (NEARLY) and has a
+ * reason: a lesson is worth more than the last few points. The pass decides
+ * once (analysis.js, `one` on its record) and every reader follows it.
  * @param {Array<{ply: number, tag: string|null, swing: number}>} list moments, or any rows of that shape
+ * @param {function(number): boolean|number|null} [by] whether the mistake at a ply has a reason; or the ply the pass chose
  */
-function oneThing(list) {
-  return list.reduce((w, m) => ((m.tag === "?" || m.tag === "??") && !m.good && (!w || m.swing > w.swing || (m.swing === w.swing && m.ply < w.ply)) ? m : w), null);
+const NEARLY = 0.6;
+function oneThing(list, by) {
+  const bad = list.filter((m) => (m.tag === "?" || m.tag === "??") && !m.good);
+  if (typeof by === "number") { const m = bad.find((x) => x.ply === by); if (m) return m; }
+  const top = costliest(bad);
+  if (!top || typeof by !== "function" || by(top.ply)) return top;
+  return costliest(bad.filter((m) => m.swing >= top.swing * NEARLY && by(m.ply))) || top;
+}
+function costliest(list) {
+  return list.reduce((w, m) => (!w || m.swing > w.swing || (m.swing === w.swing && m.ply < w.ply) ? m : w), null);
 }
 
 export const ChessReviewGrade = {

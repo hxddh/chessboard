@@ -12,8 +12,8 @@ export function createReportCard(d) {
   const {
     doc, store, t, tf, sideName, DIFF_NAMES, analysisFor, sanHistory, startFen, gameAt,
     statusText, openingFor, toast, savedToast, pgnFileName, judgeColours, renderMistakeList,
-    boardDrillSource, saveMines, savePuzzleState, rep, io, appVersion,
-    Chess, Host, Mistakes, Srs, Review, Grade, Rep, Explain, tdot, youSide, loadChunk, REPORT,
+    bank: bankPly, bankState, rep, io, appVersion,
+    Chess, Host, Review, Grade, Rep, Explain, tdot, youSide, loadChunk, REPORT,
   } = d;
   const document = doc;
   /** How much of a game's opening goes into an empty book: six moves a side. */
@@ -87,8 +87,7 @@ export function createReportCard(d) {
     const soft = false;
     const you = youSide(store), isPlayer = (side) => side === you;
     const worstBest = sum.worst && a.bests ? a.bests[sum.worst.ply] : null;
-    const cand = sum.worst && worstBest ? worstDrill(sum.worst, worstBest) : null;
-    const banked = !!cand && store.session.mines.some((m) => m.id === cand.id);
+    const banked = !!sum.worst && !!worstBest && bankState(sum.worst.ply) === "have";
     // v8-0-plan B2: grades only where the pass measured them (`v: 2`); an
     // earlier record keeps its three marks, and its moments come from those
     const graded = a.v === 2 && Array.isArray(a.grades) ? a.grades : null;
@@ -232,7 +231,7 @@ export function createReportCard(d) {
         bank.textContent = banked ? t("rv.bankDup") : t("rv.bank");
         bank.disabled = banked;
         bank.title = banked ? "" : t("rv.bankTip");
-        if (!banked) bank.onclick = () => bankWorst(sum.worst, bestUci);
+        if (!banked) bank.onclick = () => bankPly(sum.worst.ply);
         el.appendChild(bank);
       }
     }
@@ -272,37 +271,6 @@ export function createReportCard(d) {
     b.textContent = t("rv.rep.add");
     b.onclick = () => rep.add(side, upto);
     box.append(p, b);
-  }
-
-  /** The drill the review's turning point would bank as, or null. */
-  function worstDrill(worst, bestUci) {
-    const fen = gameAt(worst.ply).fen();
-    const a = analysisFor();
-    const cand = Mistakes.drillFrom(fen, sanHistory()[worst.ply], bestUci, Math.round(worst.loss), worst.ply, Chess,
-      // same rule as verifyAlt above: the fallback describes an analysis record
-      // written before `budget` existed, so it stays at what that pass spent
-      // …and it points back at the same game the auto-miner would have named
-      { budget: (a && a.budget) || 120, src: "hand", from: boardDrillSource() });
-    if (cand && a && a.pvs && typeof a.pvs[worst.ply] === "string") cand.pv = a.pvs[worst.ply];
-    return cand;
-  }
-
-  /** Bank the review's turning point into the personal book, by hand. */
-  function bankWorst(worst, bestUci) {
-    const cand = worstDrill(worst, bestUci);
-    if (!cand) { toast(t("rv.bankNone"), "fix"); return; }
-    if (store.session.mines.some((m) => m.id === cand.id)) { toast(t("rv.bankDup")); return; }
-    const solvedIds = new Set(Object.keys(store.session.puzzleState.solved).filter((k) => k.startsWith("mine:")));
-    const r = Mistakes.addMines(store.session.mines, [cand], Date.now(), solvedIds);
-    store.session.mines = r.list;
-    saveMines();
-    for (const id of r.dropped) {
-      delete store.session.puzzleState.solved[id];
-      delete store.session.puzzleState.missed[id];
-    }
-    if (Mistakes.queueFresh(store.session.puzzleState.missed, r.ids, Date.now(), Srs.onMiss) || r.dropped.length) savePuzzleState();
-    store.commit("session", "sync");
-    toast(tf("rv.banked", [cand.solution[0]]));
   }
 
   // --- taking the review away ---------------------------------------------

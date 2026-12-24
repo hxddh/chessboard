@@ -18,6 +18,8 @@
  * needs either.
  * @module play-coach
  */
+import { settle } from "./settle.js";
+
 const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 const other = (c) => (c === "w" ? "b" : "w");
 /** least a claim is worth: a man for less than a pawn's difference is a trade */
@@ -41,19 +43,8 @@ function takes(g, sq) {
   return [...by.values()];
 }
 
-/** What the side on move wins with one take, less the taker if it is taken back; 99 for a mate, or a pawn that queens. */
-function bestTake(Chess, fen) {
-  const g = new Chess(fen);
-  let best = 0;
-  for (const m of g.moves({ verbose: true })) {
-    if (!m.captured && !m.promotion && !/#/.test(m.san)) continue;
-    if (m.promotion || /#/.test(m.san)) return 99;
-    const h = new Chess(fen);
-    h.move(m);
-    best = Math.max(best, VAL[m.captured] - (takes(h, m.to).length ? VAL[m.piece] : 0));
-  }
-  return best;
-}
+/** plies looked at in full before a claim (settle.js): your move, theirs, yours */
+const AHEAD = 3;
 
 /** Who can take the man on `sq`, and who could take back. */
 function standing(Chess, fen, sq) {
@@ -81,7 +72,7 @@ export function danger(Chess, fen) {
     // the take itself must stand: what you can take back, there or elsewhere, is less than the man
     const h = asMove(Chess, fen, other(side));
     h.move(m);
-    if (VAL[q.type] - bestTake(Chess, h.fen()) < MARGIN) return;
+    if (!(VAL[q.type] - settle(h.fen(), AHEAD) >= MARGIN)) return;
     if (!best || VAL[q.type] > VAL[best.man]) best = { kind: "danger", man: q.type, sq, by: m.piece, from: m.from, attackers: s.by.length, guards: s.guards };
   }));
   return best;
@@ -89,6 +80,9 @@ export function danger(Chess, fen) {
 
 /**
  * 走完后: what the last exchange came to, for `side`, who is on move — or null.
+ * 35.0: an exchange is the whole run of takes, however long, and it is spoken
+ * of once what can still be won back is counted (settle) — not kept quiet
+ * because something, somewhere, could be taken.
  * @param {object[]} hist the game's moves (chess.js verbose), the opponent's last
  */
 export function happened(Chess, fen, hist, side) {
@@ -102,13 +96,19 @@ export function happened(Chess, fen, hist, side) {
   if (hist.slice(Math.max(0, n - WINDOW)).some((m) => m.promotion)) return null;
   const sum = (ms) => ms.reduce((a, m) => a + (m.captured ? (m.color === side ? 1 : -1) * VAL[m.captured] : 0), 0);
   const net = sum(run), wide = sum(hist.slice(Math.min(from, Math.max(0, n - WINDOW))));
-  const lost = run.filter((m) => m.color !== side).map((m) => m.captured), won = run.filter((m) => m.color === side).map((m) => m.captured);
+  // the men each side is short of, equal ones against each other: what is left is what it came to
+  const men = (mine) => run.filter((m) => (m.color === side) !== mine).map((m) => m.captured);
+  const lost = men(true), won = men(false), long = lost.length > 1 || won.length > 1;
+  if (long) for (const x of lost.slice()) { const i = won.findIndex((y) => VAL[y] === VAL[x]); if (i >= 0) { won.splice(i, 1); lost.splice(lost.indexOf(x), 1); } }
   const last = hist[end], g = new Chess(fen);
   const f = { net, sq: last.to, by: last.piece, lost: lost[0], won: won[0] };
-  if (lost.length > 1 || won.length > 1) return null; // a long exchange has no one-line summary
+  const dear = (a, b) => VAL[b] - VAL[a];
+  if (long) Object.assign(f, { men: lost.sort(dear), got: won.sort(dear) });
   if (net <= -MARGIN && wide <= -MARGIN) {
-    // still to be taken back, here or elsewhere: nothing is lost yet
-    if (bestTake(Chess, fen) > -net - MARGIN) return null;
+    // what can still be won back, here or elsewhere, is not lost yet: a third
+    // of it or more within reach, or too much to look at, and nothing is said
+    if (!(settle(fen, AHEAD) * 3 < -Math.max(net, wide))) return null;
+    if (long) return Object.assign(f, { kind: "run" });
     if (end !== n - 1 || won.length) return Object.assign(f, { kind: "less" });
     // the man as it stood: put back, and counted
     const was = new Chess(fen);
@@ -118,17 +118,14 @@ export function happened(Chess, fen, hist, side) {
     const s = standing(Chess, was.fen().replace(/ [wb] /, " " + other(side) + " "), last.to);
     return Object.assign(f, { kind: "lost", back: takes(g, last.to).length, attackers: s ? s.by.length : 0, guards: s ? s.guards : 0 });
   }
+  const theirs = () => { const h = asMove(Chess, fen, other(side)); return h ? settle(h.fen(), AHEAD) : NaN; };
   if (net >= MARGIN && wide >= MARGIN) {
-    if (end !== n - 2) return null;
-    const s = standing(Chess, fen, last.to);
-    const h = asMove(Chess, fen, other(side));
-    if (!s || !h || bestTake(Chess, h.fen()) >= MARGIN) return null; // it can still be taken back
+    // it can still be taken back, or paid for elsewhere
+    if (end !== n - 2 || long || !(Math.min(net, wide) - theirs() >= MARGIN)) return null;
     return Object.assign(f, { kind: lost.length ? "more" : "won" });
   }
-  if (!net && !wide && lost.length && won.length && lost[0] !== "p") {
-    const h = asMove(Chess, fen, other(side));
-    if (!h || bestTake(Chess, fen) >= MARGIN || bestTake(Chess, h.fen()) >= MARGIN) return null;
-    return Object.assign(f, { kind: "trade" });
+  if (!net && !wide && !long && lost.length && won.length && lost[0] !== "p") {
+    return settle(fen, AHEAD) < MARGIN && theirs() < MARGIN ? Object.assign(f, { kind: "trade" }) : null;
   }
   return null;
 }
@@ -142,6 +139,7 @@ const L = {
     lost: ["你丢了一个{0}", "{1} 的{0}被{2}吃掉，没有子能吃回来。"], lostBack: "{1} 的{0}被{2}吃掉，吃回来也补不上。",
     less: ["你用{0}换了{3}", "按子力算，你少了 {4} 分。"], more: ["你用{0}换了{3}", "按子力算，你多了 {4} 分。"],
     won: ["你赢了一个{3}", "在 {1} 吃掉的，对方没有吃回来。"], trade: ["你用{0}换了{3}", "双方子力没有变化。"],
+    run: ["这串交换你亏了", "丢了{6}，按子力算少了 {4} 分。"], runFor: "丢了{6}，换回{7}；按子力算少了 {4} 分。", and: "、",
     danger: ["{5}{2}盯着你的{0}", "{0}在 {1}，现在没有子保护。"], cheap: "{0}在 {1}，被更便宜的子攻着。",
     unrated: "开着提醒，这盘不计等级分", stop: "关掉提醒",
   },
@@ -151,6 +149,7 @@ const L = {
     lost: ["You lost a {0}", "The {2} took the {0} on {1}, and nothing takes back."], lostBack: "The {2} took the {0} on {1}; taking back does not make up for it.",
     less: ["You gave a {0} for a {3}", "By piece value you are {4} down on it."], more: ["You gave a {0} for a {3}", "By piece value you are {4} up on it."],
     won: ["You won a {3}", "Taken on {1}, and not taken back."], trade: ["You traded a {0} for a {3}", "The material is level."],
+    run: ["That exchange cost you", "Lost: {6}. By piece value you are {4} down on it."], runFor: "Lost: {6}. Got back: {7}. By piece value you are {4} down on it.", and: ", ",
     danger: ["{5}’s {2} is on your {0}", "The {0} on {1} has nothing guarding it."], cheap: "The {0} on {1} is attacked by a cheaper piece.",
     unrated: "Reminders are on: this game is not rated", stop: "Turn off",
   },
@@ -160,6 +159,7 @@ const L = {
     lost: ["{0}を失いました", "{1} の{0}が{2}に取られ、取り返せる駒がありません。"], lostBack: "{1} の{0}が{2}に取られ、取り返しても足りません。",
     less: ["{0}と{3}の交換", "駒の価値で {4} 点の損です。"], more: ["{0}と{3}の交換", "駒の価値で {4} 点の得です。"],
     won: ["{3}を得ました", "{1} で取り、取り返されていません。"], trade: ["{0}と{3}の交換", "駒の損得はありません。"],
+    run: ["この交換は損でした", "失った駒：{6}。駒の価値で {4} 点の損です。"], runFor: "失った駒：{6}。取った駒：{7}。駒の価値で {4} 点の損です。", and: "・",
     danger: ["{5}の{2}が{0}を狙っています", "{1} の{0}を守る駒がありません。"], cheap: "{1} の{0}が、より安い駒に狙われています。",
     unrated: "事前の注意がオン：この対局はレーティング対象外", stop: "オフにする",
   },
@@ -168,9 +168,10 @@ const L = {
 /** A fact in words: {eye, head, text, facts: [[label, n]]}. */
 export function factWords(f, side, lang) {
   const w = L[lang] || L["zh-CN"], ahead = f.kind === "danger", man = ahead ? f.man : f.lost;
-  const fill = (s) => s.replace(/\{(\d)\}/g, (_, i) => [w[man] || "", f.sq, w[f.by], w[f.won] || "", Math.abs(f.net), w[other(side) === "w" ? "w" : "B"]][i]);
+  const names = (l) => (l || []).map((x) => w[x]).join(w.and);
+  const fill = (s) => s.replace(/\{(\d)\}/g, (_, i) => [w[man] || "", f.sq, w[f.by], w[f.won] || "", Math.abs(f.net), w[other(side) === "w" ? "w" : "B"], names(f.men), names(f.got)][i]);
   const cap = (s) => (lang === "en" ? s.charAt(0).toUpperCase() + s.slice(1) : s);
-  const text = ahead && f.guards ? w.cheap : f.kind === "lost" && f.back ? w.lostBack : w[f.kind][1];
+  const text = ahead && f.guards ? w.cheap : f.kind === "lost" && f.back ? w.lostBack : f.kind === "run" && f.got.length ? w.runFor : w[f.kind][1];
   const counted = (ahead || f.kind === "lost") && f.attackers > 0 && !(f.kind === "lost" && !f.back && f.guards);
   return { eye: ahead ? w.ahead : w.just, head: cap(fill(w[f.kind][0])), text: cap(fill(text)), facts: counted ? [[w.attackers, f.attackers], [w.guards, f.guards]] : [] };
 }

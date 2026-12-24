@@ -83,7 +83,7 @@ export async function run() {
     e = S.onSolve(e);
     assert(e && S.isDue(e), "one correct answer is not enough to graduate");
     e = S.onSolve(e);
-    assert(e === null, "the second consecutive correct answer graduates it");
+    assert(e && S.isDue(e) && S.onSolve(e) === null, "35.0: the third consecutive correct answer graduates it");
 
     // a miss part-way through resets the streak
     let f = S.onSolve(S.onMiss(undefined));
@@ -240,7 +240,7 @@ export async function run() {
     {
       const st = fresh();
       st.missed.c1 = S.onMiss(undefined); P.recordAnswer(st, "def", true);
-      let e = S.onSolve(st.missed.c1); e = S.onSolve(e);
+      let e = S.onSolve(st.missed.c1); e = S.onSolve(S.onSolve(e));
       assert(e === null, "the puzzle graduates out of the queue");
       delete st.missed.c1;
       assert(P.catTally(st, "def").miss === 1, "…but the tally still remembers the miss");
@@ -398,33 +398,40 @@ export async function run() {
     {
       const mk = (ply, loss) => ({ id: "mine:" + ply, ply, loss });
       const many = [mk(2, 120), mk(5, 900), mk(9, null), mk(11, 300), mk(14, 450), mk(20, 150)];
-      const kept = M.capPerGame(many);
-      assert(M.PER_GAME === 3 && kept.map((c) => c.ply).join() === "5,11,14",
+      const kept = M.capPerGame(many, 3);
+      // 35.0: one a game, and it is the one the review is about where the pass named it
+      assert(M.PER_GAME === 1 && M.capPerGame(many).map((c) => c.ply).join() === "5" && M.capPerGame(many, 1, [], 11).map((c) => c.ply).join() === "11" && M.capPerGame(many, 1, [], 77).map((c) => c.ply).join() === "5",
+        "35.0: a game files one drill — the review's own move, else the costliest");
+      {
+        const ps = { solved: { "mine:a": true, "mine:b": true, "mine:c": true, "x": true }, missed: { "mine:a": { s: 1 }, "mine:b": { s: 3 }, "mine:d": { s: 0 } } };
+        assert([...M.learnedIds(ps, 3)].join() === "mine:b,mine:c", "35.0: a drill solved once is still being learned — it no longer leaves the book first");
+      }
+      assert( kept.map((c) => c.ply).join() === "5,11,14",
         "21.0 T5: six candidates from one game keep the three costliest, in the order played (" + kept.map((c) => c.ply) + ")");
-      assert(M.capPerGame(many.slice(0, 2)).length === 2 && M.capPerGame([]).length === 0 && M.capPerGame(null).length === 0,
+      assert(M.capPerGame(many.slice(0, 2), 3).length === 2 && M.capPerGame([]).length === 0 && M.capPerGame(null).length === 0,
         "21.0 T5: …and a game with three or fewer keeps them all");
       // Codex on #133: the cap is per game, not per pass — a deeper pass that
       // ranks a different three first adds nothing past what the book holds
       const from = { kind: "game", id: "g1" };
       const pass1 = [mk(2, 600), mk(5, 500), mk(9, 400), mk(11, 300)].map((c) => Object.assign(c, { from }));
-      const first = M.capPerGame(pass1, M.PER_GAME, []);
+      const first = M.capPerGame(pass1, 3, []);
       const pass2 = [mk(2, 400), mk(5, 500), mk(9, 600), mk(11, 700)].map((c) => Object.assign(c, { from }));
-      const second = M.capPerGame(pass2, M.PER_GAME, first);
+      const second = M.capPerGame(pass2, 3, first);
       assert(first.length === 3 && second.length === 0,
         "21.0 T5: a game analysed twice stays at three drills (" + first.length + " + " + second.length + ")");
-      const other = M.capPerGame([mk(30, 900)].map((c) => Object.assign(c, { from: { kind: "game", id: "g2" } })), M.PER_GAME, first);
+      const other = M.capPerGame([mk(30, 900)].map((c) => Object.assign(c, { from: { kind: "game", id: "g2" } })), 3, first);
       assert(other.length === 1, "21.0 T5: …while another game has its own three");
       // 22.0 F2: the three ways the cap leaked through 21.0
       const bare1 = [mk(2, 600), mk(5, 500), mk(9, 400), mk(11, 300)];
-      const bareFirst = M.capPerGame(bare1, M.PER_GAME, []);
+      const bareFirst = M.capPerGame(bare1, 3, []);
       const bare2 = [mk(2, 400), mk(5, 500), mk(9, 600), mk(11, 700)];
-      assert(bareFirst.length === 3 && M.capPerGame(bare2, M.PER_GAME, bareFirst).length === 0,
+      assert(bareFirst.length === 3 && M.capPerGame(bare2, 3, bareFirst).length === 0,
         "22.0 F2: a game not yet filed (no `from`) analysed twice still stays at three");
       const asLib = pass2.map((c) => Object.assign({}, c, { from: { kind: "lib", id: "L9" } }));
-      assert(M.capPerGame(asLib, M.PER_GAME, first).length === 0,
+      assert(M.capPerGame(asLib, 3, first).length === 0,
         "22.0 F2: …and so does one game met as game:<id> and then as lib:<id>");
       const elsewhere = [Object.assign(mk(5, 900), { from: { kind: "game", id: "g7" } })];
-      const fresh = M.capPerGame([mk(2, 300), mk(5, 900), mk(9, 200), mk(11, 100)].map((c) => Object.assign(c, { from: { kind: "game", id: "g8" } })), M.PER_GAME, elsewhere);
+      const fresh = M.capPerGame([mk(2, 300), mk(5, 900), mk(9, 200), mk(11, 100)].map((c) => Object.assign(c, { from: { kind: "game", id: "g8" } })), 3, elsewhere);
       assert(fresh.map((c) => c.ply).join() === "2,9",
         "22.0 F2: a candidate the book already holds from elsewhere takes its place and no more — the next two are added (" + fresh.map((c) => c.ply) + ")");
     }
@@ -733,7 +740,7 @@ export async function run() {
     // 5.1: …after letting the pass revise what the book already says about this
     // game — corrected answers and withdrawn ?? — through the same module
     assert(/Mistakes\.reviseMines\(store\.session\.mines, cands, pass, store\.session\.humanColor, rev\)/.test(appSrc) &&
-           /Mistakes\.addMines\(rv\.list, Mistakes\.capPerGame\(cands, Mistakes\.PER_GAME, rv\.list\), Date\.now\(\), solvedIds\)/.test(appSrc),
+           /Mistakes\.addMines\(rv\.list, Mistakes\.capPerGame\(cands, Mistakes\.PER_GAME, rv\.list, an\.one\), Date\.now\(\), solvedIds\)/.test(appSrc),
       "a deeper pass revises the book before extending it (audit F2), and adds at most 21.0 T5's few");
     // 7.1: and the library's pass banks them too — v7-plan §6.3, which 7.0
     // shipped without and then recorded in neither of §10's two tables
@@ -742,14 +749,14 @@ export async function run() {
     const libUiSrc = fs.readFileSync(path.join(root, "src/web/js/library-ui.js"), "utf8");
     assert(/run\.mined \+= mineLibraryGame\(next, r\.pass, LIB_BUDGET\)\.added/.test(libUiSrc),
       "每分析完一局棋谱库的棋，就把这一局的失误收进错题本");
-    assert(/function mineLibraryGame[\s\S]{0,900}Mistakes\.reviseMines\(store\.session\.mines, cands, pass, entry\.side, rev\)[\s\S]{0,300}Mistakes\.addMines\(rv\.list, Mistakes\.capPerGame\(cands, Mistakes\.PER_GAME, rv\.list\), Date\.now\(\), solvedIds\)/.test(libUiSrc),
+    assert(/function mineLibraryGame[\s\S]{0,1500}Mistakes\.reviseMines\(store\.session\.mines, cands, pass, entry\.side, rev\)[\s\S]{0,300}Mistakes\.addMines\(rv\.list, Mistakes\.capPerGame\(cands, Mistakes\.PER_GAME, rv\.list, one && one\.ply\), Date\.now\(\), solvedIds\)/.test(libUiSrc),
       "棋谱库走的是和棋盘同一套规则，先修正再扩充，不是第二份实现");
     assert(/withMotifs\(Mistakes\.candidatesFrom\(/.test(appSrc),
       "每道错题带着它的母题 —— 分层保留靠它，否则一次导入会冲掉一整类");
     assert(/Mistakes\.isAccepted\(p, mv\.san\)/.test(appSrc) && /Mistakes\.judgeAlt\(cpBest, cpAlt, side, Review\)/.test(appSrc) &&
            /ChessMistakes\.judgeAlt\(cpBest, cpAlt, r\.side, Review\)/.test(appSrc),
       "a personal drill accepts a verified alternative, not only the stored string (audit F3)");
-    assert(/for \(const id of r\.dropped\) \{\s*delete store\.session\.puzzleState\.solved\[id\];\s*delete store\.session\.puzzleState\.missed\[id\];/.test(appSrc),
+    assert(/for \(const id of r\.dropped\) \{\s*delete ps\.solved\[id\];\s*delete ps\.missed\[id\];/.test(appSrc),
       "a retired drill takes its solved/missed entries with it — no orphan reviews owed");
     // the tab exists exactly while the book does (P3), and the cat is real
     // 19.0 S6: no 我的错题 tile — the drills are 复习's (queued there when mined),
@@ -899,10 +906,10 @@ export async function run() {
     // the bank button: only where the analysis stored an answer, via the shared rule
     assert(/const bestUci = a && a\.bests \? a\.bests\[sum\.worst\.ply\] : null;\s*if \(bestUci\) \{/.test(appSrc),
       "拿去练 is drawn only when the analysis holds an answer for the turning point (P3)");
-    // 7.6: the drill is built by worstDrill(), which the button also asks to
+    // 7.6: the drill is built by drillAt() (35.0: review/retry.js, for any ply), which the button also asks to
     // learn whether the turning point is banked already
-    assert(/function worstDrill\(worst, bestUci\) \{[\s\S]{0,300}Mistakes\.drillFrom\(/.test(appSrc) &&
-           /function bankWorst\(worst, bestUci\) \{\s*const cand = worstDrill\(worst, bestUci\);[\s\S]{0,600}Mistakes\.addMines\(/.test(appSrc),
+    assert(/function drillAt\(i\) \{[\s\S]{0,400}Mistakes\.drillFrom\(/.test(appSrc) &&
+           /function bank\(i\) \{\s*const cand = drillAt\(i\)[\s\S]{0,600}Mistakes\.addMines\(/.test(appSrc),
       "the hand bank goes through the same drillFrom + addMines the miner uses");
   }
 
@@ -962,15 +969,25 @@ export async function run() {
     const PL = ctx.ChessPlanner;
     const full = PL.plan({ owed: 5, mineUnsolved: 4, weakCat: "def", lessonNext: 3, opUnsolved: true, playedToday: false });
     // v10-0-plan T5: at most three, in the same order — the rest wait their turn
-    assert(full.steps.map((x) => x.kind).join(",") === "review,mine,weak" && PL.MAX_STEPS === 3,
-      "满信号:欠账→错题→弱项,最多三项(前进与对局排在后面)");
+    assert(full.steps.map((x) => x.kind).join(",") === "review,mine,game" && PL.MAX_STEPS === 3,
+      "35.0 满信号、今天没下棋:欠账→错题→对局,最多三项 —— 一定有一盘棋");
+    {
+      const all = { owed: 5, repDue: 9, libQueued: 4, mineUnsolved: 4, weakCat: "def", lessonNext: 3, opUnsolved: true, focus: { kind: "motif", motif: "fork", n: 10, at: 0 } };
+      let miss = 0;
+      for (let b = 0; b < 256; b++) {
+        const sig = { playedToday: false }; Object.keys(all).forEach((k, i) => { if (b >> i & 1) sig[k] = all[k]; });
+        const st = PL.plan(sig).steps; if (st.filter((x) => x.kind === "game").length !== 1 || st.length > 3) miss++;
+      }
+      assert(miss === 0, "35.0:八种信号任意组合(256 种),当天没下棋时三步里都有且只有一盘对局 (" + miss + ")");
+      assert(PL.plan(Object.assign({}, all, { playedToday: true })).steps.every((x) => x.kind !== "game"), "35.0:…下过了就不再排");
+    }
     assert(PL.plan({ owed: 0, mineUnsolved: 0, weakCat: null, lessonNext: 3, opUnsolved: true, playedToday: false })
       .steps.map((x) => x.kind).join(",") === "lesson,game", "没欠账时:前进→对局,课程在时开局线让位");
     // 31.0 §3.3: the plan says about how long it takes
-    assert(PL.minutes(full.steps) === 3 + 4 + 2 && PL.minutes([{ kind: "lesson", i: 3 }, { kind: "game" }]) === 15
+    assert(PL.minutes(full.steps) === 3 + 4 + PL.minutes([{ kind: "game" }]) && PL.minutes([{ kind: "lesson", i: 3 }, { kind: "game" }]) === 15
       && PL.minutes([{ kind: "repdue", n: 5 }]) === 3 && PL.minutes([]) === 0
       && /Planner\.minutes\(steps\.slice\(at\)\)/.test(fs.readFileSync(path.join(root, "src/web/js/trainer/today.js"), "utf8")),
-      "31.0 §3.3 今天的训练旁标预计用时：复习 3 题 + 错题 2 道 + 弱项 2 题 = 9 分钟；课 + 对局 = 15；没事做是 0", PL.minutes(full.steps));
+      "31.0 §3.3 今天的训练旁标预计用时：复习 3 题 + 错题 2 道 + 一盘棋；课 + 对局 = 15；没事做是 0", PL.minutes(full.steps));
     // 18.0 R3: a placement says where the course picks up
     {
       const C = ["board", "squares", "ladder", "x", "mg-plan", "y"].map((id) => ({ id }));
@@ -1086,7 +1103,7 @@ export async function run() {
     }
     // T5: the repertoire's due moves come after the weakness, before the library
     const rp = PL.plan({ owed: 2, repDue: 9, libQueued: 4, lessonNext: 3, playedToday: false });
-    assert(rp.steps.map((x) => x.kind).join(",") === "review,repdue,lib" && rp.steps[1].n === PL.DOSE.rep,
+    assert(rp.steps.map((x) => x.kind).join(",") === "review,repdue,game" && rp.steps[1].n === PL.DOSE.rep,
       "T5:开局书到期的着在欠账之后、棋谱库之前,剂量封顶", JSON.stringify(rp.steps));
     {
       const b = PL.snap({ owed: 0, byCat: {}, lessonsDone: 0, opSolved: 0, games: 0, repDue: 9 });
@@ -1288,7 +1305,7 @@ export async function run() {
     // T1: placed on the first run — the game against the chosen opponent first
     const placed = PL.plan({ owed: 0, mineUnsolved: 0, lessonNext: 0, opUnsolved: true, playedToday: false, placed: true });
     assert(placed.steps.map((x) => x.kind).join(",") === "game,lesson", "T1:定级之后,第一件事是和配好的对手下一盘", JSON.stringify(placed.steps));
-    assert(full.steps[0].n === PL.DOSE.review && full.steps[1].n === 2 && full.steps[2].cat === "def",
+    assert(full.steps[0].n === PL.DOSE.review && full.steps[1].n === 2 && PL.plan({ owed: 5, mineUnsolved: 4, weakCat: "def", playedToday: true }).steps[2].cat === "def",
       "剂量封顶,弱项带着它的类别");
     const lean = PL.plan({ owed: 0, mineUnsolved: 0, weakCat: null, lessonNext: -1, opUnsolved: true, playedToday: true });
     assert(lean.steps.map((x) => x.kind).join(",") === "op", "没欠账、课上完、今天下过棋:只剩背谱");
