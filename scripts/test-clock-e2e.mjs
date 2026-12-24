@@ -477,13 +477,23 @@ chk(moved >= 1, '回到前台后时钟重新走起来', `2.5 秒里走了 ${move
     chk(sv.clock && sv.clock.flag === 'w' && sv.rec === 'r1', '34.0 超时输掉的棋：去一趟训练回来仍是超时，也仍是记过的那一局', JSON.stringify({ c: sv.clock, r: sv.rec }));
   });
   const now = Date.now();
-  await run({ mode: 'ai', difficulty: 'hard', humanColor: 'w' }, { 'chess.stats': { v: 2, games: [{ id: 'o1', t: now - 9e8, diff: 'beginner', color: 'w', result: 'win', ending: 'resigned', moves: 4, pgn: '1. e4 e5 2. Nf3 Nc6' }] } }, async (p, ls) => {
+  await run({ mode: 'ai', difficulty: 'hard', oppAuto: false, humanColor: 'w' }, { 'chess.stats': { v: 2, games: [{ id: 'o1', t: now - 9e8, diff: 'beginner', color: 'w', result: 'win', ending: 'resigned', moves: 4, pgn: '1. e4 e5 2. Nf3 Nc6' }] } }, async (p, ls) => {
     await p.click('#rail button[data-view="me"]');
     await p.waitForSelector('#hist-body button[data-hist]', { timeout: 8000 });
     await p.click('#hist-body button[data-hist]');
     await p.waitForTimeout(1200);
-    const after = await ls('chess.settings');
-    chk(after.difficulty === 'hard', '34.0 打开一局旧棋：自己选的对手不变', after.difficulty);
+    // …through a restart too: the board shows that game's opponent, the next game is your own choice
+    await p.reload();
+    await p.waitForTimeout(1500);
+    const shown = (await ls('chess.settings')).difficulty;
+    await p.keyboard.press('Escape');
+    await p.click('#rail button[data-view="play"]');
+    await p.keyboard.press('n');
+    await p.waitForSelector('#newgame-modal.show', { timeout: 5000 });
+    await p.click('#ng-start');
+    await p.waitForTimeout(800);
+    const next = (await ls('chess.settings')).difficulty;
+    chk(shown === 'beginner' && next === 'hard', '34.0 打开一局旧棋：棋盘上是那盘的对手，下一盘仍是自己选的', JSON.stringify({ shown, next }));
     await p.click('#rail button[data-view="settings"]');
     await p.evaluate(() => document.getElementById('clear-save').click());
     await p.waitForSelector('#confirm-ok', { state: 'visible' });

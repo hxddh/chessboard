@@ -904,6 +904,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
       // and adding the 1.19 "casual" rung to the ladder without it here would
       // have thrown the choice away on the next launch, silently.
       if (DIFF_IDS.includes(s.difficulty)) store.session.difficulty = s.difficulty;
+      if (s.ownOpp && DIFF_IDS.includes(s.ownOpp.difficulty) && PERSONA_IDS.includes(s.ownOpp.personaId)) store.session.ownOpp = { difficulty: s.ownOpp.difficulty, personaId: s.ownOpp.personaId };
       if (["w", "b"].includes(s.humanColor)) store.session.humanColor = s.humanColor;
       if (typeof s.colorRandom === "boolean") store.session.colorRandom = s.colorRandom;
       if (s.timeControl === "off" || parseTc(s.timeControl)) store.game.timeControl = s.timeControl;
@@ -928,7 +929,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
         textSize: store.ui.textSize, pieceSet: store.ui.pieceSet, pieceSetPicked: store.ui.pieceSetPicked === true || undefined, // 16.0 V: look.js readLook
         // v8-0-plan A3: the look
         appearance: store.ui.appearance, boardId: store.ui.boardId, boardFrame: store.ui.boardFrame, boardSize: store.ui.boardSize,
-        soundSet: store.ui.soundSet, explorer: store.ui.explorer, ob: store.ui.ob, ...store.session.ownOpp }));
+        soundSet: store.ui.soundSet, explorer: store.ui.explorer, ob: store.ui.ob, ownOpp: store.session.ownOpp || undefined }));
     } catch (_) {}
   }
   function saveGame() {
@@ -4361,7 +4362,9 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   // then the save, the clocks and the first full render (one 140 ms task at 1×)
   function bootRest() {
     // 15.0 P: the save comes back without a render of its own; applyLanguage() below syncs every slice once
+    const own = store.session.ownOpp, shown = { difficulty: store.session.difficulty, personaId: store.session.personaId }; // an old game on the board (loadHistoryRecord): loading it is forgetEnding()
     const resumed = (() => { store.game._batch++; try { return tryLoadSave(); } finally { store.game._batch--; } })();
+    if (own) { store.session.ownOpp = resumed ? own : null; Object.assign(store.session, resumed ? shown : own); }
     if (resumed) toast(t("msg.save.restored"));
     // 7.6 §1c: …and the analysis it had, which used to die with the session
     if (resumed) restoreAnalysis();

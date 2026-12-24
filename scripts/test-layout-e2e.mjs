@@ -3351,7 +3351,7 @@ if (scenario()) {
   {
     const { ctx, page } = await openDialogBridge("primary", true);
     await toData(page);
-    await page.click("#clear-save");
+    await Promise.all([page.waitForEvent("load"), page.click("#clear-save")]); // 34.0: the page starts again
     await page.waitForTimeout(900);
     assert((await saved(page)) === null, "答「清除」,存档真的没了");
     await ctx.close();
