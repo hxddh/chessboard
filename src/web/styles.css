@@ -3206,12 +3206,11 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
     .eval-gauge.black-ahead.is-flipped .eval-bar-text { bottom: auto; top: calc(100% + 2px); }
     @media (min-width: 821px) {
       @media not all and (max-aspect-ratio: 1/1) {
-        /* 36.0: there is no room over or under the board: the number reads down
-           the gauge's side, at the end that is ahead, clear of the player there */
+        /* 36.0: over the board there is no room and beside the gauge is the
+           column: the number stands at the gauge's foot, in the row of the file
+           letters, whoever is ahead — the fill and the sign say that */
         #app:is(.panel-open, .is-wide) .eval-gauge { left: calc(100% + 4px); }
-        #app:is(.panel-open, .is-wide) .eval-bar-text { left: calc(100% + 1px); transform: none; writing-mode: vertical-rl; line-height: var(--lh-tight); bottom: auto; top: var(--who); }
-        #app:is(.panel-open, .is-wide) .eval-gauge.white-ahead:not(.is-flipped) .eval-bar-text,
-        #app:is(.panel-open, .is-wide) .eval-gauge.black-ahead.is-flipped .eval-bar-text { top: auto; bottom: var(--who); }
+        #app:is(.panel-open, .is-wide) .eval-gauge .eval-bar-text { left: auto; right: -8px; transform: none; bottom: auto; top: calc(100% + 2px); }
       }
     }
     @media (prefers-reduced-motion: reduce) {
