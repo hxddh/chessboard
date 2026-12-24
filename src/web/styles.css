@@ -4353,7 +4353,7 @@ span[data-icon] { display: inline-grid; place-items: center; }
 .today-bar::after { content: attr(data-n); font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .today-games-card { padding: 0; }
 .today-games { list-style: none; margin: 0; padding: 0; }
-.today-games li { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 8px 0; min-height: var(--row-h-lg); }
+.today-games li { display: grid; grid-template-columns: 2.25rem minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 8px 0; min-height: var(--row-h-lg); }
 .today-games li + li { border-top: 1px solid var(--line); }
 .today-games-card > .today-meta { padding: 16px; }
 .today-res {
