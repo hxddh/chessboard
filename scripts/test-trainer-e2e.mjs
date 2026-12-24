@@ -734,7 +734,7 @@ async function solveCurrent(page, h) {
   await ha.feedback();
   const st2 = await again.page.evaluate(() => JSON.parse(localStorage.getItem("chess.puzzles")));
   const e = st2.missed["lc-F0001"];
-  assert(e && e.s === 1 && e.due > Date.now() + 3600000 && st2.bank["lc-F0001"] === st.bank["lc-F0001"],
+  assert(e && e.s === 1 && e.due === new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() + 1).getTime() && st2.bank["lc-F0001"] === st.bank["lc-F0001"],
     "g: 复习里做对，排到明天，分块记录还在", JSON.stringify({ e, bank: st2.bank }));
   await again.ctx.close();
   for (const k in chunkDelay) delete chunkDelay[k];

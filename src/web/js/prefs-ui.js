@@ -9,7 +9,6 @@
  * @module prefs-ui
  */
 import { ChessDialog } from "./dialog.js";
-import { mount as mountLook } from "./appearance-ui.js";
 import { ChessHost } from "./host.js";
 import { loadChunk } from "./chunk.js";
 
@@ -45,10 +44,15 @@ export function createPrefsUI(d) {
    * board's, so its row moves there once built.
    */
   function mountAppearance(host) {
-    if (!host || mounted.look) return;
-    mounted.look = mountLook(host, { t, getLook, setLook, pieceSvgs });
-    const row = doc.getElementById("row-appearance"), app = doc.getElementById("set-look-app");
-    if (row && app) app.appendChild(row);
+    if (!host || mounted.look || mounted.asked) return;
+    mounted.asked = true;
+    // 34.0: a chunk — the settings page is never the first paint
+    loadChunk("chunk-look.js", "ChessAppearanceUI").then((m) => {
+      mounted.look = m.mount(host, { t, getLook, setLook, pieceSvgs });
+      const row = doc.getElementById("row-appearance"), app = doc.getElementById("set-look-app");
+      if (row && app) app.appendChild(row);
+      if (host.offsetParent) mounted.look.repaint();
+    }, () => { mounted.asked = false; });
   }
   /** Mark the current look in the pickers (settings-ui.js paintSettings). */
   function syncLook() {
@@ -61,12 +65,14 @@ export function createPrefsUI(d) {
    * row has a box, draw them at it. 数据 shows the sync switch as stored.
    */
   function onCat(cat) {
+    mountAppearance(doc.getElementById("prefs-look")); // the load at launch failed: again
     if (cat === "board" && mounted.look) requestAnimationFrame(() => mounted.look.repaint());
     if (cat === "data") paintSync();
   }
 
   function wire() {
-    mountAppearance(doc.getElementById("prefs-look"));
+    // after the first paint, which asks for no chunk but the boot one
+    requestAnimationFrame(() => setTimeout(() => mountAppearance(doc.getElementById("prefs-look")), 0));
     paintSync();
     const sw = doc.getElementById("opt-netsync"), go = doc.getElementById("lib-sync");
     if (net && sw) sw.onclick = () => withSync((s) => s.toggle());

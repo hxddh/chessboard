@@ -155,7 +155,7 @@ function plan(sig) {
  */
 function snap(src) {
   return {
-    owed: src.owed,
+    owed: src.owed, reviewed: src.reviewed || 0,
     byCat: Object.assign({}, src.byCat || {}),
     byMotif: Object.assign({}, src.byMotif || {}),
     lessonsDone: src.lessonsDone,
@@ -180,11 +180,12 @@ function stepDone(step, before, after) {
   const dcat = (c) => (after.byCat[c] || 0) - (before.byCat[c] || 0);
   const dall = (s) => Object.values(s.byCat).reduce((n, x) => n + x, 0);
   switch (step.kind) {
-    // answers given in the review queue land in each puzzle's own category,
-    // and one clean solve does not graduate a puzzle (SRS wants two) — so
-    // `owed` barely moves during honest work. The dose is therefore counted
-    // in answers, anywhere; an emptied queue completes the step regardless.
-    case "review": return after.owed === 0 || dall(after) - dall(before) >= step.n;
+    // one clean solve does not graduate a puzzle (SRS wants two), so `owed`
+    // barely moves during honest work: the dose is counted in answers. 34.0:
+    // in review answers of their own (puzzleState.rv) — the tallies take a
+    // puzzle's first answer only, which a review never is, and 「先清复习 3 题」
+    // stood through seven right ones. An emptied queue completes it regardless.
+    case "review": return after.owed === 0 || Math.max(dall(after) - dall(before), (after.reviewed || 0) - (before.reviewed || 0)) >= step.n; // a drill's first solve is in both
     case "mine": return dcat("mine") >= step.n;
     case "weak": return dcat(step.cat) >= step.n;
     case "motif": return ((after.byMotif || {})[step.motif] || 0) - ((before.byMotif || {})[step.motif] || 0) >= step.n;
@@ -241,7 +242,7 @@ function focusKey(it) { return it.kind + ":" + (it.motif || it.family || ""); }
  * @returns {number} the next lesson's index, or -1 when all are done
  */
 function lessonFrom(lessons, done, placedR) {
-  const at = Math.max(0, lessons.findIndex((L) => L.id === (placedR >= 1500 ? "mg-plan" : placedR >= 1100 ? "ladder" : 0)));
+  const at = Math.max(0, lessons.findIndex((L) => L.id === (placedR >= 1500 ? "mg-plan" : placedR >= 1100 ? "ladder" : placedR ? "values" : 0))); // 34.0: any level said is somebody who can move the pieces
   const i = lessons.findIndex((L, j) => j >= at && !done[L.id]);
   return i < 0 ? lessons.findIndex((L) => !done[L.id]) : i;
 }

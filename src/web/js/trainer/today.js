@@ -33,9 +33,9 @@ export function createTodayUI(d) {
   function dailySnapSrc() {
     const st = store.session.puzzleState;
     return {
-      owed: owedNow(),
+      owed: owedNow(), reviewed: Number(st.rv) || 0,
       // 26.0 F: the first answers and the solves are the one ledger's (tally.js)
-      byCat: Tally.attempts(st.tally), byMotif: Tally.attempts(st.mtally),
+      byCat: Tally.attempts(st.tally), byMotif: Tally.motifAttempts(st),
       lessonsDone: Object.keys(store.session.learnState.done || {}).length,
       repDue: rep.due(),
       focus: Object.fromEntries(focusItems().map((it) => [Planner.focusKey(it), it.at])),
@@ -133,7 +133,19 @@ export function createTodayUI(d) {
    * extra, instead of 「先清复习」 beside 「今天的目标完成了」.
    */
   const goalsMet = () => Tally.today(store.session.puzzleState, store.session.learnState, loadStats().games, Date.now()).done;
+  /** The first thing due, when it is a mistake of your own: 34.0 names the card after it — 「再走一次昨天那步棋」. */
+  function ownFirst() {
+    const p = puzzlesInCat("review")[0];
+    return p && p.cat === "mine" && Number.isFinite(p.ply) ? p : null;
+  }
+  function ownWhen(p) {
+    const src = p.from && p.from.kind === "lib" ? store.session.library.find((g) => g.id === p.from.id) : null;
+    const day = (ms) => new Date(ms).setHours(0, 0, 0, 0);
+    const days = Math.round((day(Date.now()) - day(src ? libPlayedAt(src) : p.t || Date.now())) / 864e5);
+    return days <= 0 ? t("daily.when.today") : days === 1 ? t("daily.when.yesterday") : tf("daily.when.days", [days]);
+  }
   function dailyStepLabel(step, met) {
+    if (step.kind === "review" && !met && ownFirst()) return tf("daily.again", [ownWhen(ownFirst())]);
     if (step.kind === "review") return tf(met ? "daily.reviewMore" : "daily.review", [step.n]);
     if (step.kind === "mine") return tf("daily.mine", [step.n]);
     if (step.kind === "weak") return tf("daily.weak", [t("pz.cat." + step.cat)]);
@@ -153,14 +165,8 @@ export function createTodayUI(d) {
    * knows it, else by when the drill was banked.
    */
   function dailyStepWhy(step) {
-    const first = step.kind === "review" ? puzzlesInCat("review")[0] : null;
-    if (first && first.cat === "mine" && Number.isFinite(first.ply)) {
-      const src = first.from && first.from.kind === "lib" ? store.session.library.find((g) => g.id === first.from.id) : null;
-      const day = (ms) => { const x = new Date(ms); return new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(); };
-      const days = Math.round((day(Date.now()) - day(src ? libPlayedAt(src) : first.t || Date.now())) / 864e5);
-      const when = days <= 0 ? t("daily.when.today") : days === 1 ? t("daily.when.yesterday") : tf("daily.when.days", [days]);
-      return tf("daily.why.mineFrom", [when, Math.floor(first.ply / 2) + 1]);
-    }
+    const first = step.kind === "review" ? ownFirst() : null;
+    if (first) return tdot(tf("daily.why.mineFrom", [ownWhen(first), Math.floor(first.ply / 2) + 1]), step.n > 1 && tf("pz.countN", [step.n]));
     if (step.kind === "focus") return tdot(t("focus.h"), coach() ? COACH.real.focusWhy(step.item) : "");
     // 27.0 §5.3: from the games — how often lately (learner.js weakest)
     if (step.kind === "motif" && step.seen) return tf("lm.why", step.seen);

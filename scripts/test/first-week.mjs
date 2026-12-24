@@ -20,6 +20,9 @@ export async function run() {
     assert(P.nextLesson(L, { done, last: at("mate") }, null, true) === L.findIndex((x) => !done[x.id]), "32.0: …and then the course is picked up at its first gap (" + L[P.nextLesson(L, { done, last: at("mate") }, null, true)].id + ")");
     const off = at("fork");
     assert(P.nextLesson(L, { done: {}, last: off }, null, true) === off, "32.0: a lesson opened off the road, and not finished, stays the next one");
+    assert(L[P.nextLesson(L, { done: {} }, 900, false)].id === "values", "34.0: 会走子 is not sent to 棋盘与坐标");
+    const sn = (reviewed, owed = 5) => ({ owed, reviewed, byCat: {} });
+    assert(!P.stepDone({ kind: "review", n: 3 }, sn(4), sn(6)) && P.stepDone({ kind: "review", n: 3 }, sn(4), sn(7)), "34.0: three review answers are the 复习 step, a first answer or not");
     assert(P.nextLesson(L, { done: {}, last: at("knight") }, null, true) === at("knight"), "32.0: …and so does one on the road opened ahead of its turn");
     assert(P.isFirst({}, [], []) && !P.isFirst({ placed: { r: 900 } }, [], []) && !P.isFirst({}, [{}], []) && !P.isFirst({}, [], [{ side: "w" }]) && P.isFirst({}, [], [{}]) &&
       P.isFirst({}, [], [], { board: 1, mate: 1, fork: 1 }) && !P.isFirst({}, [], [], { fork: 1, pin: 1, skewer: 1 }) &&

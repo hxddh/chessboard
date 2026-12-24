@@ -196,6 +196,8 @@
       </div>
 
       <div class="opening-line" id="opening-line" hidden></div>
+      <!-- 34.0: the coach's one fact about the last move, in the heading's place (play-coach.js) -->
+      <section class="coach-card" id="coach-card" aria-live="polite" hidden></section>
 
       <section class="side-section" id="sec-learn" hidden>
         <div class="side-h-row">
@@ -522,7 +524,7 @@
              page was keeping to itself. -->
         <div class="idle-card" id="idle-card" hidden>
           <!-- v11-0-plan P: the person across the board (idle-card.js) -->
-          <div class="idle-op" id="idle-op" hidden>
+          <div class="idle-op sr-only" id="idle-op" hidden>
             <span class="idle-who"><span class="idle-name" id="idle-name"></span><span class="idle-lvl" id="idle-lvl"></span></span>
           </div>
           <!-- v8-0-plan B4: the persona's opening line -->
@@ -1417,7 +1419,7 @@
              the whole ladder and how the game is set -->
         <div class="ng-who">
           <span class="ng-face" id="ng-face" aria-hidden="true"></span>
-          <h3 id="newgame-title" data-i18n="ng.title">新对局</h3>
+          <h3 id="newgame-title" class="sr-only" data-i18n="ng.title">新对局</h3>
           <p class="ng-name" id="op-pick"></p>
           <p class="ng-say" id="ng-say"></p>
         </div>
@@ -1446,8 +1448,10 @@
                  the one picked until you have one); 全部 or 更多选项 shows all 21 -->
             <div class="op-grid" id="op-grid" role="group" aria-label="对手是谁" data-i18n-aria="ng.opponent"></div>
             <!-- 27.0 (review-26.0 §5.4): the default — a persona card turns it off, this turns it back on -->
-            <button type="button" class="tool-txt" id="op-auto" aria-pressed="false" data-i18n="ng.auto">跟着我的水平</button>
-            <span class="setting-note" id="op-you"></span>
+            <div class="op-follow">
+              <button type="button" class="tool-txt" id="op-auto" aria-pressed="false" data-i18n="ng.auto">跟着我的水平</button>
+              <span class="setting-note" id="op-you"></span>
+            </div>
           </div>
           <div class="setting-row stack" id="row-color">
             <span class="setting-k" data-i18n="side.color">执子</span>
@@ -1465,6 +1469,15 @@
               <button type="button" data-tc="5" title="每方 5 分钟" data-i18n-title="tip.clock.5">5</button>
               <button type="button" data-tc="10" title="每方 10 分钟" data-i18n-title="tip.clock.10">10</button>
               <button type="button" data-tc="15+10" title="每方 15 分钟，每步加 10 秒" data-i18n-title="tip.clock.15plus10">15+10</button>
+            </div>
+          </div>
+          <!-- 34.0: the coach beside the game (play-coach.js) -->
+          <div class="setting-row stack" id="row-coachsay">
+            <span class="setting-k" data-i18n="ng.coach">教练</span>
+            <div class="theme-row wrap" id="coach-seg" role="group" aria-label="教练" data-i18n-aria="ng.coach">
+              <button type="button" data-coach="off" data-i18n="coach.off">关</button>
+              <button type="button" data-coach="after" class="active" title="说刚才那步换来什么，不影响计分" data-i18n-title="tip.coach.after" data-i18n="coach.after">走完后说</button>
+              <button type="button" data-coach="before" title="走之前指出哪个子有危险；这盘不计等级分" data-i18n-title="tip.coach.before" data-i18n="coach.before">走之前提醒</button>
             </div>
           </div>
           <details class="ng-custom" id="ng-custom">
@@ -1487,10 +1500,11 @@
             </div>
           </details>
         </div>
-        <div class="close-row end">
-          <button type="button" class="tool-btn" id="ng-cancel" data-i18n="act.cancel">取消</button>
-          <button type="button" class="tool-btn primary" id="ng-start" data-i18n="ng.start">开始</button>
         </div>
+        <!-- 34.0: under the one you are about to play -->
+        <div class="close-row">
+          <button type="button" class="tool-btn primary" id="ng-start" data-i18n="ng.start">开始</button>
+          <button type="button" class="tool-btn" id="ng-cancel" data-i18n="act.cancel">取消</button>
         </div>
       </div>
     </div>

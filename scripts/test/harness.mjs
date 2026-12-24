@@ -157,7 +157,7 @@ export const allSourceExcept = (...owners) =>
 // the dictionaries — are Chinese by design. A module carved out of app.js
 // joins this list in the same PR, so the rules follow the code they were
 // written for.
-export const APP_MODULES = ["app.js", "appearance-ui.js", "settings-ui.js", "shell.js", "prefs-ui.js", "review-pass.js", "review/eval-graph.js", "review/eval-curve.js", "review/retry.js", "review/panel.js", "review/lines.js", "review/analysis.js", "review/board-marks.js",
+export const APP_MODULES = ["app.js", "appearance-ui.js", "settings-ui.js", "shell.js", "prefs-ui.js", "review-pass.js", "review/eval-graph.js", "review/eval-curve.js", "review/retry.js", "review/panel.js", "review/report-card.js", "review/lines.js", "review/analysis.js", "review/board-marks.js",
   "trainer/content.js", "trainer/lessons.js", "trainer/lessons-lazy.js", "trainer/puzzles.js", "trainer/today.js", "trainer/coach.js", "trainer/puzzle-modes.js",
   "trainer/puzzle-book.js", "trainer/puzzle-rating.js", "trainer/puzzle-openings.js", "trainer/puzzle-mine.js", "trainer/guess.js",
   "me-page.js", "game-end.js", "save-slots.js", "material-strip.js", "review/moments.js", "opponents-ui.js", "io.js", "io-lazy.js", "game-controller.js", "notices.js", "toast-place.js", "trainer/train-bar.js", "play-hint.js", "about-lazy.js", "turn.js"];

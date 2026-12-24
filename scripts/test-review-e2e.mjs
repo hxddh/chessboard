@@ -31,6 +31,14 @@ import { OPERA, playOpera, analyseOpera, scriptOpera } from "./lib/opera-fixture
 import { Chess } from "../src/web/js/chess.js";
 import { ChessReview } from "../src/web/js/review.js";
 
+/** 34.0: a game you sat in opens on its short lesson; the whole report is behind 看完整报告. */
+async function toReport(pg) {
+  await pg.waitForSelector("#ls-report", { state: "visible", timeout: 10000 });
+  await pg.click("#ls-report");
+  await pg.waitForSelector("#rv-summary", { state: "visible", timeout: 10000 });
+}
+
+
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, "..", "src", "web");
 
@@ -1942,6 +1950,7 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
   });
   await settle(pg);
   await analyseOpera(pg);
+  await toReport(pg);
   const s = await pg.evaluate(() => { const e = document.getElementById("rv-summary"); return e && !e.hidden ? e.textContent : null; });
   assert(!!s && /^莉娜 · 你认输时胜率还有 \d+% —— 这盘本来还能下下去。$/.test(s), "14.0 B：领先时认输的那局，总结说的是认输（「" + s + "」）");
   // and the key moments lead with yours: you are White here
@@ -1991,6 +2000,7 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
   });
   await settle(pg);
   await analyseOpera(pg);
+  await toReport(pg);
   const s = await pg.evaluate(() => { const e = document.getElementById("rv-summary"); return e && !e.hidden ? e.textContent : null; });
   assert(!!s && /^莉娜：这盘最要紧的是第 9 步——你的胜率从 \d+% 掉到 \d+%。$/.test(s),
     "M2：人机对局的总结是对手说的，讲你掉得最多的那一步（「" + s + "」）");

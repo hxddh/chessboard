@@ -152,8 +152,9 @@ function tokenize(input, opts) {
     const at = (re, from) => { re.lastIndex = from == null ? i : from; return re.exec(text); };
     let m;
     // results before move numbers: "1-0" also starts with a digit
-    if ((m = at(/(1-0|0-1|1\/2-1\/2|\*)(?![\w/-])/y))) {
-      tokens.push({ type: "result", text: m[1], pos: start });
+    // 34.0: and as word processors write them — 1–0, ½–½
+    if ((m = at(/(1[-\u2013\u2014]0|0[-\u2013\u2014]1|(?:1\/2|\u00bd)[-\u2013\u2014](?:1\/2|\u00bd)|\*)(?![\w/\u2013\u2014-])/y))) {
+      tokens.push({ type: "result", text: m[1].replace(/\u00bd/g, "1/2").replace(/[\u2013\u2014]/, "-"), pos: start });
       i += m[0].length;
       continue;
     }
@@ -552,7 +553,7 @@ function splitGamesWith(input, opts) {
     const t = tokens[k];
     if (t.type === "open") depth++;
     else if (t.type === "close") depth = Math.max(0, depth - 1);
-    const boundary = (t.type === "tag" && inMoves) || (t.type !== "tag" && afterResult);
+    const boundary = (t.type === "tag" && inMoves) || (t.type !== "tag" && t.type !== "comment" && t.type !== "nag" && afterResult); // 34.0: `1-0 {White resigned}` is the end of its game, not another one
     if (boundary) {
       // the tokenizer dropped the move number before a first move; the chunk
       // should still begin with it. 7.5: looked for in a short window before

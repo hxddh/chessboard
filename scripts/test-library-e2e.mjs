@@ -2768,26 +2768,34 @@ let t5Export = "";
     const b = document.getElementById("lib-block");
     return !!b && b.classList.contains("empty");
   });
-  // every frame from here: the most games the page ever said it had
-  await page.evaluate(() => {
-    window.__maxLib = 0;
+  // every frame from here, and (34.0) through the restart that ends a clear:
+  // the most games the page ever said it had
+  const sample = () => {
     const count = () => {
+      if (!window.__chess) return 0;
       const st = document.getElementById("lib-meta");
       const m = st && !st.hidden ? /\d+/.exec(st.textContent || "") : null;
       return Math.max(window.__chess.library().games.length, m ? Number(m[0]) : 0);
     };
-    const tick = () => { window.__maxLib = Math.max(window.__maxLib, count()); requestAnimationFrame(tick); };
+    const tick = () => {
+      sessionStorage.setItem("t.max", String(Math.max(Number(sessionStorage.getItem("t.max") || 0), count())));
+      sessionStorage.setItem("t.n", String(Number(sessionStorage.getItem("t.n") || 0) + 1));
+      requestAnimationFrame(tick);
+    };
     tick();
-  });
+  };
+  await page.addInitScript(sample);
+  await page.evaluate(sample);
+  await page.evaluate(() => { window.__beforeRestart = true; });
   release();
-  await page.waitForFunction(() => window.__chess.library().ready, null, { timeout: 15000 }).catch(() => {});
+  const restarted = await page.waitForFunction(() => !window.__beforeRestart && window.__chess && window.__chess.library().ready, null, { timeout: 15000 }).then(() => true, () => false);
   await page.waitForTimeout(600);
-  const seen = await page.evaluate(() => window.__maxLib);
+  const { seen, frames } = await page.evaluate(() => ({ seen: Number(sessionStorage.getItem("t.max")), frames: Number(sessionStorage.getItem("t.n")) }));
   const lib = await libOf(page);
   assert(hadSum && early && emptyNow,
     `30.0 块慢到时清除全部存档：清完立刻是空库的样子，不再停在「正在读取」（有摘要 ${hadSum}，块未到 ${early}，空态 ${emptyNow}）`);
-  assert(seen === 0 && lib && lib.games.length === 0,
-    `30.0 …块到之后旧棋一帧也不出现（最多 ${seen} 局，最后 ${lib && lib.games.length} 局）`);
+  assert(restarted && frames > 10 && seen === 0 && lib && lib.games.length === 0,
+    `30.0 …块到之后、重新打开之后，旧棋一帧也不出现（看了 ${frames} 帧，最多 ${seen} 局，最后 ${lib && lib.games.length} 局）`);
   assert(!errs.length, "30.0 …全程零 JS 异常", errs.join(" | "));
   await ctx.close();
 }

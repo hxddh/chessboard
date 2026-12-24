@@ -38,7 +38,10 @@ const nonce = (tag) => tag + Date.now().toString(36) + Math.random().toString(36
  *   ChessLazy, Audio2, loadChunk, atBoot (selftest-boot.js SELFTEST_BOOT),
  *   useLang(id), langId(), importPgnToLibrary(text, label)
  */
-export function runSelftest(mode, d) {
+export async function runSelftest(mode, d) {
+  // 34.0: the launch before may have ended before its localStorage was on disk;
+  // the page then takes the newer file and reloads, and the run is that page's
+  if ((await d.Persist.recovered().catch(() => "")) === "restored") return;
   const t = { within, errText, nonce };
   return mode === true ? runChecks(d, t) : runScenario(String(mode), Object.assign({}, d, t));
 }

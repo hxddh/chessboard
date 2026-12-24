@@ -322,8 +322,13 @@ async function runAn(page, sel, ms) {
   await page.click(sel);
   await until(() => anBusy(page), 3000, 50);
   await until(async () => !(await anBusy(page)), ms);
-  return Date.now() - t0;
+  const took = Date.now() - t0;
+  await cardIn(page);
+  return took;
 }
+
+/** 34.0: the report card is a chunk of its own, asked for as the pass starts: painted before it is read. */
+const cardIn = (page) => until(() => page.evaluate(() => { const e = document.getElementById("acc-line"); return !!e && !e.hidden && !!e.textContent.trim(); }), 5000, 50);
 
 /** What the page shows of an analysis: the marks (with their ply), the accuracy line. */
 const readAn = (page) => page.evaluate(() => {
@@ -485,7 +490,9 @@ await scenario("分析/精析", async () => {
     await page.click(sel);
     await until(busy, 3000, 50);
     await until(async () => !(await busy()), ms);
-    return Date.now() - t0;
+    const took = Date.now() - t0;
+    await cardIn(page);
+    return took;
   };
   const read = () => page.evaluate(() => {
     const acc = document.getElementById("acc-line");
@@ -514,6 +521,25 @@ await scenario("分析/精析", async () => {
   assert(!/停/.test(r.btn) && r.tags.some((t) => t === "?" || t === "??") && !!r.acc,
     "精析：" + (msDeep / 1000).toFixed(1) + " 秒完成，标注和精准度都还在", JSON.stringify(r));
   assert(!errs.length, "分析：页面没有报错", errs.join(" / "));
+  await ctx.close();
+});
+
+// 34.0: the report card asked for as the pass starts, and painted once it comes — even after the pass is over
+await scenario("报告卡晚到", async () => {
+  const { ctx, page, errs } = await openPage({ mode: "pvp" });
+  const held = { go: null, asked: 0 };
+  await page.route(/chunk-reportcard\.js/, async (route) => { held.asked++; await new Promise((r) => { held.go = r; }); await route.continue(); });
+  await openPgn(page, TRAP);
+  assert(held.asked === 0, "报告卡晚到：没分析就不去取报告卡", held.asked);
+  await page.click("#an-run");
+  assert(await until(() => held.asked, 3000, 50) && await anBusy(page), "报告卡晚到：分析一开始就去取，不等它结束", held.asked);
+  await until(async () => !(await anBusy(page)), 60000);
+  const before = (await readAn(page)).acc;
+  held.go();
+  await cardIn(page);
+  const after = (await readAn(page)).acc;
+  assert(!before && /%/.test(after) && held.asked === 1, "报告卡晚到：分析结束之后才到，也照样画出来", JSON.stringify({ before, after, asked: held.asked }));
+  assert(!errs.length, "报告卡晚到：页面没有报错", errs.join(" / "));
   await ctx.close();
 });
 
@@ -2290,7 +2316,7 @@ await scenario("第一盘棋", async () => {
   // 悔棋: the game goes on, unrated, and the page says so while it happens
   await page.click("#undo");
   await page.waitForTimeout(400);
-  assert(await page.evaluate(() => window.__toasts.includes("用过提示或悔棋，这盘不计分")), "帮忙不计分：第一次悔棋时说一声这盘不计分");
+  assert(await page.evaluate(() => window.__toasts.includes("用过提示、悔棋或走前提醒，这盘不计分")), "帮忙不计分：第一次悔棋时说一声这盘不计分");
   assert(!errs.length, "第一周：页面没有报错", errs.join(" / "));
   await ctx.close();
 });
@@ -2301,7 +2327,7 @@ await scenario("帮忙不计分", async () => {
   await page.waitForFunction(() => !!window.CHESS_OPPONENTS, null, { timeout: 10000 }).catch(() => {});
   const before = await nameAbove(page);
   await page.click("#btn-hint");
-  assert(await until(() => page.evaluate(() => window.__toasts.some((x) => /用过提示或悔棋，这盘不计分/.test(x))), 15000), "帮忙不计分：第一次提示时说一声这盘不计分");
+  assert(await until(() => page.evaluate(() => window.__toasts.some((x) => /用过提示、悔棋或走前提醒，这盘不计分/.test(x))), 15000), "帮忙不计分：第一次提示时说一声这盘不计分");
   await page.keyboard.press("Escape");
   await clickMove(page, "h5", "f7");
   await page.waitForTimeout(900);
@@ -2348,9 +2374,32 @@ await scenario("一件事", async () => {
   await page.click("#confirm-ok");
   await until(() => page.evaluate(() => (JSON.parse(localStorage.getItem("chess.stats") || "{}").games || []).some((x) => x.acc != null)), 60000);
   await page.evaluate(() => { const b = [...document.querySelectorAll("#go-card button")].find((x) => /复盘/.test(x.textContent)); if (b) b.click(); });
+  // 34.0: the review of your own game opens as a short lesson — one thing, ask, answer, wrap
+  // (a piece is a figure here, not a letter: Bxf6 reads 「xf6」)
+  const ls = () => page.evaluate(() => { const e = document.getElementById("ls"); return e && e.offsetParent ? e.innerText.replace(/\s+/g, " ") : null; });
+  const said = await until(ls, 15000);
+  assert(/第 13 回合/.test(said || "") && !/xf6/.test(said || ""), "34.0 短课：第一屏只说一件事，不说答案（" + said + "）");
+  assert(!(await page.isVisible("#rv-km")), "34.0 短课：完整报告这时不在屏上");
+  await page.click("#ls-go");
+  await page.waitForTimeout(700);
+  const ask = await ls();
+  assert(/找一步更好的/.test(ask || "") && !/xf6/.test(ask || ""), "34.0 短课：第二屏请你自己走，答案不露出来", ask);
+  await clickMove(page, "g5", "f6");
+  const ans = await until(async () => { const x = await ls(); return /找到了\s*xf6/.test(x || "") && !/找一步更好的/.test(x) ? x : null; }, 20000);
+  assert(!!ans, "34.0 短课：走对 Bxf6 之后才说答案和原因", await ls());
+  // on through any second question to the last page
+  for (let k = 0; k < 6 && !(await page.isVisible("#ls-again")); k++) {
+    if (await page.isVisible("#ls-go")) await page.click("#ls-go");
+    else if (await page.isVisible("#ls-show")) await page.click("#ls-show");
+    await page.waitForTimeout(700);
+  }
+  assert(await page.isVisible("#ls-again"), "34.0 短课：最后一屏是「再下一盘」", await ls());
+  assert((await minesOf(page)).some((m) => m.played === "Qf3"), "34.0 短课：这一步已经记下，过几天再考");
+  await page.click("#ls-report");
+  // …and the whole report is one click away, on the same move
   const one = await until(() => page.evaluate(() => { const e = document.getElementById("rv-work"); return e && e.offsetParent && /这盘就记一件事/.test(e.textContent) ? e.textContent.replace(/\s+/g, " ") : null; }), 10000);
   const card = await page.evaluate(() => document.getElementById("rv-km").textContent);
-  assert(!!one && /第 13 步/.test(one) && /13\./.test(card), "一件事：复盘说的是一件事，下面的卡片就停在那一步（" + one + "）", card.slice(0, 120));
+  assert(!!one && /第 13 步/.test(one) && /13\./.test(card), "一件事：完整报告说的是同一件事，下面的卡片就停在那一步（" + one + "）", card.slice(0, 120));
   await page.click('#rv-km [data-act="show"]');
   const told = await until(() => page.evaluate(() => { const e = document.querySelector("#rv-km .km-shown"); return e ? e.textContent : null; }), 20000);
   assert(/^走到这里，你丢了 后/.test(told || ""), "一件事：「看对方怎么走」走完，说出丢了什么（" + told + "）");

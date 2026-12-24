@@ -147,7 +147,7 @@ export async function run() {
         // the row's memo key (reconcile): compared, never shown
         'library-page.js: (g) => [store.ui.langId, g.src === "local" ? localLabel(g) : d.libraryLabel(g) + LibraryQuery.siteOf(g), subOf(g),',
         // a list entry's tick, number and length around the puzzle's name: marks, not words
-        'trainer/puzzles.js: b.textContent = (store.session.puzzleState.solved[p.id] ? "✓ " : "") + (i + 1) + ". " + puzzleName(p) + (len && "  " + len);',
+        'trainer/puzzle-book.js: b.textContent = (store.session.puzzleState.solved[p.id] ? "✓ " : "") + (i + 1) + ". " + puzzleName(p) + (len && "  " + len);',
       ];
       const hits = [];
       for (const [file, text] of WEB_MODULES) {

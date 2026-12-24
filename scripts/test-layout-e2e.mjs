@@ -2367,7 +2367,8 @@ if (scenario()) {
     };
   });
   assert(vs.label && vs.shown && !vs.active, "lesson 1 has no sparring partner, so the opponent's strip is the lesson's label (" + JSON.stringify(vs) + ")");
-  assert(!!vs.name && vs.name === vs.head, "…and it reads the lesson's number and unit (" + vs.name + " / " + vs.head + ")");
+  // 34.0: the strip says the unit and the column the number — through 33.0 both said both
+  assert(!!vs.name && !/第 \d+ 课/.test(vs.name) && /^第 1 课/.test(vs.head) && !vs.head.includes(vs.name), "…and it reads the unit, the column the lesson's number, neither twice (" + vs.name + " / " + vs.head + ")");
   // 33.0: the column opens on the lesson's own title, large, with the number
   // and the unit as a small line over it (through 32.0 the title was drawn
   // on the strip alone, and the column began mid-sentence)
@@ -3302,10 +3303,13 @@ if (scenario()) {
   const openDialogBridge = async (answer, supported) => {
     const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 }, locale: "zh-CN" });
     await ctx.addInitScript(([a, sup]) => {
-      localStorage.setItem("chess.settings", JSON.stringify({
-        mode: "ai", langId: "zh-CN", soundOn: false, appearance: "dark", boardId: "wood" }));
-      localStorage.setItem("chess.panelOpen", "1");
-      localStorage.setItem("chess.stats", JSON.stringify({ v: 1, games: 3 }));
+      if (!sessionStorage.getItem("seeded")) { // once: 34.0 clears by starting the page again
+        sessionStorage.setItem("seeded", "1");
+        localStorage.setItem("chess.settings", JSON.stringify({
+          mode: "ai", langId: "zh-CN", soundOn: false, appearance: "dark", boardId: "wood" }));
+        localStorage.setItem("chess.panelOpen", "1");
+        localStorage.setItem("chess.stats", JSON.stringify({ v: 1, games: 3 }));
+      }
       window.__asked = [];
       window.zero = {
         on: () => () => {}, invoke: async () => ({}),
@@ -3351,7 +3355,7 @@ if (scenario()) {
   {
     const { ctx, page } = await openDialogBridge("primary", true);
     await toData(page);
-    await page.click("#clear-save");
+    await Promise.all([page.waitForEvent("load"), page.click("#clear-save")]); // 34.0: the page starts again
     await page.waitForTimeout(900);
     assert((await saved(page)) === null, "答「清除」,存档真的没了");
     await ctx.close();

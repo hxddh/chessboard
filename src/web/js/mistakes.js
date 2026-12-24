@@ -366,7 +366,9 @@ function queueFresh(missed, ids, now, onMiss) {
   let n = 0;
   for (const id of ids || []) {
     if (missed[id]) continue;
-    missed[id] = onMiss(undefined, now);
+    // 34.0: `q` — the game queued it, nobody has answered it yet: the first
+    // answer given is a first answer, and counts (puzzle-rating.js markMissed)
+    missed[id] = Object.assign(onMiss(undefined, now), { q: 1 });
     n++;
   }
   return n;

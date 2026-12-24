@@ -78,6 +78,18 @@ function attempts(table) {
   return out;
 }
 
+/**
+ * …per motif, the theme sets included: the motifs no banked puzzle carries
+ * are drilled there. 34.0: one count for this week's focus (coach.js) and
+ * today's step — counted off `mtally` alone, a 「悬子」 step never ended.
+ */
+function motifAttempts(st) {
+  const out = attempts((st && st.mtally) || {}), th = attempts((st && st.themes) || {});
+  for (const [m, k] of [["hanging", "hanging"], ["backRank", "backRank"], ["discoveredAttack", "discoveredAttack"],
+    ["promotion", "promotion"], ["mateThreat", "def"]]) if (th[k]) out[m] = (out[m] || 0) + th[k];
+  return out;
+}
+
 /** Midnight of `now`'s day, local time. */
 function dayStart(now) {
   const x = new Date(now);
@@ -96,7 +108,9 @@ function today(st, ls, games, now) {
   const lesson = Object.values(ls.done || {}).filter(at).length + Object.values((ls.eg && ls.eg.done) || {}).filter(at).length;
   // 24.0 W6: the placement's answers count — its entry carries how many it took
   const puzzle = ((st && Array.isArray(st.rhist)) ? st.rhist : []).filter((h) => Number(h.t) >= from)
-    .reduce((n, h) => n + (h.place ? Number(h.n) || 0 : 1), 0);
+    .reduce((n, h) => n + (h.place ? Number(h.n) || 0 : 1), 0)
+    // 34.0: and the reviews — three done from 「先清复习 3 题」 read 题 0/5
+    + (st && st.rvd && Number(st.rvd.t) >= from ? Number(st.rvd.n) || 0 : 0);
   const game = (games || []).filter((g) => Number(g.t) >= from).length;
   const c = { lesson, puzzle, game };
   c.done = Object.keys(TODAY_GOALS).every((k) => c[k] >= TODAY_GOALS[k]);
@@ -159,4 +173,4 @@ export function badges(list, s, seen) {
   return out;
 }
 
-export const ChessTally = { TODAY_GOALS, solvedIn, opSolved, progressIn, solvedTotal, first, attempts, dayStart, today, placement };
+export const ChessTally = { TODAY_GOALS, solvedIn, opSolved, progressIn, solvedTotal, first, attempts, motifAttempts, dayStart, today, placement };

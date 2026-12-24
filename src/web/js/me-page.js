@@ -232,6 +232,7 @@ export function createMePage(d) {
     if (hist.length) parts.push(ratingLabel());
     if (owed || tomorrow) parts.push(tf("rec.due", [owed, tomorrow]));
     head.hidden = !parts.length;
+    setTxt(head.querySelector("h2"), t(hist.length ? "rec.rating" : "pz.review")); // 34.0: no rating yet, no such heading
     setBig(meta, tdot(...parts));
     meta.title = hist.length ? ratingTip() : "";
     rcv.hidden = hist.length < 2;

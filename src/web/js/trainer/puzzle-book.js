@@ -35,7 +35,7 @@ import { isThemeCat, THEME_CAT, isGroupCat, GROUP_CAT } from "./puzzle-modes.js"
 export function createPuzzleBook(d) {
   const {
     MINED_ORDINAL, Persist, RepUI, Modes, renderAchievements, renderRecordEntry, renderStats,
-    store, sync, t, toast,
+    store, sync, t, tf, toast, puzzleName,
   } = d;
 
   // --- puzzle mode: tactics trainer (data in puzzles.js, pure chess.js) ---
@@ -423,10 +423,33 @@ export function createPuzzleBook(d) {
       : ALL_PUZZLES.filter((p) => p.cat === cat);
   }
 
+  /** The kind's own list, under its fold: every puzzle in it, the one on the board marked. */
+  function paintBookList(list) {
+    // 9.0 S3: a kind holds thousands of puzzles — the list is drawn only
+    // while its fold is open (opening it syncs), not on every sync
+    const listEl = document.getElementById("puzzle-list");
+    const fold = document.getElementById("pz-list-fold");
+    if (listEl && fold && !fold.open) listEl.replaceChildren();
+    else if (listEl) {
+      listEl.replaceChildren();
+      list.forEach((p, i) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "lesson-item" + (i === store.session.puzzle.idx ? " current" : "");
+        b.dataset.i = String(i);
+        // opening drills carry their length: "how much is there to remember"
+        // is the first thing anyone wants to know before starting one
+        const len = isOpeningCat(p.cat) ? tf("pz.moveN", [Math.ceil(p.line.length / 2)]) : "";
+        b.textContent = (store.session.puzzleState.solved[p.id] ? "✓ " : "") + (i + 1) + ". " + puzzleName(p) + (len && "  " + len);
+        listEl.appendChild(b);
+      });
+    }
+  }
+
   return {
     onMinedArrived, ALL_PUZZLES, Library, Mistakes, loadMines, saveMines, Progress, Planner,
     saveProgress, bookNow, isOpeningCat, isRatedCat, openingTreeFor, puzzleTier,
     loadPuzzleState, savePuzzleState, Srs, Bank, Picker, owedNow, practiceLeft, reviewWaits,
-    reviewBank, puzzlesInCat, bookWaits,
+    reviewBank, puzzlesInCat, bookWaits, paintBookList,
   };
 }

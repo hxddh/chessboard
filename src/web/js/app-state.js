@@ -126,6 +126,8 @@ export function initialState() {
       hintPending: false,
       /** blunder coach: warn after ??-level moves in AI games */
       coachOn: true,
+      /** 34.0: the coach beside the game (play-coach.js): "off" | "after" the fact | "before" you move (not rated) */
+      coachSay: "after",
       personaId: "off",
       /** learn-mode runtime; null unless mode === 'learn' */
       learn: null,

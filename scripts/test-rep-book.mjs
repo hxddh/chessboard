@@ -102,14 +102,16 @@ const book = (w, b) => ({ w: R.addLines([], w || [], null).lines, b: R.addLines(
   for (let i = 0; i < want.length; i++) {
     c = B.grade(c, true, now);
     got.push(c.ivl);
-    assert(!B.isDue(c, now + c.ivl * D - 1), `第 ${i + 1} 次答对后：${c.ivl} 天减 1 ms 还不到期`);
-    assert(B.isDue(c, now + c.ivl * D), `……${c.ivl} 天整到期`);
+    // 34.0: due from that day's local midnight, not from the minute it was answered
+    const d0 = new Date(now), day = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + c.ivl).getTime();
+    assert(!B.isDue(c, day - 1), `第 ${i + 1} 次答对后：第 ${c.ivl} 天零点前 1 ms 还不到期`);
+    assert(B.isDue(c, day), `……第 ${c.ivl} 天一开始就到期`);
     now += c.ivl * D;
   }
   assert(got.join() === want.join(), "间隔阶梯 1 → 3 → 7 → 21 → 60 → 180，之后停在 180", got.join());
   const miss = B.grade(c, false, now);
   assert(miss.s === 0 && miss.due === now && B.isDue(miss, now), "答错：连对归零、立刻到期");
-  assert(B.grade(miss, true, now).due === now + D, "答错之后再答对，从 1 天重新爬");
+  assert(B.grade(miss, true, now).due === new Date(new Date(now).getFullYear(), new Date(now).getMonth(), new Date(now).getDate() + 1).getTime(), "答错之后再答对，从 1 天重新爬");
 
   // 一本书、三十天：每天只练到期的，逐条核对哪几张到期
   const bk = book(["e4 e5 Nf3 Nc6 Bb5", "e4 c5 Nf3 d6 d4"], ["e4 e5 Nf3 Nc6", "d4 d5 c4 e6"]);

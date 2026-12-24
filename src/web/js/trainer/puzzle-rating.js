@@ -12,6 +12,7 @@ import { ChessPicker as Picker } from "../picker.js";
 import { ChessProgress as Progress } from "../progress.js";
 import { ChessRating } from "../rating.js";
 import { ChessSrs as Srs } from "../srs.js";
+import { loadChunk } from "../chunk.js";
 
 /**
  * @param {object} d app.js's bag, the book (puzzle-book.js) and the trainer's `Modes` forwarder
@@ -118,6 +119,22 @@ export function createPuzzleRating(d) {
   function ratingTip() {
     return ChessRating.isProvisional(playerRating()) ? tf("tip.ratingProv", []) : "";
   }
+  /** 34.0: an answer to a puzzle that was in the queue, once per serving — what today's 复习 step counts (planner.js). */
+  function countReview(ok) {
+    const pz = store.session.puzzle, st = store.session.puzzleState;
+    if (!pz || pz.reviewed) return;
+    pz.reviewed = true;
+    st.rv = (Number(st.rv) || 0) + 1;
+    const id = pz.p.id, log = store.session.rvLog || (store.session.rvLog = {});
+    if (log[id]) log[id].again = ok; else log[id] = { ok, motif: motifKeyOf(pz.p) || null };
+    // …and what 今天 counts (tally.js today) beside the rated first answers —
+    // one this answer is about to rate is in `rhist` already
+    if (!isRatedCat(pz.p.cat) || st.solved[id] || (st.pr && st.pr[id])) {
+      const day = new Date().setHours(0, 0, 0, 0);
+      st.rvd = { t: day, n: (st.rvd && st.rvd.t === day ? Number(st.rvd.n) || 0 : 0) + 1 };
+    }
+    loadChunk("chunk-reviewend.js", "createReviewEnd").catch(() => {}); // the sitting's last page, by the time it is due
+  }
   function markMissed(id) {
     // Only a puzzle the book can still serve (7.4 D5). The one on screen can
     // outlive its book: replacing or clearing the repertoire (or a mined
@@ -133,7 +150,8 @@ export function createPuzzleRating(d) {
     if (!p) return;
     // 25.0 (review-24.0 N7): a puzzle already owed is not a new first answer —
     // a miss, then its retry with the answer shown, was 「错 2」 for one puzzle
-    const again = !!store.session.puzzleState.missed[id];
+    const was = store.session.puzzleState.missed[id], again = !!was && was.q !== 1;
+    if (was) countReview(false);
     store.session.puzzleState.missed[id] = Srs.onMiss(store.session.puzzleState.missed[id], Date.now());
     if (lc) Bank.note(store.session.puzzleState, lc);
     // 6.0 (v6-plan Q3.1): the first answer to a puzzle moves both ratings
@@ -157,6 +175,7 @@ export function createPuzzleRating(d) {
     // category, before its date) is left where it is
     const cur = store.session.puzzleState.missed[id];
     if (!Srs.isDue(cur) && !Srs.dueBy(cur, Date.now())) return;
+    countReview(true);
     const next = Srs.onSolve(store.session.puzzleState.missed[id], Date.now());
     if (next) store.session.puzzleState.missed[id] = next;
     else { delete store.session.puzzleState.missed[id]; Bank.forget(store.session.puzzleState, id); }

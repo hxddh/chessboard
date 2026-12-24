@@ -251,6 +251,7 @@ export async function run() {
         // 33.0: the accent also says how far — a bar's, a dot's, a pip's filled part
         [".lesson-dot.done", "progress"], [".lesson-dots.complete .lesson-dot", "progress"],
         [".today-pips > i.done", "progress"], [".train-seg.has-thumb::before", "the line under the chosen one of 训练's five"], [".today-bar > i", "progress"],
+        [".is-place::before", "progress: the placement's six"], [".ls-dots > .on", "progress: the review's three steps"],
         ["#lesson-task", "the line beside the one thing asked of you"],
       ]);
       const stray = [];

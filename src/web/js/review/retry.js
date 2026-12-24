@@ -362,6 +362,15 @@ export function createRetry(d) {
     if (box && box.scrollIntoView) box.scrollIntoView({ block: "nearest" });
   }
 
+  /** 34.0: 直接看答案 — the position before it, with the engine's move on the board and nothing tried */
+  function showAnswer(i) {
+    if (!store.session.retry || store.session.retry.ply !== i) startRetry(i);
+    const r = store.session.retry;
+    if (!r) return;
+    Object.assign(r, { g: new Chess(r.fen), last: null, tried: null, reply: null, cost: null, shown: true, verdict: "shown" });
+    sync();
+  }
+
   /**
    * 从错误中学 (v8-0-plan A4, Lichess's "Learn from your mistakes"): every ?
    * and ?? of this game that 再试一次 can ask, one after another — the
@@ -559,7 +568,7 @@ export function createRetry(d) {
     p("rt-ask", tf("rt.ask", [boardMoveNo(r.ply), sideName(r.side)]));
     const status = p("rt-verdict");
     status.setAttribute("role", "status");
-    if (r.verdict) {
+    if (r.verdict && r.tried) {
       const tried = document.createElement("span");
       tried.className = "why-san";
       writeSan(tried, r.tried, r.side);
@@ -646,7 +655,7 @@ export function createRetry(d) {
   }
 
   return { renderMistakeList, renderWhyLine, startRetry, retryModel, retryClick, renderRetry, clockNote, clockThought,
-    mistakeFacts, shownLine, playShown, shownFact, retryFacts, writeWhy, plyLabel, learnPlies, startLearn, mistakePlies,
+    mistakeFacts, shownLine, playShown, shownFact, retryFacts, writeWhy, showAnswer, plyLabel, learnPlies, startLearn, mistakePlies,
     /** 28.0 M2: red refutation arrow & threatened squares for ply `i`, or empty shapes */
     causeShapes: (i) => { const ex = mistakeFacts(i); return ex ? ChessExplain.causeShapes(ex, gameAt(i).fen(), Chess) : { arrows: [], circles: [] }; },
     /** 19.0 T2: the motif the reason for ply `i` names, or null */

@@ -265,6 +265,27 @@ const global = typeof window !== "undefined" ? window : globalThis;
     return e;
   }
 
+  /**
+   * 34.0: a file's bytes as text. UTF-8 unless they are not: a PGN written by
+   * an older program is in the system's own code page, and 「王」 or "Müller" came
+   * in as �, saved that way. High bytes in pairs are Chinese (GB18030); one at
+   * a time between letters, Western (Windows-1252).
+   */
+  function decodeText(buf) {
+    const b = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+    if (b[0] === 0xff && b[1] === 0xfe) return new TextDecoder("utf-16le").decode(b);
+    if (b[0] === 0xfe && b[1] === 0xff) return new TextDecoder("utf-16be").decode(b);
+    try { return new TextDecoder("utf-8", { fatal: true }).decode(b); } catch (_) { /* another encoding */ }
+    let one = 0, pairs = 0;
+    for (let i = 0; i < b.length;) {
+      let n = 0;
+      while (i + n < b.length && b[i + n] >= 0x80) n++;
+      if (n === 1) one++; else pairs += n >> 1;
+      i += n + 1;
+    }
+    try { return new TextDecoder(pairs > one ? "gb18030" : "windows-1252").decode(b); } catch (_) { return new TextDecoder().decode(b); }
+  }
+
   /** @param {number} [max] the most to read: FILE_MAX, or ALL_DATA_MAX for 导入全部数据 */
   async function readTextFile(path, max) {
     if (!hasZero()) throw new Error("no bridge");
@@ -277,7 +298,7 @@ const global = typeof window !== "undefined" ? window : globalThis;
     if (r.tooLarge) throw fileTooLargeError(r.limit);
     if (!r.bytes) throw new Error("bad read result");
     // decoded once, whole: a piece boundary can fall inside a UTF-8 sequence
-    return new TextDecoder().decode(r.bytes);
+    return decodeText(r.bytes);
   }
 
   /**
@@ -346,7 +367,7 @@ const global = typeof window !== "undefined" ? window : globalThis;
     throwIfDialogRefused(r, "open");
     if (!r.bytes) throw new Error("open: bad result");
     // decoded once, whole: a piece boundary can fall inside a UTF-8 sequence
-    return { name: String(r.name || ""), text: new TextDecoder().decode(r.bytes) };
+    return { name: String(r.name || ""), text: decodeText(r.bytes) };
   }
 
   /**
@@ -927,6 +948,7 @@ const global = typeof window !== "undefined" ? window : globalThis;
     storageGet,
     storageSet,
     storageRemove,
+    decodeText,
     onDropFiles,
     onOpenFiles,
     onAppLifecycle,

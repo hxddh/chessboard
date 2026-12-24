@@ -443,6 +443,69 @@ chk(moved >= 1, '回到前台后时钟重新走起来', `2.5 秒里走了 ${move
   await c5.close();
 }
 
+// 34.0: 训练 and back is the same game: its clocks go on, a game lost on time
+// stays lost; an old game looked at does not choose the next opponent; and
+// 清除全部存档 leaves nothing in memory for the next game to write back
+{
+  const run = async (settings, seed, fn) => {
+    const cx = await b.newContext({ viewport: { width: 1400, height: 1000 }, locale: 'zh-CN' });
+    await cx.addInitScript(([st, sd]) => {
+      if (sessionStorage.getItem('seeded')) return;
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem('chess.settings', JSON.stringify(Object.assign({ langId: 'zh-CN', soundOn: false, ob: { done: true }, playMode: 'ai', view: 'play' }, st)));
+      localStorage.setItem('chess.panelOpen', '1');
+      for (const [k, v] of Object.entries(sd)) localStorage.setItem(k, JSON.stringify(v));
+    }, [settings, seed]);
+    const p = await cx.newPage();
+    p.on('pageerror', (e) => errs.push('34.0: ' + e.message));
+    await p.goto(`http://127.0.0.1:${PORT}/`);
+    await p.waitForTimeout(1500);
+    await fn(p, (k) => p.evaluate((x) => JSON.parse(localStorage.getItem(x) || 'null'), k));
+    await cx.close();
+  };
+  const trip = async (p) => { for (const v of ['train', 'play']) { await p.click(`#rail button[data-view="${v}"]`); await p.waitForTimeout(900); } };
+  await run({ mode: 'pvp', playMode: 'pvp', timeControl: '3' }, { 'chess.save': { v: 1, pgn: '1. e4 e5', savedAt: 1, clock: { tc: '3', w: 90000, b: 80000, flag: null, started: true } } }, async (p) => {
+    await trip(p);
+    const got = await p.evaluate(() => [...document.querySelectorAll('#clock-w, #clock-b')].map((x) => x.textContent.trim()));
+    chk(got.every((x) => /^1:[12]\d$/.test(x)), '34.0 去一趟训练再回来：两只钟接着走，不重置', JSON.stringify(got));
+  });
+  await run({ mode: 'ai', difficulty: 'beginner', humanColor: 'w', timeControl: '3' }, { 'chess.save': { v: 1, pgn: '1. e4 e5', savedAt: 1, clock: { tc: '3', w: 0, b: 80000, flag: 'w', started: true }, rec: 'r1' } }, async (p, ls) => {
+    await trip(p);
+    await p.evaluate(() => window.dispatchEvent(new Event('blur')));
+    await p.waitForTimeout(600);
+    const sv = await ls('chess.save');
+    chk(sv.clock && sv.clock.flag === 'w' && sv.rec === 'r1', '34.0 超时输掉的棋：去一趟训练回来仍是超时，也仍是记过的那一局', JSON.stringify({ c: sv.clock, r: sv.rec }));
+  });
+  const now = Date.now();
+  await run({ mode: 'ai', difficulty: 'hard', oppAuto: false, humanColor: 'w' }, { 'chess.stats': { v: 2, games: [{ id: 'o1', t: now - 9e8, diff: 'beginner', color: 'w', result: 'win', ending: 'resigned', moves: 4, pgn: '1. e4 e5 2. Nf3 Nc6' }] } }, async (p, ls) => {
+    await p.click('#rail button[data-view="me"]');
+    await p.waitForSelector('#hist-body button[data-hist]', { timeout: 8000 });
+    await p.click('#hist-body button[data-hist]');
+    await p.waitForTimeout(1200);
+    // …through a restart too: the board shows that game's opponent, the next game is your own choice
+    await p.reload();
+    await p.waitForTimeout(1500);
+    const shown = (await ls('chess.settings')).difficulty;
+    await p.keyboard.press('Escape');
+    await p.click('#rail button[data-view="play"]');
+    await p.keyboard.press('n');
+    await p.waitForSelector('#newgame-modal.show', { timeout: 5000 });
+    await p.click('#ng-start');
+    await p.waitForTimeout(800);
+    const next = (await ls('chess.settings')).difficulty;
+    chk(shown === 'beginner' && next === 'hard', '34.0 打开一局旧棋：棋盘上是那盘的对手，下一盘仍是自己选的', JSON.stringify({ shown, next }));
+    await p.click('#rail button[data-view="settings"]');
+    await p.evaluate(() => document.getElementById('clear-save').click());
+    await p.waitForSelector('#confirm-ok', { state: 'visible' });
+    await Promise.all([p.waitForEvent('load', { timeout: 10000 }), p.click('#confirm-ok')]);
+    await p.waitForTimeout(1500);
+    const st = await ls('chess.stats');
+    chk(!st || !st.games.length, '34.0 清除全部存档：重新打开后没有旧对局', JSON.stringify(st));
+    const mem = await p.evaluate(() => document.querySelectorAll('#hist-body button[data-hist]').length);
+    chk(mem === 0, '34.0 …内存里也没有', String(mem));
+  });
+}
+
 console.log('\nJS 异常:', errs.length ? errs : '无');
 console.log(bad ? `\n${bad} 项不对` : '\n全部通过');
 await b.close(); sv.close();

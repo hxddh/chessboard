@@ -58,6 +58,7 @@ import { createPuzzleRating } from "./puzzle-rating.js";
 import { createPuzzleHint } from "./puzzle-hint.js";
 import { createVisual } from "./visual.js";
 import { tdot } from "../tdot.js";
+import { createReviewEnding } from "./review-end-lazy.js";
 
 /**
  * @param {object} d everything this module borrows from app.js
@@ -69,7 +70,7 @@ export function createPuzzlesUI(d) {
     gameReset, invalidateEngine, kingSquare, loadHistoryRecord, loadLibraryEntry, loadStats, maybeEngineTurn,
     motifKeyOf, moveSound, puzzleIdea, puzzleMotif, puzzleName, goalName, renderPuzzleTally, renderRepertoire,
     resetClocks, sanHistory, saveGame, saveSettings, selectSquare, setIcon, setText, setViewIndex, sideName,
-    startLearn, stopLearn, store, sync, t, tf, toast, switchMode, setSideTab, drawRatingTrend,
+    startLearn, stopLearn, store, sync, t, tf, toast, switchMode, setSideTab, drawRatingTrend, playNext,
   } = d;
 
   // v8-2-plan F1: the parts, in the order the old file ran them. The book
@@ -78,7 +79,7 @@ export function createPuzzlesUI(d) {
   const Book = createPuzzleBook({ ...d, Modes: { themeList: (id) => Modes.themeList(id), groupList: (g) => Modes.groupList(g) } });
   const {
     saveProgress, bookNow, isOpeningCat, openingTreeFor, puzzleTier, savePuzzleState, owedNow,
-    reviewWaits, reviewBank, puzzlesInCat, bookWaits,
+    reviewWaits, reviewBank, puzzlesInCat, bookWaits, paintBookList,
   } = Book;
   const Rating = createPuzzleRating({ ...d, ...Book, Modes: { rateThemes: (p, score, r) => Modes.rateThemes(p, score, r) } });
   const { playerRating, puzzleRatingOf, ratePuzzleOnce, markMissed, clearMissed } = Rating;
@@ -149,6 +150,7 @@ export function createPuzzlesUI(d) {
   function seatPuzzle(cat, idx, p, run) {
     if (!p) p = puzzlesInCat(cat)[idx];
     if (!p) return;
+    End.hide();
     // 19.0 S6: `shownR` is the difficulty as the puzzle started (the first answer moves it; a retry keeps it)
     const was = store.session.puzzle, shownR = was && was.p.id === p.id && was.cat === cat ? was.shownR : puzzleRatingOf(p);
     store.session.puzzle = { cat, idx, p, g: p.fen ? new Chess(p.fen) : new Chess(), stage: 0, done: false, misses: 0, usedAnswer: false, helpArrow: null, last: null, rated: false, opPath: isOpeningCat(p.cat) ? [] : null, run: run || null, shownR };
@@ -207,7 +209,7 @@ export function createPuzzlesUI(d) {
     if (idx < 0) idx = 0;
     startPuzzleAt(cat, idx);
   }
-  function stopPuzzles() { Modes.endRun(); store.session.run = null; store.session.puzzle = null; }
+  function stopPuzzles() { End.off(); Modes.endRun(); store.session.run = null; store.session.puzzle = null; }
 
   function puzzleModel() {
     const g = store.session.puzzle.g;
@@ -601,6 +603,7 @@ export function createPuzzlesUI(d) {
     store.session.analysis = null;
     store.game.recordedId = null;
     gameReset();
+    store.game.imported = false; store.session.sparBook = null; // 34.0: left from a .pgn on the board, the engine never answered (ownSide)
     gameLoadPgn(line, { sloppy: true });
     store.game.selection = null;
     store.session.hintMove = null;
@@ -701,6 +704,9 @@ export function createPuzzlesUI(d) {
     };
   }
 
+  // 34.0: the page a review ends on (trainer/review-end-lazy.js)
+  const End = createReviewEnding({ store, t, sync, dailyJump, playNext, smartNext, left: () => puzzlesInCat("review").length });
+
   function nextPuzzle() {
     // 19.0 S6: 下一题 is the panel's one way on (为你出一题 and 先清复习 were
     // two more): from a finished run's card or an empty board, the picker's
@@ -715,7 +721,10 @@ export function createPuzzlesUI(d) {
     // item. Where the current step is this category, that is still the move.
     const d = store.session.daily;
     const step = d && d.steps[d.i];
+    // 34.0: a review ends in what it came to (review-end.js), not in the next thing
+    if (step && !dailyStepIsHere(step) && !End.on && store.session.puzzle.cat === "review" && End.show()) return;
     if (step && !dailyStepIsHere(step) && dailyJump(step)) { store.commit("session", "sync"); return; }
+    if (End.on) { End.go(); return; }
     if (store.session.puzzle.cat === "review" && reviewWaits(nextPuzzle)) return;
     // (a puzzle just solved after a miss is still owed, but not again at once)
     const pc = store.session.puzzle.cat, here = store.session.puzzle.done && Srs.isDue(store.session.puzzleState.missed[store.session.puzzle.p.id], Date.now());
@@ -736,6 +745,7 @@ export function createPuzzlesUI(d) {
     if (store.session.puzzle.cat === "review") {
       // a clean re-solve shrinks the queue; graduate to m1 when it empties
       if (!list.length) {
+        if (End.show()) return;
         const left = Object.keys(store.session.puzzleState.missed || {}).length; // 18.0 R5: today ≠ cleared
         toast(left ? tf("pz.reviewTodayDone", [left]) : t("pz.reviewEmptyDone")); store.session.puzzleState.cat = "m1"; savePuzzleState();
         startPuzzles();
@@ -844,6 +854,7 @@ export function createPuzzlesUI(d) {
         : tf("pz.solvedCount", solvedOf());
     }
     syncOpSideSeg(store.session.puzzle.cat);
+    End.paint();
     paintDrill(sec);
     const task = document.getElementById("puzzle-task");
     if (task) {
@@ -880,25 +891,7 @@ export function createPuzzlesUI(d) {
     // 19.0 S6: the after-solve 先清复习 nudge went: 下一题 itself goes to the reviews owed
     const next = document.getElementById("puzzle-next");
     if (next) next.classList.toggle("primary", store.session.puzzle.done && !canPlayOn);
-    // 9.0 S3: a kind holds thousands of puzzles — the list is drawn only
-    // while its fold is open (opening it syncs), not on every sync
-    const listEl = document.getElementById("puzzle-list");
-    const fold = document.getElementById("pz-list-fold");
-    if (listEl && fold && !fold.open) listEl.replaceChildren();
-    else if (listEl) {
-      listEl.replaceChildren();
-      list.forEach((p, i) => {
-        const b = document.createElement("button");
-        b.type = "button";
-        b.className = "lesson-item" + (i === store.session.puzzle.idx ? " current" : "");
-        b.dataset.i = String(i);
-        // opening drills carry their length: "how much is there to remember"
-        // is the first thing anyone wants to know before starting one
-        const len = isOpeningCat(p.cat) ? tf("pz.moveN", [Math.ceil(p.line.length / 2)]) : "";
-        b.textContent = (store.session.puzzleState.solved[p.id] ? "✓ " : "") + (i + 1) + ". " + puzzleName(p) + (len && "  " + len);
-        listEl.appendChild(b);
-      });
-    }
+    paintBookList(list);
   }
 
   /** The puzzle panel's controls — wired from app.js's boot as before (v8-0-plan F4). */

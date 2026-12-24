@@ -247,6 +247,12 @@
     html { --root-size: 16px; font-size: var(--root-size); }
     html[data-text="s"] { --root-size: 15px; }
     html[data-text="l"] { --root-size: 18px; }
+    /* 34.0: a big window is sat further from — the words grow with the board */
+    @media (min-width: 1800px) and (min-height: 940px) {
+      html { --root-size: 18px; }
+      html[data-text="s"] { --root-size: 16px; }
+      html[data-text="l"] { --root-size: 20px; }
+    }
 
     :root {
       --bg: var(--surface);
@@ -684,9 +690,10 @@
        use; seventy-five <b>, <strong> and headings were drawn at it wherever
        no rule said otherwise. They take the one emphasis there is. */
     b, strong, h1, h2, h3, h4 { font-weight: 600; }
+    .door-ask .pick-item, .door-placed .pick-item.primary { font-weight: 600; }
     /* 33.0: a view's title — a column's 26, a page's 34, a hero's 46 — is set
        tighter than the text (the one tracking in the sheet) */
-    .ol-name, .lesson-title, #puzzle-task, .acc-num, .pz-hero-v, .page-h, .me-first-h, .today-hero-title, .ng-name, .idle-name { font-weight: 600; letter-spacing: -0.02em; }
+    .ol-name, .lesson-title, #puzzle-task, .acc-num, .pz-hero-v, .page-h, .me-first-h, .today-hero-title, .ng-name, .cc-h, .idle-turn, .door h3, .door-num { font-weight: 600; letter-spacing: -0.02em; }
     /* clip, not hidden: hidden is still a scroll container, and focus landing in
        a parked drawer scrolled the whole app up */
     #app { position: relative; height: 100%; width: 100%; overflow: hidden; overflow: clip; }
@@ -749,7 +756,7 @@
     .tool-btn.primary:hover { background: color-mix(in srgb, var(--accent) 88%, var(--text)); }
     .tool-btn:disabled, .icon-btn:disabled { opacity: .4; cursor: default; transform: none; }
     #app {
-      --side-w: clamp(284px, 0.255 * var(--pv-w), 420px);
+      --side-w: clamp(284px, 0.255 * var(--pv-w), 460px);
       --gap: clamp(24px, 0.038 * var(--pv-w), calc(2 * 32px));
       /* the row of things to do with this game where it stands under the board,
          and what a drawer keeps below that (portrait windows, further down) */
@@ -1169,6 +1176,17 @@
     .opening-line.vacant {
       visibility: hidden; height: calc(var(--ctl-h-sm) + 1.625rem * var(--lh-tight) + 4px + 0.875rem * var(--lh-body));
     }
+    /* 34.0: the coach's fact, in the opening's place and its type (play-coach.js) */
+    .coach-card { flex: none; margin: 0 0 24px; }
+    .coach-card[hidden] { display: none; }
+    .cc-eye { display: block; min-height: var(--ctl-h-sm); padding-top: calc((var(--ctl-h-sm) - 0.8125rem * var(--lh-tight)) / 2); line-height: var(--lh-tight); font-size: 0.8125rem; color: var(--muted); }
+    .cc-h { margin: 0; font-size: 1.625rem; line-height: var(--lh-tight); text-wrap: balance; }
+    .cc-p { margin: 8px 0 0; font-size: 0.875rem; line-height: var(--lh-body); color: var(--muted); }
+    .cc-fact { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 0.875rem; line-height: var(--lh-body); color: var(--muted); }
+    .cc-p + .cc-fact { margin-top: 16px; border-top: 1px solid var(--line); }
+    .cc-fact b { color: var(--text); }
+    .cc-fact b.none { color: var(--danger); }
+    .cc-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 0.8125rem; color: var(--muted); }
     /* 9.0 S5: no tab row — the panel is one page (its 设置 tab is the
        settings page now), and the pane starts at the panel's top */
     .side-pane {
@@ -1490,25 +1508,30 @@
       padding: 4px; box-sizing: border-box; background: var(--sq-light);
     }
     .look-king + .look-king { background: var(--sq-dark); }
-.op-grid { display: grid; grid-template-columns: 104px repeat(8, 40px); gap: 0 12px; }
-.op-tier { grid-column: 1; align-self: center; font-size: 0.875rem; color: var(--muted); }
-.op-grid > .op-card { margin: 8px 0; }
+/* 34.0: a name and a rating under every face, seven to a row */
+.op-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 16px 4px; }
     /* 33.0: 新对局 is a page — the one you are about to play on the left,
-       large; on the right everyone, six rows by strength, and how it is set. */
+       large; on the right everyone, weakest first, and how it is set. */
     .op-card {
       appearance: none; border: 0; padding: 0; background: none; cursor: pointer;
-      width: 40px; height: 40px; border-radius: 50%;
-      opacity: .82; transition: opacity var(--dur-quick) var(--ease);
+      display: grid; justify-items: center; align-content: start; gap: 8px; min-width: 0;
+      font: inherit; font-size: 0.8125rem; line-height: var(--lh-tight); color: var(--muted);
+      border-radius: var(--radius-sm);
     }
-.op-card:hover, .op-card.active { opacity: 1; }
-.op-card.active { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
-.op-txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.op-card .op-av { opacity: .82; transition: opacity var(--dur-quick) var(--ease); }
+.op-card:hover, .op-card.active { color: var(--text); }
+.op-card:hover .op-av, .op-card.active .op-av { opacity: 1; }
+.op-card.active .op-av.portrait { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+.op-txt { display: grid; justify-items: center; gap: 4px; max-width: 100%; }
+.op-card.active .op-name { font-weight: 600; }
+.op-rating { font-size: 0.75rem; color: var(--muted); }
+.op-style { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
     .op-av {
       flex: none; width: 32px; height: 32px; border-radius: var(--radius-sm);
       display: grid; place-items: center; font-size: 1rem;
       color: var(--muted); background: var(--btn-ghost);
     }
-    .op-av.portrait { width: 40px; height: 40px; border-radius: 50%; background: none; box-shadow: 0 0 0 1px var(--card-edge); }
+    .op-av.portrait { width: 48px; height: 48px; border-radius: 50%; background: none; box-shadow: 0 0 0 1px var(--card-edge); }
     /* 27.0 (review-26.0 §5.4): 跟着我的水平, lit while it is the draft's choice */
     #op-auto[aria-pressed="true"] {
       color: var(--text); background: var(--seg-on);
@@ -1517,11 +1540,8 @@
     /* the dialog is 512px inside: the extra clocks and the four styles each
        take one row, on the same grid as the clock row above them */
     
-    /* a phone-width dialog: the label column and the faces shrink, the rows stay six */
-    @media (max-width: 599px) {
-  .op-grid { grid-template-columns: 72px repeat(8, minmax(0, 40px)); gap: 0 4px; }
-  .op-card, .op-card > .op-av.portrait { width: 100%; height: auto; aspect-ratio: 1; }
-}
+    /* a phone-width dialog: five to a row, the names whole */
+    @media (max-width: 599px) { .op-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
     .ng-custom { margin: 4px 0 8px; }
     /* 16.0 K: a fold's summary is a control and stands --ctl-h-sm high, a
    line of 14px type centred in it (it was 29 / 21px, a thin target) */
@@ -1547,7 +1567,8 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
     #sec-moves:has(> .idle-card:not([hidden])) > .tool-row > :not(#more-tools) { display: none; }
     .idle-card > .link-row { display: flex; margin-top: auto; }
     .idle-card > .link-row > .act-btn:only-child { flex: 1; min-height: var(--ctl-h-lg); }
-    .idle-turn { margin: 16px 0 0; padding-top: 16px; border-top: 1px solid var(--line); font-size: 1rem; }
+    /* 34.0: who sits across is in the strip over the board; the panel's heading is what to do */
+    .idle-turn { order: -1; font-size: 1.625rem; line-height: var(--lh-tight); text-wrap: balance; }
     /* the engine's draw offer: a quiet bar in the panel, never over the board */
     .offer-bar {
       display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; padding: 0 0 16px; border-bottom: 1px solid var(--line);
@@ -1649,20 +1670,6 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
        foot the way to somebody else */
     .idle-card {
       flex: 1; display: flex; flex-direction: column; gap: 8px;
-    }
-    /* v11-0-plan P: the opponent, as a face and a name */
-    .idle-op {
-      display: block;
-    }
-    .idle-op[hidden] { display: none; }
-    .idle-who {
-      display: grid; min-width: 0;
-    }
-    .idle-name {
-      font-size: 1.625rem; line-height: var(--lh-tight); color: var(--text);
-    }
-    .idle-lvl {
-      order: -1; line-height: var(--lh-body); font-size: 0.8125rem; color: var(--muted);
     }
     /* the rebuilt part of the card; its lines are the card's grid items */
     #idle-body { display: contents; }
@@ -2313,6 +2320,61 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
       border-radius: var(--radius-full); vertical-align: 1px;
     }
 
+    /* 34.0: the first question and the placement's result, a page (onboarding.js) */
+    #pick-modal.door { background: var(--bg); backdrop-filter: none; -webkit-backdrop-filter: none; z-index: 90; }
+    .door > .modal {
+      width: min(1156px, 100%); max-height: 100%; padding: 32px clamp(24px, 5vw, 48px); border: 0; border-radius: 0; background: none; box-shadow: none;
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 480px); grid-template-rows: 1fr auto auto auto auto 1fr; gap: 0 clamp(32px, 8vw, calc(2 * 48px));
+    }
+    .door > .modal > * { grid-column: 2; }
+    .door > .modal > .door-art { grid-area: 1 / 1 / span 6 / 2; align-self: center; }
+    .door > .modal > h3 { grid-row: 2; margin: 0; font-size: 2.875rem; }
+    .door-say { grid-row: 3; margin: 12px 0 24px; }
+    .door .pick-list { grid-row: 4; overflow: visible; max-height: none; margin: 0; gap: 0; }
+    .door > .modal > .close-row { grid-row: 5; position: static; margin: 12px 0 0; padding: 0; text-align: left; background: none; }
+    .door .close-row > .tool-btn { padding: 0; border: 0; background: none; color: var(--muted); font-size: 0.875rem; }
+    .door .close-row > .tool-btn:hover { color: var(--text); }
+    .door-ask .mini-board { width: min(100%, 520px); border-radius: var(--radius-board); box-shadow: var(--board-shadow); }
+    .door-ask .pick-item { padding: 16px 32px 16px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; font-size: 1rem; position: relative; }
+    .door-ask .pick-item:last-child { border-bottom: 1px solid var(--line); }
+    .door-ask .pick-item:hover { color: var(--accent); }
+    .door-ask .pick-item::after { content: "›"; position: absolute; right: 8px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+    .door-ask .pick-sub { margin-top: 4px; font-size: 0.875rem; font-weight: 400; }
+    .door-placed > .modal > h3 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+    .door-num { margin: 8px 0 16px; font-size: 2.875rem; line-height: var(--lh-tight); }
+    .door-placed .pick-list { flex-direction: row; gap: 8px; }
+    .door-placed .pick-item { min-height: var(--ctl-h-lg); padding: 0 24px; border-radius: var(--radius-full); }
+    .door-placed .pick-item.primary { border-color: transparent; background: var(--accent); color: var(--on-accent); }
+    @media (max-width: 820px) {
+      .door > .modal { grid-template-columns: minmax(0, 480px); justify-content: center; grid-template-rows: auto; gap: 0; align-content: safe center; }
+      .door > .modal > *, .door > .modal > .door-art { grid-area: auto; }
+      .door-art { margin-bottom: 24px; }
+      .door-ask .mini-board { width: 160px; }
+      .door > .modal > h3 { font-size: 1.625rem; }
+    }
+    /* the placement while it runs: the question, and the two keys at the foot */
+    .is-place, .is-place > .pz-run-stats:empty { display: contents !important; }
+    #sec-puzzle:has(> .is-place) > :not(.is-place, #puzzle-task, #puzzle-feedback), .is-place > .pz-run-stats { display: none !important; }
+    .is-place { --k: 1; }
+    .is-place::before {
+      content: ""; height: 2px; margin-bottom: 16px;
+      background: linear-gradient(to right, var(--accent) calc(var(--k) * 100% / 6), var(--line) 0);
+      -webkit-mask: repeating-linear-gradient(to right, var(--text) 0 calc(100% / 6 - 4px), transparent 0 calc(100% / 6)); mask: repeating-linear-gradient(to right, var(--text) 0 calc(100% / 6 - 4px), transparent 0 calc(100% / 6));
+    }
+    .is-place > #pz-run-head { order: 0; margin: 0; font-size: 0.8125rem; color: var(--muted); }
+    #sec-puzzle:has(> .is-place) > #puzzle-task { order: 1; margin-top: 8px; }
+    .is-place > #pz-run-best { order: 2; margin: 8px 0 0; font-size: 0.875rem; color: var(--muted); }
+    #sec-puzzle:has(> .is-place) > #puzzle-feedback { order: 3; }
+    .is-place > .lesson-controls { order: 4; margin-top: auto; }
+    .training:has(.is-place) #train-seg { display: none; }
+    /* beside the board the panel has 不会 itself; under it, the board's own 跳过 is the one in reach */
+    @media (min-aspect-ratio: 1/1) { .training:has(.is-place) #btn-hint { display: none; } }
+
+    /* 34.0: a finished review's page (trainer/review-end.js) */
+    .pz-end { flex: 1 0 auto; display: flex; flex-direction: column; }
+    .pz-end > .ls-cta { margin-top: auto; padding-top: 16px; }
+    #sec-puzzle.is-end > :not(.pz-end) { display: none !important; }
+
     .text-input {
       width: 100%; box-sizing: border-box;
       font: inherit; font-family: var(--font-num); font-variant-numeric: tabular-nums; font-size: 0.875rem;
@@ -2961,6 +3023,37 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
     }
     .rv-full[open] > summary::after { transform: rotate(90deg); }
     .rv-full > summary:hover { color: var(--text); }
+
+    /* 34.0: the review of your own game as a lesson (review/lesson.js): the
+       report stands aside, the next step stays at the foot of the panel */
+    .ls-dots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin-bottom: 16px; }
+    .ls-dots > span { height: 2px; background: var(--line); }
+    .ls-dots > .on { background: var(--accent); }
+    .ls-led { margin-top: 16px; border-top: 1px solid var(--line); }
+    .ls-pv { font-size: 0.8125rem; }
+    .ls-pv .why-san { color: var(--text); }
+    .ls-foot { flex: none; margin-top: auto; padding-top: 8px; }
+    .ls-foot[hidden] { display: none; }
+    [data-lesson="report"] > .ls-foot { order: -1; margin: 0; padding: 0; }
+    .side-pane:has([data-lesson]:not([data-lesson="report"])) #opening-line { display: none; }
+    [data-lesson]:not([data-lesson="report"]) > #eval-wrap { padding-bottom: 16px; }
+    .ls-quiet { display: flex; justify-content: space-between; gap: 12px; }
+    .ls-link {
+      appearance: none; min-height: var(--ctl-h-sm); padding: 0; border: 0; background: none; cursor: pointer;
+      font: inherit; font-size: 0.8125rem; color: var(--muted);
+    }
+    .ls-link:hover { color: var(--text); }
+    .ls-cta { display: flex; gap: 8px; }
+    .ls-cta:empty { display: none; }
+    .ls-cta > .act-btn { flex: 1 1 0; min-height: var(--ctl-h-lg); margin-top: 8px; }
+    #sec-moves[data-lesson]:not([data-lesson="report"]) > :not(#eval-wrap, #move-list, #ls-foot, .sr-only),
+    #sec-moves[data-lesson]:not([data-lesson="report"]) > #eval-wrap > :not(#ls, #retry-box, .curve-box, .curve-tip),
+    #sec-moves:is([data-lesson="told"], [data-lesson="end"], [data-lesson="ask0"]) #retry-box,
+    #sec-moves:is([data-lesson="told"], [data-lesson="end"], [data-lesson="try"]) .curve-box,
+    #sec-moves[data-lesson="try"] :is(.rt-ask, #rt-show, #rt-back) { display: none; }
+    #sec-moves[data-lesson="try"] #retry-box { margin-top: 16px; padding: 0; border: 0; background: none; }
+    /* a low window keeps the words, the moves and the next step */
+    @media (max-height: 760px) { #sec-moves[data-lesson="ask0"] .curve-box { display: none; } }
 
     /* v8-0-plan A4: the key moments, one card at a time — the step keys in
        the head, the move and what it did, and the three things to do about
@@ -4187,7 +4280,7 @@ span[data-icon] { display: inline-grid; place-items: center; }
   margin: 0; font-size: 0.8125rem; line-height: var(--lh-body); color: var(--muted);
 }
 .today-hero {
-  --hero: min(520px, 44vw, max(280px, calc(100vh - 280px)));
+  --hero: min(max(520px, 34vw), 44vw, max(280px, calc(100vh - 280px)));
   flex: 1 0 auto; display: grid; grid-template-columns: var(--hero) minmax(0, 1fr);
   gap: clamp(32px, 6vw, 84px); align-items: center;
 } /* 15.0 F: the words beside the board sit in its middle */
@@ -4260,7 +4353,7 @@ span[data-icon] { display: inline-grid; place-items: center; }
 .today-bar::after { content: attr(data-n); font-size: 0.75rem; color: var(--muted); font-variant-numeric: tabular-nums; }
 .today-games-card { padding: 0; }
 .today-games { list-style: none; margin: 0; padding: 0; }
-.today-games li { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 8px 0; min-height: var(--row-h-lg); }
+.today-games li { display: grid; grid-template-columns: 2.25rem minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 8px 0; min-height: var(--row-h-lg); }
 .today-games li + li { border-top: 1px solid var(--line); }
 .today-games-card > .today-meta { padding: 16px; }
 .today-res {
@@ -4340,14 +4433,16 @@ span[data-icon] { display: inline-grid; place-items: center; }
 #newgame-modal > .modal {
   width: min(1156px, 100%); height: auto; padding: 32px clamp(24px, 5vw, 40px);
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 560px);
-  gap: clamp(32px, 7vw, calc(2 * 48px)); align-items: center;
+  gap: 0 clamp(32px, 7vw, calc(2 * 48px)); grid-template-rows: 1fr auto auto 1fr;
 }
+.ng-who { grid-row: 2; }
+.ng-set { grid-area: 1 / 2 / span 4 / 3; align-self: center; }
+#newgame-modal > .modal > .close-row { grid-area: 3 / 1; position: static; display: flex; justify-content: flex-start; gap: 8px; margin: 32px 0 0; padding: 0; }
 .ng-face {
   display: block; width: min(264px, 100%); aspect-ratio: 1; margin-bottom: 32px; border-radius: 50%; overflow: hidden; box-shadow: var(--board-shadow);
 }
 .ng-face[hidden] { display: none; }
 .ng-face svg, .ng-face img { display: block; width: 100%; height: 100%; }
-#newgame-title { margin: 0; font-size: 0.875rem; font-weight: 400; color: var(--muted); }
 .ng-name { margin: 4px 0 12px; font-size: 2.875rem; line-height: var(--lh-tight); }
 .ng-say { margin: 0; max-width: 24em; font-size: 1rem; line-height: var(--lh-prose); color: var(--muted); }
 #ng-host { gap: 0; }
@@ -4357,18 +4452,15 @@ span[data-icon] { display: inline-grid; place-items: center; }
 #ng-host .setting-row > .setting-k { font-size: 0.875rem; color: var(--muted); }
 #ng-host .theme-row { display: flex; flex-wrap: wrap; margin-left: -16px; }
 #ng-host #clock-custom { grid-column: 2; }
-#row-opponent { padding: 8px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+#row-opponent { padding: 16px 0 8px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 #row-opponent > .setting-k { display: none; }
-#row-opponent > .tool-txt {
-  /* under the faces, on the line the segments below start from */
-  align-self: flex-start; margin-left: calc(104px + 12px - 16px); padding: 0 16px; border: 0; border-radius: var(--radius-full);
-}
-#row-opponent > .setting-note { margin-left: calc(104px + 12px); }
-@media (max-width: 599px) { #row-opponent > .tool-txt { margin-left: calc(72px + 4px - 16px); } #row-opponent > .setting-note { margin-left: calc(72px + 4px); } }
-.ng-set > .close-row { margin-top: 24px; }
+.op-follow { align-self: stretch; display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin-top: 8px; }
+.op-follow > .tool-txt { margin: 0; padding: 0 16px; border: 0; border-radius: var(--radius-full); }
 @media (max-width: 900px) {
   #newgame-modal { place-items: start center; }
-  #newgame-modal > .modal { grid-template-columns: minmax(0, 560px); gap: 24px; }
+  #newgame-modal > .modal { grid-template-columns: minmax(0, 560px); grid-template-rows: none; gap: 24px; }
+  .ng-who, .ng-set, #newgame-modal > .modal > .close-row { grid-area: auto; margin-top: 0; }
+  #newgame-modal > .modal > .close-row { position: sticky; bottom: calc(-1 * 32px); padding: 12px 0; }
   .ng-who { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 0 16px; align-items: center; }
   .ng-who:has(> .ng-face[hidden]) { grid-template-columns: minmax(0, 1fr); }
   .ng-face { width: 96px; margin: 0; grid-row: 1 / span 3; }

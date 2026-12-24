@@ -64,6 +64,15 @@
   /** next-ask interval in days after the s-th consecutive clean solve */
   const LADDER = [1, 3, 7, 21];
   const DAY = 86400000;
+  /**
+   * `days` after `now`, from that day's local midnight. 34.0: it was the same
+   * minute — practised at 20:05, nothing was due the next day until 20:05, and
+   * the ladder slid later each time. A DST night moves it an hour, never a day.
+   */
+  function daysOn(now, days) {
+    const d = new Date(now);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() + days).getTime();
+  }
 
   /**
    * Normalise a stored entry. A field that is missing or not a number reads
@@ -85,6 +94,7 @@
     const l = Number(v.l), od = Number(v.od);
     if (Number.isFinite(l) && l > 0) out.l = Math.floor(l);
     if (Number.isFinite(od) && od > 0) out.od = od;
+    if (v.q === 1) out.q = 1; // mistakes.js queueFresh: queued by a game, not yet answered
     return out;
   }
 
@@ -107,6 +117,7 @@
     const e = entry(v) || { s: 0, n: 0, due: 0, ivl: 0 };
     const out = { s: e.s, n: e.n, ivl: e.ivl, due, od: e.od || e.due || 1 };
     if (e.l) out.l = e.l;
+    if (e.q) out.q = 1;
     return out;
   }
 
@@ -148,7 +159,7 @@
     if (s > LADDER.length) return null; // walked the whole ladder: retired
     // difficulty: from the second lapse, half the rung (never under a day)
     const ivl = e.l >= 2 ? Math.max(1, Math.ceil(LADDER[s - 1] / 2)) : LADDER[s - 1];
-    return keep({ s, n: e.n + 1, due: now + ivl * DAY, ivl });
+    return keep({ s, n: e.n + 1, due: daysOn(now, ivl), ivl });
   }
 
   /**
@@ -230,9 +241,9 @@
     const today = ids.slice(0, n);
     for (let i = n; i < ids.length; i++) {
       const days = Math.floor((i - n) / n) + 1;
-      state[ids[i]] = defer(state[ids[i]], now + days * DAY);
+      state[ids[i]] = defer(state[ids[i]], daysOn(now, days));
     }
     return today;
   }
 
-  export const ChessSrs = { GRADUATE, LADDER, DAY, entry, onMiss, onSolve, isDue, dueBy, order, progress, dueCount, dueQueue, rank, defer, stubborn };
+  export const ChessSrs = { GRADUATE, LADDER, DAY, daysOn, entry, onMiss, onSolve, isDue, dueBy, order, progress, dueCount, dueQueue, rank, defer, stubborn };

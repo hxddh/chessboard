@@ -773,8 +773,9 @@ async function bootLibrary(d) {
     const fresh = [];
     // v8-1-plan T5: 本机 games exported with their record, back into the history
     const back = [];
+    let skipped = 0;
     for (const parsed of games) {
-      if (!parsed) continue;
+      if (!parsed) { skipped++; continue; }
       const rec = LibraryLocal.recFromGame(parsed, d.PgnParser.serializePgn);
       if (rec) { back.push(rec); continue; }
       // mainline SAN only: variations are the annotator's opinion
@@ -819,6 +820,7 @@ async function bootLibrary(d) {
     const added = r.added + loc.added, dup = r.dup + loc.dup;
     if (!added) toast(tf("lib.addedNone", [dup]), "fix");
     else toast(tdot(tf("lib.added", [added, dup]), label));
+    if (skipped) toast(tf("lib.skipped", [skipped]), "fault"); // 34.0: said, not swallowed
     if (r.dropped.length) toast(tf("lib.dropped", [Library.MAX_GAMES, r.dropped.length]), "fix");
     renderClaim();
     fillOpenings();

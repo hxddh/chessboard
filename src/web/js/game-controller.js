@@ -137,9 +137,9 @@ export function createGameController(d) {
     if (live && sanHistory().length && !appGameOver() && !store.game.imported) { Shell.toBoard(); openNewGame(); return; }
     stopEditor(t("msg.editor.exited"));
     // the draft an untouched dialog would hold, started as 开始 starts it
-    const pvp = store.session.mode === "pvp";
+    const pvp = store.session.mode === "pvp", own = store.session.ownOpp || store.session;
     store.ui.newGame = {
-      mode: pvp ? "pvp" : "ai", difficulty: store.session.difficulty, personaId: store.session.personaId,
+      mode: pvp ? "pvp" : "ai", difficulty: own.difficulty, personaId: own.personaId,
       color: store.session.colorRandom ? "random" : pvp ? (store.game.flipped ? "b" : "w") : store.session.humanColor,
       timeControl: store.game.timeControl,
     };
@@ -149,11 +149,11 @@ export function createGameController(d) {
   function openNewGame(opts) {
     const modal = el("newgame-modal");
     if (!modal) { startNewGame(); return; }
-    const pvp = store.session.mode === "pvp";
+    const pvp = store.session.mode === "pvp", own = store.session.ownOpp || store.session; // own: app.js loadHistoryRecord
     const side = pvp ? (store.game.flipped ? "b" : "w") : store.session.humanColor;
     // the last choices, so Enter alone is 「再来一盘同样的」
     store.ui.newGame = {
-      mode: pvp ? "pvp" : "ai", difficulty: store.session.difficulty, personaId: store.session.personaId,
+      mode: pvp ? "pvp" : "ai", difficulty: own.difficulty, personaId: own.personaId,
       color: store.session.colorRandom ? "random" : side, timeControl: store.game.timeControl,
     };
     const warn = el("ng-warn");
@@ -183,9 +183,11 @@ export function createGameController(d) {
     const side = d.color === "random" ? (Math.random() < 0.5 ? "w" : "b") : d.color;
     store.session.colorRandom = d.color === "random";
     if (!pvp) {
+      store.session.ownOpp = null;
       store.session.difficulty = d.difficulty;
       store.session.personaId = d.personaId;
       if (d.auto != null) store.session.oppAuto = d.auto; // 27.0: 跟着我的水平, or the persona picked (opponents-ui.js)
+      if (d.coach) store.session.coachSay = d.coach;
       store.session.humanColor = side;
     }
     store.game.flipped = side === "b";
@@ -252,6 +254,8 @@ export function createGameController(d) {
     if (!switchLine(store.game.line.slice(0, keep + 1))) return;
     store.game.selection = null;
     store.game.viewIndex = keep;
+    // 34.0: a take-back of any length is a take-back (undo has said so since 32.0)
+    if (drop && OppUI.helped()) toast(t("go.helped"));
     // continuing a finished game (flag / resignation) gets fresh clocks
     if (ruleTerminated()) resetClocks();
     clearEndingFlags();

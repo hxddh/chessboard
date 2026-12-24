@@ -961,7 +961,8 @@ export function createLessonsRunner(d) {
     const from = e.best.slice(0, 2), to = e.best.slice(2, 4);
     const probe = new Chess(sig);
     const mv = probe.move({ from, to, promotion: e.best[4] || "q" });
-    const why = hintReason(sig, e.best, e.pv, t, tf);
+    const why = await hintReason(sig, e.best, e.pv, t, tf);
+    if (!store.session.learn || token !== store.session.learn.token || store.session.learn.g.fen() !== sig) return;
     store.session.learn.egHelped = true;
     store.session.learn.helpArrow = null;
     store.session.learn.helpPiece = { fen: sig, from, to, san: mv ? mv.san : e.best, why2: why.second };
@@ -1068,9 +1069,10 @@ export function createLessonsRunner(d) {
     const loc = lessonText(L);
     const title = document.getElementById("lesson-title");
     if (title) {
-      // 33.0: which lesson of what, small, over its name; the line over the
-      // board says the first half — or the game being guessed (app.js stripPeople)
-      const lead = tdot(!eg && !gs && tf("learn.lessonN", [store.session.learn.li + 1]), loc.part);
+      // 33.0: which lesson, small, over its name; 34.0: the line over the board
+      // says of what (the course's part) — or the game being guessed (app.js
+      // stripPeople) — so neither says what the other does
+      const course = !eg && !gs, lead = course ? tf("learn.lessonN", [store.session.learn.li + 1]) : loc.part;
       const small = document.createElement("span");
       small.className = "lt-lead";
       small.textContent = lead;
@@ -1078,7 +1080,7 @@ export function createLessonsRunner(d) {
       dot.hidden = true;
       dot.textContent = lead && " · ";
       title.replaceChildren(small, dot, loc.title.charAt(0).toUpperCase() + loc.title.slice(1));
-      title.dataset.strip = L.game || lead || loc.title;
+      title.dataset.strip = L.game || loc.part || loc.title;
     }
     // 7.7 (v7-7-plan §4): the lesson's tasks as a row of dots — done filled,
     // current ringed; a finished lesson is a full row

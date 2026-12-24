@@ -43,7 +43,7 @@ export async function run() {
     const k = { strip: num(/--strip-h: (\d+)px/), air: num(/--air: (\d+)px/), scale: num(/--bd-k: (\.\d+)/),
       rail: num(/--rail-w: (\d\d)px; --nav-h: 0px/), pad: num(/--nav-h: 0px; --stage-pad: (\d+)px/) };
     assert(Object.values(k).every(Number.isFinite), "33.0：布局用到的长度样式表里都有（" + JSON.stringify(k) + "）");
-    for (const f of ["--side-w: clamp(284px, 0.255 * var(--pv-w), 420px);", "--gap: clamp(24px, 0.038 * var(--pv-w), calc(2 * 32px));",
+    for (const f of ["--side-w: clamp(284px, 0.255 * var(--pv-w), 460px);", "--gap: clamp(24px, 0.038 * var(--pv-w), calc(2 * 32px));",
       "--bd-h: calc(var(--bd-k) * (var(--pv-h) - 2 * var(--strip-h) - 4px));",
       "--bd: min(var(--pv-w) - 2 * var(--stage-pad) - var(--gap) - var(--side-w), var(--bd-h));",
       "--lead: max(var(--stage-pad), (var(--pv-w) - var(--bd) - var(--gap) - var(--side-w)) / 2);",
@@ -52,7 +52,7 @@ export async function run() {
     assert(!/"pv-wide"|\.pv-wide|WIDE_MIN|boardEdges/.test(allAppSource + flat), "33.0：第三栏和决定它的代码都不在了");
     const clamp = (a, v, b) => Math.min(b, Math.max(a, v));
     for (const [w, h] of [[1024, 768], [1200, 900], [1280, 800], [1366, 768], [1440, 900], [1920, 1080], [2560, 1440]]) {
-      const pv = w - k.rail, side = clamp(284, 0.255 * pv, 420), gap = clamp(24, 0.038 * pv, 64);
+      const pv = w - k.rail, side = clamp(284, 0.255 * pv, 460), gap = clamp(24, 0.038 * pv, 64);
       const free = pv - 2 * k.pad - gap - side, high = h - 2 * k.strip - 4;
       const std = Math.min(free, k.scale * high), max = Math.min(free, high);
       const lead = Math.max(k.pad, (pv - std - gap - side) / 2);
