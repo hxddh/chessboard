@@ -454,42 +454,42 @@ chk(moved >= 1, '回到前台后时钟重新走起来', `2.5 秒里走了 ${move
       sessionStorage.setItem('seeded', '1');
       localStorage.setItem('chess.settings', JSON.stringify(Object.assign({ langId: 'zh-CN', soundOn: false, ob: { done: true }, playMode: 'ai', view: 'play' }, st)));
       localStorage.setItem('chess.panelOpen', '1');
-      for (const [k, v] of Object.entries(sd)) localStorage.setItem('chess.' + k, JSON.stringify(v));
+      for (const [k, v] of Object.entries(sd)) localStorage.setItem(k, JSON.stringify(v));
     }, [settings, seed]);
     const p = await cx.newPage();
     p.on('pageerror', (e) => errs.push('34.0: ' + e.message));
     await p.goto(`http://127.0.0.1:${PORT}/`);
     await p.waitForTimeout(1500);
-    await fn(p, (k) => p.evaluate((x) => JSON.parse(localStorage.getItem('chess.' + x) || 'null'), k));
+    await fn(p, (k) => p.evaluate((x) => JSON.parse(localStorage.getItem(x) || 'null'), k));
     await cx.close();
   };
   const trip = async (p) => { for (const v of ['train', 'play']) { await p.click(`#rail button[data-view="${v}"]`); await p.waitForTimeout(900); } };
-  await run({ mode: 'pvp', playMode: 'pvp', timeControl: '3' }, { save: { v: 1, pgn: '1. e4 e5', savedAt: 1, clock: { tc: '3', w: 90000, b: 80000, flag: null, started: true } } }, async (p) => {
+  await run({ mode: 'pvp', playMode: 'pvp', timeControl: '3' }, { 'chess.save': { v: 1, pgn: '1. e4 e5', savedAt: 1, clock: { tc: '3', w: 90000, b: 80000, flag: null, started: true } } }, async (p) => {
     await trip(p);
     const got = await p.evaluate(() => [...document.querySelectorAll('#clock-w, #clock-b')].map((x) => x.textContent.trim()));
     chk(got.every((x) => /^1:[12]\d$/.test(x)), '34.0 去一趟训练再回来：两只钟接着走，不重置', JSON.stringify(got));
   });
-  await run({ mode: 'ai', difficulty: 'beginner', humanColor: 'w', timeControl: '3' }, { save: { v: 1, pgn: '1. e4 e5', savedAt: 1, clock: { tc: '3', w: 0, b: 80000, flag: 'w', started: true }, rec: 'r1' } }, async (p, ls) => {
+  await run({ mode: 'ai', difficulty: 'beginner', humanColor: 'w', timeControl: '3' }, { 'chess.save': { v: 1, pgn: '1. e4 e5', savedAt: 1, clock: { tc: '3', w: 0, b: 80000, flag: 'w', started: true }, rec: 'r1' } }, async (p, ls) => {
     await trip(p);
     await p.evaluate(() => window.dispatchEvent(new Event('blur')));
     await p.waitForTimeout(600);
-    const sv = await ls('save');
+    const sv = await ls('chess.save');
     chk(sv.clock && sv.clock.flag === 'w' && sv.rec === 'r1', '34.0 超时输掉的棋：去一趟训练回来仍是超时，也仍是记过的那一局', JSON.stringify({ c: sv.clock, r: sv.rec }));
   });
   const now = Date.now();
-  await run({ mode: 'ai', difficulty: 'hard', humanColor: 'w' }, { stats: { v: 2, games: [{ id: 'o1', t: now - 9e8, diff: 'beginner', color: 'w', result: 'win', ending: 'resigned', moves: 4, pgn: '1. e4 e5 2. Nf3 Nc6' }] } }, async (p, ls) => {
+  await run({ mode: 'ai', difficulty: 'hard', humanColor: 'w' }, { 'chess.stats': { v: 2, games: [{ id: 'o1', t: now - 9e8, diff: 'beginner', color: 'w', result: 'win', ending: 'resigned', moves: 4, pgn: '1. e4 e5 2. Nf3 Nc6' }] } }, async (p, ls) => {
     await p.click('#rail button[data-view="me"]');
     await p.waitForSelector('#hist-body button[data-hist]', { timeout: 8000 });
     await p.click('#hist-body button[data-hist]');
     await p.waitForTimeout(1200);
-    const after = await ls('settings');
+    const after = await ls('chess.settings');
     chk(after.difficulty === 'hard', '34.0 打开一局旧棋：自己选的对手不变', after.difficulty);
     await p.click('#rail button[data-view="settings"]');
     await p.evaluate(() => document.getElementById('clear-save').click());
     await p.waitForSelector('#confirm-ok', { state: 'visible' });
     await Promise.all([p.waitForEvent('load', { timeout: 10000 }), p.click('#confirm-ok')]);
     await p.waitForTimeout(1500);
-    const st = await ls('stats');
+    const st = await ls('chess.stats');
     chk(!st || !st.games.length, '34.0 清除全部存档：重新打开后没有旧对局', JSON.stringify(st));
     const mem = await p.evaluate(() => document.querySelectorAll('#hist-body button[data-hist]').length);
     chk(mem === 0, '34.0 …内存里也没有', String(mem));
