@@ -525,7 +525,6 @@
          Through 32.0 the panel was glued to the window's right edge, the board
          sat 4px from the top and the bottom, and a wide window grew a third
          column on the left for the names and the clocks. */
-      --bd-k: .912;
       /* v8-0-plan A1: the navigation's column on a wide window, or its row at
          the foot of a narrow one (--nav-h; 33.0: the foot, where a thumb and
          the eye's last stop are — it was a 32px strip along the top) */
@@ -541,6 +540,9 @@
          board whose coordinates are outside it are printed in that air */
       --strip-h: 40px;
       --air: 16px;
+      /* 36.0: what the board leaves of a landscape window's height — a breath
+         over it, and the file letters' line under it */
+      --bd-top: 8px; --bd-foot: 20px;
       /* 7.9 §1e: two control heights, and no third. Measured on 7.8.0 the
          panel ran 36px buttons (18) beside 28px ones (3) — the chrome's
          悔棋/提示, 重来/下一课, 重做/下一题 — so on the puzzle page the
@@ -767,19 +769,27 @@
          and 64px at its right are the same row stood on its end */
       --bd: min(var(--pv-w) - 2 * (var(--stage-pad) + 48px), var(--pv-h) - 2 * var(--strip-h) - 2 * var(--air));
     }
-    html[data-size="max"] { --bd-k: 1; --air: 2px; }
     /* side by side: a landscape window from 821 up */
     @media (min-width: 821px) {
       @media not all and (max-aspect-ratio: 1/1) {
-        #app { --bd-h: calc(var(--bd-k) * (var(--pv-h) - 2 * var(--strip-h) - 4px)); --bd: min(var(--pv-w) - 2 * (var(--stage-pad) + 40px), var(--bd-h)); }
-        #app.panel-open {
-          --bd: min(var(--pv-w) - 2 * var(--stage-pad) - var(--gap) - var(--side-w), var(--bd-h));
-          --lead: max(var(--stage-pad), (var(--pv-w) - var(--bd) - var(--gap) - var(--side-w)) / 2);
-          /* the column runs from the board's top edge to its bottom one; in a
-             short window it goes on down beside the lower strip */
-          --ext: clamp(0px, 760px - var(--pv-h), var(--strip-h) + var(--air));
+        #app { --bd: min(var(--pv-w) - 2 * (var(--stage-pad) + 40px), var(--pv-h) - 2 * var(--strip-h) - 2 * var(--air) - 4px); }
+        /* 36.0: the board has the window's height. The two players stand at the
+           head and the foot of the column beside it — over and under the board
+           they cost it 80px and their air, and it had come down to four fifths
+           of the window (33.0–35.0). With the panel shut the column is a narrow
+           one of the same three things (.is-wide, play-layout.js: a window wide
+           enough for it), so shutting the panel never makes the board smaller */
+        #app:is(.panel-open, .is-wide) {
+          --col: 220px; --gap: clamp(24px, 0.024 * var(--pv-w), 40px); --who: 52px;
+          --bd-h: calc(var(--pv-h) - var(--bd-top) - var(--bd-foot));
+          --bd: min(var(--pv-w) - 2 * var(--stage-pad) - var(--gap) - var(--col), var(--bd-h));
+          --lead: max(var(--stage-pad), (var(--pv-w) - var(--bd) - var(--gap) - var(--col)) / 2);
+          /* the column runs from the board's top edge to its bottom one; beside
+             a board that is short for want of width it goes on past both */
+          --ext: max(0px, min((var(--bd-h) - var(--bd)) / 2, (600px - var(--bd)) / 2));
         }
-        #app.panel-open .stage { justify-items: start; padding-left: var(--lead); }
+        #app.panel-open { --col: var(--side-w); }
+        #app:is(.panel-open, .is-wide) .stage { justify-items: start; padding: var(--bd-top) 0 var(--bd-foot) var(--lead); }
       }
     }
 
@@ -957,7 +967,9 @@
         .side {
           right: auto; bottom: auto;
           left: calc(var(--rail-w) + var(--lead, 0px) + var(--bd) + var(--gap));
-          top: calc((var(--pv-h) - var(--bd)) / 2); height: calc(var(--bd) + var(--ext, 0px));
+          /* between the two players (36.0) */
+          top: calc(var(--bd-top) + (var(--bd-h) - var(--bd)) / 2 - var(--ext) + var(--who));
+          height: calc(var(--bd) + 2 * var(--ext) - 2 * var(--who));
           --pane-bg: var(--bg);
           background: transparent; padding: 0;
           transform: none; opacity: 0; visibility: hidden;
@@ -1001,6 +1013,26 @@
     .pstrip.at-bottom {
       top: calc(100% + var(--air));
     }
+    @media (min-width: 821px) {
+      @media not all and (max-aspect-ratio: 1/1) {
+        /* 36.0: at the head and the foot of the column, clear of its edges */
+        #app:is(.panel-open, .is-wide) .pstrip { left: calc(100% + var(--gap)); right: auto; width: var(--col); }
+        #app:is(.panel-open, .is-wide) .pstrip.at-top { bottom: auto; top: calc(-1 * var(--ext)); padding-right: 48px; }
+        #app:is(.panel-open, .is-wide) .pstrip.at-bottom { top: auto; bottom: calc(-1 * var(--ext)); }
+        /* a column is half the board's width: what a player has taken goes on a
+           line of its own under the name, so neither pushes the other out */
+        #app:is(.panel-open, .is-wide) .pstrip { display: grid; grid-template: 1fr auto / 36px minmax(0, 1fr) auto auto; column-gap: 12px; align-items: center; }
+        #app:is(.panel-open, .is-wide) .pstrip > .ps-av { grid-area: 1 / 1 / 3 / 2; }
+        #app:is(.panel-open, .is-wide) .pstrip > .ps-who { grid-area: 1 / 2 / 3 / 3; height: auto; }
+        #app:is(.panel-open, .is-wide) .pstrip:has(> .taken:not(:empty)) > .ps-who { grid-row: 1; }
+        #app:is(.panel-open, .is-wide) .ps-level { flex-shrink: 100; }
+        #app:is(.panel-open, .is-wide) .pstrip > .taken { grid-area: 2 / 2; height: 16px; }
+        #app:is(.panel-open, .is-wide) .pstrip .taken-p { width: 16px; height: 16px; }
+        #app:is(.panel-open, .is-wide) .pstrip .taken-p + .taken-p:not(.new-kind) { margin-left: -8px; }
+        #app:is(.panel-open, .is-wide) .pstrip > .ps-result { grid-area: 1 / 3 / 3 / 4; }
+        #app:is(.panel-open, .is-wide) .pstrip > .ps-clock { grid-area: 1 / 4 / 3 / 5; }
+      }
+    }
     /* a lesson with no sparring partner has nobody on the other side; the
        strip's place is kept, so the board does not move between modes */
     .pstrip.is-empty { visibility: hidden; }
@@ -1036,12 +1068,12 @@
       /* on the upper strip's line in either state: open it is at the column's right */
       #toggle-panel { width: 44px; height: 44px; position: absolute; left: 0; bottom: calc(var(--bd) + var(--air) - 2px); }
       @media (min-width: 821px) {
-        #app.panel-open .acts {
-          z-index: 31; left: calc(100% + var(--gap)); bottom: calc(-1 * var(--ext)); width: var(--side-w);
+        #app:is(.panel-open, .is-wide) .acts {
+          z-index: 31; left: calc(100% + var(--gap)); bottom: calc(var(--who) - var(--ext)); width: var(--col);
           grid-template-columns: repeat(4, 1fr); gap: 0;
         }
         #app.panel-open .acts .btn-label { position: static; width: auto; height: auto; clip: auto; }
-        #app.panel-open #toggle-panel { left: auto; right: 0; bottom: calc(var(--bd) + var(--ext) + var(--air) - 2px); }
+        #app:is(.panel-open, .is-wide) #toggle-panel { left: auto; right: 0; bottom: calc(var(--bd) + 2 * var(--ext) - var(--who) - 42px); }
       }
     }
     @media (max-aspect-ratio: 1/1) {
@@ -1054,7 +1086,7 @@
     #btn-hint { grid-column: 1; } #undo { grid-column: 2; }
     #btn-offerdraw, #btn-claimdraw { grid-column: 3; } #btn-resign { grid-column: 4; }
     @media not all and (max-aspect-ratio: 1/1) {
-      #app:not(.panel-open) .acts > .tool-btn { grid-column: 1; }
+      #app:not(.panel-open, .is-wide) .acts > .tool-btn { grid-column: 1; }
       @media (max-width: 820px) { #app .acts > .tool-btn { grid-column: 1; } }
     }
     /* 18.0 P: a disc, as the portraits already are — a 32px square of the
@@ -1207,6 +1239,7 @@
         /* a lesson with a demonstration has three buttons, and no language's
            three fit beside the two tools: these stand on a line of their own */
         #app.training.panel-open:has(#sec-learn:not([hidden]) #lesson-demo:not([hidden])):has(:is(#btn-hint, #undo):not(.slot-empty)) .acts { margin-bottom: calc(var(--ctl-h-lg) + 12px); }
+        #app.training.panel-open:has(#sec-learn:not([hidden]) #lesson-demo:not([hidden])):has(:is(#btn-hint, #undo):not(.slot-empty)) #toggle-panel { margin-bottom: calc(-1 * var(--ctl-h-lg) - 12px); }
         .training:has(:is(#btn-hint, #undo):not(.slot-empty)) #sec-learn:has(#lesson-demo:not([hidden])) .lesson-controls { padding: calc(var(--ctl-h-lg) + 24px) 0 0; }
       }
     }
@@ -3171,6 +3204,15 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
     }
     .eval-gauge.white-ahead:not(.is-flipped) .eval-bar-text,
     .eval-gauge.black-ahead.is-flipped .eval-bar-text { bottom: auto; top: calc(100% + 2px); }
+    @media (min-width: 821px) {
+      @media not all and (max-aspect-ratio: 1/1) {
+        /* 36.0: over the board there is no room and beside the gauge is the
+           column: the number stands at the gauge's foot, in the row of the file
+           letters, whoever is ahead — the fill and the sign say that */
+        #app:is(.panel-open, .is-wide) .eval-gauge { left: calc(100% + 4px); }
+        #app:is(.panel-open, .is-wide) .eval-gauge .eval-bar-text { left: auto; right: -8px; transform: none; bottom: auto; top: calc(100% + 2px); }
+      }
+    }
     @media (prefers-reduced-motion: reduce) {
       .eval-bar-fill { transition: none; }
     }
@@ -3752,26 +3794,31 @@ span[data-icon] { display: inline-grid; place-items: center; }
    between; the two ways on where the row of four was */
 @media (min-width: 821px) {
   @media not all and (max-aspect-ratio: 1/1) {
-    #app.panel-open .go-card {
+    #app:is(.panel-open, .is-wide) .go-card {
       z-index: 31; pointer-events: none;
-      left: calc(100% + var(--gap)); right: auto; top: 0; bottom: calc(-1 * var(--ext));
-      width: var(--side-w); height: auto; padding: 0;
+      left: calc(100% + var(--gap)); right: auto; top: calc(var(--who) - var(--ext)); bottom: calc(var(--who) - var(--ext));
+      width: var(--col); height: auto; padding: 0;
       flex-direction: column; align-items: stretch; gap: 0; white-space: normal;
     }
-    #app.panel-open .go-card > .go-mark { display: none; }
-    #app.panel-open .go-txt { flex: none; height: auto; display: grid; justify-content: stretch; }
-    #app.panel-open .go-card .go-sub { display: contents; }
-    #app.panel-open .go-card .go-rating:not([hidden])::before { content: none; }
-    #app.panel-open .go-card .go-rating { order: 1; margin: 4px 0 0; font-size: 0.8125rem; line-height: var(--lh-body); color: var(--muted); }
-    #app.panel-open .go-card .go-reason { order: -1; height: var(--ctl-h-sm); padding: calc((var(--ctl-h-sm) - 0.8125rem * var(--lh-tight)) / 2) calc(4 * 40px) 0 0; line-height: var(--lh-tight); font-size: 0.8125rem; white-space: nowrap; }
-    #app.panel-open .go-card .go-result { font-size: 2.875rem; }
-    #app.panel-open .go-say:not([hidden]) { display: block; margin: 8px 0 0; font-size: 0.875rem; line-height: var(--lh-prose); color: var(--muted); }
-    #app.panel-open .go-ach { align-self: flex-start; margin-top: 12px; }
-    #app.panel-open .go-close { display: none; }
-    #app.panel-open .go-card > .go-acts { margin-top: auto; pointer-events: auto; gap: 12px; }
-    #app.panel-open .go-acts > .act-btn { flex: 1; min-height: var(--ctl-h-lg); }
-    #app.panel-open #board-wrap:has(> .go-card:not([hidden])) > .pstrip.at-bottom { visibility: visible; }
-    #app.panel-open #board-wrap:has(> .go-card:not([hidden])) > .pstrip.at-top .ps-result:not([hidden]) { display: inline; }
+    #app:is(.panel-open, .is-wide) .go-card > .go-mark { display: none; }
+    #app:is(.panel-open, .is-wide) .go-txt { flex: none; height: auto; display: grid; justify-content: stretch; }
+    #app:is(.panel-open, .is-wide) .go-card .go-sub { display: contents; }
+    #app:is(.panel-open, .is-wide) .go-card .go-rating:not([hidden])::before { content: none; }
+    #app:is(.panel-open, .is-wide) .go-card .go-rating { order: 1; margin: 4px 0 0; font-size: 0.8125rem; line-height: var(--lh-body); color: var(--muted); }
+    #app:is(.panel-open, .is-wide) .go-card .go-reason { order: -1; height: var(--ctl-h-sm); padding: calc((var(--ctl-h-sm) - 0.8125rem * var(--lh-tight)) / 2) calc(4 * 40px) 0 0; line-height: var(--lh-tight); font-size: 0.8125rem; white-space: nowrap; }
+    #app:is(.panel-open, .is-wide) .go-card .go-result { font-size: 2.875rem; }
+    #app:is(.panel-open, .is-wide) .go-say:not([hidden]) { display: block; margin: 8px 0 0; font-size: 0.875rem; line-height: var(--lh-prose); color: var(--muted); }
+    #app:is(.panel-open, .is-wide) .go-ach { align-self: flex-start; margin-top: 12px; }
+    #app:is(.panel-open, .is-wide) .go-close { display: none; }
+    #app:is(.panel-open, .is-wide) .go-card > .go-acts { margin-top: auto; pointer-events: auto; gap: 12px; }
+    #app:is(.panel-open, .is-wide) .go-acts > .act-btn { flex: 1; min-height: var(--ctl-h-lg); }
+    #app:is(.panel-open, .is-wide) #board-wrap:has(> .go-card:not([hidden])) > .pstrip.at-bottom { visibility: visible; }
+    #app:is(.panel-open, .is-wide) #board-wrap:has(> .go-card:not([hidden])) > .pstrip.at-top .ps-result:not([hidden]) { display: inline; }
+    /* the narrow column: no tools beside the reason, a title that fits, the two ways on over one another */
+    #app.is-wide:not(.panel-open) .go-card .go-reason { padding-right: 0; height: auto; white-space: normal; }
+    #app.is-wide:not(.panel-open) .go-card .go-result { font-size: 1.625rem; white-space: normal; }
+    #app.is-wide:not(.panel-open) .go-card > .go-acts { flex-direction: column; }
+    #app.is-wide:not(.panel-open) .go-card > .go-acts > .act-btn { flex: none; }
     /* the card's text, measured (play-layout.js watchResult), and a line's air */
     #app.panel-open:has(.go-card:not([hidden])) #pane-play { padding-top: calc(var(--go-h) + 16px); }
     #app.panel-open:has(.go-card:not([hidden])) .opening-line { margin: 0 0 12px; }
@@ -3798,6 +3845,18 @@ span[data-icon] { display: inline-grid; place-items: center; }
   #app.has-task #board-wrap > .pstrip.at-bottom { visibility: hidden; }
 }
 .tr-bar .go-txt { height: auto; }
+@media (min-width: 821px) {
+  @media not all and (max-aspect-ratio: 1/1) {
+    /* 36.0: in the narrow column, under who it is from; the strip at its foot stays */
+    #app.is-wide:not(.panel-open) .tr-bar {
+      left: calc(100% + var(--gap)); right: auto; top: calc(var(--who) - var(--ext)); width: var(--col); height: auto;
+      flex-wrap: wrap; align-items: flex-start; gap: 12px 8px;
+    }
+    #app.is-wide:not(.panel-open) .tr-bar .go-txt { flex: 1 1 140px; }
+    #app.is-wide:not(.panel-open) .tr-bar :is(.go-result, .go-sub) { white-space: normal; -webkit-line-clamp: none; }
+    #app.is-wide.has-task:not(.panel-open) #board-wrap > .pstrip.at-bottom { visibility: visible; }
+  }
+}
 .tr-bar .go-result:only-child, .tr-bar .go-result:has(+ .go-sub[hidden]) {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
   white-space: normal; font-weight: 400;
@@ -4121,10 +4180,25 @@ span[data-icon] { display: inline-grid; place-items: center; }
 @media (min-width: 821px) {
   :root { --rail-w: 76px; --nav-h: 0px; --stage-pad: 24px; }
 }
+/* 36.0: a window the board is short of width in: the rail and the edges give it theirs */
+@media (min-width: 821px) and (max-width: 1199px) {
+  :root { --rail-w: 60px; --stage-pad: 16px; }
+}
 /* the fault banners stand at the top-left of the board's column: after the
    rail, and under it where it is the top bar */
 .storage-fault { left: calc(var(--rail-w) + 8px); top: calc(var(--titlebar-h) + 8px); }
 .storage-fault ~ .storage-fault { top: calc(var(--titlebar-h) + 56px); }
+/* 36.0: the board begins at the window's top edge, so a banner has a row of
+   its own there: the page moves down by it for as long as it stands */
+@media (min-width: 821px) {
+  .storage-fault { top: calc(var(--titlebar-h) + 4px); }
+  .storage-fault:not([hidden]) ~ .storage-fault { top: calc(var(--titlebar-h) + 44px); }
+  .storage-fault[hidden] ~ .storage-fault { top: calc(var(--titlebar-h) + 4px); }
+  body { --banner-h: 0px; }
+  body:has(> .storage-fault:not([hidden])) { --banner-h: 40px; }
+  body:has(> .storage-fault:not([hidden]) ~ .storage-fault:not([hidden])) { --banner-h: 80px; }
+  #app { margin-top: calc(var(--titlebar-h) + var(--banner-h)); height: calc(100% - var(--titlebar-h) - var(--banner-h)); }
+}
 .rail {
   position: absolute; z-index: 40;
   top: 0; bottom: 0; left: 0; width: var(--rail-w);
@@ -4136,7 +4210,7 @@ span[data-icon] { display: inline-grid; place-items: center; }
   color: var(--faint);
   font: inherit; cursor: pointer;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  width: 64px; min-height: auto; padding: 8px 0;
+  width: 64px; max-width: 100%; min-height: auto; padding: 8px 0;
   border-radius: var(--radius-md);
   white-space: nowrap;
   transition: color var(--dur-quick) var(--ease);
@@ -4292,7 +4366,7 @@ span[data-icon] { display: inline-grid; place-items: center; }
   margin: 0; font-size: 0.8125rem; line-height: var(--lh-body); color: var(--muted);
 }
 .today-hero {
-  --hero: min(max(520px, 34vw), 44vw, max(280px, calc(100vh - 280px)));
+  --hero: min(max(620px, 40vw), 46vw, max(300px, calc(100vh - 200px)));
   flex: 1 0 auto; display: grid; grid-template-columns: var(--hero) minmax(0, 1fr);
   gap: clamp(32px, 6vw, 84px); align-items: center;
 } /* 15.0 F: the words beside the board sit in its middle */
@@ -4392,7 +4466,8 @@ span[data-icon] { display: inline-grid; place-items: center; }
 /* v10-0-plan T5: a rating not yet earned is a line of how to earn it */
 .today-rating b.today-invite { font-size: 0.875rem; font-weight: 400; line-height: var(--lh-body); color: var(--muted); }
 .today-bar.fresh > i { visibility: hidden; }
-/* the static board of a card (mini-board.js): the board's own colours */
+/* the static board of a card (mini-board.js): the board's own colours, and its
+   men at the board's own size (board.js MAN) */
 .mini-board {
   /* 16.0 V: rows fixed too — an empty rank is as tall as one with pieces */
   display: grid; grid-template: repeat(8, minmax(0, 1fr)) / repeat(8, minmax(0, 1fr)); aspect-ratio: 1;

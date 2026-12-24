@@ -56,12 +56,10 @@ export function createSettingsUI(d) {
       b.setAttribute("aria-pressed", on ? "true" : "false");
     };
     // 19.0 S4: one row — 关 / 盘外 / 盘内. 33.0: outside is a flat board's place
-    // too, and the default; a flat board at its largest has no margin for them
-    const tight = store.ui.boardFrame !== "frame" && store.ui.boardSize === "max";
-    const at = !store.ui.coordsOn ? "off" : store.ui.coordsInside || tight ? "in" : "out";
+    // too, and the default
+    const at = !store.ui.coordsOn ? "off" : store.ui.coordsInside ? "in" : "out";
     document.querySelectorAll("#coords-seg button").forEach((b) => {
       b.classList.toggle("active", b.dataset.coords === at);
-      if (b.dataset.coords === "out") b.hidden = tight;
     });
     // an attribute on #app because the board rect is the layout's, not the canvas's
     appEl.setAttribute("data-coords", at);
@@ -165,7 +163,7 @@ export function createSettingsUI(d) {
     const dark = !!(schemeMq && schemeMq.matches);
     const at = lookAttrs(store.ui, dark);
     const root = document.documentElement;
-    const reframed = root.getAttribute("data-frame") !== at.frame || root.getAttribute("data-size") !== at.size;
+    const reframed = root.getAttribute("data-frame") !== at.frame;
     root.setAttribute("data-theme", at.theme);
     if (Host.os) root.setAttribute("data-os", Host.os());
     // 11.0 W / 29.0 M1: sync native window appearance, Mac backgroundColor,
@@ -193,7 +191,6 @@ export function createSettingsUI(d) {
     }
     root.setAttribute("data-board", at.board);
     root.setAttribute("data-frame", at.frame);
-    root.setAttribute("data-size", at.size);
     BoardView.setPieceSet(store.ui.pieceSet);
     // the board reads its square colours from the same variables, and caches
     // them — the cache is only ever stale here

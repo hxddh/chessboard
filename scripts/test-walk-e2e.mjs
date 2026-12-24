@@ -99,7 +99,14 @@ assert(s1.current === target.i && s1.badge === null,
   "after the click the board shows the clicked move, not a preview of the one that scrolled under the pointer", JSON.stringify(s1));
 
 // a real move of the hand brings the preview back
-await page.mouse.move(target.x + 30, target.y + 3, { steps: 3 });
+// (36.0: on to a move that shows — the list is shorter once 从这里续下 stands under it)
+const on = await page.evaluate(() => {
+  const mr = document.getElementById("move-list").getBoundingClientRect();
+  const r = [...document.querySelectorAll("#move-list button[data-i]:not(.current)")].map((b) => b.getBoundingClientRect())
+    .find((q) => q.top >= mr.top && q.bottom <= mr.bottom);
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+});
+await page.mouse.move(on.x, on.y, { steps: 3 });
 await page.waitForTimeout(200);
 const s2 = await state();
 assert(s2.badge !== null, "……and once the pointer really moves, sweeping the list previews again", JSON.stringify(s2));

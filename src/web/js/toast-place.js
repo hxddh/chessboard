@@ -46,8 +46,26 @@
  * A window with room beside the board keeps its corner (above). When the
  * trainers' bar or the result bar is under the board, or nothing fits at
  * the bottom, the older places apply unchanged.
+ *
+ * 36.0: in a landscape window the board has the whole height and the players
+ * stand in the column beside it, so there is nothing free over or under it.
+ * The toast is the column's: on your own strip at its foot while it is one
+ * line, otherwise just over what can be pressed there.
  * @module toast-place
  */
+/** the players' strips stand in a column right of the board: put the toast there */
+function inColumn(el, a, b, wrap) {
+  const strip = wrap.querySelector(":scope > .pstrip.at-bottom"), c = strip && strip.getBoundingClientRect();
+  if (!c || !c.height || c.left < b.right) return false;
+  el.style.maxWidth = el.style.width = Math.round(c.width) + "px";
+  el.style.left = Math.round(c.left - a.left + c.width / 2) + "px";
+  const h = el.offsetHeight;
+  const press = [...wrap.querySelectorAll(".acts > *, :scope > .go-card button, :scope > .tr-bar button"), ...document.querySelectorAll("#rep-end")].map((n) => n.getBoundingClientRect())
+    .filter((r) => r.height && r.left >= b.right && r.top > a.top + a.height / 2).map((r) => r.top);
+  const y = h <= c.height ? c.top + (c.height - h) / 2 : Math.min(c.bottom, ...press.map((t) => t - 8)) - h;
+  el.style.top = Math.round(y - a.top) + "px";
+  return true;
+}
 /**
  * @param {HTMLElement} el the toast
  * @param {HTMLElement} appEl #app, the box it is placed in
@@ -62,6 +80,7 @@ export function placeToastAt(el, appEl) {
   const b = board.getBoundingClientRect();
   const w = wrap.getBoundingClientRect();
   if (!b.width) return; // not laid out (a hidden window): keep the stylesheet's place
+  if (inColumn(el, a, b, wrap)) { el.classList.remove("toast-1l"); return; }
   const text = [...el.children].find((n) => n.tagName === "SPAN" && !n.className);
   el.classList.remove("toast-1l");
   if (text) text.title = "";

@@ -53,6 +53,16 @@ export async function run() {
     const q = "rnbqkb1r/pppp1ppp/5n2/4p2Q/4P3/8/PPPP1PPP/RNB1KBNR w KQkq - 2 3";
     const lost = show(q, "a3", "Nxh5 b3 d6 c3");
     assert(lost.kind === "loses" && lost.men.join() === "q" && !lost.back.length && lost.sans[1] === "Nxh5", "32.0: …a man lost is named (" + JSON.stringify(lost) + ")");
+    // 36.0: the smaller things, each on a position from people's games
+    const small = (fen, played, line, best) => ctx.showSmall({ fen, played, line: line.split(" ").filter(Boolean), bestLine: (best || "").split(" ").filter(Boolean) }, Chess);
+    const off = small("rnbq1rk1/pp3pbp/3ppnp1/2p3N1/2B1PB2/2NP4/PPP2PPP/R2QK2R w KQ - 4 8", "Qf3", "h6 Nh3 Nc6", "O-O h6");
+    assert(off && off.kind === "chased" && off.men.join() === "n" && off.sans.join(" ") === "Qf3 h6 Nh3", "36.0: a man a pawn drives away is named, on the three moves that show it (" + JSON.stringify(off) + ")");
+    const off2 = small("r1b1kb1r/ppp1nppp/2n5/1Bq1p3/2P5/5N2/PP1P1PPP/RNBQ1RK1 w kq - 1 7", "Na3", "Bg4 h3", "b4 Qd6");
+    assert(off2 && off2.kind === "chase" && off2.men.join() === "q" && off2.sans.join(" ") === "b4 Qd6" && ctx.isMissed(off2) && !ctx.isMissed(off), "36.0: …and one of theirs that could have been, said as what was missed (" + JSON.stringify(off2) + ")");
+    const stuck = small("rnb1kbnr/ppp2ppp/8/4N3/8/8/PPP2PPP/RNB1KB1R b KQkq - 0 7", "Na6", "Bb5+ Ke7", "f6 Nd3 Nc6 Be3 Be6 Nc3 O-O-O");
+    assert(stuck && stuck.kind === "uncastled" && stuck.sans.join(" ") === "Na6 Bb5+ Ke7", "36.0: …a king checked out of its right to castle (" + JSON.stringify(stuck) + ")");
+    assert(small("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", "e4", "e5 Nf3", "d4 d5") === null &&
+      small("rnbq1rk1/pp3pbp/3ppnp1/2p3N1/2B1PB2/2NP4/PPP2PPP/R2QK2R w KQ - 4 8", "Qf3", "h6 Nxf7", "O-O h6") === null, "36.0: …and nothing where no man is driven off, or it leaves with a capture");
     // an even trade is nothing lost, and a line that stops inside one says nothing
     const t = "4k3/8/8/3r4/8/8/3R4/3RK3 w - - 0 1";
     assert(show(t, "Rxd5", "", "") === null && show("4k3/8/2p5/3p4/8/4N3/8/4K3 w - - 0 1", "Nxd5", "cxd5 Kd2").men.join() === "n",

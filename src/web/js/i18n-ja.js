@@ -436,7 +436,7 @@
       "chrome.answer": "答え", "chrome.thinking": "考え中",
       "side.color": "手番",
       "side.clock": "時計", "side.sound": "サウンド",
-      "look.appearance": "外観", "look.system": "システム", "look.light": "ライト", "look.dark": "ダーク", "tip.look.appearance": "ライトかダークか。「システム」はシステムのダークモードに合わせて切り替わる", "look.board": "盤", "look.size": "盤の大きさ", "size.std": "標準", "size.max": "最大", "tip.look.size": "標準：盤のまわりに余白。最大：ウィンドウの高さいっぱいに広げ、座標はマスの中", "look.frame": "枠", "frame.flat": "フラット", "frame.frame": "木枠", "tip.look.frame": "フラット：枠なし。木枠：座標は枠に印字",
+      "look.appearance": "外観", "look.system": "システム", "look.light": "ライト", "look.dark": "ダーク", "tip.look.appearance": "ライトかダークか。「システム」はシステムのダークモードに合わせて切り替わる", "look.board": "盤", "look.frame": "枠", "frame.flat": "フラット", "frame.frame": "木枠", "tip.look.frame": "フラット：枠なし。木枠：座標は枠に印字",
       "side.textSize": "文字サイズ", "text.s": "小さめ", "text.m": "標準", "text.l": "大きめ", "tip.textSize": "インターフェース全体の文字の大きさ",
       "side.pieces": "駒のデザイン", "pieces.cburnett": "バーネット", "pieces.merida": "メリダ", "pieces.classic": "クラシック",
       // 32.0
@@ -454,7 +454,7 @@
       "rv.show.go": "相手の応手を見る",
       "rv.show.goMissed": "逃した手順を見る",
       "rv.show.mated": "ここであなたはメイトされています。",
-      "rv.show.missedMate": "ここで相手をメイトできました。",
+      "rv.show.missedMate": "ここで相手をメイトできました。", "rv.show.uncastled": "ここであなたのキングが動き、もうキャスリングできません。", "rv.show.chased": "ここまでであなたの{0}が追い払われ、相手は一手得をしました。", "rv.show.chase": "ここまでで相手の{0}を追い払い、一手得ができました。",
       "rv.show.loses": "ここまでで、ただで失った駒：{0}。",
       "rv.show.losesFor": "ここまでで {0} を失い、取り返したのは {1} だけです。",
       "rv.show.missed": "ここまでで、ただで得られた駒：{0}。",

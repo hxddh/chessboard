@@ -928,7 +928,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
         volume: store.ui.volume, coordsOn: store.ui.coordsOn, coordsIn: store.ui.coordsInside, engineArrows: store.ui.engineArrows, humanLine: store.ui.humanLine, autoReview: store.ui.autoReview, voice: store.ui.voice, blindfold: store.ui.blindfold, hash: store.ui.hash, multipv: store.ui.multipv, bgWorker: store.ui.bgWorker === true,
         textSize: store.ui.textSize, pieceSet: store.ui.pieceSet, pieceSetPicked: store.ui.pieceSetPicked === true || undefined, // 16.0 V: look.js readLook
         // v8-0-plan A3: the look
-        appearance: store.ui.appearance, boardId: store.ui.boardId, boardFrame: store.ui.boardFrame, boardSize: store.ui.boardSize,
+        appearance: store.ui.appearance, boardId: store.ui.boardId, boardFrame: store.ui.boardFrame,
         soundSet: store.ui.soundSet, explorer: store.ui.explorer, ob: store.ui.ob, ownOpp: store.session.ownOpp || undefined }));
     } catch (_) {}
   }

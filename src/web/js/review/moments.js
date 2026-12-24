@@ -245,7 +245,7 @@ export function createMoments(d) {
     whyBtn.setAttribute("aria-expanded", whyOpen ? "true" : "false");
     // 19.0 T2: no reason in words, no 为什么 — it only said the win chance again
     whyBtn.hidden = !good0 && !Retry.mistakeFacts(m.ply);
-    if (show) act("show", show.kind === "missed" ? "rv.show.goMissed" : "rv.show.go", () => Retry.playShown(m.ply));
+    if (show) act("show", show.kind === "missed" || show.kind === "chase" ? "rv.show.goMissed" : "rv.show.go", () => Retry.playShown(m.ply));
     act("lines", "rv.km.lines", () => {
       // the position before the move: the review's lines and their arrows
       // are the engine's answer there (setAnalyzeUI draws them on the sync)

@@ -13,8 +13,8 @@
  *               with the coordinates printed on it
  *   pieceSet    one of PIECE_SET_IDS (board.js draws them)
  *
- *   boardSize   std | max — the board with room round it (33.0, the default),
- *               or filling the window's height as it did through 32.0
+ * 36.0: there is no board size to choose — the board has the window's height;
+ * a save that names one (boardSize, 33.0–35.0) is read without it.
  *
  * The shell palette ([data-theme]) is the appearance and nothing else: 33.0
  * has one dark shell and one light one, the same under every board (through
@@ -33,7 +33,6 @@ export const APPEARANCES = ["system", "light", "dark"];
 export const BOARD_IDS = ["wood", "green", "blue"];
 
 export const FRAMES = ["flat", "frame"];
-export const BOARD_SIZES = ["std", "max"];
 
 /**
  * The piece sets, in picker order. 16.0 V: Merida is the default — shaded,
@@ -47,7 +46,7 @@ export const BOARD_SIZES = ["std", "max"];
 export const PIECE_SET_IDS = ["merida", "cburnett", "classic"];
 
 /** What a first run gets. */
-export const LOOK_DEFAULT = Object.freeze({ appearance: "system", boardId: "wood", boardFrame: "flat", boardSize: "std", pieceSet: "merida" });
+export const LOOK_DEFAULT = Object.freeze({ appearance: "system", boardId: "wood", boardFrame: "flat", pieceSet: "merida" });
 
 const has = (list, v) => typeof v === "string" && list.includes(v);
 
@@ -56,7 +55,7 @@ const has = (list, v) => typeof v === "string" && list.includes(v);
  * to the default for that field alone — 19.0 S8: so does a set or board an
  * older version offered and this one does not.
  * @param {object|null} s the stored settings object
- * @returns {{appearance: string, boardId: string, boardFrame: string, boardSize: string, pieceSet: string}}
+ * @returns {{appearance: string, boardId: string, boardFrame: string, pieceSet: string}}
  */
 export function readLook(s) {
   const out = Object.assign({}, LOOK_DEFAULT);
@@ -68,7 +67,6 @@ export function readLook(s) {
   if (has(APPEARANCES, s.appearance)) out.appearance = s.appearance;
   if (has(BOARD_IDS, s.boardId)) out.boardId = s.boardId;
   if (has(FRAMES, s.boardFrame)) out.boardFrame = s.boardFrame;
-  if (has(BOARD_SIZES, s.boardSize)) out.boardSize = s.boardSize;
   return out;
 }
 
@@ -80,12 +78,12 @@ export function resolveAppearance(appearance, prefersDark) {
 
 /**
  * The attributes the stylesheet keys on, for one look.
- * @returns {{theme: string, board: string, frame: string, size: string}}
+ * @returns {{theme: string, board: string, frame: string}}
  */
 export function lookAttrs(look, prefersDark) {
   const l = readLook(look);
-  return { theme: resolveAppearance(look.appearance, prefersDark), board: l.boardId, frame: l.boardFrame, size: l.boardSize };
+  return { theme: resolveAppearance(look.appearance, prefersDark), board: l.boardId, frame: l.boardFrame };
 }
 
-export const ChessLook = { APPEARANCES, BOARD_IDS, FRAMES, BOARD_SIZES, PIECE_SET_IDS, LOOK_DEFAULT,
+export const ChessLook = { APPEARANCES, BOARD_IDS, FRAMES, PIECE_SET_IDS, LOOK_DEFAULT,
   readLook, resolveAppearance, lookAttrs };

@@ -16,6 +16,8 @@
  * first paint.
  * @module review/lesson
  */
+import { isMissed } from "./show-line.js";
+
 const W = {
   "zh-CN": {
     eye: "这盘只讲一件事 · 第 {0} 回合", ask: "第 {0} 回合 · 轮到{1}", askH: "自己找一步更好的", found: "找到了", answer: "答案",
@@ -26,10 +28,10 @@ const W = {
     done: "这盘的课上完了", clean: "这盘没有大失误", cleanP: "没有哪一步让胜率明显下滑。", again: "再来一盘", learn: "去学这一课", end: "回到终局", step: "第 {0} 步，共 3 步",
     book: "放进复习", bookN: "{0} 道，都来自这盘", when: "什么时候再考", d0: "今天就能做", d1: "明天", dn: "{0} 天后", month: "这个月同样的错", nth: "第 {0} 次",
     soon: "你走了 {1}，几步之后丢了{0}", will: "你走了 {1}，接下来会丢{0}", freeMan: "这里能赢{0}，你走了 {1}", chance: "这里有{2}的机会，你走了 {1}",
-    dev: "你走了 {1}，还有子没出动", king: "你走了 {1}，王变得不安全", pawn: "你走了 {1}，留下了弱兵", perp: "你走了 {1}，让对方能一直将军", see: "看对方怎么走", seeMissed: "看错过了什么",
+    dev: "你走了 {1}，还有子没出动", king: "你走了 {1}，王变得不安全", pawn: "你走了 {1}，留下了弱兵", perp: "你走了 {1}，让对方能一直将军", stuck: "你走了 {1}，王没法易位了", chased: "你走了 {1}，{0}马上被赶走", chase: "这里能赶走对方的{0}，你走了 {1}", see: "看对方怎么走", seeMissed: "看错过了什么",
     rForce: "走之前先看：对方的每一个将军和吃子", rFork: "走之前先看：有没有一步能同时攻你两个子", rLine: "走之前先看：你的子是不是和王、后排在一条线上", rReveal: "走之前先看：对方挪开一个子，后面露出什么",
     rDev: "开局先问：还有哪个子没出动", rKing: "动王前的兵之前，先看王还安不安全", rPawn: "走兵之前先想：兵走了就退不回来",
-    rCheap: "走之前先看：会不会被更小的子吃掉", rHang: "走之前先看：谁没人保", rMate: "走之前先看：对方能不能将死你", rMiss: "先看将军，再看别的", rFree: "轮到你时先看：能不能赢子", rAny: "走之前先看：对方最狠的一步",
+    rCheap: "走之前先看：会不会被更小的子吃掉", rHang: "走之前先看：谁没人保", rMate: "走之前先看：对方能不能将死你", rMiss: "先看将军，再看别的", rCastle: "王还没易位时先看：对方能不能一将就把王逼出来", rChased: "走之前先看：对方能不能用小子赶走你的大子", rChase: "轮到你时先看：能不能用小子赶走对方的大子", rFree: "轮到你时先看：能不能赢子", rAny: "走之前先看：对方最狠的一步",
   },
   en: {
     eye: "One thing from this game · move {0}", ask: "Move {0} · {1} to play", askH: "Find a better move", found: "Found it", answer: "The answer",
@@ -40,10 +42,10 @@ const W = {
     done: "That is the lesson from this game", clean: "No big mistakes in this game", cleanP: "No move cost you much of your winning chance.", again: "Play again", learn: "Take the lesson", end: "Final position", step: "Step {0} of 3",
     book: "Added to review", bookN: "{0} from this game", when: "Asked again", d0: "Ready today", d1: "Tomorrow", dn: "In {0} days", month: "Same mistake this month", nth: "{0}",
     soon: "{1} lost a {0} a few moves later", will: "After {1} you lose a {0}", freeMan: "You could win a {0} here; you played {1}", chance: "There was a {2} here; you played {1}",
-    dev: "{1}, with pieces still at home", king: "{1} left your king less safe", pawn: "{1} left you a weak pawn", perp: "{1} let them check forever", see: "See their moves", seeMissed: "See what you missed",
+    dev: "{1}, with pieces still at home", king: "{1} left your king less safe", pawn: "{1} left you a weak pawn", perp: "{1} let them check forever", stuck: "{1} cost you the right to castle", chased: "After {1} your {0} is chased away", chase: "You could chase their {0} away; you played {1}", see: "See their moves", seeMissed: "See what you missed",
     rForce: "Before you move: look at every check and capture they have", rFork: "Before you move: can one move hit two of your pieces?", rLine: "Before you move: is a piece in line with your king or queen?", rReveal: "Before you move: what opens up if a piece of theirs steps aside?",
     rDev: "In the opening: which piece is still at home?", rKing: "Before you push a pawn by your king: is the king still safe?", rPawn: "Before you push a pawn: it cannot come back",
-    rCheap: "Before you move: can a cheaper piece take one of yours?", rHang: "Before you move: what is undefended?", rMate: "Before you move: can they mate you?", rMiss: "Look at checks first", rFree: "On your turn: can you win material?", rAny: "Before you move: what is their best reply?",
+    rCheap: "Before you move: can a cheaper piece take one of yours?", rHang: "Before you move: what is undefended?", rMate: "Before you move: can they mate you?", rMiss: "Look at checks first", rCastle: "Before you castle: can one check drive your king out?", rChased: "Before you move: can a cheaper piece chase one of yours away?", rChase: "On your turn: can a cheaper piece chase one of theirs away?", rFree: "On your turn: can you win material?", rAny: "Before you move: what is their best reply?",
   },
   ja: {
     eye: "この対局の要点はひとつ · {0} 手目", ask: "{0} 手目 · {1}の番", askH: "もっと良い手を探す", found: "正解", answer: "答え",
@@ -54,10 +56,10 @@ const W = {
     done: "この対局のレッスンは終わりです", clean: "大きなミスはありません", cleanP: "勝率を大きく下げた手はありませんでした。", again: "もう一局", learn: "この課を学ぶ", end: "終局図へ", step: "3 段階中 {0}",
     book: "復習に追加", bookN: "この対局から {0} 問", when: "次の出題", d0: "今日できます", d1: "明日", dn: "{0} 日後", month: "今月の同じミス", nth: "{0} 回目",
     soon: "{1} の数手後に{0}を失った", will: "{1} のあと{0}を失う", freeMan: "ここで{0}を取れたが {1} と指した", chance: "ここに{2}の機会があったが {1} と指した",
-    dev: "{1} と指したが、まだ出ていない駒がある", king: "{1} でキングが危なくなった", pawn: "{1} で弱いポーンが残った", perp: "{1} で相手に永久王手を許した", see: "相手の指し手を見る", seeMissed: "逃した手順を見る",
+    dev: "{1} と指したが、まだ出ていない駒がある", king: "{1} でキングが危なくなった", pawn: "{1} で弱いポーンが残った", perp: "{1} で相手に永久王手を許した", stuck: "{1} でキャスリングできなくなった", chased: "{1} のあと{0}がすぐ追い払われる", chase: "相手の{0}を追い払えたが {1} と指した", see: "相手の指し手を見る", seeMissed: "逃した手順を見る",
     rForce: "指す前に見る：相手の王手と駒取りをすべて", rFork: "指す前に見る：一手で二つの駒を狙われないか", rLine: "指す前に見る：駒がキングやクイーンと一直線に並んでいないか", rReveal: "指す前に見る：相手の駒が動くと後ろから何が利くか",
     rDev: "序盤で考える：まだ出ていない駒はどれか", rKing: "キングの前のポーンを突く前に：キングは安全か", rPawn: "ポーンを突く前に：ポーンは戻れない",
-    rCheap: "指す前に見る：安い駒に取られる駒はないか", rHang: "指す前に見る：守りのない駒はどれか", rMate: "指す前に見る：詰まされないか", rMiss: "まず王手から見る", rFree: "自分の番で見る：駒得できるか", rAny: "指す前に見る：相手の最善の応手",
+    rCheap: "指す前に見る：安い駒に取られる駒はないか", rHang: "指す前に見る：守りのない駒はどれか", rMate: "指す前に見る：詰まされないか", rMiss: "まず王手から見る", rCastle: "キャスリング前に見る：王手でキングが追い出されないか", rChased: "指す前に見る：安い駒に追い払われる駒はないか", rChase: "自分の番で見る：安い駒で相手の駒を追い払えるか", rFree: "自分の番で見る：駒得できるか", rAny: "指す前に見る：相手の最善の応手",
   },
 };
 /** What the reason (explain.js's key, and the motif it names) is about: its headline, the rule it ends on, and whether its sentence keeps the answer to itself. */
@@ -87,6 +89,9 @@ const RULE_OF = { fork: "rFork", pin: "rLine", skewer: "rLine", xray: "rLine", d
 export function kindShown(s) {
   if (s.kind === "mated") return { head: "mated", rule: "rMate", tells: false };
   if (s.kind === "loses") return { head: s.back.length ? "lost" : "soon", rule: "rForce", tells: false, man: s.men[0] };
+  if (s.kind === "uncastled") return { head: "stuck", rule: "rCastle", tells: false };
+  if (s.kind === "chased") return { head: "chased", rule: "rChased", tells: false, man: s.men[0] };
+  if (s.kind === "chase") return { head: "chase", rule: "rChase", tells: true, man: s.men[0] };
   return s.mate ? { head: "missMate", rule: "rMiss", tells: true } : { head: s.back.length ? "free" : "freeMan", rule: "rFree", tells: true, man: s.men[0] };
 }
 export const LESSON_WORDS = W;
@@ -210,9 +215,9 @@ export function createLesson(d) {
     /** the line that proves it, on the board — before the try only what the move allowed: what it missed is the answer */
     const see = (asking) => {
       const s = Retry.shownLine(ply), fact = Retry.shownFact(ply);
-      if (!s || (asking && s.kind === "missed")) return;
+      if (!s || (asking && isMissed(s))) return;
       if (fact) p(fact);
-      else link("see", s.kind === "missed" ? "seeMissed" : "see", () => Retry.playShown(ply));
+      else link("see", isMissed(s) ? "seeMissed" : "see", () => Retry.playShown(ply));
     };
     const why = () => { const f = Retry.mistakeFacts(ply); if (f) Retry.writeWhy(p(), f, ply); };
     link("report", "report", () => { state.open = false; repaint(); });
