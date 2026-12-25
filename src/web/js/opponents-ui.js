@@ -30,6 +30,7 @@ export function createOpponentsUI(d) {
   const L = () => OP_LINES[d.lang()] || OP_LINES["zh-CN"];
   const fill = (s, v) => s.replace(/\{(\d)\}/g, (_, i) => String(v[i]));
   const nameOf = (p) => L()[p.id].name;
+  const helloOf = (p) => L()[p.id].hello.replace("{r}", String(Opponents.ratingOf(p.level)));
 
   // --- the dialog's cards -------------------------------------------------
 
@@ -190,7 +191,7 @@ export function createOpponentsUI(d) {
       setText(b.querySelector(".op-name"), nameOf(p));
       setText(b.querySelector(".op-rating"), String(Opponents.ratingOf(p.level)));
       setText(b.querySelector(".op-style"), p.style === "off" ? diffName(p.level) : styleName(p.style));
-      const tip = L()[p.id].hello;
+      const tip = helloOf(p);
       if (b.title !== tip) b.title = tip;
       const said = tdot(nameOf(p), String(Opponents.ratingOf(p.level)), p.style === "off" ? diffName(p.level) : styleName(p.style));
       if (b.getAttribute("aria-label") !== said) b.setAttribute("aria-label", said);
@@ -236,7 +237,7 @@ export function createOpponentsUI(d) {
       if (ai && d.portrait) d.portrait(face, who);
     }
     setText(el("op-pick"), !ai ? t("ng.pvpName") : p ? nameOf(p) : "Stockfish");
-    setText(el("ng-say"), !ai ? t("ng.pvpSay") : tdot(String(Opponents.ratingOf(ng.difficulty)), p && L()[p.id].hello));
+    setText(el("ng-say"), !ai ? t("ng.pvpSay") : tdot(String(Opponents.ratingOf(ng.difficulty)), p && helloOf(p)));
   }
 
   /**
@@ -281,7 +282,7 @@ export function createOpponentsUI(d) {
   /** The persona's opening line, or null for a combination of one's own. */
   function hello(level, style) {
     const p = Opponents.personaFor(level, style);
-    return p ? fill(L().say, [nameOf(p), L()[p.id].hello]) : null;
+    return p ? fill(L().say, [nameOf(p), helloOf(p)]) : null;
   }
 
   /** The persona's end-of-game line, from the board (end-lines.js); null where the board says nothing clear. */
@@ -428,7 +429,7 @@ export function createOpponentsUI(d) {
     // only what they say
     const p = store.session.mode === "ai" ? Opponents.personaFor(store.session.difficulty, store.session.personaId) : null;
     // 37.0: from a position taken elsewhere, where it starts is what there is to say — not an opening style
-    const from = p && store.game.from, line = from && !from.open ? tdot(tf("ng.from", [from.fen.split(" ")[5]]), t("ng.unrated")) : p ? L()[p.id].hello : null;
+    const from = p && store.game.from, line = from && !from.open ? tdot(tf("ng.from", [from.fen.split(" ")[5]]), t("ng.unrated")) : p ? helloOf(p) : null;
     if (line) setText(node, line);
     if (node.hidden !== !line) node.hidden = !line;
   }

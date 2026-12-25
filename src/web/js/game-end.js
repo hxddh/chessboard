@@ -125,8 +125,9 @@ export function createGameEnd(d) {
     const has = !!got && got.sig === end.sig;
     if (ach && has && ach.dataset.id !== got.id) {
       ach.dataset.id = got.id;
-      ach.replaceChildren(d.Icons.icon(got.icon), got.name);
-      ach.title = t("ach.unlocked");
+      const name = document.createElement("span"); name.className = "go-ach-name"; name.textContent = got.name;
+      ach.replaceChildren(d.Icons.icon(got.icon), name);
+      ach.title = tdot(t("ach.unlocked"), got.name);
     }
     if (ach && ach.hidden === has) ach.hidden = !has;
   }

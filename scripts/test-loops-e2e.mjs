@@ -207,6 +207,16 @@ await scenario("将杀那一步写进终局的话", async () => {
   assert(hit === "clear", "提示不盖住棋手的名字（" + hit + "）");
   assert(!errs.length, "没有报错", errs);
   await ctx.close();
+  // in a narrow window's bar the badge gives way to the verdict, in every language
+  for (const langId of ["zh-CN", "en", "ja"]) {
+    const w = await open({ langId }, { keys: { "chess.stats": STATS, "chess.save": { v: 1, savedAt: NOW, pgn: '[Event "x"]\n[Result "*"]\n\n1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 *' } }, vp: { width: 600, height: 900 } });
+    await script(w.page, []);
+    await move(w.page, "h5f7");
+    await until(() => w.page.isVisible("#go-ach"));
+    const cut = await w.page.evaluate(() => { const n = document.getElementById("go-result"); return { ach: !document.getElementById("go-ach").hidden, cut: n.scrollWidth > n.clientWidth, text: n.textContent }; });
+    assert(cut.ach && !cut.cut, "600 像素宽（" + langId + "）：有徽章时，结果也写得完整", cut);
+    await w.ctx.close();
+  }
 });
 
 await scenario("「我的」：四张终局棋盘和三个指标", async () => {

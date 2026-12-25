@@ -1507,7 +1507,7 @@ await scenario("对手角色", async () => {
   // scores the few moves a person might play (32.0 `slip`: depth 6, only
   // those moves; the same look serves the resign and draw rules)
   const hm = await page.evaluate(() => window.__chess.engine.human());
-  assert(n >= 2 && uci.some((c) => /^go depth 6 searchmoves( [a-h][1-8][a-h][1-8]){2,14}$/.test(c)) && !uci.includes("go depth 2") && hm && hm.fails === 0 && hm.ms > 0,
+  assert(n >= 2 && uci.some((c) => /^go depth 6 nodes 250000 searchmoves( [a-h][1-8][a-h][1-8]){2,14}$/.test(c)) && !uci.includes("go depth 2") && hm && hm.fails === 0 && hm.ms > 0,
     "对手角色：练习档由 Maia 落子（引擎只给人会走的那几着打分）并应着", JSON.stringify({ uci: uci.filter((c) => /^go|MultiPV/.test(c)), hm }));
   assert(!errs.length, "对手角色：页面没有报错", errs.join(" / "));
   await ctx.close();
@@ -1832,8 +1832,8 @@ await scenario("中途换档", async () => {
   await resign(page);
   const two = await filedOf(page);
   assert(two.n === one.n + 1 && two.last.r === "loss" && two.last.diff === "beginner" && two.last.unrated === "changed" &&
-    !Number.isFinite(two.last.ra) && !!two.rating && Math.round(two.rating.r) === Math.round(one.rating.r) && two.rate === "",
-    "中途换档：下到一半换成满强度再认输 —— 记下这盘，但不计分（等级分不动，卡上没有分数行）", JSON.stringify(two));
+    !Number.isFinite(two.last.ra) && !!two.rating && Math.round(two.rating.r) === Math.round(one.rating.r) && two.rate === "连战 2 盘，0 ： 2",
+    "中途换档：下到一半换成满强度再认输 —— 记下这盘，但不计分（等级分不动，卡上没有分数，只有连战的比分）", JSON.stringify(two));
   assert(/^皮普：/.test(two.say), "中途换档：终局那句仍是这盘的对手（皮普）说的", two.say);
   // three: the binding survives a restart — 新手's reply, restart, 满强度, resign
   await toRung("beginner");

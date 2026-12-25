@@ -70,7 +70,7 @@ export async function startPlayer({ Chess, ChessEngine, ChessPersona, openNet, m
         return mv ? ChessPersona.score(style, mv, a, before) : null;
       } : null;
       const moves = row.guard ? Pick.guardMoves(pol) : row.slip ? Pick.slipMoves(pol) : null;
-      const look = await move(fen, { depth: row.slip ? 6 : 8, multipv: moves ? moves.length : 0 }, rng, "off", null, moves);
+      const look = await move(fen, { depth: row.slip ? 6 : row.look || 8, cap: ChessEngine.LOOK_NODES, multipv: moves ? moves.length : 0 }, rng, "off", null, moves);
       const seen = moves && look && new Map(look.list.map((c) => [c.uci, c.score]));
       const kept = !seen ? pol : row.guard ? Pick.guardPolicy(pol, seen, row.guard) : Pick.slipPolicy(pol, seen, row.slip);
       const uci = Pick.pickHuman(kept, row, rng, styleOf, Pick.freeTakes ? Pick.freeTakes(fen, Chess, row.freeMinor) : null);

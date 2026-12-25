@@ -176,7 +176,7 @@ const play = (moves, fen, elo) => {
   // 37.0: every rung but the last is the net, asked at a rating that never falls, its guard only tightening
   const rows = Object.values(eng), maias = rows.slice(0, -1).map((r) => r.maia), guards = rows.map((r) => r.guard).filter(Boolean);
   assert(maias.length === 20 && maias.every((v, i) => v >= 600 && v <= 2600 && (!i || v >= maias[i - 1])) && !rows[20].maia, "37.0: twenty rungs are Maia-3, asked higher the higher they stand (" + maias.join(" ") + ")");
-  assert(guards.length === 8 && guards.every((v, i) => !i || v < guards[i - 1]), "37.0: the guard only tightens up the ladder (" + guards.join(" ") + ")");
+  assert(guards.length === 9 && guards.every((v, i) => !i || v < guards[i - 1]), "37.0: the guard only tightens up the ladder (" + guards.join(" ") + ")");
   assert(rows.slice(0, -1).every((r) => r.elo != null || r.nodes || r.skill != null), "37.0: every Maia rung keeps a Stockfish row to fall back on");
 }
 

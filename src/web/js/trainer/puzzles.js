@@ -568,7 +568,8 @@ export function createPuzzlesUI(d) {
     const open = isOpeningCat(pz.p.cat), line = open ? pz.g.pgn() : "";
     d.playFrom({ fen: pz.g.fen(), side: puzzleHumanSide(), ...(line.trim() ? { pgn: line, open: true } : null) });
   }
-  const canPlayOn = (pz) => !!pz && !!pz.done && !pz.g.game_over();
+  /** not in a run (闯关, 看 N 步, 盲走): the next question is what follows there */
+  const canPlayOn = (pz) => !!pz && !!pz.done && !pz.run && !pz.g.game_over();
 
   /**
    * The game a drill was mined from, if it is still on disk.

@@ -3789,6 +3789,13 @@ span[data-icon] { display: inline-grid; place-items: center; }
   white-space: nowrap;
 }
 .go-ach[hidden] { display: none; }
+/* 37.0: in a 600px window the pill's words had left 「你赢了」 one letter wide:
+   it is its icon there, and the score (on the board already) gives its place up */
+@media (max-width: 640px) {
+  .go-ach-name { display: none; }
+  .go-card:has(> .go-ach:not([hidden])) > .go-mark { display: none; }
+  .go-card:has(> .go-ach:not([hidden])) .go-result { font-size: 0.875rem; }
+}
 .go-ach svg { flex: none; width: 16px; height: 16px; color: var(--win); }
 .go-close {
   appearance: none; border: 0; background: transparent; color: var(--muted);
