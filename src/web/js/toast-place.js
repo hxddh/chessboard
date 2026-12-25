@@ -49,8 +49,8 @@
  *
  * 36.0: in a landscape window the board has the whole height and the players
  * stand in the column beside it, so there is nothing free over or under it.
- * The toast is the column's: on your own strip at its foot while it is one
- * line, otherwise just over what can be pressed there.
+ * The toast is the column's: just over your own strip and what can be
+ * pressed there.
  * @module toast-place
  */
 /** the players' strips stand in a column right of the board: put the toast there */
@@ -60,9 +60,11 @@ function inColumn(el, a, b, wrap) {
   el.style.maxWidth = el.style.width = Math.round(c.width) + "px";
   el.style.left = Math.round(c.left - a.left + c.width / 2) + "px";
   const h = el.offsetHeight;
-  const press = [...wrap.querySelectorAll(".acts > *, :scope > .go-card button, :scope > .tr-bar button"), ...document.querySelectorAll("#rep-end")].map((n) => n.getBoundingClientRect())
+  // 37.0: over the strip, never on it — 「复盘完成 · 3 个关键时刻」 stood on your
+  // own name for its four seconds — and over the result card, whose words it is about
+  const press = [strip, ...wrap.querySelectorAll(".acts > *, :scope > .go-card, :scope > .tr-bar button"), ...document.querySelectorAll("#rep-end")].map((n) => n.getBoundingClientRect())
     .filter((r) => r.height && r.left >= b.right && r.top > a.top + a.height / 2).map((r) => r.top);
-  const y = h <= c.height ? c.top + (c.height - h) / 2 : Math.min(c.bottom, ...press.map((t) => t - 8)) - h;
+  const y = Math.min(...press.map((t) => t - 8)) - h;
   el.style.top = Math.round(y - a.top) + "px";
   return true;
 }

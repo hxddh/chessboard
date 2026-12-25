@@ -14,7 +14,7 @@ const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..")
 
 /** @returns {object} a context with every named module's exports as globals */
 export function loadAppModules(rels) {
-  const ctx = { console, Date, performance, Math };
+  const ctx = { console, Date, performance, Math, WebAssembly, Float32Array, Uint8Array };
   ctx.globalThis = ctx;
   ctx.window = ctx;
   vm.createContext(ctx);

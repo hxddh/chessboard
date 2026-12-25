@@ -379,6 +379,51 @@ function queueFresh(missed, ids, now, onMiss) {
   return n;
 }
 
+/** One game under both its names: a game played here is `game:<id>` on the board and `lib:loc:<id>` in the library. */
+const gameKey = (from) => (from && from.id ? (from.kind === "lib" && !String(from.id).startsWith("loc:") ? "lib:" + from.id : "game:" + String(from.id).replace(/^loc:/, "")) : null);
+/** How many later games a drill remembers it came up in. */
+const MAX_SEEN = 12;
+const DAY = 86400000;
+
+/**
+ * 37.0: the same mistake in another game. A drill's identity is its position
+ * and move, so through 36.0 the second game to make it met `addMines`'
+ * dedup and nothing happened: a mistake learned, and then made again at the
+ * board, stayed learned until its date on the ladder came round.
+ *
+ * Now the game is the miss it is: the drill comes back today (`onMiss`), and
+ * is new again for the book's cap. Each game counts once (`seen`), so
+ * re-analysing one is a no-op. A game played before the drill was last
+ * answered — an old import — is remembered and changes nothing: it says
+ * nothing about what was learned since.
+ * @param {object[]} list the personal book (its drills are marked in place)
+ * @param {object[]} cands candidatesFrom() of one game
+ * @param {object} ps the puzzle state ({missed, solved}), changed in place
+ * @param {{now: number, playedAt?: number, onMiss: Function}} o srs.js's onMiss
+ * @returns {{ids: string[], marked: boolean}} `ids` back in the queue today; `marked`: the book changed
+ */
+function relapse(list, cands, ps, o) {
+  const byId = new Map(list.map((m) => [m.id, m])), out = { ids: [], marked: false };
+  const at = Number.isFinite(o.playedAt) ? o.playedAt : o.now;
+  for (const c of cands) {
+    const m = byId.get(c.id), key = gameKey(c.from);
+    if (!m || !key || !m.from || gameKey(m.from) === key) continue;
+    const seen = Array.isArray(m.seen) ? m.seen : [];
+    if (seen.includes(key)) continue;
+    m.seen = seen.concat([key]).slice(-MAX_SEEN);
+    out.marked = true;
+    const e = ps.missed[m.id];
+    // owed already, and not answered since: it is in today's queue as it is
+    if (e && !(e.s > 0)) continue;
+    const since = e ? (Number(e.due) || 0) - (Number(e.ivl) || 0) * DAY : Number(m.t) || 0;
+    if (at <= since) continue;
+    ps.missed[m.id] = Object.assign(o.onMiss(e, o.now), { q: 1 });
+    m.t = o.now;
+    out.ids.push(m.id);
+  }
+  return out;
+}
+
 /** Is `san` an answer this drill accepts — the stored best, or an alternative
     the engine has since confirmed costs nothing serious? */
 function isAccepted(m, san) {
@@ -465,4 +510,4 @@ function learnedIds(ps, graduate) {
   return new Set(Object.keys(ps.solved).filter((k) => k.startsWith("mine:") && ps.solved[k] && (!ps.missed[k] || (ps.missed[k].s || 0) >= graduate)));
 }
 
-export const ChessMistakes = { slice, MAX_MINES, KEEP_PER_MOTIF, PER_GAME, MINED, capPerGame, mineId, candidatesFrom, drillFrom, addMines, reviseMines, queueFresh, learnedIds, isAccepted, judgeAlt, costOf };
+export const ChessMistakes = { slice, MAX_MINES, KEEP_PER_MOTIF, PER_GAME, MINED, capPerGame, mineId, candidatesFrom, drillFrom, addMines, reviseMines, queueFresh, relapse, learnedIds, isAccepted, judgeAlt, costOf };

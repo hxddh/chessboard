@@ -19,7 +19,7 @@ export async function run() {
   class FakeWorker {
     constructor() { this.mode = mode; this.terminated = false; this.posted = []; workers.push(this); }
     postMessage(m) {
-      this.posted.push(m.type);
+      this.posted.push(m.type); this.last = m;
       if (this.mode !== "ok" || this.terminated) return;
       const r = m.type === "policy" ? { id: m.id, ok: true, pol: [{ uci: "e2e4", p: 1 }], ms: 1 } : { id: m.id, ok: true };
       setTimeout(() => { if (!this.terminated) this.onmessage({ data: r }); }, 0);
@@ -36,7 +36,7 @@ export async function run() {
     // like chunk.js: the first call loads the script, later ones get the
     // text it carried back from the loader's memory
     const loadChunk = async (file, name) => {
-      if (!cache.has(file)) { scriptLoads++; G[name] = "AAAA"; cache.set(file, G[name]); }
+      if (!cache.has(file)) { scriptLoads++; G[name] = { wasm: "AAAA", weights: "AAAA" }; cache.set(file, G[name]); }
       return cache.get(file);
     };
     const H = createHuman({ loadChunk, global: G });
@@ -50,8 +50,13 @@ export async function run() {
     assert(r2.pol[0].uci === "e2e4" && workers.length === 2,
       "the next policy boots a fresh worker instead of waiting on the dead one (" + workers.length + " workers)");
     assert(Date.now() - t0 < 1000, "…at once, not after a timeout (" + (Date.now() - t0) + " ms)");
-    assert(workers[1].posted.includes("net"), "…and hands the new worker the band's net again");
+    assert(workers[1].posted.includes("net"), "…and hands the new worker the net again");
     assert(scriptLoads === 1, "…from the text the chunk loader kept, without loading the script twice");
+    // 37.0: the net takes a rating, not a band — within what it was trained over, and only the eight positions it reads
+    await H.policy(300, Array.from({ length: 30 }, (_, i) => "fen" + i), ["e2e4"], 3000);
+    const asked = workers[1].last;
+    assert(asked.elo === 600 && asked.fens.length === 8 && asked.fens[7] === "fen29", "37.0: a 300 is asked for as a 600, on the last eight positions (" + JSON.stringify([asked.elo, asked.fens.length]) + ")");
+    assert(workers[1].posted.filter((x) => x === "net").length === 1, "…and another rating needs no second net");
     assert(revoked >= 1, "the dead worker's blob URL is revoked (" + revoked + ")");
 
     // an init that never answers: the worker is not left running beside the next

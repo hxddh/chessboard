@@ -48,6 +48,8 @@ export function createExplorerUI(d, bookLines) {
   // a launch after a restore indexes the restored games in the
   // background (library-db.js indexMissing): ask again once that is done
   if (d.library && d.library.ready) d.library.ready().then((c) => c && c.indexing).then(() => { lib.refresh(); render(); }, () => {});
+  const go = doc.getElementById("xp-play"); // 37.0: a game from here
+  if (go) go.onclick = () => d.playFrom();
   let book = null; // built on first use: 195 lines, a few ms
   const tables = []; // master buckets that have arrived
   let shownSig = "", held = false, pending = false;
@@ -224,6 +226,7 @@ export function createExplorerUI(d, bookLines) {
     }
     const rows = X.rowsAt(out, pos, book.get(key), mineAt(key));
     const fb = msg === t("xp.none") && store.game.viewIndex > 0 ? lastWithGames(src) : null;
+    if (go) go.hidden = !store.game.viewIndex || pos.game_over();
     const sig = [src, key, msg, repSide(), fb ? fb.k + ":" + fb.n : "", rows.map((r) => [r.san, r.n, r.w, r.d, r.b, r.book, r.mine].join()).join(";")].join("|");
     if (sig === shownSig) return;
     shownSig = sig;

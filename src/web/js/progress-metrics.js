@@ -105,6 +105,11 @@ export function factsOf(g) {
     }
   }
   const f = { outcome: g.outcome, hi, lo, clocked: false, press: { n: 0, b: 0 }, calm: { n: 0, b: 0 } };
+  // 37.0: a game played here files its clocked moves already counted (`ck`)
+  if (Array.isArray(g.ck) && g.ck.length === 4 && g.ck.every((x) => Number.isInteger(x) && x >= 0)) {
+    const [pn, pb, cn, cb] = g.ck;
+    return Object.assign(f, { clocked: true, press: { n: pn, b: pb }, calm: { n: cn, b: cb } });
+  }
   const clk = Array.isArray(g.clk) ? g.clk : null;
   const tags = Array.isArray(g.tags) ? g.tags : null;
   if (!clk || !tags || String(g.tc || "").includes("/")) return f;

@@ -12,6 +12,7 @@ import fs from "fs";
 import path from "path";
 import { createRequire } from "module";
 import { ROOT } from "./app-module.mjs";
+import { netFiles } from "./human-net.mjs";
 
 const require = createRequire(import.meta.url);
 
@@ -22,10 +23,8 @@ const scoreOf = (line) => {
   return m[1] === "mate" ? (v > 0 ? 100000 - v : -100000 - v) : v;
 };
 
-export async function startPlayer({ Chess, ChessEngine, ChessPersona, parseNet, movePolicy, Pick }) {
-  // 13.0 H: the Maia rungs' nets, read once each (scripts/test-human.mjs holds them)
-  const nets = {};
-  const netOf = (band) => nets[band] || (nets[band] = parseNet(require("zlib").gunzipSync(fs.readFileSync(path.join(ROOT, "third_party/maia/maia-" + band + ".pb.gz")))));
+export async function startPlayer({ Chess, ChessEngine, ChessPersona, openNet, movePolicy, Pick }) {
+  let net = null; // Maia-3, read the first time a rung asks (scripts/test-human.mjs holds it)
   const listeners = [];
   const engine = {
     wasmBinary: new Uint8Array(fs.readFileSync(path.join(ROOT, "third_party/stockfish/stockfish-19-lite-single.wasm"))),
@@ -59,10 +58,11 @@ export async function startPlayer({ Chess, ChessEngine, ChessPersona, parseNet, 
     // 13.0 H: a Maia rung — engine.js's: the same shallow full-strength look
     // (on a guarded rung, MultiPV over the moves the net could play), then
     // human/pick.js's draw
-    if (row.maia && parseNet && fens) {
+    if (row.maia && openNet && fens) {
       const g = new Chess(fen);
       const legal = g.moves({ verbose: true }).map((m) => m.from + m.to + (m.promotion || ""));
-      const pol = movePolicy(netOf(row.maia), fens.slice(-100), legal);
+      net = net || openNet(netFiles());
+      const pol = movePolicy(net, fens, legal, row.maia);
       const before = new Chess(fen);
       const styleOf = styled ? (uci) => {
         const a = new Chess(fen);

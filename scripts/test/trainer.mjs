@@ -717,7 +717,7 @@ export async function run() {
     // 25.1 (review-25.0 §3): the rule has one home, app-state.js ownSide, and
     // the engine's reply asks it too
     const stateSrc = fs.readFileSync(path.join(root, "src/web/js/app-state.js"), "utf8");
-    assert(/return youSide\(store\) && \(!store\.game\.imported \|\| store\.game\.recordedId != null\) \? store\.session\.humanColor : null;/.test(stateSrc) &&
+    assert(/return store\.session\.mode === "ai" && youSide\(store\) && \(!store\.game\.imported \|\| store\.game\.recordedId != null\) \? store\.session\.humanColor : null;/.test(stateSrc) &&
            /const hasYou = !!ownSide\(store\);/.test(appSrc) &&
            /hasYou \? withMotifs\(Mistakes\.candidatesFrom\(pass, store\.session\.humanColor, Chess, rev\)\) : \[\]/.test(appSrc) &&
            /const pass = \{ fens, sans: h, tags, bests, scalars, pvs, losses: plyLosses\(fens, scalars\) \}/.test(appSrc),

@@ -1,7 +1,7 @@
 /**
  * chunk-human.js (13.0 H): everything Maia needs on the page's side, loaded
  * the first time an opponent or the 「人会怎么走」 line asks for it
- * (human-lazy.js). The weights are separate scripts, one per band.
+ * (human-lazy.js). The weights are a script of their own.
  * @module human/chunk
  */
 import { createHuman } from "./worker.js";

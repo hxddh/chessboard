@@ -1,0 +1,6 @@
+{
+  "source": "4b358d478bccbdba319a1cb4003b57c5da987a0f5f28cded3e3257909e2e5d5d",
+  "wasm": "9b9863f5ad53179aeb08e04ff583c9ddfb61a21830607fd107b507acaf6e2a0b",
+  "zig": "0.16.0",
+  "flags": "-target wasm32-freestanding -O3 -ffast-math -msimd128 -nostdlib -Wl,--no-entry -Wl,--strip-all"
+}

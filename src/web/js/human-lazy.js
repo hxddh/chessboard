@@ -8,7 +8,7 @@ import { loadChunk } from "./chunk.js";
 import { quietLeft } from "./quiet.js";
 
 let made = null;
-/** @returns {Promise<{load: Function, policy: Function, BANDS: number[]}>} */
+/** @returns {Promise<{load: Function, policy: Function}>} */
 export function humanEngine() {
   if (!made) {
     made = loadChunk("chunk-human.js", "CHESS_HUMAN").then((m) => m.createHuman({ loadChunk, global: globalThis }));

@@ -163,27 +163,29 @@ export async function run() {
     // to what the dictionary checks hold keys to
     loadModule(ctx, "src/web/js/opponents-lines.js");
     const LINES = ctx.OP_LINES;
+    loadModule(ctx, "src/web/js/end-lines.js"); // 37.0: how the game ended, held to the same rules
+    const ENDS = ctx.END_WORDS, endOf = (lang) => Object.values(ENDS[lang] || {});
+    assert(new Set(Object.values(ENDS).map((v) => Object.keys(v).join())).size === 1 && Object.keys(ENDS).sort().join() === Object.keys(LINES).sort().join(), "37.0: the ending lines come whole in every language");
     assert(JSON.stringify(Object.keys(LINES).sort()) === JSON.stringify(Object.keys(ctx.ChessI18n.DICT).sort()),
       "B4: the persona lines come in every interface language (" + Object.keys(LINES) + ")");
     for (const lang of Object.keys(LINES)) {
       const T = LINES[lang];
-      // the end-of-game line is the persona's own or the shared `bye`
       const gaps = O.PERSONAS.filter((p) => !T[p.id] || !T[p.id].name || !T[p.id].hello).map((p) => p.id)
-        .concat(["say", "bye", "noOpening"].filter((k) => !T[k]));
-      assert(gaps.length === 0, "B4: " + lang + " names every persona and gives it both lines" + (gaps.length ? " — " + gaps.slice(0, 4) : ""));
+        .concat(["say"].filter((k) => !T[k]));
+      assert(gaps.length === 0, "B4: " + lang + " names every persona and gives it its line" + (gaps.length ? " — " + gaps.slice(0, 4) : ""));
       if (lang !== "zh-CN") {
         const same = O.PERSONAS.filter((p) => p.id !== "fish" && T[p.id].hello === LINES["zh-CN"][p.id].hello);
         assert(same.length === 0, "B4: " + lang + " persona lines are translated");
       }
       if (lang === "zh-CN") {
-        const half = Object.values(T).flatMap((v) => (typeof v === "string" ? [v] : [v.hello, v.bye || ""])).filter((x) => /[\u4e00-\u9fff][,;:?!]|[,;:?!][\u4e00-\u9fff]/.test(x));
+        const half = Object.values(T).flatMap((v) => (typeof v === "string" ? [v] : [v.hello])).concat(endOf(lang)).filter((x) => /[\u4e00-\u9fff][,;:?!]|[,;:?!][\u4e00-\u9fff]/.test(x));
         assert(half.length === 0, "B4: the Chinese persona lines use full-width punctuation" + (half.length ? " — " + half[0] : ""));
       }
       // 7.8's rule: facts, not feelings — no line judges the player or has the
       // machine feel something about the game
       const JUDGE = lang === "en" ? /\b(good|great|nice|well played|brilliant|bad|poor|terrible|happy|sad|sorry|enjoy|fun|love|hate|luck)\b/i
         : lang === "ja" ? /(すごい|素晴らし|上手|下手|残念|楽しい|嬉しい|悲しい|ごめん|頑張)/ : /(好棋|漂亮|厉害|精彩|可惜|遗憾|开心|高兴|难过|抱歉|加油|运气|真棒|太好)/;
-      const judged = O.PERSONAS.flatMap((p) => [T[p.id].hello, T[p.id].bye]).concat([T.bye]).filter((s) => JUDGE.test(s || ""));
+      const judged = O.PERSONAS.map((p) => T[p.id].hello).concat(endOf(lang)).filter((s) => JUDGE.test(s || ""));
       assert(judged.length === 0, "B4: " + lang + " persona lines state facts only (7.8)" + (judged.length ? " — " + judged[0] : ""));
     }
 
@@ -207,9 +209,8 @@ export async function run() {
         }
       }
       for (const [lang, T] of Object.entries(LINES)) {
-        for (const p of O.PERSONAS) for (const line of ["hello", "bye"]) {
-          if (TECH.test(T[p.id][line] || "")) leaks.push(lang + " op." + p.id + "." + line + ": " + T[p.id][line]);
-        }
+        for (const p of O.PERSONAS) if (TECH.test(T[p.id].hello)) leaks.push(lang + " op." + p.id + ".hello: " + T[p.id].hello);
+        for (const line of endOf(lang)) if (TECH.test(line)) leaks.push(lang + " end: " + line);
       }
       // index.html's own text and tooltips, outside comments and scripts
       const html = fs.readFileSync(path.join(root, "src/web/index.html"), "utf8")
@@ -227,7 +228,7 @@ export async function run() {
       const wrong = [];
       for (const p of O.PERSONAS) {
         const want = String(O.ratingOf(p.level));
-        const texts = Object.entries(LINES).flatMap(([lang, T]) => [[lang + " op." + p.id + ".hello", T[p.id].hello], [lang + " op." + p.id + ".bye", T[p.id].bye || ""]])
+        const texts = Object.entries(LINES).map(([lang, T]) => [lang + " op." + p.id + ".hello", T[p.id].hello])
           .concat(Object.entries(ctx.ChessI18n.DICT).map(([lang, d]) => { const k = TIP_OF[p.level] || "tip.diff." + p.level; return [lang + " " + k, d[k] || ""]; }));
         for (const [where, s] of texts) {
           for (const m of s.replace(/(\d),(\d{3})/g, "$1$2").matchAll(/(?<![\d.])\d{3,4}(?![\d.])/g)) {

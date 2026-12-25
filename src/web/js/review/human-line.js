@@ -2,15 +2,15 @@
  * 「人会怎么走」：复盘和分析棋盘的引擎栏下面，同水平的人在这里走什么。
  *
  * 13.0 I (docs/v13-0-plan.md §2). The engine lines say what is best; this
- * line says what a person of your rating plays here — Maia's policy for the
- * band nearest your engine-game rating (1500 without one): the three most
+ * line says what a person of your rating plays here — Maia's policy at your
+ * engine-game rating (1500 without one): the three most
  * played moves and how often. Two notes ride on it, both about the game's
  * own moves, and only a player's (in a game against the engine, yours):
  *
- * - the move the game played from here, when fewer than 5% of the band
+ * - the move the game played from here, when fewer than 5% of them
  *   play it — 「少有人走」;
- * - on a ? / ??, when at least 30% of the band play that move too — then it
- *   is this band's common mistake, worth drilling (the 10.0 coach's line).
+ * - on a ? / ??, when at least 30% of them play that move too — then it
+ *   is this level's common mistake, worth drilling (the 10.0 coach's line).
  *
  * The net runs in the Maia worker (human/worker.js, through human-lazy.js),
  * never on the page's thread; answers are kept per position, one question is
@@ -23,16 +23,20 @@
  * and the worker's maker in it (the chunk carries no copy of either).
  * @module review/human-line
  */
-const BANDS = [1100, 1300, 1500, 1700, 1900];
-/** Below this share of the band, the game's move is 「少有人走」. */
+/** Below this share, the game's move is 「少有人走」. */
 const RARE = 0.05;
-/** At or above this share, a ? / ?? is the band's common mistake. */
+/** At or above this share, a ? / ?? is the level's common mistake. */
 const COMMON = 0.3;
 
-/** The Maia band for a rating: the nearest of 1100 … 1900, 1500 without one. */
-export function bandOf(r) {
+/**
+ * The rating Maia is asked at: yours, to the nearest 50 (a game's few points
+ * change nothing a reader can see, and the answers kept stay good), inside
+ * what the net was trained over; 1500 without one. Until 37.0 it was the
+ * nearest of five bands, so everyone under 1200 read the same line.
+ */
+export function levelOf(r) {
   if (!Number.isFinite(r)) return 1500;
-  return BANDS.reduce((a, b) => (Math.abs(b - r) < Math.abs(a - r) ? b : a));
+  return Math.max(600, Math.min(2600, Math.round(r / 50) * 50));
 }
 
 /**
@@ -41,7 +45,7 @@ export function bandOf(r) {
 export function createHumanLine(d) {
   const { doc, store, t, tf, viewGame, gameAt, sanHistory, analysisFor, inModal, loadStats, writeSan, setText, Chess, engine, youSide } = d;
   const document = doc;
-  /** band|fen chain → [{uci, p}] */
+  /** rating|fen chain → [{uci, p}] */
   const answers = new Map();
   let busy = false, dead = false;
   /** asked for while one was in flight: the latest two (the cursor's, and the ply before it) */
@@ -53,24 +57,22 @@ export function createHumanLine(d) {
     const s = loadStats();
     return s && s.rating ? s.rating.r : NaN;
   }
-  const band = () => bandOf(rating());
+  const level = () => levelOf(rating());
   /**
    * 27.0 (review-26.0 W7): 「和你水平相近的人（约 1100 分）」 only when it is
-   * — a rating within 100 of the band. A 797 (below the lowest net), a 2300
-   * or no rating at all hears the band named for what it is.
+   * — a rating the net covers. A 450, a 2700 or no rating at all hears the
+   * level named for what it is.
    */
-  const near = () => Math.abs(rating() - band()) <= 100;
+  const near = () => Math.abs(rating() - level()) <= 100;
   function wanted() {
     return !dead && store.ui.humanLine !== false && !inModal() && !store.session.retry && !store.session.editor &&
       (store.session.mode === "ai" || store.session.mode === "pvp") &&
       (!!store.session.analysisBoard || !!analysisFor());
   }
   /**
-   * The FENs of the line on the board up to ply n: the net reads the last
-   * eight, and (25.4) marks a position it has seen before — so the history
-   * goes back as far as a repetition can: to the last capture or pawn move
-   * (the half-move clock), not only eight plies. Through 25.3 a position
-   * repeated from ten plies back was new to the net. Built by playing the
+   * The FENs of the line on the board up to ply n — back to the last capture
+   * or pawn move, for `finished` below to count a repetition by; the net
+   * itself reads the last eight. Built by playing the
    * moves on, not gameAt() per ply, which replays the game every time.
    */
   function fensTo(n) {
@@ -101,7 +103,7 @@ export function createHumanLine(d) {
   /** Whose move ply `i` is (the side to move in gameAt(i)). */
   const mine = (i) => { const you = youSide(store); return !you || gameAt(i).turn() === you; };
 
-  /** The band's answer for these positions: from memory, or asked for (null meanwhile). */
+  /** The level's answer for these positions: from memory, or asked for (null meanwhile). */
   function answer(b, fens) {
     const key = keyOf(b, fens);
     if (answers.has(key)) return answers.get(key);
@@ -148,7 +150,7 @@ export function createHumanLine(d) {
     const box = el();
     if (!box) return;
     if (!wanted()) { box.hidden = true; box.replaceChildren(); delete box.dataset.key; return; }
-    const b = band();
+    const b = level();
     const vi = store.game.viewIndex;
     const fens = fensAtCursor();
     const fen = fens[fens.length - 1];
@@ -206,5 +208,5 @@ export function createHumanLine(d) {
     }
   }
 
-  return { sync, bandOf };
+  return { sync, levelOf };
 }

@@ -22,6 +22,8 @@ import { ChessEco } from "./eco-lookup.js";
 import { ChessEngine } from "./engine.js";
 import { ChessExplain } from "./explain.js";
 import { ChessReview } from "./review.js";
+import { youSide } from "./app-state.js";
+import { matchAfter, matchKey, nextSide } from "./play-from.js";
 
 /**
  * @param {object} d everything this module borrows from app.js
@@ -156,8 +158,14 @@ export function createGameController(d) {
       mode: pvp ? "pvp" : "ai", difficulty: own.difficulty, personaId: own.personaId,
       color: store.session.colorRandom ? "random" : side, timeControl: store.game.timeControl,
     };
+    // 37.0: a position to start from (play-from.js), and the match it is part
+    // of — 再来一盘 stays at that position and offers the other side
+    const m = opts && opts.again && !pvp ? store.session.match : null, ng = store.ui.newGame;
+    ng.from = (opts && opts.from) || (m ? store.game.from : null) || null;
+    if (opts && opts.from) { ng.mode = "ai"; ng.color = opts.from.side || opts.from.fen.split(" ")[1]; } else if (m && ng.color !== "random") { ng.color = nextSide(m); ng.offered = ng.color; }
+    ng.match = m;
     const warn = el("ng-warn");
-    if (warn) warn.hidden = !(sanHistory().length && !appGameOver());
+    if (warn) warn.hidden = !(sanHistory().length && !appGameOver() && !store.game.imported);
     if (opts && (opts.switchOpponent || opts.again)) OppUI.applyAdvice();
     syncSettingsUI();
     // 换个对手 lands on the opponent (its persona card); everything else on 开始
@@ -195,11 +203,22 @@ export function createGameController(d) {
     closeNewGame();
     switchMode(d.mode);
     Shell.toBoard();
+    // the other side was offered and the player took their own again: leave it be
+    if (d.match && d.offered && d.color !== "random") d.match.keep = d.color !== d.offered ? !d.match.keep : !!d.match.keep;
     saveSettings();
-    startNewGame();
+    startNewGame(d.from);
   }
 
-  function startNewGame() {
+  /** …from the position on the board: the review, a library game, the explorer (`line`: with the moves that led to it, while that is still the opening). */
+  function playFromView(line) {
+    const g = d.viewGame(), n = store.game.viewIndex, h = line && !d.startFen() && n <= 24 ? new Chess() : null;
+    if (h) for (const s of sanHistory().slice(0, n)) h.move(s);
+    playFrom({ fen: g.fen(), side: youSide(store) || g.turn(), ...(h ? { pgn: h.pgn() } : null) });
+  }
+  /** 37.0: 选对手接着下 — the new-game dialog, starting from `from` (play-from.js). */
+  function playFrom(from) { stopEditor(); openNewGame({ from }); }
+
+  function startNewGame(from) {
     // 7.5: a new game is also the natural moment to try a dead engine again —
     // once, through retryEngine(), so a second failure is the same notice
     // again and not a toast per press
@@ -207,8 +226,13 @@ export function createGameController(d) {
     invalidateEngine();
     if (ChessEngine) ChessEngine.newGame();
     gameReset();
+    if (from && gameLoadPgn(from.pgn || '[SetUp "1"]\n[FEN "' + from.fen + '"]\n\n*', { sloppy: true })) {
+      store.game.from = from;
+      // a position someone else reached is practice, however it was got to
+      if (!from.open && store.session.mode === "ai") OppUI.opponent().unrated = "setup";
+    }
     store.game.selection = null;
-    store.game.viewIndex = 0;
+    store.game.viewIndex = sanHistory().length;
     store.game.imported = false;
     clearEndingFlags();
     // Both of these key off the PGN, and a PGN does not identify a game — play
@@ -219,6 +243,7 @@ export function createGameController(d) {
     store.session.analysis = null;
     store.session.sparBook = null;
     store.session.sparOut = false;
+    store.session.retry = null;
     store.game.recordedId = null;
     resetClocks();
     syncAutoFlip();
@@ -307,6 +332,7 @@ export function createGameController(d) {
     // #89 review: diff and style are the game's own opponent; an `unrated` one is recorded, not rated
     // the record's shape; analysis adds acc / acpl / hi / lo and 27.0's mx (review/analysis.js recordAccuracy)
     const rec = Object.assign({ id, t: Date.now(), color: store.session.humanColor, result, moves: sanHistory().length, pgn: game.pgn(), ending, tc: tcTag() }, OppUI.opponent());
+    store.session.match = matchAfter(store.session.match, matchKey(store.game.from, store.game.opp), rec.color, result, id); // 37.0
     // v8-0-plan B4: every rated game moves the rating (a late one is saved by OppUI); the card repaints after this task
     if (!rec.unrated) OppUI.file(s, rec, (f, late) => { store.session.filed = f; if (late) store.commit("game", "action"); else queueMicrotask(() => store.commit("game", "action")); });
     s.games.push(rec);
@@ -597,7 +623,7 @@ export function createGameController(d) {
   }
 
   return {
-    canTakeBack, undo, requestNewGame, playNext, openNewGame, closeNewGame, startFromDialog, retryFromHere, playOnFrom, doResign,
+    canTakeBack, undo, requestNewGame, playNext, openNewGame, closeNewGame, startFromDialog, retryFromHere, playFrom, playFromView, playOnFrom, doResign,
     recordOutcome, coachRemember, coachAfterEngineReply, replyAfterCoach, doOfferDraw, acceptDraw, doClaimDraw,
     gameResultToken, resultFromFile, clearEndingFlags, forgetFileResult, adoptHeaderResult,
   };

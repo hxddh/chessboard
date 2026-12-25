@@ -25,7 +25,7 @@ import { ChessEngine } from "../engine.js";
 import { ChessHost } from "../host.js";
 import { ChessMistakes } from "../mistakes.js";
 import { ChessProgress } from "../progress.js";
-import { factsOf } from "../progress-metrics.js";
+import { clkOf, factsOf } from "../progress-metrics.js";
 import { ChessReview } from "../review.js";
 import { ChessReviewGrade as Grade } from "../review-grade.js";
 import { ChessReviewPass } from "../review-pass.js";
@@ -51,6 +51,12 @@ export function createAnalysis(d) {
   const Mistakes = ChessMistakes;
   const Progress = ChessProgress;
   const Review = ChessReview;
+
+  /** 30.0: the [%clk] reading after ply `i` of the line on the board, seconds, or null. */
+  function clockAt(i) {
+    const id = store.game.line[i + 1], n = id != null ? ChessTree.nodeAt(store.game.tree, id) : null;
+    return n ? clkOf(n.comment) : null;
+  }
 
   // --- review analysis: full-strength eval per position → curve + move tags ---
 
@@ -230,8 +236,9 @@ export function createAnalysis(d) {
     // oneThing) — the lesson, the board and the drill are all that move
     const an = store.session.analysis;
     const km = Grade.keyMoments({ sans: h, scalars, bests, seconds: an.seconds || [] }, an.grades, baseGame().turn(), (i) => i);
-    if (hasYou) {
-      const one = Grade.oneThing(km[store.session.humanColor], (i) => ChessExplain.hasReason(pass, i, Chess));
+    const mine = youSide(store); // 37.0: a library game's you as well
+    if (mine) {
+      const one = Grade.oneThing(km[mine], (i) => ChessExplain.hasReason(pass, i, Chess));
       if (one) { an.one = one.ply; fileAnalysis(fens[0], h, an); }
     }
     const cands = hasYou ? withMotifs(Mistakes.candidatesFrom(pass, store.session.humanColor, Chess, rev)) : [];
@@ -241,16 +248,19 @@ export function createAnalysis(d) {
     // 错题自炼: the pass just judged every move — bank the player's ?? plies
     // as drills before the judgement scrolls away. Only in games where one
     // side is this player (ai mode); a pvp or imported game has no "you".
-    let mined = 0, revised = 0, withdrawn = 0;
+    let mined = 0, again = 0, revised = 0, withdrawn = 0;
     if (hasYou) {
-      const solvedIds = Mistakes.learnedIds(store.session.puzzleState, ChessSrs.GRADUATE);
       // 5.1: a deeper pass first corrects what the book already says about
       // this game — a changed answer, a ?? that did not survive the depth —
       // and only then adds what is new (audit F2)
       const rv = Mistakes.reviseMines(store.session.mines, cands, pass, store.session.humanColor, rev);
+      // 37.0: a mistake the book already has, made again in this game, is owed again today
+      const re = Mistakes.relapse(rv.list, cands, store.session.puzzleState, { now: Date.now(), onMiss: ChessSrs.onMiss });
+      again = re.ids.length;
+      const solvedIds = Mistakes.learnedIds(store.session.puzzleState, ChessSrs.GRADUATE);
       const r = Mistakes.addMines(rv.list, Mistakes.capPerGame(cands, Mistakes.PER_GAME, rv.list, an.one), Date.now(), solvedIds); // 21.0 T5
       const dropped = rv.retired.concat(r.dropped);
-      if (r.added || dropped.length || rv.updated.length || rv.filled.length) {
+      if (re.marked || r.added || dropped.length || rv.updated.length || rv.filled.length) {
         store.session.mines = r.list;
         saveMines();
         // retired drills take their queue entries with them — an orphan id in
@@ -260,7 +270,7 @@ export function createAnalysis(d) {
           delete store.session.puzzleState.missed[id];
         }
         // v10-0-plan T2: what the game got wrong is owed a review at once
-        if (Mistakes.queueFresh(store.session.puzzleState.missed, r.ids, Date.now(), ChessSrs.onMiss) || dropped.length) savePuzzleState();
+        if (Mistakes.queueFresh(store.session.puzzleState.missed, r.ids, Date.now(), ChessSrs.onMiss) || again || dropped.length) savePuzzleState();
         mined = r.added;
         revised = rv.updated.length;
         withdrawn = rv.retired.length;
@@ -273,7 +283,7 @@ export function createAnalysis(d) {
     // (24.0 still said 「1 处失着」 over a card of 「2 / 2」: a ?! and a good move)
     const you = youSide(store), bad = you ? km[you].length : km.w.length + km.b.length;
     // Stop while deepening (p.deepCut): graded and filed all the same (review of PR #87)
-    const say = tdot(bad ? tf("msg.analysis.doneMoments", [bad]) : t("msg.analysis.doneClean"), mined ? tf("msg.mined", [mined]) : "");
+    const say = tdot(bad ? tf("msg.analysis.doneMoments", [bad]) : t("msg.analysis.doneClean"), mined ? tf("msg.mined", [mined]) : "", again ? tf("msg.again", [again]) : "");
     const done = tdot(say,
       revised ? tf("msg.minesRevised", [revised]) : "", withdrawn ? tf("msg.minesWithdrawn", [withdrawn]) : "", p.deepCut && t("msg.analysis.deepStopped"),
       // 25.4: the first game's review and the fifth say where the loop has got to
@@ -495,8 +505,11 @@ export function createAnalysis(d) {
     rec.acpl = acpl;
     // v8-0-plan B5: the game's best and worst moment from the player's chair,
     // for 化优为胜 / 逆境求生 on 我的 — two numbers, not the curve
-    const f = factsOf({ side: store.session.humanColor, outcome: rec.result, scalars: store.session.analysis.scalars });
+    // 37.0: and, on a clock, how many moves were made short of time, and the ?? among them
+    const an = store.session.analysis;
+    const f = factsOf({ side: store.session.humanColor, outcome: rec.result, scalars: an.scalars, tags: an.tags, fen: baseGame().fen(), clk: sanHistory().map((_, i) => { const s = clockAt(i); return s == null ? null : Math.round(s); }) });
     if (f && f.hi != null) { rec.hi = f.hi; rec.lo = f.lo; }
+    if (f && f.clocked) rec.ck = [f.press.n, f.press.b, f.calm.n, f.calm.b];
     if (Array.isArray(mx)) rec.mx = mx;
     saveStats(s);
     renderStats();
@@ -529,6 +542,6 @@ export function createAnalysis(d) {
 
   return {
     evalScalar, analysisFor, SCAN_BUDGET, analyzeGame, autoReview, keyMoment, recallAnalysis, restoreAnalysis, plyLosses, withMotifs,
-    recordAccuracy, wire,
+    recordAccuracy, clockAt, wire,
   };
 }

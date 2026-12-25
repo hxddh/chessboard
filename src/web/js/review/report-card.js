@@ -98,7 +98,7 @@ export function createReportCard(d) {
     const key = JSON.stringify([acc, sum.counts, sum.judged, sum.measured, gc,
       sum.worst && [sum.worst.ply, Math.round(sum.worst.drop)], soft, store.ui.langId,
       store.session.mode, you, !!worstBest, banked, sanHistory().length,
-      (a.tags || []).join(","), a.budget || 0, rep.lines(store.session.humanColor).length]);
+      (a.tags || []).join(","), a.budget || 0, rep.lines(you || store.session.humanColor).length]);
     if (el.dataset.key === key && el.childElementCount) return;
     el.dataset.key = key;
     el.replaceChildren();
@@ -255,22 +255,45 @@ export function createReportCard(d) {
     const keys = by ? Array.from({ length: reach + 1 }, (_, i) => rep.posKey(gameAt(i).fen())) : null;
     const c = Rep.checkGame(rep.lines(side), sans, side, 24, by ? { keys, movesAt: by.movesAt } : null);
     const mv = (p) => Math.floor(p / 2) + 1;
-    const upto = c.kind === "empty" ? sans.slice(0, Math.min(sans.length, BOOK_PLIES)) : sans.slice(0, (c.ply || 0) + 1);
+    // 37.0: the book keeps the right move, not the one you played. Through
+    // 36.0 「加入开局书」 wrote this game's moves as they were, a ?? with the
+    // rest, and the drills then taught it back. Your first ? or ?? is
+    // replaced by the engine's move and the line stops there; where your
+    // book already has another answer, a bad one of yours is no addition.
+    const a = analysisFor(), first = side === "w" ? 0 : 1;
+    const bad = (i) => !!a && !!a.tags && (a.tags[i] === "?" || a.tags[i] === "??");
+    const bestAt = (i) => {
+      const u = a.bests && a.bests[i];
+      if (!u) return null;
+      const g = new Chess(gameAt(i).fen()), m = g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || "q" });
+      return m ? m.san : null;
+    };
+    let upto = c.kind === "empty" ? sans.slice(0, Math.min(sans.length, BOOK_PLIES)) : sans.slice(0, (c.ply || 0) + 1);
     // 30.0: a game that reached the book by another order says so (…T)
     const T = !!c.transposed;
     const text = c.kind === "empty" ? tf("rv.rep.empty", [t(side === "b" ? "color.black" : "color.white")])
       : c.kind === "silent" ? tf(T ? "rv.rep.silentT" : "rv.rep.silent", [mv(c.ply), sans[c.ply]])
       : c.kind === "differs" ? tf(T ? "rv.rep.differsT" : "rv.rep.differs", [mv(c.ply), c.book.join(" / "), sans[c.ply]]) : "";
     if (!text || upto.length < (side === "b" ? 2 : 1)) return;
+    let fixed = null, offer = !(c.kind === "differs" && bad(c.ply));
+    for (let i = first; i < upto.length; i += 2) {
+      if (!bad(i)) continue;
+      const best = bestAt(i);
+      fixed = best ? { ply: i, san: best } : null;
+      upto = upto.slice(0, i).concat(best || []);
+      if (!best && (c.kind !== "empty" || i <= first)) offer = false;
+      break;
+    }
     const box = line("review-note rv-book");
     const p = document.createElement("span");
     p.textContent = text;
     const b = document.createElement("button");
     b.type = "button";
     b.className = "tool-txt";
-    b.textContent = t("rv.rep.add");
+    b.textContent = fixed ? tf("rv.rep.addBest", [mv(fixed.ply), fixed.san]) : t("rv.rep.add");
     b.onclick = () => rep.add(side, upto);
-    box.append(p, b);
+    box.append(p);
+    if (offer) box.append(b);
   }
 
   // --- taking the review away ---------------------------------------------

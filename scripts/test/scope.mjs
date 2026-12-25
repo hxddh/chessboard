@@ -115,7 +115,7 @@ export async function run() {
   {
     const esbuild = createRequire(import.meta.url)("esbuild");
     const dir = path.join(root, "src/web/js");
-    const files = webJsFiles(dir).filter((f) => !GENERATED_JS.test(f) && !/^maia-1/.test(f));
+    const files = webJsFiles(dir).filter((f) => !GENERATED_JS.test(f) && !/^maia-3/.test(f));
     const RESERVED = new Set(("break case catch class const continue debugger default delete do else export extends finally for function if " +
       "import in instanceof new return super switch this throw try typeof var void while with yield let static enum await implements package " +
       "protected interface private public null true false undefined NaN Infinity arguments eval async of get set from as").split(" "));

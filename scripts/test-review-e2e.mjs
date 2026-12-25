@@ -2025,10 +2025,15 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
   const bookNote = () => pg.evaluate(() => { const e = document.querySelector("#review-body .rv-book"); return e ? e.textContent : ""; });
   const n0 = await bookNote();
   assert(/你还没有执黑的开局书/.test(n0) && /加入开局书/.test(n0), "T4：复盘里，没有执黑开局书时提议把这局的开局记下来", n0);
+  const btn0 = await pg.evaluate(() => document.querySelector("#review-body .rv-book button").textContent);
   await pg.click("#review-body .rv-book button");
   await pg.waitForTimeout(900);
   const n1 = await bookNote();
-  assert(/第 7 回合的 Qe7，你的开局书还没写到这里/.test(n1), "T4：记下之后，指出开局书还没写到的那一步（第 7 回合 Qe7）", n1);
+  // 37.0: what is kept is the right move where you went wrong, not the one you
+  // played: the button says which, and the note then compares the game with it
+  const kept = /第 (\d+) 回合.*?([A-Za-z][\w+#=-]*)/.exec(btn0) || [];
+  assert(!!kept[2] && n1.includes("第 " + kept[1] + " 回合") && n1.includes(kept[2]) && !/加入开局书/.test(n1),
+    "T4 / 37.0：开局第一处走错的地方，存进书的是更好的那一步；之后报告说这盘和书不一样在哪里", JSON.stringify({ button: btn0, n1 }));
   assert(errsM.length === 0, "M2：人机总结全程没有页面异常 — " + errsM.join(" / "));
   await ctxM.close();
 }
