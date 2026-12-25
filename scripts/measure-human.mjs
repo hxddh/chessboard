@@ -6,11 +6,12 @@
  * opponent play the move the person actually played? Maia is asked for its
  * most likely move; a Stockfish rung plays its move the way it would in a
  * game (engine.js's own candidate rule, scripts/lib/ladder-player.mjs).
+ * 37.0: one net for every band (Maia-3), and the bands reach 700 and 2500.
  *
  *   node scripts/measure-human.mjs --sample=A.pgn,B.pgn  write the fixture
  *   node scripts/measure-human.mjs [--record]            measure (minutes)
- *   node scripts/measure-human.mjs --low [--record]      32.0: the rungs under 1100, on the 1100
- *     band (the lowest there are games of), as they play now and as they played on 31.0
+ *   node scripts/measure-human.mjs --only=net,hard,expert --out=part.json ; … --merge=part.json,…
+ *     the same in parts that run side by side, put together and recorded
  *
  * The fixture (scripts/fixtures/human-positions.json) is drawn from the
  * Lichess open database (database.lichess.org, CC0): rated games of at
@@ -21,9 +22,9 @@
  */
 import fs from "fs";
 import path from "path";
-import zlib from "zlib";
 import { loadAppModules, ROOT } from "./lib/app-module.mjs";
 import { startPlayer } from "./lib/ladder-player.mjs";
+import { netFiles } from "./lib/human-net.mjs";
 import { record } from "./measurements.mjs";
 
 const arg = (name, dflt) => {
@@ -31,8 +32,8 @@ const arg = (name, dflt) => {
   return a ? a.slice(name.length + 3) : dflt;
 };
 const FIXTURE = path.join(ROOT, "scripts/fixtures/human-positions.json");
-export const BANDS = [1100, 1300, 1500, 1700, 1900];
-const PER_BAND = Number(arg("per", "400"));
+export const BANDS = [700, 900, 1100, 1300, 1500, 1700, 1900, 2100, 2300, 2500];
+const PER_BAND = Number(arg("per", "400")), DRAWS = Number(arg("draws", "3"));
 
 /** mulberry32 */
 const rngFrom = (seed) => () => {
@@ -44,7 +45,7 @@ const rngFrom = (seed) => () => {
 };
 
 const ctx = loadAppModules(["src/web/js/chess.js", "src/web/js/engine.js", "src/web/js/persona.js", "src/web/js/opponents.js", "src/web/js/human/maia-net.js", "src/web/js/human/pick.js"]);
-const { Chess, ChessEngine, ChessPersona, Opponents, parseNet, movePolicy } = ctx;
+const { Chess, ChessEngine, ChessPersona, Opponents, openNet, movePolicy } = ctx;
 const Pick = { pickHuman: ctx.pickHuman, freeTakes: ctx.freeTakes, guardMoves: ctx.guardMoves, guardPolicy: ctx.guardPolicy, slipMoves: ctx.slipMoves, slipPolicy: ctx.slipPolicy };
 
 // --- the fixture -----------------------------------------------------------------
@@ -99,79 +100,49 @@ function replay(moves) {
 
 async function measure() {
   const doc = JSON.parse(fs.readFileSync(FIXTURE, "utf8"));
-  const result = { what: "move matching: how often the opponent plays the move a person of the band played", source: doc.source, maia: {}, rungs: {} };
-  // Maia, each band's net on its own band
-  for (const band of BANDS) {
-    const net = parseNet(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, "third_party/maia/maia-" + band + ".pb.gz"))));
-    const rows = doc.bands[band];
+  const bands = Object.keys(doc.bands).map(Number);
+  const result = { what: "move matching: how often the opponent plays the move a person of the band played (a rung draws `draws` times a position; ±: 95%)", source: doc.source, draws: DRAWS, maia: {}, rungs: {} };
+  const player = await startPlayer({ Chess, ChessEngine, ChessPersona, openNet, movePolicy, Pick });
+  const only = arg("only", "").split(",").filter(Boolean);
+  // the net's own first choice, asked as a player in the middle of the band
+  if (!only.length || only.includes("net")) for (const band of bands) {
+    const rows = doc.bands[band], net = openNet(netFiles());
     let hit = 0, ms = 0;
     for (const r of rows) {
       const { c, fens } = replay(r.moves);
       const legal = c.moves({ verbose: true }).map((m) => m.from + m.to + (m.promotion || ""));
       const t = performance.now();
-      const top = movePolicy(net, fens, legal)[0];
+      const top = movePolicy(net, fens, legal, band + 50)[0];
       ms += performance.now() - t;
       if (top && top.uci === r.human) hit++;
     }
     result.maia[band] = { n: rows.length, match: Math.round((hit / rows.length) * 1000) / 10, msPerMove: Math.round(ms / rows.length) };
-    console.log("maia-" + band, JSON.stringify(result.maia[band]));
+    console.log("maia-3 at " + (band + 50), JSON.stringify(result.maia[band]));
   }
-  // the rungs Maia replaces, each on the band nearest its ladder rating
+  // each rung the net plays, as it plays it, on the band nearest its ladder rating
   const ratings = (await import("./measurements.mjs")).read().ladder.rating;
-  const player = await startPlayer({ Chess, ChessEngine, ChessPersona, parseNet, movePolicy, Pick });
-  const rungs = Object.keys(ratings).filter((id) => ratings[id] >= 1100 && ratings[id] < 2000);
-  for (const id of rungs) {
-    const band = BANDS.reduce((a, b) => (Math.abs(b + 50 - ratings[id]) < Math.abs(a + 50 - ratings[id]) ? b : a));
-    const p = Opponents.PERSONAS.find((x) => x.level === id);
-    const row = Object.assign({}, ChessEngine.TIERS[id]);
-    const rng = rngFrom(7);
-    let hit = 0;
+  for (const id of Object.keys(ratings).filter((x) => ChessEngine.TIERS[x].maia && (!only.length || only.includes(x)))) {
+    const band = bands.filter((b) => doc.bands[b].length >= 200).reduce((a, b) => (Math.abs(b + 50 - ratings[id]) < Math.abs(a + 50 - ratings[id]) ? b : a));
+    const p = Opponents.PERSONAS.find((x) => x.level === id), rng = rngFrom(7), rows = doc.bands[band], per = [];
     await player.newGame();
-    for (const r of doc.bands[band]) {
-      // the rung as it plays: a Maia rung draws from its net (with the game so far)
+    for (const r of rows) {
       const { c, fens } = replay(r.moves);
-      const mv = await player.move(c.fen(), row, rng, p ? p.style : "off", fens);
-      if (mv && mv.uci === r.human) hit++;
+      let hit = 0;
+      for (let d = 0; d < DRAWS; d++) { const mv = await player.move(c.fen(), Object.assign({}, ChessEngine.TIERS[id]), rng, p ? p.style : "off", fens); if (mv && mv.uci === r.human) hit++; }
+      per.push(hit / DRAWS);
     }
-    result.rungs[id] = { rating: ratings[id], band, n: doc.bands[band].length, match: Math.round((hit / doc.bands[band].length) * 1000) / 10 };
+    const m = per.reduce((a, b) => a + b, 0) / per.length, sd = Math.sqrt(per.reduce((a, b) => a + (b - m) ** 2, 0) / per.length);
+    result.rungs[id] = { rating: ratings[id], band, n: rows.length, match: Math.round(m * 1000) / 10, ci: Math.round(196 * sd / Math.sqrt(per.length) * 10) / 10 };
     console.log(id, JSON.stringify(result.rungs[id]));
   }
+  if (arg("out", "")) fs.writeFileSync(arg("out", ""), JSON.stringify(result));
   if (process.argv.includes("--record")) { record("human", result); console.log("recorded docs/measured.json human"); }
 }
 
-/** 31.0's rows for the four rungs 32.0 changed — what `human.low.was` was measured with. */
-const LOW_31 = {
-  beginner: { maia: 1100, temp: 6.3, floor: 0.002, freeMinor: true },
-  casual: { maia: 1100, temp: 5.0, floor: 0.00275, freeMinor: true },
-  learner: { maia: 1100, temp: 4.95, floor: 0.003 },
-  improver: { maia: 1100, temp: 4.3, floor: 0.0033 },
-};
-async function measureLow() {
-  const doc = JSON.parse(fs.readFileSync(FIXTURE, "utf8"));
-  const rows = doc.bands[1100];
-  const player = await startPlayer({ Chess, ChessEngine, ChessPersona, parseNet, movePolicy, Pick });
-  const low = { band: 1100, n: rows.length, draws: 5, was: {}, now: {} };
-  for (const id of Object.keys(LOW_31)) {
-    const p = Opponents.PERSONAS.find((x) => x.level === id);
-    for (const [k, row] of [["was", LOW_31[id]], ["now", ChessEngine.TIERS[id]]]) {
-      const rng = rngFrom(7);
-      let hit = 0;
-      await player.newGame();
-      for (let d = 0; d < low.draws; d++) for (const r of rows) {
-        const { c, fens } = replay(r.moves);
-        const mv = await player.move(c.fen(), Object.assign({}, row), rng, p ? p.style : "off", fens);
-        if (mv && mv.uci === r.human) hit++;
-      }
-      low[k][id] = Math.round((hit / (rows.length * low.draws)) * 1000) / 10;
-    }
-    console.log(id, low.was[id] + "% → " + low.now[id] + "%");
-  }
-  if (process.argv.includes("--record")) {
-    record("human", Object.assign({}, (await import("./measurements.mjs")).read().human, { low }));
-    console.log("recorded docs/measured.json human.low");
-  }
-}
-
-if (process.argv.includes("--low")) await measureLow();
-else if (arg("sample", "")) sample(arg("sample", ""));
-else await measure();
+if (arg("sample", "")) sample(arg("sample", ""));
+else if (arg("merge", "")) {
+  // --merge=a.json,b.json: the parts of a run split with --only=, put together and recorded
+  const parts = arg("merge", "").split(",").map((f) => JSON.parse(fs.readFileSync(f, "utf8"))), order = Object.keys(ChessEngine.TIERS);
+  const rungs = Object.assign({}, ...parts.map((p) => p.rungs));
+  record("human", Object.assign({}, parts[0], { maia: Object.assign({}, ...parts.map((p) => p.maia)), rungs: Object.fromEntries(order.filter((k) => rungs[k]).map((k) => [k, rungs[k]])) }));
+} else await measure();

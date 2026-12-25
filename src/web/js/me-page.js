@@ -43,6 +43,7 @@ export function createMePage(d) {
   const {
     Icons, evalAch, libPlayedAt, loadStats, store, t, tf, Library, LIB_MIN_GAMES, drawRatingTrend, libEcoName,
     Endgames, Metrics, tdot, chartTokens, owedNow, Srs, ratingLabel, ratingTip, diag, exportText, playNext, pieceSrc, paintMini,
+    histOf, setPortrait, Chess,
   } = d;
 
   function renderAchievements() {
@@ -120,6 +121,50 @@ export function createMePage(d) {
     to("me-first-game", () => playNext());
     to("me-first-import", () => document.getElementById("lib-import").click());
     to("me-first-sync", () => document.getElementById("lib-sync").click());
+  }
+
+  /**
+   * 37.0: 最近对局 — the last four games as the boards they ended on, with
+   * who it was against, the result and your accuracy. It was five lines of
+   * text, each 「胜 · 艾达 · 执白」 over a date: the same line every time, for
+   * games one remembers by how they looked. A card opens its game.
+   */
+  const RECENT = 4;
+  const ends = new Map(); // record id → {fen, last}
+  function endOf(rec) {
+    if (ends.has(rec.id)) return ends.get(rec.id);
+    const g = new Chess();
+    g.load_pgn(rec.pgn || "", { sloppy: true });
+    const h = g.history({ verbose: true }), m = h[h.length - 1], e = { fen: g.fen(), last: m ? m.from + m.to : "" };
+    if (rec.id) ends.set(rec.id, e);
+    return e;
+  }
+  function renderRecent() {
+    const body = document.getElementById("hist-body");
+    if (!body) return;
+    const recs = (store.session.histCache || []).slice(0, RECENT);
+    const of = recs.map((r) => histOf(r));
+    const key = JSON.stringify([recs.map((r) => [r.id, r.acc]), of, store.ui.pieceSet]);
+    if (body.dataset.key === key) return; // not rebuilt under a press for a commit that changed nothing here
+    body.dataset.key = key;
+    body.replaceChildren(...recs.map((rec, i) => {
+      const { res, name, label, when } = of[i], e = endOf(rec);
+      const mk = (tag, cls, text) => { const n = document.createElement(tag); n.className = cls; if (text != null) n.textContent = text; return n; };
+      const b = mk("button", "hc");
+      b.type = "button"; b.dataset.hist = String(i);
+      const acc = typeof rec.acc === "number" ? tf("hist.acc", [rec.acc]) : "";
+      b.setAttribute("aria-label", tdot(label, when, acc));
+      const bd = mk("span", "mini-board"), pic = mk("span", "hc-pic"), txt = mk("span", "hc-txt");
+      bd.setAttribute("aria-hidden", "true"); pic.setAttribute("aria-hidden", "true");
+      setPortrait(pic, rec);
+      txt.append(mk("b", "", name), mk("span", "hc-sub", when));
+      const out = mk("span", "hc-res");
+      out.append(mk("b", rec.result === "win" ? "r-win" : "", res), mk("span", "hc-sub", acc ? rec.acc + "%" : ""));
+      if (acc) out.title = acc;
+      b.append(bd, pic, txt, out);
+      paintMini(bd, e.fen, { last: e.last, flip: rec.color === "b", pieceSrc, set: store.ui.pieceSet });
+      return b;
+    }));
   }
 
   function renderAchRows(rows, res, el) {
@@ -309,15 +354,63 @@ export function createMePage(d) {
     const sw = Metrics.strengths((store.session.puzzleState || {}).themes, Library.diagnose(store.session.library, LIB_MIN_GAMES));
     swEl.hidden = !(sw.strong.length || sw.weak.length);
     if (!swEl.hidden) renderStrengths(swEl, sw);
+    const mt = renderMetrics(byId("me-habits"));
     // v8-1-plan T5: any source with enough (the row picks which)
     const enough = diag.count() >= LIB_MIN_GAMES;
     box.hidden = !enough;
-    sec.hidden = swEl.hidden && !enough;
+    sec.hidden = swEl.hidden && !mt && !enough;
     if (!enough) return;
     diag.prep(() => invalidate(true));
     const el = byId("lib-diag");
     renderDiagnosisInto(el);
     fitDiagColumn(el);
+  }
+
+  /** Every reviewed game with a "you": imported and claimed, or played here (which files its figures, review/analysis.js). */
+  function gameFacts() {
+    const out = [];
+    for (const g of store.session.library || []) {
+      if (g.side && g.an) out.push(Metrics.factsOf({ side: g.side, outcome: g.outcome, fen: g.fen, clk: g.clk, tc: g.tc, scalars: g.an.scalars, tags: g.an.tags }));
+    }
+    for (const g of loadStats().games) {
+      if (Number.isFinite(g.hi)) out.push(Metrics.factsOf({ side: g.color, outcome: g.result, hi: g.hi, lo: g.lo, ck: g.ck }));
+    }
+    return out;
+  }
+
+  /**
+   * 37.0: 化优为胜 · 逆境求生 · 时间紧 — measured since 8.0 and shown nowhere
+   * since 19.0. Each only from its floor up (a rate over three games is
+   * noise), and each says what to do about it where there is something to do.
+   */
+  function renderMetrics(el) {
+    if (!el) return false;
+    const m = Metrics.crossGame(gameFacts()), pct = (x) => Math.round(x * 100) + "%", out = [];
+    const add = (id, rate, text, next) => {
+      const b = document.createElement("div");
+      b.className = "me-mt-i"; b.dataset.metric = id;
+      const h = document.createElement("h3"), v = document.createElement("b"), p = document.createElement("p");
+      h.className = "me-sw-h"; h.textContent = t("me.m." + id);
+      v.className = "num"; v.textContent = rate;
+      p.className = "hint"; p.textContent = text;
+      b.append(h, v, p);
+      if (next) {
+        const a = document.createElement(next.pick ? "button" : "p");
+        a.className = "hint" + (next.pick ? " hint-link diag-train" : "");
+        if (next.pick) { a.type = "button"; a.dataset.diagPick = JSON.stringify(next.pick); }
+        a.textContent = next.text;
+        b.append(a);
+      }
+      out.push(b);
+    };
+    const c = m.convert, r = m.resil, k = m.clock;
+    if (c.rate != null) add("convert", pct(c.rate), tf("me.m.convertV", [c.n, c.won]), c.rate < 0.75 ? { text: t("diag.trainEnd"), pick: { kind: "train", phase: "end" } } : null);
+    if (r.rate != null) add("resil", pct(r.rate), tf("me.m.resilV", [r.n, r.won + r.drawn, r.won]));
+    if (k.rate != null) add("clock", pct(k.rate), tf("me.m.clockV", [k.press.n, k.press.b, pct(k.calmRate || 0)]),
+      k.press.n >= 20 && k.rate >= 2 * (k.calmRate || 0) && k.press.b > 1 ? { text: t("me.m.clockNext") } : null);
+    el.hidden = !out.length;
+    el.replaceChildren(...out);
+    return out.length > 0;
   }
 
   function renderStrengths(el, sw) {
@@ -545,7 +638,7 @@ export function createMePage(d) {
   }
 
   return {
-    renderAchievements, renderRecordEntry, renderEndgames,
+    renderAchievements, renderRecordEntry, renderEndgames, renderRecent,
     /** 19.0 S3: the puzzle rating moved (an answer) — and S2: the diagnosis's source row changed */
     renderRatings: () => invalidate(), renderDiag: () => invalidate(true),
     /** The page is opening (shell.js): draw it at the size it opens at. */

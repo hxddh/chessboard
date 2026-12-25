@@ -553,68 +553,23 @@ export function createPuzzlesUI(d) {
   }
 
   /**
-   * Carry a finished opening drill into a real game.
+   * Carry a finished puzzle into a game, against an opponent of your choosing.
    *
    * Rehearsing six plies and then being handed the next drill is where the
    * opening trainer stopped being about openings: a line is only worth
-   * knowing for the game it leads to, and that game was never reachable from
-   * here. This hands the drilled position to the engine with the moves
-   * intact, from the White side the player just rehearsed.
+   * knowing for the game it leads to. An opening goes on with its moves
+   * intact; 37.0: any other puzzle from the position its answer reached
+   * (「赢了一个马」 is worth something once the game has been won with it).
+   * The new-game dialog asks who, and warns about a game under way.
    */
-  async function playOnFromPuzzle() {
-    // Both opening categories: the button is drawn for both (canPlayOn reads
-    // isOpeningCat), and a guard that disagreed with the button is a button
-    // that does nothing — which for a line out of your OWN book is the worst
-    // place to make that promise. Found by review on 7.2's own PR.
-    if (!store.session.puzzle || !store.session.puzzle.done || !isOpeningCat(store.session.puzzle.p.cat)) return;
-    // Everything this needs off the puzzle, taken BEFORE the trainer is
-    // stopped. `stopPuzzles()` sets `store.session.puzzle` to null, and the
-    // three lines below used to read through it afterwards — so this button
-    // threw on its first statement past that call and did nothing, for every
-    // category, since it was written in 6.0. What kept it looking fine was a
-    // source-text assertion that matched the very expression that was broken:
-    // the shape was right and nobody had pressed it. 7.2 replaced that check
-    // with an e2e that presses it, and the e2e failed immediately.
+  function playOnFromPuzzle() {
     const pz = store.session.puzzle;
-    const p = pz.p;
-    const line = pz.g.pgn();
-    const name = puzzleName(opCurrent(pz));
-    if (!line.trim()) return;
-    // The game on the board is about to be replaced, so ask first — the same
-    // question 新局 asks (7.4). Until 7.2 this button never did anything, so
-    // the silent wipe of an unfinished game only became reachable then. A
-    // finished game has nothing left to lose: it is already in 战绩.
-    if (sanHistory().length && !appGameOver() &&
-        !(await confirmNative(t("dlg.newGame"), t("act.playOn"), { ok: t("act.playOn"), cancel: t("act.cancel") }))) {
-      return;
-    }
-    // the dialog is an await: the drill may have moved on under it
-    if (store.session.puzzle !== pz) return;
-    invalidateEngine();
-    if (ChessEngine) ChessEngine.newGame();
-    stopPuzzles();
-    store.session.mode = "ai";
-    store.session.humanColor = p.side === "b" ? "b" : "w";
-    store.game.flipped = p.side === "b";
-    store.game.flagFall = null;
-    store.game.resigned = null;
-    store.game.drawAgreed = false;
-    store.game.drawClaimed = null;
-    store.session.analysis = null;
-    store.game.recordedId = null;
-    gameReset();
-    store.game.imported = false; store.session.sparBook = null; // 34.0: left from a .pgn on the board, the engine never answered (ownSide)
-    gameLoadPgn(line, { sloppy: true });
-    store.game.selection = null;
-    store.session.hintMove = null;
-    store.game.viewIndex = sanHistory().length;
-    resetClocks();
-    saveSettings();
-    saveGame();
-    sync();
-    toast(tf("pz.playOn", [name]));
-    maybeEngineTurn();
+    if (!canPlayOn(pz)) return;
+    const open = isOpeningCat(pz.p.cat), line = open ? pz.g.pgn() : "";
+    d.playFrom({ fen: pz.g.fen(), side: puzzleHumanSide(), ...(line.trim() ? { pgn: line, open: true } : null) });
   }
+  /** not in a run (闯关, 看 N 步, 盲走): the next question is what follows there */
+  const canPlayOn = (pz) => !!pz && !!pz.done && !pz.run && !pz.g.game_over();
 
   /**
    * The game a drill was mined from, if it is still on disk.
@@ -875,11 +830,11 @@ export function createPuzzlesUI(d) {
     }
     // a finished opening line offers the game it was drilled for; that is the
     // reward, so it takes the primary emphasis from "next puzzle"
-    const canPlayOn = !!store.session.puzzle.done && isOpeningCat(store.session.puzzle.p.cat);
+    const on = canPlayOn(store.session.puzzle), lead = on && isOpeningCat(store.session.puzzle.p.cat);
     const playOn = document.getElementById("puzzle-playon");
     if (playOn) {
-      playOn.hidden = !canPlayOn;
-      playOn.classList.toggle("primary", canPlayOn);
+      playOn.hidden = !on;
+      playOn.classList.toggle("primary", lead);
     }
     // 「看那局棋」 (7.2): only for a drill mined from a game that is still
     // filed — see drillSourceOf for why that has to be asked every time
@@ -890,7 +845,7 @@ export function createPuzzlesUI(d) {
     // same P3 rule the panel copy used to keep here.
     // 19.0 S6: the after-solve 先清复习 nudge went: 下一题 itself goes to the reviews owed
     const next = document.getElementById("puzzle-next");
-    if (next) next.classList.toggle("primary", store.session.puzzle.done && !canPlayOn);
+    if (next) next.classList.toggle("primary", store.session.puzzle.done && !lead);
     paintBookList(list);
   }
 

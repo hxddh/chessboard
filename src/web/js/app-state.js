@@ -81,6 +81,8 @@ export function initialState() {
       _view: null,
       /** the last autosave written, {sig, raw} — see saveGame (v8-0-plan F2) */
       _saved: null,
+      /** 37.0: which player of a library game is you; the position this game was played from (play-from.js) */
+      side: null, from: null,
     },
     session: {
       /** @type {'ai'|'pvp'} */
@@ -92,6 +94,8 @@ export function initialState() {
       /** v7-8-plan §4: the last new game was started with 执子「随机」, so the
        *  dialog offers that again; humanColor is still the side actually drawn */
       colorRandom: false,
+      /** 37.0: the games played against one opponent from one start (play-from.js) */
+      match: null,
       /** 26.0 G: this and coachPending / coachHold below are read-only getters onto turn.js, which owns them */
       engineThinking: false,
       /** 6.0 (v6-plan Q2.8): the move queued while the engine thinks, {from,to} */
@@ -264,12 +268,17 @@ export function initialState() {
  * youSide: whose game the review speaks to. A game against the engine,
  * pasted or played, is yours (9.0 M2, 14.0 B: the summary is the
  * opponent's, the key moments lead with yours); the analysis board and a
- * two-player game have no "you".
+ * two-player game have no "you". 37.0: a library game that knows which
+ * player is you (`store.game.side`, library-ui.js loadLibraryEntry) is yours
+ * too — through 36.0 a game you had imported and claimed was reviewed as two
+ * strangers', and its opening was never held against your book.
  * @returns {"w"|"b"|null}
  */
 export function youSide(store) {
   const s = store.session;
-  return s.mode === "ai" && !s.analysisBoard ? s.humanColor : null;
+  if (s.analysisBoard) return null;
+  // 37.0: a game out of the library whose player the library knows
+  return s.mode === "ai" ? s.humanColor : s.mode === "pvp" ? store.game.side || null : null;
 }
 
 /**
@@ -281,5 +290,5 @@ export function youSide(store) {
  * @returns {"w"|"b"|null}
  */
 export function ownSide(store) {
-  return youSide(store) && (!store.game.imported || store.game.recordedId != null) ? store.session.humanColor : null;
+  return store.session.mode === "ai" && youSide(store) && (!store.game.imported || store.game.recordedId != null) ? store.session.humanColor : null;
 }

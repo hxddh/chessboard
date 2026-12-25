@@ -396,7 +396,7 @@
         <div class="lesson-controls fit-row fit-fill">
           <button type="button" class="tool-btn" id="puzzle-retry" title="重新开始本题 (R)" data-i18n-title="tip.puzzle.retry" data-i18n="act.puzzleRetry">重来</button>
           <button type="button" class="tool-btn" id="puzzle-next" title="下一道：先清欠的复习，再按你的水平出 (N)" data-i18n-title="tip.puzzle.next" data-i18n="act.puzzleNext">下一题</button>
-          <button type="button" class="tool-btn" id="puzzle-playon" hidden title="从这个开局局面接着与引擎对弈" data-i18n-title="tip.playOn" data-i18n="act.playOn">接实战</button>
+          <button type="button" class="tool-btn" id="puzzle-playon" hidden title="从这个局面接着下，对手自己选" data-i18n-title="tip.playOn" data-i18n="act.playOn">接实战</button>
           <button type="button" class="tool-btn" id="puzzle-source" hidden title="打开这道题挖出来的那一局，停在那一手" data-i18n-title="tip.drillSource" data-i18n="act.drillSource">看那局棋</button>
         </div>
       </section>
@@ -557,6 +557,8 @@
              expect. It only exists off the live position. -->
         <div class="link-row fit-row replay-line" id="line-row" hidden>
           <button type="button" class="act-btn" id="retry-here" title="回到复盘所在的一着继续下,其后着法留作变着" data-i18n-title="tip.retryHere" data-i18n="act.retryHere">从这里续下</button>
+          <!-- 37.0: a new game from the position on the board, against an opponent you pick -->
+          <button type="button" class="act-btn" id="play-from" title="从棋盘上的局面开一盘新棋，对手和执子自己选（不计等级分）" data-i18n-title="tip.playFrom" data-i18n="act.playFrom">选对手接着下</button>
           <button type="button" class="act-btn" id="back-main" data-i18n="act.backMain" title="回到本局主线，光标停在同一深度" data-i18n-title="tip.backMain">回主线</button>
         </div>
         <!-- v8-0-plan C3: 开局浏览器 — the moves played from the position
@@ -575,6 +577,7 @@
           <p class="hint xp-note" id="xp-note"></p>
           <!-- 14.0 A3: nothing here — the last position on this line that has games, one click away -->
           <button type="button" class="tool-txt xp-back" id="xp-back" hidden></button>
+          <button type="button" class="tool-txt xp-back" id="xp-play" data-i18n="act.playFrom" hidden>选对手接着下</button>
           <ol class="xp-list" id="xp-list" tabindex="-1" aria-labelledby="xp-h"></ol>
           <!-- 14.0 A3: what the bar's three colours are -->
           <p class="xp-legend" aria-hidden="true"><span class="xp-key xp-w"></span><span data-i18n="xp.legW">白胜</span><span class="xp-key xp-d"></span><span data-i18n="xp.legD">和</span><span class="xp-key xp-b"></span><span data-i18n="xp.legB">黑胜</span></p>
@@ -1083,6 +1086,8 @@
               </span>
             </div>
             <div class="me-sw" id="me-sw" hidden></div>
+            <!-- 37.0: a won game won, a lost one saved, and the clock — over every reviewed game, each from its own floor up -->
+            <div class="me-mt" id="me-habits" hidden></div>
             <div id="diag-lib" hidden>
               <!-- v8-1-plan T5: which games it reads. 导入的 is 7.x's diagnosis and
                    stays the default; library-page.js wires the row. -->
@@ -1424,6 +1429,11 @@
           <p class="ng-say" id="ng-say"></p>
         </div>
         <div class="ng-set">
+        <!-- 37.0: where this game starts when it is not from move one, and the match it belongs to -->
+        <div class="ng-from" id="ng-from" hidden>
+          <span class="mini-board" id="ng-board" aria-hidden="true"></span>
+          <p class="ng-from-txt"><b id="ng-from-h"></b><span id="ng-from-sub"></span><button type="button" class="tool-txt" id="ng-from-x" data-i18n="ng.fromStart">从头开始</button></p>
+        </div>
         <p id="ng-warn" class="confirm-msg ng-warn" data-i18n="ng.endsCurrent" hidden>会结束当前这盘</p>
         <div class="setting-list" id="ng-host">
           <!-- v8-0-plan A1: 人机 or 双人 is chosen with the game, like the

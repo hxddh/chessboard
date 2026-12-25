@@ -47,18 +47,21 @@ export function createGameEnd(d) {
     if (off ? !game.game_over() : !appGameOver() && !resultFromFile()) return null;
     const token = !off ? gameResultToken() : game.in_checkmate() ? (game.turn() === "w" ? "0-1" : "1-0") : "1/2-1/2";
     const winner = token === "1-0" ? "w" : token === "0-1" ? "b" : null;
-    let reason;
-    if (!off && resultFromFile()) reason = t("go.r.file");
-    else if (game.in_checkmate()) reason = t("go.r.mate");
-    else if (!off && store.game.flagFall) reason = timeoutIsDraw() ? t("go.r.flagDraw") : tf("go.r.flag", [sideName(store.game.flagFall)]);
-    else if (!off && store.game.resigned) reason = tf("go.r.resign", [sideName(store.game.resigned)]);
-    else if (!off && store.game.drawAgreed) reason = t("go.r.agreed");
-    else if (!off && store.game.drawClaimed) reason = t(store.game.drawClaimed === "threefold" ? "go.r.threefold" : "go.r.fifty");
-    else if (game.in_stalemate()) reason = t("go.r.stalemate");
-    else if (game.insufficient_material()) reason = t("go.r.insufficient");
-    else if (off) reason = t(game.in_threefold_repetition() ? "go.r.threefold" : "go.r.fifty");
-    else reason = t(autoDrawReason() === "fivefold" ? "go.r.fivefold" : "go.r.seventyfive");
-    return { token, winner, reason, sig: sanHistory().length + "|" + game.fen() + "|" + token };
+    const g = store.game;
+    // 37.0: `why` — the reason as a word, for the opponent's line (end-lines.js)
+    const why = !off && resultFromFile() ? "file"
+      : game.in_checkmate() ? "mate"
+      : !off && g.flagFall ? (timeoutIsDraw() ? "flagDraw" : "flag")
+      : !off && g.resigned ? "resign"
+      : !off && g.drawAgreed ? "agreed"
+      : !off && g.drawClaimed ? (g.drawClaimed === "threefold" ? "threefold" : "fifty")
+      : game.in_stalemate() ? "stalemate"
+      : game.insufficient_material() ? "insufficient"
+      : off ? (game.in_threefold_repetition() ? "threefold" : "fifty")
+      : autoDrawReason() === "fivefold" ? "fivefold" : "seventyfive";
+    const loser = why === "flag" ? g.flagFall : why === "resign" ? g.resigned : why === "mate" || why === "stalemate" ? game.turn() : null;
+    const reason = why === "flag" || why === "resign" ? tf("go.r." + why, [sideName(loser)]) : t("go.r." + why);
+    return { token, winner, reason, why, loser, sig: sanHistory().length + "|" + game.fen() + "|" + token };
   }
 
   /**
@@ -122,8 +125,9 @@ export function createGameEnd(d) {
     const has = !!got && got.sig === end.sig;
     if (ach && has && ach.dataset.id !== got.id) {
       ach.dataset.id = got.id;
-      ach.replaceChildren(d.Icons.icon(got.icon), got.name);
-      ach.title = t("ach.unlocked");
+      const name = document.createElement("span"); name.className = "go-ach-name"; name.textContent = got.name;
+      ach.replaceChildren(d.Icons.icon(got.icon), name);
+      ach.title = tdot(t("ach.unlocked"), got.name);
     }
     if (ach && ach.hidden === has) ach.hidden = !has;
   }

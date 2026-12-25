@@ -134,7 +134,37 @@ export function createShell(d) {
    * Paint `view` — the rail's current entry, the page on top (or none), and
    * which half of the window is live. No state is changed but the view's.
    */
+  /**
+   * 37.0: 今天's board and the game's are one object: going from one to the
+   * other, the board moves and grows (or shrinks) into its place, and the
+   * column beside it follows. Through 36.0 the page faded and another board
+   * was simply there. One motion at a time — the view's own fade would blink
+   * the board — transforms only, and none under 减少动态效果.
+   */
+  const CARRY = { duration: 420, easing: "cubic-bezier(.22,1,.36,1)", fill: "backwards" };
+  const rectOf = (id) => { const n = doc.getElementById(id), r = n && n.offsetParent && n.getBoundingClientRect(); return r && r.width ? r : null; };
+  function carry(id, from) {
+    const node = doc.getElementById(id), r = rectOf(id);
+    if (!r || !node.animate || !appEl.getAnimations) return;
+    for (const a of appEl.getAnimations({ subtree: true })) if (a.animationName) a.finish();
+    const still = { transformOrigin: "0 0", transform: "none" };
+    // the canvas is not animated itself: its box is what holds it, the coordinates and the marks
+    const box = id === "board" ? node.parentElement : node, b = box.getBoundingClientRect(), k = from.width / r.width;
+    const at = (r.left - b.left) + "px " + (r.top - b.top) + "px";
+    still.transformOrigin = at;
+    box.animate([{ transformOrigin: at, transform: "translate(" + (from.left - r.left) + "px," + (from.top - r.top) + "px) scale(" + k + ")" }, still], CARRY);
+    const side = id === "board" && doc.getElementById("side");
+    if (side) side.animate([{ opacity: 0, transform: "translateX(24px)" }, { opacity: 1, transform: "none" }], Object.assign({}, CARRY, { delay: 90 }));
+  }
+  const stillness = () => typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
   function show(view) {
+    const was = shown() ? store.ui.view : null, to = SHELL_VIEWS.includes(viewOf(view)) ? viewOf(view) : "play";
+    const from = was === to || stillness() ? null : was === "home" && !isPage(to) ? rectOf("today-hero-board") : to === "home" && was && !isPage(was) ? rectOf("board") : null;
+    paintView(view);
+    if (from) requestAnimationFrame(() => { if (store.ui.view === to) carry(to === "home" ? "today-hero-board" : "board", from); });
+  }
+  function paintView(view) {
     const want = SHELL_VIEWS.includes(viewOf(view)) ? viewOf(view) : "play";
     store.ui.view = want;
     appEl.setAttribute("data-view", want);

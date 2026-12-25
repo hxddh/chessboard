@@ -1,45 +1,44 @@
 /**
- * The Maia worker, from the page's side (13.0 H).
+ * The Maia worker, from the page's side (13.0 H; one net since 37.0).
  *
- * One worker for every band. Its source is `workerMain`'s text called with
- * `maiaCore`'s (the function refers to nothing outside itself; the two lc0
- * tables travel in the init message) — text, not eval: the page's CSP has
- * no 'unsafe-eval', and a blob worker inherits it, so the core cannot be
- * rebuilt from a string in there. Each band's weights arrive as base64 that the
- * worker decodes — the page only hands strings over. 12.0's R6 found what
- * decoding 9.7 MB on the page's thread does to a frame (engine.js); the
- * nets are 1.7 MB each and are not decoded here either.
+ * Its source is `workerMain`'s text called with `maiaCore`'s (the function
+ * refers to nothing outside itself) — text, not eval: the page's CSP has no
+ * 'unsafe-eval', and a blob worker inherits it. (It does have
+ * 'wasm-unsafe-eval', for Stockfish, which is what lets the net's
+ * WebAssembly compile in here.) The weights and the wasm arrive as base64
+ * that the worker decodes — the page only hands strings over. 12.0's R6
+ * found what decoding 9.7 MB on the page's thread does to a frame.
  *
- * The weights are classic scripts, js/maia-<band>.js, made by
- * scripts/gen-maia-src.mjs from third_party/maia/ (zero:// cannot fetch a
- * packaged file, but it can load a script): window.CHESS_MAIA_<band>, read
- * once, handed over, dropped.
+ * They are a classic script, js/maia-3.js, made by scripts/gen-maia-src.mjs
+ * (zero:// cannot fetch a packaged file, but it can load a script):
+ * window.CHESS_MAIA_3, read once, handed over, dropped.
  * @module human/worker
  */
-import { maiaCore } from "./maia-net.js";
-import { IDX_TO_MOVE, CONV_POLICY_MAP } from "./lc0-tables.js";
+import { maiaCore, ELO_MIN, ELO_MAX } from "./maia-net.js";
 import { pickHuman, freeTakes, guardMoves, guardPolicy, slipMoves, slipPolicy } from "./pick.js";
 
 /** The worker's whole program — its text is the worker's source, called with maiaCore. */
 function workerMain(makeCore) {
-  let core = null;
-  const nets = {};
+  const core = makeCore();
+  const bytes = (b64) => {
+    const bin = atob(b64), out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  };
+  let net = null;
   self.onmessage = (ev) => {
     const m = ev.data || {};
     const reply = (o) => self.postMessage(Object.assign({ id: m.id }, o));
     try {
       if (m.type === "init") {
-        core = makeCore(m.moves, Int16Array.from(m.map));
         reply({ ok: true });
       } else if (m.type === "net") {
-        const bin = atob(m.b64), bytes = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        nets[m.band] = core.parseNet(bytes);
+        net = core.openNet({ wasm: bytes(m.wasm), weights: bytes(m.weights) });
         reply({ ok: true });
       } else if (m.type === "policy") {
-        if (!nets[m.band]) throw new Error("maia-" + m.band + " is not loaded");
+        if (!net) throw new Error("maia is not loaded");
         const t0 = performance.now();
-        const pol = core.movePolicy(nets[m.band], m.fens, m.legal, m.temperature || 1);
+        const pol = core.movePolicy(net, m.fens, m.legal, m.elo);
         reply({ ok: true, pol, ms: Math.round(performance.now() - t0) });
       } else reply({ ok: false, err: "unknown message " + m.type });
     } catch (e) {
@@ -57,7 +56,7 @@ export function createHuman(d) {
   const G = d.global || globalThis;
   let worker = null, workerUrl = null, seq = 0, booting = null;
   const pending = new Map();
-  const loaded = new Map(); // band → Promise<void>
+  let loaded = null; // Promise<void>
 
   function ask(msg, ms) {
     const id = ++seq;
@@ -75,12 +74,12 @@ export function createHuman(d) {
    * was posted to it and waited out its full timeout, for the rest of the
    * session; and an init that timed out left the old worker running beside
    * the next one. Now everything is dropped, so the next request boots afresh
-   * (the nets go with the worker, so `loaded` is forgotten too).
+   * (the net goes with the worker, so `loaded` is forgotten too).
    */
   function reset(err) {
     const w = worker, url = workerUrl;
     worker = null; workerUrl = null; booting = null;
-    loaded.clear();
+    loaded = null;
     for (const p of pending.values()) { clearTimeout(p.timer); p.reject(err); }
     pending.clear();
     if (w) { try { w.terminate(); } catch (_) { /* already gone */ } }
@@ -103,35 +102,36 @@ export function createHuman(d) {
         if (r.ok) p.resolve(r); else p.reject(new Error(r.err || "maia: failed"));
       };
       w.onerror = (ev) => { if (worker === w) reset(new Error("maia worker: " + ((ev && ev.message) || "error"))); };
-      await ask({ type: "init", moves: IDX_TO_MOVE, map: Array.from(CONV_POLICY_MAP) }, 10000);
+      await ask({ type: "init" }, 10000);
     })();
     booting = run;
     run.catch((err) => { if (booting === run) reset(err); });
     return run;
   }
 
-  /** The band's net, in the worker (once). */
-  function load(band) {
-    if (loaded.has(band)) return loaded.get(band);
+  /** The net, in the worker (once). */
+  function load() {
+    if (loaded) return loaded;
     const p = (async () => {
       await boot();
-      const name = "CHESS_MAIA_" + band;
+      const name = "CHESS_MAIA_3";
       // the chunk loader remembers what the script carried, so a worker booted
       // again after reset() gets the same text without a second script load
-      const b64 = (await d.loadChunk("maia-" + band + ".js", name)) || G[name];
-      if (!b64 || typeof b64 !== "string") throw new Error("maia-" + band + ".js carried no weights");
+      const files = (await d.loadChunk("maia-3.js", name)) || G[name];
+      if (!files || !files.weights || !files.wasm) throw new Error("maia-3.js carried no weights");
       // the global was only the script's way to hand the text over
       try { delete G[name]; } catch (_) { G[name] = undefined; }
-      await ask({ type: "net", band, b64 }, 30000);
+      await ask({ type: "net", wasm: files.wasm, weights: files.weights }, 30000);
     })();
-    loaded.set(band, p);
-    p.catch(() => loaded.delete(band));
+    loaded = p;
+    p.catch(() => { if (loaded === p) loaded = null; });
     return p;
   }
 
   /**
    * The legal moves of the last position in `fens`, with the probability a
-   * player of `band` plays each, most likely first.
+   * player rated `elo` plays each against someone like themself, most
+   * likely first. The net reads the last eight positions.
    * @returns {Promise<{pol: Array<{uci: string, p: number}>, ms: number}>}
    */
   // 30.0: single flight — the same question asked again while it is being
@@ -139,12 +139,13 @@ export function createHuman(d) {
   // position on the board) shares the one forward pass rather than queueing
   // a second identical one behind it in the worker
   const flying = new Map();
-  function policy(band, fens, legal, ms = 4000) {
-    const key = band + "|" + fens.join("/") + "|" + legal.join(",");
+  function policy(rating, game, legal, ms = 4000) {
+    const elo = Math.max(ELO_MIN, Math.min(ELO_MAX, rating)), fens = game.slice(-8);
+    const key = elo + "|" + fens.join("/") + "|" + legal.join(",");
     if (flying.has(key)) return flying.get(key);
     const p = (async () => {
-      await load(band);
-      const r = await ask({ type: "policy", band, fens, legal }, ms);
+      await load();
+      const r = await ask({ type: "policy", elo, fens, legal }, ms);
       return { pol: r.pol, ms: r.ms };
     })();
     flying.set(key, p);
@@ -154,5 +155,5 @@ export function createHuman(d) {
   }
 
   // the draw rides along: engine.js reaches it here, outside the first paint
-  return { load, policy, pick: pickHuman, freeTakes, guardMoves, guardPolicy, slipMoves, slipPolicy, BANDS: [1100, 1300, 1500, 1700, 1900] };
+  return { load, policy, pick: pickHuman, freeTakes, guardMoves, guardPolicy, slipMoves, slipPolicy };
 }

@@ -31,9 +31,6 @@ import { execFileSync } from "child_process";
 import { fileURLToPath } from "url";
 import { CHUNKS } from "./bundle.mjs";
 
-/** the Maia bands gen-maia-src.mjs writes (kept in step by test-human.mjs) */
-const MAIA_BANDS = [1100, 1300, 1500, 1700, 1900];
-
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, "..");
 const DIST = path.join(ROOT, "frontend", "dist");
@@ -57,9 +54,9 @@ const FILES = [
   ["src/web/js/engine-src.js", "js/engine-src.js"],
   ["LICENSE", "licenses/LICENSE.txt"],
   ["third_party/stockfish/COPYING.txt", "licenses/stockfish-COPYING.txt"],
-  // 13.0 H: the five Maia nets (scripts/gen-maia-src.mjs), and their licence
-  ...MAIA_BANDS.map((b) => ["src/web/js/maia-" + b + ".js", "js/maia-" + b + ".js"]),
-  ["third_party/maia/LICENSE", "licenses/maia-LICENSE.txt"],
+  // 37.0: Maia-3 (scripts/gen-maia-src.mjs), and its licence
+  ["src/web/js/maia-3.js", "js/maia-3.js"],
+  ["third_party/maia3/LICENSE", "licenses/maia3-LICENSE.txt"],
   // 26.0 B: the Native SDK compiled into the exe (Apache-2.0), and the
   // WebView2 loader the Windows package carries beside it (its own licence)
   ["third_party/native-sdk/LICENSE", "licenses/native-sdk-LICENSE.txt"],
@@ -88,12 +85,10 @@ if (size("js/engine-src.js") <= 2000000) {
   console.error("FAIL: frontend/dist/js/engine-src.js 太小 —— 没带上完整的 wasm");
   process.exit(1);
 }
-// 13.0 H: each net is 1.7 MB of weights, 2.3 MB as base64
-for (const b of MAIA_BANDS) {
-  if (size("js/maia-" + b + ".js") <= 2000000) {
-    console.error(`FAIL: frontend/dist/js/maia-${b}.js 太小 —— 没带上完整的 Maia 网络`);
-    process.exit(1);
-  }
+// 37.0: 5.3 MB of weights, 7.0 MB as base64
+if (size("js/maia-3.js") <= 6500000) {
+  console.error("FAIL: frontend/dist/js/maia-3.js 太小 —— 没带上完整的 Maia 网络");
+  process.exit(1);
 }
 for (const c of CHUNKS) {
   const rel = "js/" + path.basename(c.out);

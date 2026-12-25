@@ -104,8 +104,8 @@ const ROOT = path.join(HERE, "..", "src", "web");
   }
 }
 
-// 13.0 H / I: the Maia weights, as the app loads them (js/maia-<band>.js)
-if (["1100", "1300", "1500", "1700", "1900"].some((b) => !fs.existsSync(path.join(ROOT, "js", "maia-" + b + ".js")))) {
+// 13.0 H / I: the Maia net, as the app loads it (37.0: one, js/maia-3.js)
+if (!fs.existsSync(path.join(ROOT, "js", "maia-3.js"))) {
   execFileSync(process.execPath, [path.join(HERE, "gen-maia-src.mjs")], { stdio: "inherit" });
 }
 
@@ -933,8 +933,8 @@ await scenario("再深一遍", async () => {
 // left plus most of the increment (opponents.js thinkPlan), never past the
 // rung's own. v8-1-plan T1: the UCI_Elo rungs search to their pick depth
 // (expert: UCI_Elo 2570, depth 8; 13.0 made 中级 a Maia rung, and 31.0 §5.2
-// made hard / hardplus Maia rungs too, so the Elo rung checked here is
-// expert), so the one movetime rung left to cap is 不限档 (1.2 s); hard was
+// made hard / hardplus Maia rungs too; 37.0 made them all: the Elo rung checked
+// here is what expert falls back to without its net), so the one movetime rung left to cap is 不限档 (1.2 s); hard was
 // 2200 at 900 ms through 8.0.
 await scenario("人机高档棋钟", async () => {
   // Black's clock stands at 20 s with White to move, so it does not tick while
@@ -960,7 +960,9 @@ await scenario("人机高档棋钟", async () => {
   assert(!hard.errs.length, "人机高档棋钟：页面没有报错", hard.errs.join(" / "));
   await hard.ctx.close();
 
+  // 37.0: expert is a Maia rung too; without its net it is the Elo rung it was
   const normal = await openPage({ mode: "ai", difficulty: "expert", humanColor: "w", timeControl: "5+3" });
+  await normal.page.route(/maia-3\.js/, (r) => r.fulfill({ status: 404, body: "" }));
   await clickMove(normal.page, "e2", "e4");
   const n2 = await until(() => plies(normal.page).then((p) => (p >= 2 ? p : 0)), 15000, 100);
   const uci2 = await normal.page.evaluate(() => window.__uci);
@@ -1505,7 +1507,7 @@ await scenario("对手角色", async () => {
   // scores the few moves a person might play (32.0 `slip`: depth 6, only
   // those moves; the same look serves the resign and draw rules)
   const hm = await page.evaluate(() => window.__chess.engine.human());
-  assert(n >= 2 && uci.some((c) => /^go depth 6 searchmoves( [a-h][1-8][a-h][1-8]){2,14}$/.test(c)) && !uci.includes("go depth 2") && hm && hm.fails === 0 && hm.ms > 0,
+  assert(n >= 2 && uci.some((c) => /^go depth 6 nodes 250000 searchmoves( [a-h][1-8][a-h][1-8]){2,14}$/.test(c)) && !uci.includes("go depth 2") && hm && hm.fails === 0 && hm.ms > 0,
     "对手角色：练习档由 Maia 落子（引擎只给人会走的那几着打分）并应着", JSON.stringify({ uci: uci.filter((c) => /^go|MultiPV/.test(c)), hm }));
   assert(!errs.length, "对手角色：页面没有报错", errs.join(" / "));
   await ctx.close();
@@ -1534,7 +1536,7 @@ await scenario("引擎认输", async () => {
   // a position set up by hand is not a rated game (#89 review): recorded, not rated
   assert(!after.rating && after.last.unrated === "setup" && !Number.isFinite(after.last.ra) && after.rate === "",
     "引擎认输：摆出来的局面，记战绩但不计等级分，结果卡上也没有分数行", JSON.stringify({ rate: after.rate, ra: after.last && after.last.ra, u: after.last && after.last.unrated }));
-  assert(/^皮普：本局开局/.test(after.say), "引擎认输：角色的终局一句只说事实", after.say);
+  assert(/^皮普：我少了 \d+ 分的子力，这盘认输。$/.test(after.say), "引擎认输：角色的终局一句只说事实", after.say);
   // restart: the ending is still the engine's resignation
   await page.reload();
   await page.waitForTimeout(1200);
@@ -1830,8 +1832,8 @@ await scenario("中途换档", async () => {
   await resign(page);
   const two = await filedOf(page);
   assert(two.n === one.n + 1 && two.last.r === "loss" && two.last.diff === "beginner" && two.last.unrated === "changed" &&
-    !Number.isFinite(two.last.ra) && !!two.rating && Math.round(two.rating.r) === Math.round(one.rating.r) && two.rate === "",
-    "中途换档：下到一半换成满强度再认输 —— 记下这盘，但不计分（等级分不动，卡上没有分数行）", JSON.stringify(two));
+    !Number.isFinite(two.last.ra) && !!two.rating && Math.round(two.rating.r) === Math.round(one.rating.r) && two.rate === "连战 2 盘，0 ： 2",
+    "中途换档：下到一半换成满强度再认输 —— 记下这盘，但不计分（等级分不动，卡上没有分数，只有连战的比分）", JSON.stringify(two));
   assert(/^皮普：/.test(two.say), "中途换档：终局那句仍是这盘的对手（皮普）说的", two.say);
   // three: the binding survives a restart — 新手's reply, restart, 满强度, resign
   await toRung("beginner");
@@ -1871,7 +1873,7 @@ await scenario("跟着我的水平", async () => {
   await page.waitForTimeout(400);
   const d0 = await dlg();
   assert(d0.open && d0.auto === "true" && d0.autoText === "跟着我的水平" && d0.on.join() === "ben",
-    "跟着我的水平：旧存档第一次打开对话框，默认跟着水平，按 1300 配到本（1264）", JSON.stringify(d0));
+    "跟着我的水平：旧存档第一次打开对话框，默认跟着水平，按 1300 配到本（1285）", JSON.stringify(d0));
   await page.click("#ng-start");
   await page.waitForTimeout(600);
   const d1 = await dlg();
@@ -1882,8 +1884,8 @@ await scenario("跟着我的水平", async () => {
   await resign(page);
   const after = await filedOf(page);
   const s2 = await page.evaluate(() => JSON.parse(localStorage.getItem("chess.settings") || "{}"));
-  assert(after.last && after.last.r === "loss" && after.last.diff === "easy" && /接下来换成 尼可（1374）/.test(after.rate) && s2.difficulty === "easyplus",
-    "跟着我的水平：三盘赢两盘，自动升一档，终局条上一句「接下来换成 尼可（1374）」", JSON.stringify({ rate: after.rate, diff: s2.difficulty }));
+  assert(after.last && after.last.r === "loss" && after.last.diff === "easy" && /接下来换成 尼可（1378）/.test(after.rate) && s2.difficulty === "easyplus",
+    "跟着我的水平：三盘赢两盘，自动升一档，终局条上一句「接下来换成 尼可（1378）」", JSON.stringify({ rate: after.rate, diff: s2.difficulty }));
   // the dialog: on 尼可, auto on; a card turns it off, the entry back on; Esc keeps the settings
   await page.keyboard.press("n");
   await page.waitForTimeout(400);
@@ -2253,13 +2255,13 @@ await scenario("人会怎么走", async () => {
 });
 
 // --- 13.0 H: a Maia rung plays ------------------------------------------------
-// 初级 (easy) is Maia 1300 now: it answers from the net, in its worker, in
+// 初级 (easy) is Maia now (37.0: Maia-3): it answers from the net, in its worker, in
 // well under a frame budget's worth of work per move — and with its weights
 // gone it still answers, as the Stockfish rung it was.
 await scenario("Maia对手", async () => {
   for (const missing of [false, true]) {
     const { ctx, page, errs } = await openPage({ mode: "ai", difficulty: "easy" });
-    if (missing) await page.route(/maia-1300\.js/, (r) => r.fulfill({ status: 404, body: "" }));
+    if (missing) await page.route(/maia-3\.js/, (r) => r.fulfill({ status: 404, body: "" }));
     let n = 0;
     const moves = [["e2", "e4"], ["d2", "d4"], ["g1", "f3"]];
     for (let i = 0; i < moves.length; i++) {
@@ -2278,7 +2280,7 @@ await scenario("Maia对手", async () => {
     const st = await page.evaluate(() => window.__chess.engine.human());
     if (!missing) {
       assert(n >= 6 && st.fails === 0 && st.ms > 0 && st.ms <= 200,
-        "Maia 对手：初级三手都由 Maia 1300 应着，每手在 worker 里 ≤ 200 ms（最后一手 " + st.ms + " ms）", JSON.stringify({ n, st }));
+        "Maia 对手：初级三手都由 Maia-3 应着，每手在 worker 里 ≤ 200 ms（最后一手 " + st.ms + " ms）", JSON.stringify({ n, st }));
     } else {
       assert(n >= 6 && st.fails >= 1, "Maia 对手：权重文件缺了，初级照样应着（退回 Stockfish 档）", JSON.stringify({ n, st }));
     }

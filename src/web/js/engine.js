@@ -76,27 +76,20 @@ const global = typeof window !== "undefined" ? window : globalThis;
    *   the step measured ~58% (a win-chance rung between them measured
    *   55% / 52% and was taken out again).
    *
-   * 13.0 H — 扎实 … 高级− (`solid` … `hardminus`) are people now: Maia
-   * (human/, docs/v13-0-plan.md §1), the net of the band nearest the rung,
-   * its move drawn at temperature `temp` (human/pick.js). How strong a net
-   * plays on its own was measured against rungs of known rating first, ten
-   * games a pairing: 1100 at temp 1.5 / 1 ≈ 1130 / 1260, 1500 at 1 / 0.6 ≈
-   * 1425 / 1615, 1900 at 1 / 0.6 / 0.35 ≈ 1535 / 1670 / 1685 — a net tops
-   * out near 1700 however cold it is drawn. The two strongest rungs add
-   * `guard`: the depth-8 look the rung makes anyway scores the moves the net
-   * could play, and those more than `guard` centipawns below the best are
-   * not drawn (1700 at 0.6, guard 300 ≈ 1805; 1900 at 0.6, guard 200 ≈
-   * 2070). Each rung keeps its Stockfish row, which plays if Maia cannot.
-   *
-   * 19.0 T5 — 新手 … 稳健 (`beginner` … `steady`) are Maia 1100 too: the
-   * Stockfish rungs below 1100 blundered like a dice roll (a knight sent out
-   * and back, a free bishop left), not like a person. Hotter draws and a
-   * lower `floor` (moves under it are never played; 1% elsewhere) make the
-   * rungs weaker; candidates were played against the old rungs first, then
-   * the ladder fitted again (20/20 steps at 60–75%). Each matches the 1100
-   * band's moves more often than the Stockfish rung it replaced: 10.0 /
-   * 13.5 / 14.8 / 17.5 / 18.8% → 15.0 / 15.8 / 26.0 / 31.3 / 28.5%
-   * (docs/v19-0-plan.md §10).
+   * 37.0 — every rung but the last is Maia-3 (human/, src/human-net/): one
+   * net, asked as a player rated `maia` (600–2600), its move drawn at
+   * temperature `temp` (human/pick.js). 13.0 … 36.0 had five Maia-1 nets for
+   * the lower fourteen and a handicapped Stockfish above them, which played
+   * unlike anyone. Two knobs reach where the rating alone does not:
+   * - `slip` (32.0): below about 850 the mistakes people make come more often;
+   * - `guard`: a depth-8 look (`look` plies on the top two) scores the moves the net could play, and those
+   *   more than `guard` centipawns below the best are not drawn. The net
+   *   plays the person, not the best move: asked as a 2000 it scores as
+   *   about 1860, and the upper rungs are the guard closing in.
+   * Found against 36.0's rungs at their ratings on record and against each
+   * other (docs/v37-0-plan.md §2), a persona's style included — it moves a
+   * rung by up to 200. Each rung
+   * keeps its Stockfish row, which plays if Maia cannot.
    *
    * These notes sit here and not beside the rows: a comment inside the
    * literal ships in the bundle (esbuild keeps it), and F5's budget is bytes.
@@ -143,35 +136,28 @@ const global = typeof window !== "undefined" ? window : globalThis;
     // which is a worse tier bought with a worse mechanism. The plan's own
     // condition for making the change ("若相关性强" — if the candidate count
     // really tracks the phase) is not met, so it is not made.
-    // 32.0 (review-32.0 §5): these four are weak by `slip` (human/pick.js slipPolicy) — the
-    // mistakes people make, more often — not by a temperature of 4.3–6.3; the notes on
-    // those temperatures below are how the steps were found before
+    // (37.0: all of that is the row Stockfish plays when the net cannot answer)
     // 27.0 (review-26.0 §5.4): `freeMinor` — the lowest two take a knight or bishop hung for nothing too (human/pick.js freeTakes)
-    // …which lifted casual most (local 120 games: 52% under learner): casual cools 4.4 → 5.0, beginner 5.5 → 6.3 with worstBias 0.15 → 0.2 to keep its step under casual (re-measured on CI)
-    beginner: { maia: 1100, slip: 0.125, floor: 0.002, skill: 0, depth: 2, multipv: 10, worstBias: 0.2, minMs: 350, freeMinor: true },
-    // 26.0 M0: 25.4's free-take guard (human/pick.js freeTakes) lifted the hottest rungs
-    // unevenly — the ladder on 25.4.0 put learner 77% over casual and improver 58% over
-    // learner; casual steps up, learner steps down, improver steps up (its winT 24 → 20
-    // alone barely moved it; the Maia temperature does)
-    casual: { maia: 1100, slip: 0.09, floor: 0.002, skill: 0, depth: 2, multipv: 8, worstBias: 0.1, minMs: 350, freeMinor: true },
-    learner: { maia: 1100, slip: 0.058, floor: 0.002, skill: 1, depth: 2, multipv: 10, winT: 37, minMs: 350 },
-    improver: { maia: 1100, slip: 0.046, floor: 0.002, skill: 2, depth: 2, multipv: 10, winT: 20, minMs: 350 },
-    steady: { maia: 1100, temp: 2.35, skill: 3, depth: 3, multipv: 8, winT: 19, minMs: 350 },
-    solid: { maia: 1100, temp: 1.7, skill: 4, depth: 4, multipv: 8, winT: 14, minMs: 350 },
-    easy: { maia: 1300, temp: 1.35, elo: 1320, depth: 1, minMs: 500 },
-    easyplus: { maia: 1500, temp: 1.15, elo: 1500, depth: 2, multipv: 6, minMs: 550 },
-    normalminus: { maia: 1500, temp: 0.7, elo: 1500, depth: 2, minMs: 600 },
-    normal: { maia: 1700, temp: 0.55, elo: 1700, depth: 3, minMs: 700 },
-    normalplus: { maia: 1700, temp: 0.6, guard: 450, elo: 1840, depth: 4, minMs: 750 },
-    hardminus: { maia: 1900, temp: 0.6, guard: 315, elo: 2080, depth: 5, minMs: 800 },
-    hard: { maia: 1900, temp: 0.58, guard: 200, elo: 2290, depth: 6, minMs: 800 },
-    hardplus: { maia: 1900, temp: 0.5, guard: 140, elo: 2450, depth: 7, minMs: 850 },
-    expert: { elo: 2570, depth: 8, minMs: 900 },
-    expertplus: { elo: 2670, depth: 9, minMs: 950 },
-    master: { elo: 2750, depth: 10, minMs: 1000 },
-    masterplus: { nodes: 150, minMs: 1000 },
-    strong: { nodes: 600, minMs: 1000 },
-    strongplus: { nodes: 2500, minMs: 1000 },
+    beginner: { maia: 600, slip: 0.062, floor: 0.002, skill: 0, depth: 2, multipv: 10, worstBias: 0.2, minMs: 350, freeMinor: true },
+    casual: { maia: 600, slip: 0.04, floor: 0.002, skill: 0, depth: 2, multipv: 8, worstBias: 0.1, minMs: 350, freeMinor: true },
+    learner: { maia: 600, slip: 0.019, floor: 0.002, skill: 1, depth: 2, multipv: 10, winT: 37, minMs: 350 },
+    improver: { maia: 640, temp: 1, skill: 2, depth: 2, multipv: 10, winT: 20, minMs: 350 },
+    steady: { maia: 715, temp: 1, skill: 3, depth: 3, multipv: 8, winT: 19, minMs: 350 },
+    solid: { maia: 805, temp: 1, skill: 4, depth: 4, multipv: 8, winT: 14, minMs: 350 },
+    easy: { maia: 985, temp: 1, elo: 1320, depth: 1, minMs: 500 },
+    easyplus: { maia: 1175, temp: 0.92, elo: 1500, depth: 2, multipv: 6, minMs: 550 },
+    normalminus: { maia: 1370, temp: 0.84, elo: 1500, depth: 2, minMs: 600 },
+    normal: { maia: 1565, temp: 0.75, elo: 1700, depth: 3, minMs: 700 },
+    normalplus: { maia: 1900, temp: 0.63, elo: 1840, depth: 4, minMs: 750 },
+    hardminus: { maia: 2060, temp: 0.6, guard: 700, elo: 2080, depth: 5, minMs: 800 },
+    hard: { maia: 2200, temp: 0.6, guard: 385, elo: 2290, depth: 6, minMs: 800 },
+    hardplus: { maia: 2380, temp: 0.6, guard: 225, elo: 2450, depth: 7, minMs: 850 },
+    expert: { maia: 2430, temp: 0.6, guard: 163, elo: 2570, depth: 8, minMs: 900 },
+    expertplus: { maia: 2540, temp: 0.6, guard: 122, elo: 2670, depth: 9, minMs: 950 },
+    master: { maia: 2560, temp: 0.6, guard: 78, elo: 2750, depth: 10, minMs: 1000 },
+    masterplus: { maia: 2600, temp: 0.58, guard: 52, nodes: 150, minMs: 1000 },
+    strong: { maia: 2600, temp: 0.53, guard: 35, look: 10, nodes: 600, minMs: 1000 },
+    strongplus: { maia: 2600, temp: 0.47, guard: 21, look: 13, nodes: 2500, minMs: 1000 },
     extreme: { elo: null, movetime: 1200 },
   };
 
@@ -608,7 +594,7 @@ const global = typeof window !== "undefined" ? window : globalThis;
     const got = human && !only && net(human.pol);
     const mean = pace != null ? pace : base.minMs;
     const q = P && P.quick ? P.quick(mean, fen, got, persona) : 0;
-    if (human) tier = { depth: base.slip ? 6 : 8, minMs: base.minMs, multipv: only ? only.length : 0, movetime: q ? Math.max(20, Math.min(left || 1e9, q - Date.now() + startedAt)) : left };
+    if (human) tier = { depth: base.slip ? 6 : base.look || 8, cap: LOOK_NODES, minMs: base.minMs, multipv: only ? only.length : 0, movetime: q ? Math.max(20, Math.min(left || 1e9, q - Date.now() + startedAt)) : left };
     // review-25.2 §2: and the rung's own row, when the net gave up —
     // it kept the ceiling worked out before the net ran, so a net that used
     // half of it left the fallback a whole one more
@@ -707,7 +693,7 @@ const global = typeof window !== "undefined" ? window : globalThis;
    * 13.0 H: a Maia rung's distribution over the legal moves (human/worker.js),
    * with the draw (human/pick.js) and the style's taste beside it. Null, and
    * the rung's Stockfish row plays, when the net cannot answer: not loaded, a
-   * worker error, or over 2 s for one move (a band's first load has its own time).
+   * worker error, or over 2 s for one move (the first load has its own time).
    */
   // what the last Maia move cost in the worker, and how many fell back (e2e)
   let humanFailures = 0, humanMs = 0;
@@ -719,11 +705,11 @@ const global = typeof window !== "undefined" ? window : globalThis;
     try {
       const H = await bounded(humanEngine());
       // past the bound the load goes on in the background; a later move finds it done
-      await bounded(H.load(tier.maia));
+      await bounded(H.load());
       const g = new persona.Chess(fen);
       const legal = g.moves({ verbose: true }).map((m) => m.from + m.to + (m.promotion || ""));
       const fens = persona.fens[persona.fens.length - 1] === fen ? persona.fens : persona.fens.concat([fen]);
-      const { pol, ms } = await bounded(H.policy(tier.maia, fens.slice(-100), legal, 2000));
+      const { pol, ms } = await bounded(H.policy(tier.maia, fens, legal, 2000));
       humanMs = ms;
       const before = new persona.Chess(fen);
       const styleOf = P ? (uci) => {
@@ -752,6 +738,14 @@ const global = typeof window !== "undefined" ? window : globalThis;
   }
 
   /**
+   * 37.0: the most a Maia rung's look may cover. A depth is not a cost: in a
+   * drawn bishop ending the top rung's 13 plies ran to 14 million nodes, ten
+   * seconds and once past a minute, and the reply timed out. An ordinary look
+   * is a tenth of this or less at 8 plies, and about this at 13.
+   */
+  const LOOK_NODES = 250000;
+
+  /**
    * v8-1-plan T1: the `go` a rung searches with — depth, node count or
    * movetime. A node rung's count is drawn ±15% per move: a fixed count is
    * a fixed game (the same reply to the same moves, every time), and a
@@ -760,7 +754,7 @@ const global = typeof window !== "undefined" ? window : globalThis;
    * a copy of it.
    */
   function searchCmd(tier, rng) {
-    if (tier.depth) return "go depth " + tier.depth + (tier.movetime ? " movetime " + tier.movetime : "");
+    if (tier.depth) return "go depth " + tier.depth + (tier.movetime ? " movetime " + tier.movetime : "") + (tier.cap ? " nodes " + tier.cap : "");
     if (tier.nodes) return "go nodes " + Math.max(1, Math.round(tier.nodes * (0.85 + 0.3 * rng())));
     return "go movetime " + tier.movetime;
   }
@@ -1202,4 +1196,4 @@ const global = typeof window !== "undefined" ? window : globalThis;
   }
   /** at or under this ceiling (ms) the net is not asked: the fallback's 20 ms floor is all there is */
   export const NET_MIN_CEIL = 20;
-  export const ChessEngine = { netBudget, init, retry, onBootFail, isReady, bestMove, analyze, analyzeInfinite, passWidth, newGame, cancel, setOptions, getOptions, TIERS, pickCandidate, human: () => ({ fails: humanFailures, ms: humanMs }), searchCmd, winPct, nodesFor, NODES_PER_MS };
+  export const ChessEngine = { netBudget, init, retry, onBootFail, isReady, bestMove, analyze, analyzeInfinite, passWidth, newGame, cancel, setOptions, getOptions, TIERS, pickCandidate, human: () => ({ fails: humanFailures, ms: humanMs }), searchCmd, LOOK_NODES, winPct, nodesFor, NODES_PER_MS };

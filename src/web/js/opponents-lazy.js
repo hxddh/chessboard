@@ -13,6 +13,7 @@
  */
 import { loadChunk } from "./chunk.js";
 import { tdot } from "./tdot.js";
+import { portraitsReady } from "./portrait-slot.js";
 
 const CHUNK = { file: "chunk-opponents.js", global: "CHESS_OPPONENTS" };
 
@@ -81,6 +82,15 @@ export function createOpponentsLazy(d) {
       const O = mod.Opponents, gap = (lv) => Math.abs(O.ratingOf(lv) - r);
       return O.LEVELS.reduce((a, b) => (gap(b) < gap(a) ? b : a));
     },
+    /** 34.0: the opponent a placement comes to — `r` on the game scale; its name and rung, "" until the chunk is here */
+    place(r) {
+      const lv = facade.levelNear(r);
+      if (!lv) return "";
+      const st = facade.styleOf(lv) || "off"; // 25.0 N3: the rung's own persona, styled or not
+      d.store.session.difficulty = lv; d.store.session.personaId = st; d.saveSettings();
+      const o = facade.strip(lv, st);
+      return tdot(o.name, o.level);
+    },
     /** a saved game's opponent, vetted (null: bound again at the next search) */
     savedOpponent: (o) => (o && typeof o.diff === "string" && typeof o.style === "string" ? o : null),
     syncOffer: call("syncOffer"), wireOffer: call("wireOffer"), paintHello: call("paintHello"),
@@ -106,6 +116,7 @@ export function createOpponentsLazy(d) {
     ? requestAnimationFrame(() => setTimeout(fn, 0)) : setTimeout(fn, 0));
   later(() => loadChunk(CHUNK.file, CHUNK.global).then((m) => {
     mod = m;
+    portraitsReady(m.portraitSvg);
     ui = m.createOpponentsUI(Object.assign({}, d, { tdot, rating: () => m.Opponents.ratingOfStats(d.loadStats()) }));
     ui.mount();
     ui.wireOffer();

@@ -2299,6 +2299,14 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
     /* v7-8-plan §4: the new-game dialog's one line of consequence — in the
        colour this UI gives an answer that cannot be taken back (7.7 §4) */
     .ng-warn { margin-bottom: 8px; color: var(--danger); }
+    /* 37.0: the position a game starts from, and the match it goes on with */
+    .ng-from { display: flex; gap: 16px; align-items: center; margin-bottom: 24px; }
+    .ng-from[hidden], .ng-from > .mini-board[hidden] { display: none; }
+    .ng-from > .mini-board { flex: none; width: 112px; border-radius: var(--radius-board); }
+    .ng-from-txt { display: grid; gap: 4px; justify-items: start; margin: 0; }
+    .ng-from-txt span:empty { display: none; }
+    .ng-from-txt span { color: var(--muted); font-size: .875rem; }
+    .ng-from-txt > .tool-txt { padding-inline: 0; margin-inline: 0; }
 
     /* position editor: piece palette */
     .palette {
@@ -3644,7 +3652,11 @@ kbd.accel {
   padding: 2px; font-size: 0.875rem;
 }
 /* 19.0 S2: the library's part of the diagnosis, under 强项 / 弱项 */
-#me-sw:not([hidden]) + #diag-lib { margin-top: 16px; }
+.me-mt { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 24px 32px; margin-top: 24px; }
+.me-mt[hidden] { display: none; }
+.me-mt-i > b { display: block; font-size: 1.625rem; font-weight: 600; }
+.me-mt-i .hint { margin: 4px 0 0; }
+.me-sw:not([hidden]) ~ #diag-lib, .me-mt:not([hidden]) + #diag-lib { margin-top: 24px; }
 .me-k { min-width: 0; color: var(--muted); overflow-wrap: anywhere; }
 .me-v { margin-left: auto; color: var(--text); font-size: 0.875rem; font-family: var(--font-num); font-variant-numeric: tabular-nums; }
 
@@ -3777,6 +3789,13 @@ span[data-icon] { display: inline-grid; place-items: center; }
   white-space: nowrap;
 }
 .go-ach[hidden] { display: none; }
+/* 37.0: in a 600px window the pill's words had left 「你赢了」 one letter wide:
+   it is its icon there, and the score (on the board already) gives its place up */
+@media (max-width: 640px) {
+  .go-ach-name { display: none; }
+  .go-card:has(> .go-ach:not([hidden])) > .go-mark { display: none; }
+  .go-card:has(> .go-ach:not([hidden])) .go-result { font-size: 0.875rem; }
+}
 .go-ach svg { flex: none; width: 16px; height: 16px; color: var(--win); }
 .go-close {
   appearance: none; border: 0; background: transparent; color: var(--muted);
@@ -4795,7 +4814,25 @@ html[data-inactive] .acts {
 #lib-block { display: flex; flex-direction: column; }
 #lib-block:has(> .lib-recent:not([hidden])) .empty-note { justify-items: start; padding: 0; text-align: left; }
 #lib-block:has(> .lib-recent:not([hidden])) .empty-note::before { display: none; }
-.lib-recent > .side-h { margin: 0 0 8px; }
+.lib-recent > .side-h { margin: 0 0 12px; }
+/* 37.0: 最近对局 — four final positions, each with who, when and how well */
+.lib-recent > .hist-body { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; }
+.hc {
+  display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 12px 8px; align-items: center;
+  padding: 0; border: 0; border-radius: var(--radius-board); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer;
+}
+.hc > .mini-board { grid-column: 1 / -1; width: 100%; border-radius: var(--radius-board); transition: transform var(--dur-base) var(--ease), box-shadow var(--dur-base) var(--ease); }
+.hc:hover > .mini-board { transform: translateY(-2px); box-shadow: var(--board-shadow); }
+.hc-pic { width: 32px; height: 32px; }
+.hc-txt { min-width: 0; }
+.hc-txt b, .hc-sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hc b { font-size: 0.875rem; }
+.hc b, .ng-from-txt b { font-weight: 600; }
+.hc-sub { color: var(--muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.hc-res { text-align: right; }
+.hc-res b { display: block; color: var(--muted); }
+.hc-res .r-win { color: var(--success); }
+@media (max-width: 760px) { .lib-recent > .hist-body { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* 30.0 心智减法: text written to be read can be selected and copied out —
    the coach's and the lessons' sentences, the review's explanations, the
    opening's name, the hints (copy-menu.js READING lists the same regions:

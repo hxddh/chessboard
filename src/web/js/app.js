@@ -15,7 +15,7 @@ import { ChessI18n } from "./i18n.js";
 import { tdot } from "./tdot.js";
 import { createPlayHint } from "./play-hint.js";
 import { ChessIcons } from "./icons.js";
-import { setPortrait } from "./portraits.js";
+import { setPortrait } from "./portrait-slot.js";
 import { createIdleCard } from "./idle-card.js";
 import { ChessLazy } from "./lazy-content.js";
 import { ChessPreview } from "./preview.js";
@@ -43,6 +43,7 @@ import { createTodayUI } from "./trainer/today.js";
 import { createShell, SETTING_CATS } from "./shell.js";
 import { createTodayPage } from "./today-page.js";
 import { paintMini } from "./mini-board.js";
+import { carry, restore } from "./play-from.js";
 import { createAnalyseEntry } from "./analyse-entry.js";
 import { createPaletteLazy } from "./palette-lazy.js";
 import { createSummaryWriter } from "./summary-writer.js";
@@ -324,6 +325,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   function forgetEnding() {
     store.session.goDismissed = null;
     store.session.goAnnounced = null;
+    store.game.side = store.game.from = null; // 37.0: whose library game it was, the position it was played from
     if (store.session.ownOpp) { Object.assign(store.session, store.session.ownOpp); store.session.ownOpp = null; }
     OppUI.reset();
   }
@@ -949,6 +951,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
       if (store.game.drawClaimed) payload.drawClaimed = store.game.drawClaimed;
       if (store.game.recordedId) payload.rec = store.game.recordedId; // 34.0: filed already — 从这里续下, then a restart, filed it twice
       if (store.game.opp) payload.opp = store.game.opp; // the game's opponent (#89 review, opponents-lazy.js)
+      carry(store, payload); // 37.0: whose library game, the start and the match (play-from.js)
       // v8-0-plan F2: nothing changed, nothing written. A move, its commit,
       // blur, hide and quit each asked for a save, and every one rewrote the
       // whole tree — a few hundred KB of localStorage and a native mirror
@@ -1032,6 +1035,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
       if (s.drawAgreed === true) store.game.drawAgreed = true;
       if (s.drawClaimed === "threefold" || s.drawClaimed === "fifty") store.game.drawClaimed = s.drawClaimed;
       if (typeof s.rec === "string" || typeof s.rec === "number") store.game.recordedId = s.rec;
+      restore(store, s); // 37.0
       store.game.opp = OppUI.savedOpponent(s.opp); // rated against it, not the settings (#89 review)
       // a custom starting position is worth resuming on its own, with or
       // without moves played into it
@@ -1049,13 +1053,14 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   });
   // v8-0-plan B4: the personas, the engine's clock plan, resign and draw offers, your rating
   const levelSeed = () => seedOf((store.session.puzzleState || {}).placed, !!(store.ui.ob && store.ui.ob.fresh)); // 32.0: level.js
-  const OppUI = createOpponentsLazy({ loadStats, saveStats, seed: levelSeed, placed: () => (store.session.puzzleState || {}).placed, lang: () => I18n.getLang(), tiers: ChessEngine.TIERS, icon: (n) => Icons.icon(n), portrait: (slot, id) => setPortrait(slot, id), parseTc: (x) => parseTc(x), onReady: () => {
+  const OppUI = createOpponentsLazy({ loadStats, saveStats, seed: levelSeed, placed: () => (store.session.puzzleState || {}).placed, lang: () => I18n.getLang(), tiers: ChessEngine.TIERS, icon: (n) => Icons.icon(n), portrait: (slot, id) => setPortrait(slot, id), mini: (node, fen, flip) => paintMini(node, fen, { flip, pieceSrc: (k, px) => BoardView.pieceSrc(k, px), set: store.ui.pieceSet }), parseTc: (x) => parseTc(x), onReady: () => {
+      if (MePage.real) MePage.real.renderRecent(); // 37.0: the opponents' names and faces are here
       // 19.0 S5: no 陪练风格 row — the style is the rung's persona's; an 18.0
       // pick of a rung with another style reads as that persona
       const own = OppUI.styleOf(store.session.difficulty);
       if (own && own !== store.session.personaId) { store.session.personaId = own; saveSettings(); }
       syncSettingsUI(); store.commit("game", "action"); },
-    doc: document, store, t, tf, setText, afterPress, acceptDraw: () => acceptDraw(), diffName: (id) => diffName(id),
+    doc: document, store, t, tf, setText, sideName, afterPress, acceptDraw: () => acceptDraw(), diffName: (id) => diffName(id),
     repaint: () => syncSettingsUI(), saveSettings, saveGame, announce: (m) => announce(m),
     // game-controller.js is created further down (v8-1-plan F3): late bindings go in as forwarders
     invalidateEngine: () => invalidateEngine(), forgetFileResult: () => forgetFileResult(), playEnding, recordOutcome: (result, ending) => recordOutcome(result, ending),
@@ -1337,6 +1342,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   // book and the puzzle rating (trainer/puzzles.js). RepUI, the library and
   // today's plan are created further down, so those arrive as forwarders.
   const PuzzlesUI = createPuzzlesUI({
+    playFrom: (o) => GameCtl.playFrom(o),
     Audio2, BoardView, MINED_ORDINAL, Persist, Review, animateReply, appGameOver, avail,
     checkNewAchievements, choosePromotion, clearPreview, clearSelection, confirmNative,
     cursorSquare, el, evalScalar: (e) => evalScalar(e), gameLoadPgn, gameReset, invalidateEngine, kingSquare,
@@ -1424,7 +1430,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     onReady: () => { const rb = document.getElementById("review-body"); if (rb) rb.dataset.key = ""; renderReview(); sync(); },
     doc: document, store, t, tf, tdot, sideName, analysisFor, sanHistory, gameAt, startFen, boardMoveNo, writeSan,
     setViewIndex, inModal, sync, draw, kingSquare, cursorSquare, bestArrowAt, choosePromotion,
-    selectSquare, clearSelection, moveSound, evalScalar, SCAN_BUDGET, toast, playOn: (o) => GameCtl.playOnFrom(o),
+    selectSquare, clearSelection, moveSound, evalScalar, SCAN_BUDGET, toast, playOn: (o) => GameCtl.playFrom(o),
     pinLine, said, boardDrillSource, saveMines, savePuzzleState, Srs,
     // 32.0: a mistake found again in its own review: its drill moves up the ladder (srs.js), so it is asked in a few days
     found: (fen, played) => {
@@ -1434,13 +1440,13 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
       return true;
     },
     // 30.0: the [%clk] reading after ply i of the main line, seconds, or null
-    clockAt: (i) => { const id = store.game.line[i + 1]; const n = id != null ? ChessTree.nodeAt(store.game.tree, id) : null; return n ? ChessProgressMetrics.clkOf(n.comment) : null; },
+    clockAt: (i) => Analysis.clockAt(i),
   });
   const { renderMistakeList, renderWhyLine, retryModel, retryClick, renderRetry } = Retry;
   // v8-0-plan A4: the key moments and 从错误中学 live in review/moments.js, a chunk
   const Moments = createMomentsLazy({ doc: document, store, youSide, t, tf, tdot, sideName, analysisFor, sanHistory, startFen, boardMoveNo, draw, said,
     setViewIndex, writeSan, inModal, Retry, Review: ChessReview, result: () => gameResultToken(), LESSONS, lessonText, openLesson: (i) => { store.session.learnState.last = i; Shell.openTrain("course"); if (store.session.learn && store.session.learn.li !== i) startLesson(i); }, // 9.0 M2: the summary speaks as the game's opponent
-    oppName: () => { const o = store.game.opp; return OppUI.strip(o ? o.diff : store.session.difficulty, o ? o.style : store.session.personaId).name; }, momentLine: (ply, guess) => TodayUI.momentLine(ply, guess), loadStats: () => loadStats() });
+    oppName: () => { const o = store.game.opp; return OppUI.strip(o ? o.diff : store.session.difficulty, o ? o.style : store.session.personaId).name; }, momentLine: (ply, guess) => TodayUI.momentLine(ply, guess), loadStats: () => loadStats(), gameAt, playFrom: (o) => GameCtl.playFrom(o) });
 
   // v8-0-plan F4: the eval gauge, the curve and the marks' colours live in
   // review/eval-graph.js
@@ -1573,7 +1579,6 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   // (分析 / 回顾报告 / 导出 PGN / 存档槽) works on it unchanged.
 
   /** how many games the sidebar shows before deferring to the full list */
-  const HIST_PREVIEW = 5;
 
   function historyGames() {
     return loadStats().games.filter((g) => g && typeof g.pgn === "string" && g.pgn.trim()).reverse();
@@ -1610,11 +1615,12 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     return I18n.fmtDate(d, { dateStyle: "short" });
   }
 
+  /** 24.0 W17: the opponent by name, its rung when it has none */
+  const opponentOf = (rec) => { const who = OppUI.strip(rec.diff, rec.style).name; return who && who !== "Stockfish" ? who : diffName(rec.diff); };
   /** everything is localised at render time, so a language switch relabels it */
   function historyLabel(rec) {
     const res = t(rec.result === "win" ? "hist.win" : rec.result === "loss" ? "hist.loss" : "hist.draw");
-    const who = OppUI.strip(rec.diff, rec.style).name; // 24.0 W17: the opponent by name, its rung when it has none
-    return tdot(res, who && who !== "Stockfish" ? who : diffName(rec.diff), t(rec.color === "b" ? "hist.black" : "hist.white"));
+    return tdot(res, opponentOf(rec), t(rec.color === "b" ? "hist.black" : "hist.white"));
   }
 
   function historySub(rec) {
@@ -1622,22 +1628,6 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     if (rec.moves) parts.push(moveCount(Math.ceil(rec.moves / 2)));
     if (typeof rec.acc === "number") parts.push(tf("hist.acc", [rec.acc]));
     return tdot(...parts);
-  }
-
-  function historyRow(rec, i) {
-    const row = document.createElement("div");
-    row.className = "hist-row";
-    const load = document.createElement("button");
-    load.type = "button";
-    load.className = "pick-item";
-    load.dataset.hist = String(i);
-    load.textContent = historyLabel(rec);
-    const sub = document.createElement("span");
-    sub.className = "pick-sub";
-    sub.textContent = historySub(rec);
-    load.appendChild(sub);
-    row.appendChild(load);
-    return row;
   }
 
   // --- 棋谱库 ---------------------------------------------------------------
@@ -1756,11 +1746,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
 
   function renderHistory() {
     store.session.histCache = historyGames();
-    const body = document.getElementById("hist-body");
-    if (body) {
-      body.replaceChildren();
-      store.session.histCache.slice(0, HIST_PREVIEW).forEach((rec, i) => body.appendChild(historyRow(rec, i)));
-    }
+    if (MePage.real) MePage.real.renderRecent(); // 37.0: as boards (me-page.js)
     // 30.0 心智减法: a part of the library's block, there only when there is
     // something to show — the library's own empty card speaks for an empty 我的
     const recent = document.getElementById("lib-recent");
@@ -1919,8 +1905,8 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
       if (MePage.real) { if (show) MePage.real.onShow(); return; }
       const m = MePage.real = create({ Icons, evalAch, libPlayedAt, loadStats, store, t, tf, Library, LIB_MIN_GAMES, drawRatingTrend, libEcoName: (e, n) => LibraryUI.libEcoName(e, n), Endgames: LessonsUI.Endgames, Metrics: ChessProgressMetrics, tdot, chartTokens,
         owedNow, Srs, ratingLabel, ratingTip, diag: { view: () => LibraryUI.diagView(), charts: () => LibraryUI.charts(), prep: (redraw) => LibraryUI.prepDiag(redraw), count: () => LibraryUI.diagCount() },
-        exportText: (...a) => IO.exportText(...a), playNext: () => GameCtl.playNext(), paintMini, pieceSrc: (k, px) => BoardView.pieceSrc(k, px) }); // 30.0: the diagnosis's export
-      m.renderAchievements(); m.renderRecordEntry(); if (show) m.onShow();
+        exportText: (...a) => IO.exportText(...a), playNext: () => GameCtl.playNext(), histOf: (rec) => ({ res: t("hist." + rec.result), name: opponentOf(rec), label: historyLabel(rec), when: historyWhen(rec.t) }), setPortrait: (slot, rec) => setPortrait(slot, OppUI.strip(rec.diff, rec.style).portrait), Chess, paintMini, pieceSrc: (k, px) => BoardView.pieceSrc(k, px) }); // 30.0: the diagnosis's export
+      m.renderAchievements(); m.renderRecordEntry(); m.renderRecent(); if (show) m.onShow();
     }, () => {}),
     onShow: () => { if (MePage.real) MePage.real.onShow(); else MePage.warm(true); },
   };
@@ -2656,7 +2642,9 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     // is; 「回主线」 exists exactly while the line is a variation (Q2.3)
     avail(el("retry-here"), !inModal() && !isLive() && !(reviewOptional() && !store.ui.reviewOpen));
     avail(el("back-main"), !inModal() && h.length > 0 && !onMainline());
-    avail(el("line-row"), !el("retry-here").hidden || !el("back-main").hidden);
+    // 37.0: 选对手接着下 — from any position that is not the game being played
+    avail(el("play-from"), !inModal() && h.length > 0 && !reviewOptional() && !store.session.editor && !viewGame().game_over());
+    avail(el("line-row"), ["retry-here", "back-main", "play-from"].some((id) => !el(id).hidden));
   }
 
   /** Everything you can do to the game in progress. */
@@ -3138,7 +3126,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     engineOut, engineDownToast, maybeEngineTurn, tcTag, resetClocks, learnUndo, evalScalar, newRecordId,
     saveStats, loadStats, renderStats, checkNewAchievements, timeoutIsDraw, ruleTerminated,
     claimableDrawReason, naturalGameOver, appGameOver, el, playEnding, sync, syncSettingsUI, syncAutoFlip,
-    goLive, stopEditor, refusePgnEdit, Shell: { toBoard: () => Shell.toBoard() }, switchMode, Turn, autoReview: Analysis.autoReview, said,
+    goLive, stopEditor, refusePgnEdit, Shell: { toBoard: () => Shell.toBoard() }, switchMode, Turn, autoReview: Analysis.autoReview, said, viewGame, startFen,
   });
   const {
     canTakeBack, undo, requestNewGame, openNewGame, closeNewGame, startFromDialog, retryFromHere, doResign,
@@ -3146,15 +3134,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     gameResultToken, resultFromFile, clearEndingFlags, forgetFileResult, adoptHeaderResult,
   } = GameCtl;
 
-  // the opponent sits 300 below the placed puzzle rating: a puzzle rating runs ahead of a whole game's
-  function placeOpponent(r) {
-    const lv = OppUI.levelNear(gameOf(r));
-    if (!lv) return "";
-    const st = OppUI.styleOf(lv) || "off"; // 25.0 N3: the rung's own persona, styled or not
-    store.session.difficulty = lv; store.session.personaId = st; saveSettings();
-    const o = OppUI.strip(lv, st);
-    return tdot(o.name, o.level);
-  }
+  const placeOpponent = (r) => OppUI.place(gameOf(r));
   /** 32.0: a first whole game is against the first rung's persona — unless one is already under way */
   function firstOpponent() {
     if (sanHistory().length && !appGameOver()) return;
@@ -3788,6 +3768,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
 
   Analysis.wire();
   document.getElementById("retry-here").onclick = () => { retryFromHere(); };
+  document.getElementById("play-from").onclick = () => { GameCtl.playFromView(); };
   EvalGraph.wire();
   document.getElementById("stats-clear").onclick = async () => {
     if (!(await confirmNative(t("dlg.clearStats"), t("dlg.clearStatsTitle"),
@@ -3830,7 +3811,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     if (openBtn) openBtn.onclick = () => { openLibList(null, { src: "all" }); };
     const listClose = document.getElementById("lib-list-close");
     if (listClose) listClose.onclick = closeLibList;
-    const diagEl = document.getElementById("lib-diag");
+    const diagEl = document.getElementById("sec-diag"); // 37.0: with 化优为胜's own way on
     if (diagEl) {
       diagEl.onclick = (ev) => {
         const b = ev.target.closest("[data-diag-pick]");
@@ -4025,7 +4006,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
       train: (s) => Shell.openTrain(s), settings: (c) => { store.ui.setCat = c; Shell.go("settings"); }, lesson: (i) => dailyJump({ kind: "lesson", i }),
       theme: (id) => goTheme(id), endgame: (id) => goEndgame(id), libGame: (e) => loadLibraryEntry(e) } });
   // v8-0-plan C3: 开局浏览器 — the key, the panel's state; the panel itself is a chunk
-  createExplorerLazy({ store, t, tf, tdot, viewGame, gameAt, setViewIndex, movePath, startClockIfIdle, saveSettings, library: LibraryUI, repertoire: RepUI, saved: Persist.read("settings").value });
+  createExplorerLazy({ store, t, tf, tdot, viewGame, gameAt, setViewIndex, movePath, startClockIfIdle, saveSettings, library: LibraryUI, repertoire: RepUI, saved: Persist.read("settings").value, playFrom: () => GameCtl.playFromView(true) });
   /**
    * Put a mode on the board: the mode segment's handler until v8-0-plan A1,
    * now the rail's (shell.js) and the new-game dialog's. It stops the engine,

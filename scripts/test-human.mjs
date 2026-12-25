@@ -1,130 +1,91 @@
 /**
- * 13.0 H: the Maia layer (src/web/js/human/) held to lc0's rules — the
- * tables, the move indices, the 112 input planes, the net's shape — and the
- * 1100 net's answers in a few positions held to what they were when they
- * were checked by hand (scripts/measure-human.mjs measures the rest).
+ * The Maia layer (src/web/js/human/, src/human-net/) held to the published
+ * model — its own answers in thirty positions — and the draw, the guard and
+ * the slip that turn a distribution into a rung's move
+ * (scripts/measure-human.mjs measures the rest).
  *
  *   node scripts/test-human.mjs
  */
+import crypto from "crypto";
 import fs from "fs";
 import path from "path";
-import zlib from "zlib";
 import { loadAppModules, ROOT } from "./lib/app-module.mjs";
+import { netFiles, WASM, WEIGHTS } from "./lib/human-net.mjs";
 
 let failed = 0;
 const assert = (ok, msg) => { if (ok) console.log("ok   " + msg); else { failed++; console.error("FAIL " + msg); } };
 
-const ctx = loadAppModules(["src/web/js/chess.js", "src/web/js/human/lc0-tables.js", "src/web/js/human/maia-net.js", "src/web/js/human/pick.js"]);
-const { Chess, IDX_TO_MOVE, CONV_POLICY_MAP, parseNet, encodePlanes, moveIndex, movePolicy, maiaCore, pickHuman, guardMoves, guardPolicy, slipMoves, slipPolicy } = ctx;
+const ctx = loadAppModules(["src/web/js/chess.js", "src/web/js/human/maia-net.js", "src/web/js/human/pick.js"]);
+const { Chess, openNet, encode, movePolicy, maiaCore, pickHuman, guardMoves, guardPolicy, slipMoves, slipPolicy } = ctx;
+const sha = (f) => crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex");
 
-// --- the tables -------------------------------------------------------------------
-assert(IDX_TO_MOVE.length === 1858 && new Set(IDX_TO_MOVE).size === 1858, "1858 policy moves, none twice");
-const mapped = [...CONV_POLICY_MAP].filter((j) => j >= 0);
-assert(CONV_POLICY_MAP.length === 73 * 64 && mapped.length === 1858 && new Set(mapped).size === 1858,
-  "the convolutional map: 73 planes × 64 squares, every one of the 1858 moves exactly once");
-assert(IDX_TO_MOVE.includes("e1h1") && IDX_TO_MOVE.includes("e1a1") && !IDX_TO_MOVE.includes("a7a8n") && IDX_TO_MOVE.includes("a7a8q"),
-  "castling is king-takes-rook, a knight promotion is the bare move");
-
-// --- move indices ---------------------------------------------------------------------
-const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
-const AFTER_E4 = "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1";
-const idx = (m) => IDX_TO_MOVE.indexOf(m);
-assert(moveIndex("e2e4", START) === idx("e2e4"), "White's e2e4 is e2e4");
-assert(moveIndex("e7e5", AFTER_E4) === idx("e2e4"), "Black's e7e5 is seen from Black's side: e2e4");
-const CASTLE = "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1";
-assert(moveIndex("e1g1", CASTLE) === idx("e1h1") && moveIndex("e1c1", CASTLE) === idx("e1a1"), "White castles as the king takes its rook");
-const CASTLE_B = "r3k2r/8/8/8/8/8/8/R3K2R b KQkq - 0 1";
-assert(moveIndex("e8g8", CASTLE_B) === idx("e1h1") && moveIndex("e8c8", CASTLE_B) === idx("e1a1"), "…and Black, turned");
-const KING_STEP = "8/8/8/8/8/8/8/4K2k w - - 0 1";
-assert(moveIndex("e1f1", KING_STEP) === idx("e1f1"), "a king's ordinary step from e1 is not castling");
-const PROMO = "8/4P1k1/8/8/8/8/5K2/8 w - - 0 1";
-assert(moveIndex("e7e8q", PROMO) === idx("e7e8q") && moveIndex("e7e8n", PROMO) === idx("e7e8") && moveIndex("e7e8r", PROMO) === idx("e7e8r"),
-  "promotions: q/r/b by suffix, a knight as the bare move");
-
-// --- the input planes ---------------------------------------------------------------
-const P = (x, plane) => [...x.subarray(plane * 64, plane * 64 + 64)];
-const ones = (a) => a.reduce((s, v, i) => (v ? s.concat(i) : s), []);
+// --- 37.0: what is committed is what was built ------------------------------------
 {
-  const x = encodePlanes([START]);
-  assert(x.length === 112 * 64, "112 planes of 64");
-  assert(ones(P(x, 0)).join() === "8,9,10,11,12,13,14,15" && ones(P(x, 11)).join() === "60", "start: our pawns on the second rank, their king on e8");
-  assert(P(x, 13).every((v) => v === 0), "start: the positions before the first are empty");
-  assert(P(x, 104).every((v) => v === 1) && P(x, 107).every((v) => v === 1) && P(x, 108).every((v) => v === 0) && P(x, 111).every((v) => v === 1),
-    "start: castling both ways for both, White to move, the plane of ones");
+  const dir = path.join(ROOT, "src/human-net");
+  const built = JSON.parse(fs.readFileSync(path.join(dir, "net.json"), "utf8"));
+  assert(built.source === sha(path.join(dir, "net.c")) && built.wasm === sha(WASM),
+    "net.wasm was built from this net.c (edit one: node scripts/build-human-net.mjs)");
+  assert(fs.readFileSync(path.join(ROOT, "third_party/maia3/README.md"), "utf8").includes(sha(WEIGHTS)), "the weights are the ones third_party/maia3/README.md names");
 }
+
+// --- the input ----------------------------------------------------------------------
 {
+  const at = (fens) => { const on = []; encode(fens, (i) => on.push([Math.floor(i / 352), Math.floor((i % 352) / 12), (i % 352) % 12].join("."))); return on; };
   const c = new Chess();
   const fens = [c.fen()];
+  const start = at(fens);
+  assert(start.length === 8 * 32 && start.includes("0.0.3") && start.includes("0.7.3") && start.includes("60.7.11"),
+    "a game with no past shows its first position eight times: our rook on a1, their king on e8");
   c.move("e4"); fens.push(c.fen());
-  const x = encodePlanes(fens);
-  assert(ones(P(x, 0)).join() === "8,9,10,11,12,13,14,15", "after 1.e4, Black to move: Black's pawns on the second rank, turned");
-  assert(ones(P(x, 6)).includes(36) && !ones(P(x, 6)).includes(52), "…and White's e4 pawn on e5 as Black sees it (e2 is empty)");
-  assert(ones(P(x, 13)).join() === "8,9,10,11,12,13,14,15" && ones(P(x, 19)).includes(52), "…and the position before it, from Black's side too (White's e-pawn still home)");
-  assert(P(x, 108).every((v) => v === 1), "…with the Black-to-move plane on");
-}
-{
-  const c = new Chess();
-  const fens = [c.fen()];
-  for (const m of ["Nf3", "Nf6", "Ng1", "Ng8"]) { c.move(m); fens.push(c.fen()); }
-  const x = encodePlanes(fens);
-  assert(P(x, 12).every((v) => v === 1), "a position seen before carries the repetition plane");
-  assert(P(x, 109).every((v) => v === 4), "the 50-move plane carries the half-move count as is (4)");
-}
-{
-  const fen = "8/8/8/8/8/8/5k2/4K3 w - - 7 60";
-  const x = encodePlanes([fen]);
-  assert(ones(P(x, 13 + 5)).join() === ones(P(x, 5)).join() && ones(P(x, 13 * 7 + 5)).length === 1,
-    "a game from a FEN fills the missing history with that position (lc0's fen_only)");
+  const black = at(fens);
+  assert(black.includes("12.7.0") && black.includes("36.7.6") && !black.includes("52.7.6") && black.includes("12.6.0"),
+    "Black to move: the board turned (e4 is e5 to Black), and the position before it as White saw it");
 }
 
-// --- the net --------------------------------------------------------------------------
-const net = parseNet(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, "third_party/maia/maia-1100.pb.gz"))));
-assert(net.input.ins === 112 && net.input.outs === 64 && net.residual.length === 6 && net.residual.every((r) => !!r.se) &&
-  net.policy1.outs === 64 && net.policy.outs === 80, "maia-1100: 112 → 64, six SE residual blocks, a 64 → 80 policy head");
-for (const band of [1300, 1500, 1700, 1900]) {
-  const n = parseNet(zlib.gunzipSync(fs.readFileSync(path.join(ROOT, "third_party/maia/maia-" + band + ".pb.gz"))));
-  assert(n.residual.length === 6 && n.policy.outs === 80, "maia-" + band + " has the same shape");
-}
-{
-  let refused = "";
-  try { parseNet(new Uint8Array([0x22, 0x02, 0x12, 0x00])); } catch (e) { refused = e.message; }
-  assert(/input format 0/.test(refused), "a file of another shape is refused by name, not run (" + refused + ")");
-}
-
-// The answers, checked by hand when this was written (13.0): plausible
-// human moves — 1.e4 and 1.d4 first; the Fried Liver lunge 4.Ng5, which a
-// 1100 plays more than a 1900; castling and both promotions by colour.
-const play = (sans, fen) => {
+// --- the net against the published model ---------------------------------------------
+const net = openNet(netFiles());
+const legalOf = (c) => c.moves({ verbose: true }).map((m) => m.from + m.to + (m.promotion || ""));
+const play = (moves, fen, elo) => {
   const c = fen ? new Chess(fen) : new Chess();
   const fens = [c.fen()];
-  for (const m of sans) { c.move(m); fens.push(c.fen()); }
-  const legal = c.moves({ verbose: true }).map((m) => m.from + m.to + (m.promotion || ""));
-  return movePolicy(net, fens, legal);
+  for (const u of moves.split(" ").filter(Boolean)) { c.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }); fens.push(c.fen()); }
+  return movePolicy(net, fens, legalOf(c), elo);
 };
-const top = (pol, k = 2) => pol.slice(0, k).map((r) => r.uci).join(" ");
-const near = (pol, uci, want) => { const r = pol.find((x) => x.uci === uci); return !!r && Math.abs(r.p * 100 - want) < 0.5; };
 {
-  const pol = play([]);
-  assert(top(pol) === "e2e4 d2d4" && near(pol, "e2e4", 66.1) && near(pol, "d2d4", 21.0), "1100 at the start: e4 66.1%, d4 21.0%");
-  assert(Math.abs(pol.reduce((s, r) => s + r.p, 0) - 1) < 1e-6, "…the legal moves' probabilities sum to one");
+  const ref = JSON.parse(fs.readFileSync(path.join(ROOT, "scripts/fixtures/maia3-reference.json"), "utf8"));
+  let worst = 0, at = "", same = 0;
+  for (const r of ref.cases) {
+    const pol = play(r.moves, r.fen, r.elo);
+    if (pol[0].uci === Object.keys(r.top)[0]) same++;
+    for (const [u, p] of Object.entries(r.top)) {
+      const d = Math.abs(pol.find((x) => x.uci === u).p - p);
+      if (d > worst) { worst = d; at = r.name + " " + r.elo + " " + u; }
+    }
+  }
+  // the weights are int8 here and float32 there: that is the whole difference
+  assert(ref.cases.length === 30 && same === 30 && worst < 0.015,
+    "30 positions × ratings: the published model's first move every time, its probabilities within 1.5 points (worst " + (worst * 100).toFixed(1) + " at " + at + ")");
 }
 {
-  const pol = play(["e4", "e5", "Nf3", "Nc6", "Bc4", "Nf6"]);
-  assert(top(pol, 1) === "f3g5" && near(pol, "f3g5", 40.2), "1100 after 3…Nf6: Ng5 40.2%");
+  const pol = play("", null, 1100);
+  assert(Math.abs(pol.reduce((s, r) => s + r.p, 0) - 1) < 1e-6 && pol.length === 20, "the legal moves' probabilities sum to one");
+  const lunge = (elo) => play("e2e4 e7e5 g1f3 b8c6 f1c4 g8f6", null, elo).find((r) => r.uci === "f3g5").p;
+  assert(lunge(700) > lunge(2500) + 0.1, "the rating is heard: a 700 plays the Fried Liver lunge more than a 2500 (" + [lunge(700), lunge(2500)].map((p) => Math.round(p * 100) + "%").join(" / ") + ")");
+  assert(movePolicy(net, ["7k/5Q2/6K1/8/8/8/8/8 b - - 0 1"], [], 1500).length === 0, "no legal move, no answer");
 }
-assert(top(play(["e4"]), 1) === "e7e5", "1100 answers 1.e4 with …e5");
-assert(top(play([], "8/4P1k1/8/8/8/8/5K2/8 w - - 0 1"), 1) === "e7e8q" && top(play([], "8/5k2/8/8/8/8/4p1K1/8 b - - 0 1"), 1) === "e2e1q",
-  "a pawn on the seventh promotes to a queen, for either side");
+{
+  const { wasm, weights } = netFiles();
+  let refused = "";
+  try { openNet({ wasm, weights: weights.subarray(0, weights.length - 4) }); } catch (e) { refused = e.message; }
+  assert(/not the 5M/.test(refused), "weights of another length are refused, not run (" + refused + ")");
+}
 
 // The worker carries maiaCore as source text (human/worker.js): it must
 // refer to nothing outside itself, or the worker dies on its first message.
 {
-  const rebuilt = new Function("return (" + maiaCore.toString() + ")")()(Array.from(IDX_TO_MOVE), Int16Array.from(CONV_POLICY_MAP));
-  const raw = zlib.gunzipSync(fs.readFileSync(path.join(ROOT, "third_party/maia/maia-1100.pb.gz")));
-  const n2 = rebuilt.parseNet(new Uint8Array(raw));
+  const rebuilt = new Function("return (" + maiaCore.toString() + ")")()();
   const c = new Chess();
-  const legal = c.moves({ verbose: true }).map((m) => m.from + m.to);
-  const a = rebuilt.movePolicy(n2, [c.fen()], legal), b = movePolicy(net, [c.fen()], legal);
+  const a = rebuilt.movePolicy(rebuilt.openNet(netFiles()), [c.fen()], legalOf(c), 1500), b = movePolicy(net, [c.fen()], legalOf(c), 1500);
   assert(a.length === b.length && a.every((r, i) => r.uci === b[i].uci && Math.abs(r.p - b[i].p) < 1e-6),
     "maiaCore rebuilt from its own text (as the worker builds it) answers exactly as the module does");
 }
@@ -210,8 +171,13 @@ assert(top(play([], "8/4P1k1/8/8/8/8/5K2/8 w - - 0 1"), 1) === "e7e8q" && top(pl
   assert(pickHuman([{ uci: "e1e2", p: 0.9 }, { uci: "d1d5", p: 0.1 }], { slip: 0.1 }, () => 0, null, free) === "d1d5", "32.0: a slip rung takes a queen hung for nothing, as a hot one did");
   const eng = loadAppModules(["src/web/js/engine.js"]).ChessEngine.TIERS;
   const slips = Object.keys(eng).filter((id) => eng[id].slip).map((id) => eng[id].slip);
-  assert(slips.length === 4 && slips.every((v, i) => !i || v < slips[i - 1]) && !Object.values(eng).some((r) => r.slip && (r.temp || r.guard)),
-    "32.0: four rungs slip, each less than the one below, and a rung has one way of being weak (" + slips.join(" ") + ")");
+  assert(slips.length === 3 && slips.every((v, i) => !i || v < slips[i - 1]) && !Object.values(eng).some((r) => r.slip && (r.temp || r.guard)),
+    "32.0 / 37.0: the lowest three slip, each less than the one below, and a rung has one way of being weak (" + slips.join(" ") + ")");
+  // 37.0: every rung but the last is the net, asked at a rating that never falls, its guard only tightening
+  const rows = Object.values(eng), maias = rows.slice(0, -1).map((r) => r.maia), guards = rows.map((r) => r.guard).filter(Boolean);
+  assert(maias.length === 20 && maias.every((v, i) => v >= 600 && v <= 2600 && (!i || v >= maias[i - 1])) && !rows[20].maia, "37.0: twenty rungs are Maia-3, asked higher the higher they stand (" + maias.join(" ") + ")");
+  assert(guards.length === 9 && guards.every((v, i) => !i || v < guards[i - 1]), "37.0: the guard only tightens up the ladder (" + guards.join(" ") + ")");
+  assert(rows.slice(0, -1).every((r) => r.elo != null || r.nodes || r.skill != null), "37.0: every Maia rung keeps a Stockfish row to fall back on");
 }
 
 // --- 25.4: 「人会怎么走」 gives the net the history a repetition needs ---------------
@@ -230,7 +196,7 @@ assert(top(play([], "8/4P1k1/8/8/8/8/5K2/8 w - - 0 1"), 1) === "e7e8q" && top(pl
     const line = hl.createHumanLine({ doc, store, t: (k) => k, tf: (k) => k, viewGame: () => gameAt(store.game.viewIndex), gameAt,
       sanHistory: () => sans, analysisFor: () => null, inModal: () => false, loadStats: () => stats, writeSan: () => {}, setText: () => {},
       Chess: hl.Chess, youSide: () => null,
-      engine: () => Promise.resolve({ policy: (b, fens) => { calls.push(fens); return Promise.resolve({ pol: [] }); } }) });
+      engine: () => Promise.resolve({ policy: (b, fens) => { calls.push(fens); out.elo = b; return Promise.resolve({ pol: [] }); } }) });
     line.sync();
     await new Promise((r) => setTimeout(r, 0));
     out.head = box.children[0] && box.children[0].textContent;
@@ -242,22 +208,20 @@ assert(top(play([], "8/4P1k1/8/8/8/8/5K2/8 w - - 0 1"), 1) === "e7e8q" && top(pl
   const asked = await lineFor(START_FEN, shuffle);
   const g1 = new hl.Chess(); g1.move("Nf3");
   assert(asked.length === 1 && asked[0].length === 10 && asked[0][1] === g1.fen() && asked[0][0] === START_FEN,
-    "25.4: the line hands the net every position since the last pawn move or capture (" + (asked[0] || []).length + " positions), so a repetition ten plies back is seen");
-  const plane = encodePlanes(asked[0]);
-  assert(P(plane, 12).every((v) => v === 1), "…and the net marks the position as repeated");
+    "25.4: the line keeps every position since the last pawn move or capture (" + (asked[0] || []).length + " positions), so a repetition ten plies back is counted");
   assert((await lineFor("8/8/8/4k3/8/8/8/K7 w - - 0 1", [])).length === 0, "25.4: no net run on a dead-drawn position (bare kings)");
   assert((await lineFor("7k/5Q2/6K1/8/8/8/8/8 b - - 0 1", [])).length === 0, "…nor on a stalemate");
   assert((await lineFor("8/8/8/4k3/8/8/8/KR6 w - - 0 1", [])).length === 1, "…but on a live one, yes");
-  // 27.0 (review-26.0 W7): 「水平相近（约 1100 分）」 said to a 797 was false — the
-  // lowest net is a band, named as one; a rating near a band keeps 「水平相近」
+  // 27.0 (review-26.0 W7): 「水平相近」 only when it is. 37.0: the net is asked
+  // at your own rating — every level from 600 to 2600, not five bands
   const heads = {};
-  for (const [k, st] of [["low", { rating: { r: 797 } }], ["none", null], ["near", { rating: { r: 1140 } }]]) {
+  for (const [k, st] of [["low", { rating: { r: 797 } }], ["none", null], ["floor", { rating: { r: 420 } }], ["top", { rating: { r: 2430 } }]]) {
     const o = {};
     await lineFor(START_FEN, ["e4"], st, o);
-    heads[k] = o.head;
+    heads[k] = o.head + " " + o.elo;
   }
-  assert(heads.low === "hl.headBand" && heads.none === "hl.headBand" && heads.near === "hl.head",
-    "27.0 W7：离最近的一档超过 100 分（或没有等级分）时说「{0} 分段的人」，不说「和你水平相近」（" + JSON.stringify(heads) + "）");
+  assert(heads.low === "hl.head 800" && heads.top === "hl.head 2450" && heads.none === "hl.headBand 1500" && heads.floor === "hl.headBand 600",
+    "37.0：按你的等级分问（797 → 800、2430 → 2450）；没有等级分按 1500、低于网络范围按 600，都不说「和你水平相近」（" + JSON.stringify(heads) + "）");
 }
 
 // …and nothing in the worker is eval'd: the page's CSP has no 'unsafe-eval'

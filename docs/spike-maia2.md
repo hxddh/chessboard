@@ -1,5 +1,7 @@
 # Maia-2 spike（26.0 M3 · I）
 
+> 37.0 注：换成了 Maia-3 5M（docs/v37-0-plan.md），`scripts/spike/maia2/` 已从仓库移除，脚本在 v36.0.0 的标签里；Maia-1 的权重也不再随仓库。
+
 依据 `docs/review-25.4-and-v26-plan.md` §3.4 与 §5 M3：Maia-2 转 ONNX、onnxruntime-web 单线程 wasm、在现有 `human/` 接口后面接一个后端，量四个数——包体积、每步延迟、与 Maia-1 五档的着法一致率、等级分阶梯的单调性。**spike 不进发布件**：没有改 `src/web/js/*`、`bundle.mjs` 的分块表和工作流；脚本在 `scripts/spike/maia2/`，权重、ONNX、wasm 都不进仓库（第 1 节记了大小、sha256 和来源）。
 
 V = 本次亲手核实；U = 未核实。日期 2026-12-03。

@@ -3,3 +3,6 @@ src/sync-fixtures/** -text
 # 26.0 B: the vendored Native SDK, byte for byte as the npm package has it
 # (third_party/native-sdk/README.md; scripts/test-sdk-diff.mjs checks SHA256SUMS)
 third_party/native-sdk/** -text linguist-vendored
+# 37.0: the net's forward pass, by checksum (src/human-net/net.json holds net.c's;
+# a Windows checkout with CRLF is another file)
+src/human-net/** -text

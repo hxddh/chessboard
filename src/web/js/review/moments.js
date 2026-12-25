@@ -91,7 +91,7 @@ export function createMoments(d) {
   }
 
   // 34.0: a finished game of yours is a short lesson first, this report behind it
-  const Lesson = createLesson(Object.assign({}, d, { ending: (a) => endingNote(a), lessonFor: (ply) => courseOf(ply).li }));
+  const Lesson = createLesson(Object.assign({}, d, { ending: (a) => endingNote(a), lessonFor: (ply) => courseOf(ply).li, winPct: (x) => Review.winPct(x) }));
 
   /** Step to moment `k`: the card turns, and the board stands after its move. */
   function go(list, k) {
@@ -303,7 +303,7 @@ export function createMoments(d) {
    * lost, or the clock run out in a level position. Null otherwise.
    */
   function endingNote(a) {
-    const me = store.session.humanColor, sc = a.scalars || [];
+    const me = youSide(store), sc = a.scalars || [];
     if (!Review || !result) return null;
     const winOf = (x) => { const w = x == null ? null : Review.winPct(x); return w == null ? null : me === "w" ? w : 100 - w; };
     const token = result(), lost = token === (me === "w" ? "0-1" : "1-0");
@@ -318,22 +318,25 @@ export function createMoments(d) {
     return peak && peak.w >= 85 ? tf("rv.sum.reversed", [Math.round(peak.w), boardMoveNo(Math.max(0, peak.i - 1))]) : null;
   }
   function summaryText(a, list) {
-    const you = youSide(store), ai = !!you;
+    // 37.0: a library game of yours is about you too, but nobody across the
+    // board is there to say it: the sentence without the speaker
+    const you = youSide(store), ai = !!you, lib = ai && store.session.mode !== "ai";
+    const own = (s) => (lib ? s.replace(/^\s*[：:]\s*/, "") : s);
     const drops = list.filter((m) => !m.good && (!ai || m.side === you));
     const m = drops.reduce((w, x) => (!w || x.swing > w.swing ? x : w), null);
     const pct = (x) => Math.round(x);
     if (ai) {
-      const who = oppName ? oppName() : "";
+      const who = !lib && oppName ? oppName() : "";
       const ending = endingNote(a);
       if (ending) return tdot(who, ending);
-      if (!m) return tf("rv.sum.clean", [who]);
+      if (!m) return own(tf("rv.sum.clean", [who]));
       // 18.0 R4: …and when you won it back, the sentence says so — through
       // 17.0 a won game's summary ended on 「局面就到了我这边」
       const won = !!result && result() === (you === "w" ? "1-0" : "0-1");
-      if (won && m.before >= 50 && m.after < 50) return tf("rv.sum.turnBack", [who, m.moveNo, pct(m.before), pct(m.after)]);
-      return m.before >= 50 && m.after < 50
+      if (!lib && won && m.before >= 50 && m.after < 50) return tf("rv.sum.turnBack", [who, m.moveNo, pct(m.before), pct(m.after)]);
+      return !lib && m.before >= 50 && m.after < 50
         ? tf("rv.sum.turn", [who, m.moveNo, pct(m.before)])
-        : tf("rv.sum.drop", [who, m.moveNo, pct(m.before), pct(m.after)]);
+        : own(tf("rv.sum.drop", [who, m.moveNo, pct(m.before), pct(m.after)]));
     }
     if (!m) return t("rv.sum.calm");
     return tf("rv.sum.side", [Retry.plyLabel(m.ply) + m.san, sideName(m.side), pct(m.before), pct(m.after)]);

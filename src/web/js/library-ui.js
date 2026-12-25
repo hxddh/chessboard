@@ -39,6 +39,7 @@ import { ChessReviewPass } from "./review-pass.js";
 import { ChessReviewGrade } from "./review-grade.js";
 import { ChessExplain } from "./explain.js";
 import { reconcile } from "./keyed.js";
+import { playedAt } from "./learner.js";
 import { prefetchSummary, LIBDB_CHUNK, DB_NAME as LIBDB_NAME } from "./library-sum.js";
 import { tdot } from "./tdot.js";
 
@@ -416,14 +417,15 @@ export function createLibraryUI(d) {
     // 35.0: the one the board's own review would be about (review-grade.js oneThing)
     const one = ChessReviewGrade.oneThing(cands.map((c) => ({ ply: c.ply, tag: pass.tags[c.ply], swing: Review.winPctDrop(pass.scalars[c.ply], pass.scalars[c.ply + 1], entry.side) })),
       (i) => ChessExplain.hasReason(pass, i, Chess));
-    const solvedIds = Mistakes.learnedIds(store.session.puzzleState, ChessSrs.GRADUATE);
     // …but the revision pass runs even with no candidates: "this game has no
     // ?? at 400ms" is exactly the sentence that withdraws the ones 200ms
     // minted, and returning early on an empty list would throw it away.
     const rv = Mistakes.reviseMines(store.session.mines, cands, pass, entry.side, rev);
+    const re = Mistakes.relapse(rv.list, cands, store.session.puzzleState, { now: Date.now(), playedAt: playedAt(entry), onMiss: ChessSrs.onMiss }); // 37.0
+    const solvedIds = Mistakes.learnedIds(store.session.puzzleState, ChessSrs.GRADUATE);
     const r = Mistakes.addMines(rv.list, Mistakes.capPerGame(cands, Mistakes.PER_GAME, rv.list, one && one.ply), Date.now(), solvedIds); // 21.0 T5
     const dropped = rv.retired.concat(r.dropped);
-    if (!r.added && !dropped.length && !rv.updated.length && !rv.filled.length) return none;
+    if (!re.marked && !r.added && !dropped.length && !rv.updated.length && !rv.filled.length) return none;
     store.session.mines = r.list;
     saveMines();
     for (const id of dropped) {
@@ -431,7 +433,7 @@ export function createLibraryUI(d) {
       delete store.session.puzzleState.missed[id];
     }
     // v10-0-plan T2: into the review queue, as on the board
-    if (Mistakes.queueFresh(store.session.puzzleState.missed, r.ids, Date.now(), ChessSrs.onMiss) || dropped.length) savePuzzleState();
+    if (Mistakes.queueFresh(store.session.puzzleState.missed, r.ids, Date.now(), ChessSrs.onMiss) || re.ids.length || dropped.length) savePuzzleState();
     if (r.added) { Progress.recordMined(store.session.progress, r.added, Date.now()); saveProgress(); }
     return { added: r.added, revised: rv.updated.length, withdrawn: rv.retired.length };
   }
@@ -902,6 +904,7 @@ export function createLibraryUI(d) {
     store.session.mode = "pvp";
     if (entry.side === "w" || entry.side === "b") store.game.flipped = entry.side === "b";
     store.game.recordedId = null;
+    store.game.side = entry.side === "w" || entry.side === "b" ? entry.side : null; // 37.0: app-state.js youSide
     invalidateEngine();
     const an = entry.an;
     // a board pass of this very game at least as deep as the entry's (7.6

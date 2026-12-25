@@ -147,7 +147,7 @@ function webSources(dir) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) out.push(...webSources(p));
-    else if (e.name.endsWith(".js") && !GENERATED_JS.test(e.name) && !/^maia-1.*\.js$/.test(e.name)) out.push(p);
+    else if (e.name.endsWith(".js") && !GENERATED_JS.test(e.name) && !/^maia-3\.js$/.test(e.name)) out.push(p);
   }
   return out;
 }

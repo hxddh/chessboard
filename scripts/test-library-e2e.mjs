@@ -971,6 +971,10 @@ async function openFilters(page) {
   // 发布前的复查发现：按钮按 isOpeningCat 画出来了，而它的处理函数仍然只认
   // cat === "op"，于是自己书里那条线背完之后，这个按钮点下去什么都不发生
   await page.click("#puzzle-playon");
+  // 37.0: the new-game dialog, on this position: who to play it against
+  await page.waitForSelector("#ng-start", { state: "visible", timeout: 5000 });
+  assert(await page.isVisible("#ng-from"), "「接实战」先选对手，对话框带着这个局面");
+  await page.click("#ng-start");
   await page.waitForTimeout(900);
   const playedOn = await page.evaluate(() => ({
     mode: JSON.parse(localStorage.getItem("chess.settings")).mode,
@@ -1292,15 +1296,16 @@ async function openFilters(page) {
   assert(done, "背完一条线，「接实战」出来了");
   await page.click("#puzzle-playon");
   await page.waitForTimeout(400);
-  assert(await page.isVisible("#confirm-modal"),
-    "棋盘上有一盘没下完的棋，「接实战」先问一声 —— 和「新局」一样");
-  await page.click("#confirm-cancel");
+  // 37.0: the question is the dialog's own line, as it is for 新局
+  assert(await page.isVisible("#newgame-modal #ng-warn"),
+    "棋盘上有一盘没下完的棋，「接实战」先说一声 —— 和「新局」一样");
+  await page.click("#ng-cancel");
   await page.waitForTimeout(400);
   const mode1 = await page.evaluate(() => JSON.parse(localStorage.getItem("chess.settings")).mode);
   assert(mode1 === "puzzle", "取消就什么都不变 —— 还在做题", mode1);
   await page.click("#puzzle-playon");
   await page.waitForTimeout(400);
-  await page.click("#confirm-ok");
+  await page.click("#ng-start");
   await page.waitForTimeout(900);
   const mode2 = await page.evaluate(() => JSON.parse(localStorage.getItem("chess.settings")).mode);
   assert(mode2 === "ai", "确定之后才接着和引擎下", mode2);

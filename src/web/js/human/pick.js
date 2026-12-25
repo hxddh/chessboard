@@ -98,7 +98,7 @@ export function guardMoves(pol) {
 }
 
 /**
- * The guard (`tier.guard`, centipawns): the two strongest rungs Maia plays
+ * The guard (`tier.guard`, centipawns): since 37.0 the nine strongest rungs Maia plays
  * are stronger than any of its nets on its own (the 13.0 calibration: the
  * 1900 net drawn at temperature 0.35 measured ~1680 on the ladder), so they
  * drop, before the draw, the moves a shallow full-strength look scores more

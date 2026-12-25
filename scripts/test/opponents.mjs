@@ -163,27 +163,29 @@ export async function run() {
     // to what the dictionary checks hold keys to
     loadModule(ctx, "src/web/js/opponents-lines.js");
     const LINES = ctx.OP_LINES;
+    loadModule(ctx, "src/web/js/end-lines.js"); // 37.0: how the game ended, held to the same rules
+    const ENDS = ctx.END_WORDS, endOf = (lang) => Object.values(ENDS[lang] || {});
+    assert(new Set(Object.values(ENDS).map((v) => Object.keys(v).join())).size === 1 && Object.keys(ENDS).sort().join() === Object.keys(LINES).sort().join(), "37.0: the ending lines come whole in every language");
     assert(JSON.stringify(Object.keys(LINES).sort()) === JSON.stringify(Object.keys(ctx.ChessI18n.DICT).sort()),
       "B4: the persona lines come in every interface language (" + Object.keys(LINES) + ")");
     for (const lang of Object.keys(LINES)) {
       const T = LINES[lang];
-      // the end-of-game line is the persona's own or the shared `bye`
       const gaps = O.PERSONAS.filter((p) => !T[p.id] || !T[p.id].name || !T[p.id].hello).map((p) => p.id)
-        .concat(["say", "bye", "noOpening"].filter((k) => !T[k]));
-      assert(gaps.length === 0, "B4: " + lang + " names every persona and gives it both lines" + (gaps.length ? " — " + gaps.slice(0, 4) : ""));
+        .concat(["say"].filter((k) => !T[k]));
+      assert(gaps.length === 0, "B4: " + lang + " names every persona and gives it its line" + (gaps.length ? " — " + gaps.slice(0, 4) : ""));
       if (lang !== "zh-CN") {
         const same = O.PERSONAS.filter((p) => p.id !== "fish" && T[p.id].hello === LINES["zh-CN"][p.id].hello);
         assert(same.length === 0, "B4: " + lang + " persona lines are translated");
       }
       if (lang === "zh-CN") {
-        const half = Object.values(T).flatMap((v) => (typeof v === "string" ? [v] : [v.hello, v.bye || ""])).filter((x) => /[\u4e00-\u9fff][,;:?!]|[,;:?!][\u4e00-\u9fff]/.test(x));
+        const half = Object.values(T).flatMap((v) => (typeof v === "string" ? [v] : [v.hello])).concat(endOf(lang)).filter((x) => /[\u4e00-\u9fff][,;:?!]|[,;:?!][\u4e00-\u9fff]/.test(x));
         assert(half.length === 0, "B4: the Chinese persona lines use full-width punctuation" + (half.length ? " — " + half[0] : ""));
       }
       // 7.8's rule: facts, not feelings — no line judges the player or has the
       // machine feel something about the game
       const JUDGE = lang === "en" ? /\b(good|great|nice|well played|brilliant|bad|poor|terrible|happy|sad|sorry|enjoy|fun|love|hate|luck)\b/i
         : lang === "ja" ? /(すごい|素晴らし|上手|下手|残念|楽しい|嬉しい|悲しい|ごめん|頑張)/ : /(好棋|漂亮|厉害|精彩|可惜|遗憾|开心|高兴|难过|抱歉|加油|运气|真棒|太好)/;
-      const judged = O.PERSONAS.flatMap((p) => [T[p.id].hello, T[p.id].bye]).concat([T.bye]).filter((s) => JUDGE.test(s || ""));
+      const judged = O.PERSONAS.map((p) => T[p.id].hello).concat(endOf(lang)).filter((s) => JUDGE.test(s || ""));
       assert(judged.length === 0, "B4: " + lang + " persona lines state facts only (7.8)" + (judged.length ? " — " + judged[0] : ""));
     }
 
@@ -207,9 +209,8 @@ export async function run() {
         }
       }
       for (const [lang, T] of Object.entries(LINES)) {
-        for (const p of O.PERSONAS) for (const line of ["hello", "bye"]) {
-          if (TECH.test(T[p.id][line] || "")) leaks.push(lang + " op." + p.id + "." + line + ": " + T[p.id][line]);
-        }
+        for (const p of O.PERSONAS) if (TECH.test(T[p.id].hello)) leaks.push(lang + " op." + p.id + ".hello: " + T[p.id].hello);
+        for (const line of endOf(lang)) if (TECH.test(line)) leaks.push(lang + " end: " + line);
       }
       // index.html's own text and tooltips, outside comments and scripts
       const html = fs.readFileSync(path.join(root, "src/web/index.html"), "utf8")
@@ -227,7 +228,7 @@ export async function run() {
       const wrong = [];
       for (const p of O.PERSONAS) {
         const want = String(O.ratingOf(p.level));
-        const texts = Object.entries(LINES).flatMap(([lang, T]) => [[lang + " op." + p.id + ".hello", T[p.id].hello], [lang + " op." + p.id + ".bye", T[p.id].bye || ""]])
+        const texts = Object.entries(LINES).map(([lang, T]) => [lang + " op." + p.id + ".hello", T[p.id].hello])
           .concat(Object.entries(ctx.ChessI18n.DICT).map(([lang, d]) => { const k = TIP_OF[p.level] || "tip.diff." + p.level; return [lang + " " + k, d[k] || ""]; }));
         for (const [where, s] of texts) {
           for (const m of s.replace(/(\d),(\d{3})/g, "$1$2").matchAll(/(?<![\d.])\d{3,4}(?![\d.])/g)) {
@@ -363,8 +364,8 @@ export async function run() {
       assert(O.performance([{ level: "normal", result: "win", lad: O.LADDER }]) === s1700 + 400, "B4: …and a perfect score is capped at +400");
       assert(O.opponentOf("normal", 2).r === 1700 && O.opponentOf("normal", O.LADDER).r === O.ratingOf("normal"),
         "13.0: a game filed on ladder 2 (8.1 … 12.0) keeps that ladder's rating for its rung");
-      assert(O.LADDER === 7 && O.opponentOf("beginner", 6).r === 694 && O.opponentOf("improver", 6).r === 945 && O.opponentOf("beginner", 7).r === O.ratingOf("beginner") && O.opponentOf("hard", 5).r === 2041 && O.opponentOf("hardplus", 5).r === 2128 && O.opponentOf("hard", 6).r === O.ratingOf("hard"),
-        "32.0 §5: the lowest four slip on ladder 7, and a 31.0 game keeps ladder 6's 694 / 945; 31.0 §5.2: hard / hardplus are Maia rungs on ladder 6; a game filed on ladder 5 (28.0 … 30.0) keeps 2041 / 2128");
+      assert(O.LADDER === 8 && O.opponentOf("beginner", 7).r === 654 && O.opponentOf("strongplus", 7).r === 2813 && O.opponentOf("beginner", 6).r === 694 && O.opponentOf("improver", 6).r === 945 && O.opponentOf("beginner", 8).r === O.ratingOf("beginner") && O.opponentOf("hard", 5).r === 2041 && O.opponentOf("hardplus", 5).r === 2128 && O.opponentOf("hard", 6).r === 2062,
+        "37.0: ladder 8 is Maia-3's, a 32.0 … 36.0 game keeps ladder 7's 654 / 2813; and a 31.0 game keeps ladder 6's 694 / 945; 31.0 §5.2: hard / hardplus are Maia rungs on ladder 6; a game filed on ladder 5 (28.0 … 30.0) keeps 2041 / 2128");
       const five = (r, level) => new Array(5).fill({ level, result: r });
       assert(O.advice(five("win", "normal"), "normal", { r: 1800, rd: 60 }) === "up" &&
         O.advice(five("loss", "normal"), "normal", { r: 1500, rd: 60 }) === "down" &&
@@ -442,20 +443,24 @@ export async function run() {
       const off = O.LEVELS.filter((id) => O.RATING[id] !== lad.rating[id] || O.RATING_SE[id] !== lad.ratingSe[id]);
       assert(off.length === 0, "B4: opponents.js's ratings are docs/measured.json's" + (off.length ? " — " + off.join(",") : ""));
       assert(O.LEVELS.every((id, i) => i === 0 || O.RATING[id] > O.RATING[O.LEVELS[i - 1]]), "B4: the ladder is monotone");
-      // 13.0 H: 初级 and 中级 are Maia rungs now, no longer the UCI_Elo 1320 and
-      // 1700 the scale was pinned to; the scale is a least-squares line through
-      // every rung left as it was (test-ladder.mjs fit --anchors=kept)
+      // 13.0 H: the scale is a least-squares line through every rung left as it
+      // was (test-ladder.mjs fit --anchors=kept). 37.0 changed twenty of the
+      // twenty-one at once, so it runs through the ladder before's own rungs,
+      // which the new ones played (`ladderBefore`, --old)
       assert(!!lad.anchor && Array.isArray(lad.anchor.kept) && lad.anchor.kept.length >= 10 && lad.anchor.kept.every((id) => O.LEVELS.includes(id)),
-        "B4: the scale is held by the rungs left as they were (" + (lad.anchor && lad.anchor.kept ? lad.anchor.kept.length : 0) + ")");
+        "B4: the scale is held by rungs whose ratings were on record (" + (lad.anchor && lad.anchor.kept ? lad.anchor.kept.length : 0) + ")");
       // the plan's acceptance (B4 for 新手 → 扎实, v8-1-plan T1 for the whole
       // ladder): every step one the stronger side scores 60–75% on, as fitted.
       // Each step's 95% interval is recorded beside it (`fitCi`, `h2hCi`) —
       // this holds the point estimate, which is what the games say; the
       // intervals say how sure (docs/v8-1-plan.md §9 M3).
-      const outside = lad.adjacent.filter((a) => !(a.fitPct >= 60 && a.fitPct <= 75));
+      // 37.0: the last step is the exception. The rungs under it play as people
+      // do; 全力 is Stockfish with no limit, and spacing the ladder up to it
+      // evenly would have moved every rung above 高级 some 200 points
+      const outside = lad.adjacent.filter((a) => !(a.fitPct >= 60 && (a.upper === "extreme" || a.fitPct <= 75)));
       assert(lad.adjacent.length === O.LEVELS.length - 1 && lad.adjacent.every((a, i) => a.lower === O.LEVELS[i] && a.upper === O.LEVELS[i + 1]) &&
         outside.length === 0 && lad.adjacent.every((a) => Array.isArray(a.fitCi) && a.fitCi[0] <= a.fitPct && a.fitPct <= a.fitCi[1]),
-        "T1: 新手 → 不限档, every step 60–75%, each with its interval (" + outside.map((a) => a.upper + " " + a.fitPct + "%").join(", ") + ")");
+        "T1 / 37.0: every step up to 强力+ is 60–75% and 全力 is above it, each with its interval (" + outside.map((a) => a.upper + " " + a.fitPct + "%").join(", ") + ")");
       assert(Number.isFinite(lad.engineHours) && lad.played > 0 && lad.games === lad.played + lad.carried,
         "T1: the record says how many games were played for it, how many carried, and the engine time");
       const stale = O.LEVELS.filter((id) => JSON.stringify(lad.settings[id]) !== JSON.stringify(Object.assign({}, E.TIERS[id],
@@ -477,7 +482,7 @@ export async function run() {
     assert(O.AUTO_EXPECT === 0.55 && picks.every(([r, id]) => O.LEVELS.every((x) => Math.abs(E(r, id) - 0.55) <= Math.abs(E(r, x) - 0.55))),
       "27.0: the matched rung is the one your rating is expected to score nearest 55% against (" + picks.map(([r, id]) => r + "→" + id).join(", ") + ")");
     assert(O.autoLevel(1300) === "easy" && O.autoLevel(1500) === "normalminus" && O.autoLevel(NaN) === null,
-      "27.0: …1300 plays 本 (1264), 1500 plays 薇拉 (1480); no rating, no match");
+      "27.0: …1300 plays 本 (1285), 1500 plays 薇拉 (1467); no rating, no match");
     const g = (diff, result, extra) => Object.assign({ diff, result }, extra);
     const ww = [g("easy", "win"), g("easy", "win")];
     assert(O.autoStep(ww, "easy") === null && O.autoStep(ww.concat([g("easy", "loss")]), "easy") === "up" &&

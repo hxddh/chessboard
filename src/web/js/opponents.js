@@ -26,16 +26,16 @@ const LEVELS = ["beginner", "casual", "learner", "improver", "steady", "solid", 
  * stop agreeing with it.
  */
 const RATING = {
-  beginner: 654, casual: 743, learner: 850, improver: 922, steady: 1029, solid: 1181, easy: 1264,
-  easyplus: 1374, normalminus: 1478, normal: 1627, normalplus: 1742, hardminus: 1896, hard: 2062,
-  hardplus: 2147, expert: 2243, expertplus: 2359, master: 2441, masterplus: 2559, strong: 2669,
-  strongplus: 2813, extreme: 2886,
+  beginner: 605, casual: 738, learner: 874, improver: 972, steady: 1078, solid: 1181, easy: 1285,
+  easyplus: 1378, normalminus: 1467, normal: 1599, normalplus: 1714, hardminus: 1843, hard: 2014,
+  hardplus: 2116, expert: 2231, expertplus: 2337, master: 2448, masterplus: 2601, strong: 2773,
+  strongplus: 2892, extreme: 3231,
 };
 const RATING_SE = {
-  beginner: 0, casual: 32, learner: 46, improver: 56, steady: 65, solid: 72, easy: 76,
-  easyplus: 80, normalminus: 84, normal: 94, normalplus: 100, hardminus: 103, hard: 110,
-  hardplus: 114, expert: 119, expertplus: 122, master: 124, masterplus: 126, strong: 129,
-  strongplus: 131, extreme: 134,
+  beginner: 0, casual: 29, learner: 39, improver: 46, steady: 52, solid: 63, easy: 73,
+  easyplus: 81, normalminus: 88, normal: 95, normalplus: 102, hardminus: 109, hard: 116,
+  hardplus: 121, expert: 126, expertplus: 131, master: 136, masterplus: 142, strong: 147,
+  strongplus: 152, extreme: 174,
 };
 
 /**
@@ -62,8 +62,12 @@ const RATING_SE = {
  * 32.0 §5 gave the four rungs under `steady` another way of being weak (`slip`)
  * and fitted the ladder again: ladder 7. A game filed with `lad: 6` (31.0)
  * keeps ladder 6's.
+ *
+ * 37.0 gave every rung but the top one to Maia-3, set to stand where the rung
+ * stood, and fitted the ladder again: ladder 8. A game filed with `lad: 7`
+ * (32.0 … 36.0) keeps ladder 7's.
  */
-const LADDER = 7;
+const LADDER = 8;
 // (8.0's twelve rungs as a string: a literal naming some of today's rungs
 // would read as a partial copy of the ladder — test-chess holds every such
 // literal to naming all of them)
@@ -83,16 +87,18 @@ const RATING_5 = ofLevels([693, 777, 853, 944, 1033, 1180, 1265, 1374, 1479, 163
 const RATING_SE_5 = ofLevels([0, 23, 29, 36, 41, 49, 55, 60, 65, 78, 85, 87, 91, 94, 97, 100, 103, 105, 108, 111, 114]);
 const RATING_6 = ofLevels([694, 777, 853, 945, 1033, 1179, 1264, 1373, 1477, 1626, 1742, 1895, 2062, 2147, 2243, 2359, 2441, 2559, 2669, 2813, 2887]);
 const RATING_SE_6 = ofLevels([0, 23, 29, 36, 41, 48, 55, 60, 65, 78, 85, 88, 97, 101, 106, 110, 112, 115, 117, 120, 123]);
+const RATING_7 = ofLevels([654, 743, 850, 922, 1029, 1181, 1264, 1374, 1478, 1627, 1742, 1896, 2062, 2147, 2243, 2359, 2441, 2559, 2669, 2813, 2886]);
+const RATING_SE_7 = ofLevels([0, 32, 46, 56, 65, 72, 76, 80, 84, 94, 100, 103, 110, 114, 119, 122, 124, 126, 129, 131, 134]);
 /** The ladders before this one, by a game's `lad`: [ratings, their errors]. */
 const PAST = { 0: [RATING_80, RATING_SE_80], 2: [RATING_2, RATING_SE_2], 3: [RATING_3, RATING_SE_3], 4: [RATING_4, RATING_SE_4],
-  5: [RATING_5, RATING_SE_5], 6: [RATING_6, RATING_SE_6] };
+  5: [RATING_5, RATING_SE_5], 6: [RATING_6, RATING_SE_6], 7: [RATING_7, RATING_SE_7] };
 
 /**
  * The personas: one per rung, each with a style from persona.js and an icon
- * from icons.js. The name, the opening line and the end-of-game line are
- * i18n keys (`op.<id>.name` / `.hello` / `.bye`); 7.8's rule holds for the
- * lines — they state facts (the style, the opening played), never a
- * judgement of the player or a feeling of the machine.
+ * from icons.js. The name and the opening line are opponents-lines.js's, the
+ * end-of-game line end-lines.js's; 7.8's rule holds for all of them — they
+ * state facts (the style, the last move), never a judgement of the player or
+ * a feeling of the machine.
  *
  * Styles sit on the win-chance rungs only. There a style is a lean inside
  * the rung's own draw and the round-robin kept the rung's step; on a UCI_Elo

@@ -16,6 +16,8 @@
 import { Opponents } from "./opponents.js";
 import { ChessRating } from "./rating.js";
 import { levelText } from "./level.js";
+import { points } from "./play-from.js";
+import { endLine } from "./end-lines.js";
 import { OP_LINES } from "./opponents-lines.js";
 
 /**
@@ -28,6 +30,7 @@ export function createOpponentsUI(d) {
   const L = () => OP_LINES[d.lang()] || OP_LINES["zh-CN"];
   const fill = (s, v) => s.replace(/\{(\d)\}/g, (_, i) => String(v[i]));
   const nameOf = (p) => L()[p.id].name;
+  const helloOf = (p) => L()[p.id].hello.replace("{r}", String(Opponents.ratingOf(p.level)));
 
   // --- the dialog's cards -------------------------------------------------
 
@@ -161,6 +164,7 @@ export function createOpponentsUI(d) {
     const ng = store.ui.newGame;
     if (!ng) return;
     paintWho(ng, ai);
+    paintFrom(ng, ai);
     // 34.0: the coach goes with a game against the engine
     const say = el("row-coachsay");
     if (say) {
@@ -187,7 +191,7 @@ export function createOpponentsUI(d) {
       setText(b.querySelector(".op-name"), nameOf(p));
       setText(b.querySelector(".op-rating"), String(Opponents.ratingOf(p.level)));
       setText(b.querySelector(".op-style"), p.style === "off" ? diffName(p.level) : styleName(p.style));
-      const tip = L()[p.id].hello;
+      const tip = helloOf(p);
       if (b.title !== tip) b.title = tip;
       const said = tdot(nameOf(p), String(Opponents.ratingOf(p.level)), p.style === "off" ? diffName(p.level) : styleName(p.style));
       if (b.getAttribute("aria-label") !== said) b.setAttribute("aria-label", said);
@@ -206,6 +210,23 @@ export function createOpponentsUI(d) {
     setText(el("op-you"), r ? tf("ng.yourRating", [fmtRating(r)]) : placed ? tf("ng.placedRating", [fmtRating(d.seed())]) : t("ng.noRating"));
   }
 
+  /** 37.0: where the game starts, if not at move one, and the match it goes on with. */
+  function paintFrom(ng, ai) {
+    const box = el("ng-from");
+    if (!box) return;
+    const f = ng.from, m = ai && ng.match, swap = m && ng.offered && !m.keep && ng.color === ng.offered;
+    const on = !!f || !!m;
+    if (box.hidden === on) box.hidden = !on;
+    if (!on) return;
+    const fen = f ? f.fen.split(" ") : null;
+    const score = m && m.key.endsWith("|" + ng.difficulty + "/" + (ng.personaId || "off")) ? tf("ng.match", [points(m.you), points(m.them)]) : "", side = swap ? tf("ng.swap", [t(ng.color === "b" ? "color.black" : "color.white")]) : "";
+    setText(el("ng-from-h"), f ? tf("ng.from", [fen[5]]) : score);
+    setText(el("ng-from-sub"), tdot(f && tf("ng.fromTurn", [d.sideName(fen[1])]), f && score, side, f && ai && !f.open && t("ng.unrated")));
+    const bd = el("ng-board"), x = el("ng-from-x");
+    if (bd) { bd.hidden = !f; if (f) d.mini(bd, f.fen, ng.color === "b"); }
+    if (x) { x.hidden = !f; x.onclick = () => { ng.from = null; ng.match = null; repaint(); el("ng-start").focus(); }; }
+  }
+
   /** The one you are about to play, large, beside the choices: a face, a name, what they say. */
   function paintWho(ng, ai) {
     const p = Opponents.personaFor(ng.difficulty, ng.personaId), face = el("ng-face");
@@ -216,7 +237,7 @@ export function createOpponentsUI(d) {
       if (ai && d.portrait) d.portrait(face, who);
     }
     setText(el("op-pick"), !ai ? t("ng.pvpName") : p ? nameOf(p) : "Stockfish");
-    setText(el("ng-say"), !ai ? t("ng.pvpSay") : tdot(String(Opponents.ratingOf(ng.difficulty)), p && L()[p.id].hello));
+    setText(el("ng-say"), !ai ? t("ng.pvpSay") : tdot(String(Opponents.ratingOf(ng.difficulty)), p && helloOf(p)));
   }
 
   /**
@@ -261,19 +282,13 @@ export function createOpponentsUI(d) {
   /** The persona's opening line, or null for a combination of one's own. */
   function hello(level, style) {
     const p = Opponents.personaFor(level, style);
-    return p ? fill(L().say, [nameOf(p), L()[p.id].hello]) : null;
+    return p ? fill(L().say, [nameOf(p), helloOf(p)]) : null;
   }
 
-  /**
-   * The persona's end-of-game line, from facts only (7.8): the opening, the
-   * moves, and what the engine side did — captures, checks.
-   */
+  /** The persona's end-of-game line, from the board (end-lines.js); null where the board says nothing clear. */
   function bye(level, style, facts) {
-    const p = Opponents.personaFor(level, style);
-    if (!p) return null;
-    // a persona with nothing of its own to count says the shared line
-    const line = fill(L()[p.id].bye || L().bye, [facts.opening || L().noOpening, facts.moves, facts.captures, facts.checks]);
-    return fill(L().say, [nameOf(p), line]);
+    const p = Opponents.personaFor(level, style), line = p && endLine(d.lang(), facts);
+    return line ? fill(L().say, [nameOf(p), line]) : null;
   }
 
   // --- the result card's rating line ---------------------------------------
@@ -413,7 +428,8 @@ export function createOpponentsUI(d) {
     // v11-0-plan P: the card shows the name beside the face, so the line is
     // only what they say
     const p = store.session.mode === "ai" ? Opponents.personaFor(store.session.difficulty, store.session.personaId) : null;
-    const line = p ? L()[p.id].hello : null;
+    // 37.0: from a position taken elsewhere, where it starts is what there is to say — not an opening style
+    const from = p && store.game.from, line = from && !from.open ? tdot(tf("ng.from", [from.fen.split(" ")[5]]), t("ng.unrated")) : p ? helloOf(p) : null;
     if (line) setText(node, line);
     if (node.hidden !== !line) node.hidden = !line;
   }
@@ -431,23 +447,19 @@ export function createOpponentsUI(d) {
     let line = "";
     if (ai) {
       const hist = d.verboseHistory();
-      const engine = store.session.humanColor === "w" ? "b" : "w";
-      const theirs = hist.filter((m) => m.color === engine);
-      const op = d.openingName();
       // the game's own opponent (opponents-lazy.js opponent), not whatever
       // the settings say by the ending (#89 review)
       const who = store.game.opp || { diff: store.session.difficulty, style: store.session.personaId };
-      line = bye(who.diff, who.style, {
-        opening: op, moves: Math.ceil(hist.length / 2),
-        captures: theirs.filter((m) => m.captured).length,
-        checks: theirs.filter((m) => /[+#]/.test(m.san)).length,
-      }) || "";
+      line = bye(who.diff, who.style, { why: end.why, loser: end.loser, you: store.session.humanColor, last: hist[hist.length - 1], fen: d.fen() }) || "";
     }
     // 24.0 (review-23.0 W3, owner 2026-11-18): a resignation is scored as a loss, and the card says so —
     // 25.0 (review-24.0 P1): yours; when the engine resigns the game is your win
     const rl = mine ? tdot(ratingLine(mine), store.game.resigned === store.session.humanColor && t("go.resignLoss"), adviceLine(mine, mine.level))
       : ai && store.game.recordedId && (store.game.opp || {}).unrated === "helped" ? t("go.helped") : "";
-    for (const [node, text] of [[say, line], [rate, rl]]) {
+    // 37.0: the match so far, from its second game on
+    const m = ai && store.game.recordedId && store.session.match, on = m && m.at === store.game.recordedId && m.n > 1;
+    const rate1 = tdot(rl, on && tf("go.match", [m.n, points(m.you), points(m.them)]));
+    for (const [node, text] of [[say, line], [rate, rate1]]) {
       if (!node) continue;
       if (text) setText(node, text);
       if (node.hidden !== !text) node.hidden = !text;

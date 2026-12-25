@@ -1,0 +1,395 @@
+{
+ "_": "Maia-3 5M's own answers (PyTorch, the published maia3-5m.pt, CSSLab/maia3): the five likeliest moves with their probabilities. scripts/test-human.mjs holds the app's forward pass to them.",
+ "cases": [
+  {
+   "name": "start",
+   "moves": "",
+   "fen": null,
+   "elo": 700,
+   "top": {
+    "e2e4": 0.6618,
+    "d2d4": 0.2056,
+    "e2e3": 0.0308,
+    "g1f3": 0.0239,
+    "c2c4": 0.0125
+   }
+  },
+  {
+   "name": "start",
+   "moves": "",
+   "fen": null,
+   "elo": 1500,
+   "top": {
+    "e2e4": 0.6428,
+    "d2d4": 0.2417,
+    "c2c4": 0.025,
+    "g1f3": 0.0229,
+    "e2e3": 0.0167
+   }
+  },
+  {
+   "name": "start",
+   "moves": "",
+   "fen": null,
+   "elo": 2500,
+   "top": {
+    "e2e4": 0.4554,
+    "d2d4": 0.3491,
+    "g1f3": 0.0869,
+    "c2c4": 0.0585,
+    "b2b3": 0.0141
+   }
+  },
+  {
+   "name": "black answers 1.e4",
+   "moves": "e2e4",
+   "fen": null,
+   "elo": 700,
+   "top": {
+    "e7e5": 0.6535,
+    "d7d5": 0.1121,
+    "g8f6": 0.0451,
+    "e7e6": 0.0417,
+    "c7c5": 0.0332
+   }
+  },
+  {
+   "name": "black answers 1.e4",
+   "moves": "e2e4",
+   "fen": null,
+   "elo": 1500,
+   "top": {
+    "e7e5": 0.4841,
+    "c7c5": 0.1511,
+    "d7d5": 0.0935,
+    "e7e6": 0.0884,
+    "c7c6": 0.0707
+   }
+  },
+  {
+   "name": "black answers 1.e4",
+   "moves": "e2e4",
+   "fen": null,
+   "elo": 2500,
+   "top": {
+    "c7c5": 0.384,
+    "e7e5": 0.1772,
+    "c7c6": 0.1295,
+    "e7e6": 0.1225,
+    "d7d6": 0.0509
+   }
+  },
+  {
+   "name": "Italian, Black to move",
+   "moves": "e2e4 e7e5 g1f3 b8c6 f1c4",
+   "fen": null,
+   "elo": 700,
+   "top": {
+    "g8f6": 0.3861,
+    "f8c5": 0.2058,
+    "d7d6": 0.0756,
+    "c6d4": 0.0459,
+    "d7d5": 0.0458
+   }
+  },
+  {
+   "name": "Italian, Black to move",
+   "moves": "e2e4 e7e5 g1f3 b8c6 f1c4",
+   "fen": null,
+   "elo": 1500,
+   "top": {
+    "f8c5": 0.3347,
+    "g8f6": 0.2943,
+    "h7h6": 0.1447,
+    "d7d6": 0.0729,
+    "c6d4": 0.0703
+   }
+  },
+  {
+   "name": "Italian, Black to move",
+   "moves": "e2e4 e7e5 g1f3 b8c6 f1c4",
+   "fen": null,
+   "elo": 2500,
+   "top": {
+    "f8c5": 0.4732,
+    "g8f6": 0.4595,
+    "f8e7": 0.0291,
+    "d7d6": 0.0178,
+    "g7g6": 0.007
+   }
+  },
+  {
+   "name": "the Fried Liver lunge",
+   "moves": "e2e4 e7e5 g1f3 b8c6 f1c4 g8f6",
+   "fen": null,
+   "elo": 700,
+   "top": {
+    "f3g5": 0.3291,
+    "b1c3": 0.2277,
+    "d2d3": 0.2168,
+    "e1g1": 0.0863,
+    "d2d4": 0.0504
+   }
+  },
+  {
+   "name": "the Fried Liver lunge",
+   "moves": "e2e4 e7e5 g1f3 b8c6 f1c4 g8f6",
+   "fen": null,
+   "elo": 1500,
+   "top": {
+    "d2d3": 0.3197,
+    "f3g5": 0.301,
+    "b1c3": 0.1664,
+    "e1g1": 0.0929,
+    "d2d4": 0.0645
+   }
+  },
+  {
+   "name": "the Fried Liver lunge",
+   "moves": "e2e4 e7e5 g1f3 b8c6 f1c4 g8f6",
+   "fen": null,
+   "elo": 2500,
+   "top": {
+    "d2d3": 0.6416,
+    "f3g5": 0.1796,
+    "d2d4": 0.1044,
+    "e1g1": 0.0511,
+    "b1c3": 0.014
+   }
+  },
+  {
+   "name": "castling open",
+   "moves": "e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 g8f6 d2d3 d7d6",
+   "fen": null,
+   "elo": 700,
+   "top": {
+    "e1g1": 0.2298,
+    "c1g5": 0.1846,
+    "f3g5": 0.1208,
+    "d3d4": 0.1113,
+    "b1d2": 0.1104
+   }
+  },
+  {
+   "name": "castling open",
+   "moves": "e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 g8f6 d2d3 d7d6",
+   "fen": null,
+   "elo": 1500,
+   "top": {
+    "e1g1": 0.2598,
+    "h2h3": 0.1888,
+    "c1g5": 0.1366,
+    "a2a4": 0.0832,
+    "b1d2": 0.0728
+   }
+  },
+  {
+   "name": "castling open",
+   "moves": "e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 g8f6 d2d3 d7d6",
+   "fen": null,
+   "elo": 2500,
+   "top": {
+    "e1g1": 0.3907,
+    "c4b3": 0.1711,
+    "b1d2": 0.1436,
+    "h2h3": 0.0892,
+    "a2a4": 0.0804
+   }
+  },
+  {
+   "name": "en passant",
+   "moves": "e2e4 g8f6 e4e5 d7d5",
+   "fen": null,
+   "elo": 700,
+   "top": {
+    "e5f6": 0.684,
+    "d2d4": 0.1479,
+    "e5d6": 0.0453,
+    "g1f3": 0.0303,
+    "f1b5": 0.0219
+   }
+  },
+  {
+   "name": "en passant",
+   "moves": "e2e4 g8f6 e4e5 d7d5",
+   "fen": null,
+   "elo": 1500,
+   "top": {
+    "e5f6": 0.7511,
+    "d2d4": 0.1672,
+    "e5d6": 0.0545,
+    "g1f3": 0.0105,
+    "f2f4": 0.0065
+   }
+  },
+  {
+   "name": "en passant",
+   "moves": "e2e4 g8f6 e4e5 d7d5",
+   "fen": null,
+   "elo": 2500,
+   "top": {
+    "e5f6": 0.8616,
+    "e5d6": 0.0584,
+    "d2d4": 0.0575,
+    "g1f3": 0.009,
+    "f2f4": 0.0073
+   }
+  },
+  {
+   "name": "White promotes",
+   "moves": "",
+   "fen": "8/4P1k1/8/8/8/8/5K2/8 w - - 0 1",
+   "elo": 700,
+   "top": {
+    "e7e8q": 0.9345,
+    "f2e3": 0.0212,
+    "f2f3": 0.0153,
+    "e7e8r": 0.0095,
+    "e7e8n": 0.0087
+   }
+  },
+  {
+   "name": "White promotes",
+   "moves": "",
+   "fen": "8/4P1k1/8/8/8/8/5K2/8 w - - 0 1",
+   "elo": 1500,
+   "top": {
+    "e7e8q": 0.9549,
+    "e7e8r": 0.0245,
+    "f2e3": 0.0082,
+    "f2f3": 0.0054,
+    "e7e8n": 0.0038
+   }
+  },
+  {
+   "name": "White promotes",
+   "moves": "",
+   "fen": "8/4P1k1/8/8/8/8/5K2/8 w - - 0 1",
+   "elo": 2500,
+   "top": {
+    "e7e8q": 0.8743,
+    "e7e8r": 0.0405,
+    "e7e8b": 0.0304,
+    "f2e3": 0.0213,
+    "e7e8n": 0.0135
+   }
+  },
+  {
+   "name": "Black promotes",
+   "moves": "",
+   "fen": "8/5k2/8/8/8/8/4p1K1/8 b - - 0 1",
+   "elo": 700,
+   "top": {
+    "e2e1q": 0.9345,
+    "f7e6": 0.0212,
+    "f7f6": 0.0153,
+    "e2e1r": 0.0095,
+    "e2e1n": 0.0087
+   }
+  },
+  {
+   "name": "Black promotes",
+   "moves": "",
+   "fen": "8/5k2/8/8/8/8/4p1K1/8 b - - 0 1",
+   "elo": 1500,
+   "top": {
+    "e2e1q": 0.9549,
+    "e2e1r": 0.0245,
+    "f7e6": 0.0082,
+    "f7f6": 0.0054,
+    "e2e1n": 0.0038
+   }
+  },
+  {
+   "name": "Black promotes",
+   "moves": "",
+   "fen": "8/5k2/8/8/8/8/4p1K1/8 b - - 0 1",
+   "elo": 2500,
+   "top": {
+    "e2e1q": 0.8743,
+    "e2e1r": 0.0405,
+    "e2e1b": 0.0304,
+    "f7e6": 0.0213,
+    "e2e1n": 0.0135
+   }
+  },
+  {
+   "name": "capture and promote",
+   "moves": "",
+   "fen": "3r2k1/4P3/8/8/8/8/5K2/8 w - - 0 1",
+   "elo": 700,
+   "top": {
+    "e7d8q": 0.8641,
+    "e7e8q": 0.0361,
+    "f2e3": 0.0352,
+    "f2f3": 0.0344,
+    "f2g3": 0.0059
+   }
+  },
+  {
+   "name": "capture and promote",
+   "moves": "",
+   "fen": "3r2k1/4P3/8/8/8/8/5K2/8 w - - 0 1",
+   "elo": 1500,
+   "top": {
+    "e7d8q": 0.9572,
+    "f2e3": 0.0125,
+    "f2f3": 0.0099,
+    "e7d8r": 0.0096,
+    "e7d8b": 0.0039
+   }
+  },
+  {
+   "name": "capture and promote",
+   "moves": "",
+   "fen": "3r2k1/4P3/8/8/8/8/5K2/8 w - - 0 1",
+   "elo": 2500,
+   "top": {
+    "e7d8q": 0.9601,
+    "e7d8r": 0.0259,
+    "e7d8b": 0.0044,
+    "f2e3": 0.0028,
+    "e7d8n": 0.0019
+   }
+  },
+  {
+   "name": "Philidor's rook",
+   "moves": "",
+   "fen": "4k3/8/8/4P3/8/r7/8/3RK3 b - - 0 1",
+   "elo": 700,
+   "top": {
+    "a3e3": 0.4259,
+    "e8e7": 0.2207,
+    "a3a5": 0.1974,
+    "a3a6": 0.0436,
+    "a3a7": 0.0233
+   }
+  },
+  {
+   "name": "Philidor's rook",
+   "moves": "",
+   "fen": "4k3/8/8/4P3/8/r7/8/3RK3 b - - 0 1",
+   "elo": 1500,
+   "top": {
+    "a3e3": 0.6156,
+    "e8e7": 0.2941,
+    "a3a5": 0.0457,
+    "a3h3": 0.0125,
+    "e8f7": 0.0095
+   }
+  },
+  {
+   "name": "Philidor's rook",
+   "moves": "",
+   "fen": "4k3/8/8/4P3/8/r7/8/3RK3 b - - 0 1",
+   "elo": 2500,
+   "top": {
+    "a3e3": 0.4679,
+    "e8e7": 0.3365,
+    "a3a2": 0.087,
+    "e8f7": 0.0263,
+    "a3h3": 0.0253
+   }
+  }
+ ]
+}

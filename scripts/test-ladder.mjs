@@ -38,6 +38,8 @@
  *   … play … --dry-run   prints the schedule (every pairing, this shard's share) and plays nothing
  *   --override='{"learner":{"winT":10}}' plays a rung with changed settings (tuning only; the
  *   settings are written with each game, and `fit` refuses games whose settings are not engine.js's)
+ *   fit --in=DIR,DIR --anchors=kept --old=FILE --fresh   (37.0) the scale from the games
+ *   played against the ladder before: FILE is the docs/measured.json that records it
  */
 import fs from "fs";
 import path from "path";
@@ -51,7 +53,7 @@ const arg = (name, dflt) => {
 };
 const MODE = process.argv[2];
 const ctx = loadAppModules(["src/web/js/chess.js", "src/web/js/engine.js", "src/web/js/persona.js", "src/web/js/opponents.js", "src/web/js/human/maia-net.js", "src/web/js/human/pick.js"]);
-const { Chess, ChessEngine, ChessPersona, Opponents, parseNet, movePolicy } = ctx;
+const { Chess, ChessEngine, ChessPersona, Opponents, openNet, movePolicy } = ctx;
 const Pick = { pickHuman: ctx.pickHuman, freeTakes: ctx.freeTakes, guardMoves: ctx.guardMoves, guardPolicy: ctx.guardPolicy, slipMoves: ctx.slipMoves, slipPolicy: ctx.slipPolicy };
 /**
  * v8-1-plan T1: --rungs=FILE plays a ladder of candidate rungs instead of the
@@ -164,7 +166,7 @@ async function play() {
   }
   const keyOf = (job) => job.a + ":" + JSON.stringify(tierOf(job.a)) + "|" + job.b + ":" + JSON.stringify(tierOf(job.b)) + "|" + job.k;
   const todo = schedule().filter((_, i) => i % sn === si - 1).filter((job) => !done.has(keyOf(job)));
-  const player = await startPlayer({ Chess, ChessEngine, ChessPersona, parseNet, movePolicy, Pick });
+  const player = await startPlayer({ Chess, ChessEngine, ChessPersona, openNet, movePolicy, Pick });
   const started = Date.now();
   let n = 0;
   for (const job of todo) {
@@ -235,10 +237,10 @@ async function playGame(player, white, black, opening, rng) {
  * is also what lets a run carry games it did not play (fit, below).
  * @returns {{R: number[], se: number[], cov: number[][]}} cov with the first rung pinned
  */
-function fitBT(ids, pairs, prior) {
+function fitBT(ids, pairs, prior, chained = ids.length) {
   const idx = Object.fromEntries(ids.map((id, i) => [id, i]));
   const obs = pairs.map((g) => ({ i: idx[g.a], j: idx[g.b], s: g.scoreA / g.games, w: g.games }));
-  for (let i = 0; i + 1 < ids.length; i++) obs.push({ i, j: i + 1, s: 0.5, w: prior });
+  for (let i = 0; i + 1 < chained; i++) obs.push({ i, j: i + 1, s: 0.5, w: prior });
   const K = Math.log(10) / 400;
   const R = ids.map(() => 0);
   for (let it = 0; it < 500; it++) {
@@ -319,6 +321,15 @@ function fit() {
   if (!dirs.length) { console.error("--in=DIR[,DIR…]"); process.exit(2); }
   const byPlay = new Map(LEVELS.map((id) => [playKey(shipped(id)), id]));
   const loose = process.argv.includes("--loose");
+  // 37.0: --old=FILE, a docs/measured.json of the ladder before — nearly every
+  // rung changed at once, so nothing was left to hold the scale. The rungs of
+  // the old ladder the new ones were tried against hold it instead: their
+  // games join the fit (as `was:<id>`), and the scale is the least-squares
+  // line through them at the ratings they had on record.
+  const old = arg("old", "") ? JSON.parse(fs.readFileSync(arg("old", ""), "utf8")).ladder : null;
+  const WAS = "was:";
+  if (old) for (const id of LEVELS) { const k = playKey(old.settings[id]); if (!byPlay.has(k)) byPlay.set(k, WAS + id); }
+  const known = (id) => LEVELS.includes(id) || (!!old && !!id && id.startsWith(WAS));
   const games = [];
   let stale = 0;
   const seen = new Set();
@@ -330,7 +341,7 @@ function fit() {
       // a game played with settings no rung ships describes some other rung
       // (--loose: fit whatever was played, by name — tuning runs with --override)
       const a = loose ? g.a : byPlay.get(playKey(g.ta)), b = loose ? g.b : byPlay.get(playKey(g.tb));
-      if (!a || !b || a === b || !LEVELS.includes(a) || !LEVELS.includes(b)) { stale++; continue; }
+      if (!a || !b || a === b || !known(a) || !known(b)) { stale++; continue; }
       games.push(Object.assign({}, g, { a, b }));
     }
   }
@@ -363,7 +374,8 @@ function fit() {
   }
   const all = Object.values(pairs).filter((p) => p.games);
   const ids = LEVELS.filter((id) => all.some((g) => g.a === id || g.b === id));
-  const { R, se, cov } = fitBT(ids, all, 2);
+  const were = old ? LEVELS.map((id) => WAS + id).filter((id) => all.some((g) => g.a === id || g.b === id)) : [];
+  const { R, se, cov } = fitBT(ids.concat(were), all, 2, ids.length);
   // the two anchors: 初级 and 中级 on the shipped ladder; --anchors=a,b names
   // the candidates that play UCI_Elo 1320 and 1700 in a --rungs run
   // the candidates that play UCI_Elo 1320 and 1700 in a --rungs run.
@@ -382,9 +394,11 @@ function fit() {
   // whatever changed between them)
   let keptIds = [];
   if (anA === "kept" && prev && prev.rating && prev.settings) {
-    keptIds = ids.filter((id) => prev.rating[id] != null && prev.settings[id] && JSON.stringify(prev.settings[id]) === JSON.stringify(shipped(id)));
+    const from = old || prev, unwas = (id) => id.replace(WAS, "");
+    const nodes = ids.filter((id) => from.rating[id] != null && from.settings[id] && playKey(from.settings[id]) === playKey(shipped(id))).concat(were);
+    keptIds = nodes.map(unwas);
     if (keptIds.length >= 2) {
-      const xs = keptIds.map((id) => R[ids.indexOf(id)]), ys = keptIds.map((id) => prev.rating[id]);
+      const at = ids.concat(were), xs = nodes.map((id) => R[at.indexOf(id)]), ys = nodes.map((id) => from.rating[unwas(id)]);
       const mx = xs.reduce((a, b) => a + b, 0) / xs.length, my = ys.reduce((a, b) => a + b, 0) / ys.length;
       scale = xs.reduce((a, x, k) => a + (x - mx) * (ys[k] - my), 0) / xs.reduce((a, x) => a + (x - mx) ** 2, 0);
       base = my - scale * mx;
@@ -422,11 +436,11 @@ function fit() {
       adjacent.push({ lower: lo, upper: hi, games: p ? p.games : 0, h2hPct: h2h == null ? null : r1(h2h), h2hCi,
         fitPct: r1(fitPct), fitCi });
       line += `   ${hi} 对 ${lo}: ${h2h == null ? "—" : h2h.toFixed(1) + "%（" + h2hCi.join("–") + "）"} / ${fitPct.toFixed(1)}%（${fitCi.join("–")}），${p ? p.games : 0} 盘`;
-      if (!(fitPct >= 60 && fitPct <= 75)) bad++;
+      if (!(fitPct >= 60 && (hi === "extreme" || fitPct <= 75))) bad++; // (37.0: 全力 is not a person's rung: only above the last)
     }
     console.log(line);
   }
-  const monotone = R.every((r, i) => i === 0 || r > R[i - 1]);
+  const monotone = ids.every((id, i) => i === 0 || R[i] > R[i - 1]);
   const hours = games.reduce((a, g) => a + g.ms, 0) / 3600000;
   console.log(`\n${games.length} 盘新对局（引擎 ${hours.toFixed(2)} 小时）+ ${carried} 盘沿用；${stale} 盘的设置已不是 engine.js 的，未计入；${keptIds.length ? "定标 " + keptIds.length + " 个没变的档（最小二乘）" : "两锚 " + anA + " " + atA + " / " + anB + " " + atB}，原始尺度 ×${scale.toFixed(3)}`);
   // a movetime rung is as strong as the machine is fast: what it searched here
@@ -437,7 +451,7 @@ function fit() {
   }
   if (Object.keys(npm).length) console.log("按时间搜索的档每步节点数（中位）：" + JSON.stringify(npm));
   console.log((monotone ? "ok" : "FAIL") + ": 阶梯单调");
-  console.log((bad ? "FAIL" : "ok") + `: 相邻两档强者的拟合得分都在 60–75%（${adjacent.length - bad}/${adjacent.length}）`);
+  console.log((bad ? "FAIL" : "ok") + `: 相邻两档强者的拟合得分都在 60–75%，到「全力」的一级只要求 ≥ 60%（${adjacent.length - bad}/${adjacent.length}）`);
   if (RECORDING) {
     record("ladder", {
       what: "所有档位循环对下（node 里的 Stockfish 19 lite，engine.js 的档位设置与取子规则，opponents.js 的认输与提和），" +
@@ -450,7 +464,7 @@ function fit() {
       engineHours: Math.round(hours * 100) / 100,
       nodesPerMove: npm,
       scale: Math.round(scale * 1000) / 1000,
-      anchor: keptIds.length ? { kept: keptIds } : { [anA]: atA, [anB]: atB },
+      anchor: keptIds.length ? Object.assign({ kept: keptIds }, old ? { ladderBefore: true } : null) : { [anA]: atA, [anB]: atB },
       rating, ratingSe,
       raw: Object.fromEntries(ids.map((id, i) => [id, Math.round(R[i])])),
       adjacent,
