@@ -86,9 +86,9 @@ const global = typeof window !== "undefined" ? window : globalThis;
    *   more than `guard` centipawns below the best are not drawn. The net
    *   plays the person, not the best move: asked as a 2000 it scores as
    *   about 1860, and the upper rungs are the guard closing in.
-   * Found in two rounds against 36.0's rungs at their ratings on record (840
-   * and 600 games, docs/v37-0-plan.md §2), a persona's style included — it
-   * moves a rung by up to 200 — then fitted again as a ladder. Each rung
+   * Found against 36.0's rungs at their ratings on record and against each
+   * other (docs/v37-0-plan.md §2), a persona's style included — it moves a
+   * rung by up to 200. Each rung
    * keeps its Stockfish row, which plays if Maia cannot.
    *
    * These notes sit here and not beside the rows: a comment inside the
@@ -138,10 +138,10 @@ const global = typeof window !== "undefined" ? window : globalThis;
     // really tracks the phase) is not met, so it is not made.
     // (37.0: all of that is the row Stockfish plays when the net cannot answer)
     // 27.0 (review-26.0 §5.4): `freeMinor` — the lowest two take a knight or bishop hung for nothing too (human/pick.js freeTakes)
-    beginner: { maia: 600, slip: 0.052, floor: 0.002, skill: 0, depth: 2, multipv: 10, worstBias: 0.2, minMs: 350, freeMinor: true },
-    casual: { maia: 600, slip: 0.035, floor: 0.002, skill: 0, depth: 2, multipv: 8, worstBias: 0.1, minMs: 350, freeMinor: true },
-    learner: { maia: 600, slip: 0.0155, floor: 0.002, skill: 1, depth: 2, multipv: 10, winT: 37, minMs: 350 },
-    improver: { maia: 632, temp: 1, skill: 2, depth: 2, multipv: 10, winT: 20, minMs: 350 },
+    beginner: { maia: 600, slip: 0.062, floor: 0.002, skill: 0, depth: 2, multipv: 10, worstBias: 0.2, minMs: 350, freeMinor: true },
+    casual: { maia: 600, slip: 0.04, floor: 0.002, skill: 0, depth: 2, multipv: 8, worstBias: 0.1, minMs: 350, freeMinor: true },
+    learner: { maia: 600, slip: 0.019, floor: 0.002, skill: 1, depth: 2, multipv: 10, winT: 37, minMs: 350 },
+    improver: { maia: 640, temp: 1, skill: 2, depth: 2, multipv: 10, winT: 20, minMs: 350 },
     steady: { maia: 715, temp: 1, skill: 3, depth: 3, multipv: 8, winT: 19, minMs: 350 },
     solid: { maia: 805, temp: 1, skill: 4, depth: 4, multipv: 8, winT: 14, minMs: 350 },
     easy: { maia: 985, temp: 1, elo: 1320, depth: 1, minMs: 500 },
@@ -150,14 +150,14 @@ const global = typeof window !== "undefined" ? window : globalThis;
     normal: { maia: 1565, temp: 0.75, elo: 1700, depth: 3, minMs: 700 },
     normalplus: { maia: 1900, temp: 0.63, elo: 1840, depth: 4, minMs: 750 },
     hardminus: { maia: 2060, temp: 0.6, guard: 700, elo: 2080, depth: 5, minMs: 800 },
-    hard: { maia: 2200, temp: 0.6, guard: 325, elo: 2290, depth: 6, minMs: 800 },
-    hardplus: { maia: 2380, temp: 0.6, guard: 240, elo: 2450, depth: 7, minMs: 850 },
-    expert: { maia: 2430, temp: 0.6, guard: 168, elo: 2570, depth: 8, minMs: 900 },
+    hard: { maia: 2200, temp: 0.6, guard: 385, elo: 2290, depth: 6, minMs: 800 },
+    hardplus: { maia: 2380, temp: 0.6, guard: 225, elo: 2450, depth: 7, minMs: 850 },
+    expert: { maia: 2430, temp: 0.6, guard: 163, elo: 2570, depth: 8, minMs: 900 },
     expertplus: { maia: 2540, temp: 0.6, guard: 122, elo: 2670, depth: 9, minMs: 950 },
-    master: { maia: 2560, temp: 0.6, guard: 86, elo: 2750, depth: 10, minMs: 1000 },
-    masterplus: { maia: 2600, temp: 0.58, guard: 58, nodes: 150, minMs: 1000 },
+    master: { maia: 2560, temp: 0.6, guard: 78, elo: 2750, depth: 10, minMs: 1000 },
+    masterplus: { maia: 2600, temp: 0.58, guard: 52, nodes: 150, minMs: 1000 },
     strong: { maia: 2600, temp: 0.53, guard: 35, look: 10, nodes: 600, minMs: 1000 },
-    strongplus: { maia: 2600, temp: 0.47, guard: 18, look: 13, nodes: 2500, minMs: 1000 },
+    strongplus: { maia: 2600, temp: 0.47, guard: 21, look: 13, nodes: 2500, minMs: 1000 },
     extreme: { elo: null, movetime: 1200 },
   };
 

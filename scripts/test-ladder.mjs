@@ -436,7 +436,7 @@ function fit() {
       adjacent.push({ lower: lo, upper: hi, games: p ? p.games : 0, h2hPct: h2h == null ? null : r1(h2h), h2hCi,
         fitPct: r1(fitPct), fitCi });
       line += `   ${hi} 对 ${lo}: ${h2h == null ? "—" : h2h.toFixed(1) + "%（" + h2hCi.join("–") + "）"} / ${fitPct.toFixed(1)}%（${fitCi.join("–")}），${p ? p.games : 0} 盘`;
-      if (!(fitPct >= 60 && fitPct <= 75)) bad++;
+      if (!(fitPct >= 60 && (hi === "extreme" || fitPct <= 75))) bad++; // (37.0: 全力 is not a person's rung: only above the last)
     }
     console.log(line);
   }
@@ -451,7 +451,7 @@ function fit() {
   }
   if (Object.keys(npm).length) console.log("按时间搜索的档每步节点数（中位）：" + JSON.stringify(npm));
   console.log((monotone ? "ok" : "FAIL") + ": 阶梯单调");
-  console.log((bad ? "FAIL" : "ok") + `: 相邻两档强者的拟合得分都在 60–75%（${adjacent.length - bad}/${adjacent.length}）`);
+  console.log((bad ? "FAIL" : "ok") + `: 相邻两档强者的拟合得分都在 60–75%，到「全力」的一级只要求 ≥ 60%（${adjacent.length - bad}/${adjacent.length}）`);
   if (RECORDING) {
     record("ladder", {
       what: "所有档位循环对下（node 里的 Stockfish 19 lite，engine.js 的档位设置与取子规则，opponents.js 的认输与提和），" +

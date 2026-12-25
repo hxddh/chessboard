@@ -364,7 +364,7 @@ export async function run() {
       assert(O.performance([{ level: "normal", result: "win", lad: O.LADDER }]) === s1700 + 400, "B4: …and a perfect score is capped at +400");
       assert(O.opponentOf("normal", 2).r === 1700 && O.opponentOf("normal", O.LADDER).r === O.ratingOf("normal"),
         "13.0: a game filed on ladder 2 (8.1 … 12.0) keeps that ladder's rating for its rung");
-      assert(O.LADDER === 8 && O.opponentOf("beginner", 7).r === 654 && O.opponentOf("strongplus", 7).r === 2813 && O.opponentOf("beginner", 6).r === 694 && O.opponentOf("improver", 6).r === 945 && O.opponentOf("beginner", 8).r === O.ratingOf("beginner") && O.opponentOf("hard", 5).r === 2041 && O.opponentOf("hardplus", 5).r === 2128 && O.opponentOf("hard", 6).r === O.ratingOf("hard"),
+      assert(O.LADDER === 8 && O.opponentOf("beginner", 7).r === 654 && O.opponentOf("strongplus", 7).r === 2813 && O.opponentOf("beginner", 6).r === 694 && O.opponentOf("improver", 6).r === 945 && O.opponentOf("beginner", 8).r === O.ratingOf("beginner") && O.opponentOf("hard", 5).r === 2041 && O.opponentOf("hardplus", 5).r === 2128 && O.opponentOf("hard", 6).r === 2062,
         "37.0: ladder 8 is Maia-3's, a 32.0 … 36.0 game keeps ladder 7's 654 / 2813; and a 31.0 game keeps ladder 6's 694 / 945; 31.0 §5.2: hard / hardplus are Maia rungs on ladder 6; a game filed on ladder 5 (28.0 … 30.0) keeps 2041 / 2128");
       const five = (r, level) => new Array(5).fill({ level, result: r });
       assert(O.advice(five("win", "normal"), "normal", { r: 1800, rd: 60 }) === "up" &&
@@ -454,10 +454,13 @@ export async function run() {
       // Each step's 95% interval is recorded beside it (`fitCi`, `h2hCi`) —
       // this holds the point estimate, which is what the games say; the
       // intervals say how sure (docs/v8-1-plan.md §9 M3).
-      const outside = lad.adjacent.filter((a) => !(a.fitPct >= 60 && a.fitPct <= 75));
+      // 37.0: the last step is the exception. The rungs under it play as people
+      // do; 全力 is Stockfish with no limit, and spacing the ladder up to it
+      // evenly would have moved every rung above 高级 some 200 points
+      const outside = lad.adjacent.filter((a) => !(a.fitPct >= 60 && (a.upper === "extreme" || a.fitPct <= 75)));
       assert(lad.adjacent.length === O.LEVELS.length - 1 && lad.adjacent.every((a, i) => a.lower === O.LEVELS[i] && a.upper === O.LEVELS[i + 1]) &&
         outside.length === 0 && lad.adjacent.every((a) => Array.isArray(a.fitCi) && a.fitCi[0] <= a.fitPct && a.fitPct <= a.fitCi[1]),
-        "T1: 新手 → 不限档, every step 60–75%, each with its interval (" + outside.map((a) => a.upper + " " + a.fitPct + "%").join(", ") + ")");
+        "T1 / 37.0: every step up to 强力+ is 60–75% and 全力 is above it, each with its interval (" + outside.map((a) => a.upper + " " + a.fitPct + "%").join(", ") + ")");
       assert(Number.isFinite(lad.engineHours) && lad.played > 0 && lad.games === lad.played + lad.carried,
         "T1: the record says how many games were played for it, how many carried, and the engine time");
       const stale = O.LEVELS.filter((id) => JSON.stringify(lad.settings[id]) !== JSON.stringify(Object.assign({}, E.TIERS[id],
@@ -479,7 +482,7 @@ export async function run() {
     assert(O.AUTO_EXPECT === 0.55 && picks.every(([r, id]) => O.LEVELS.every((x) => Math.abs(E(r, id) - 0.55) <= Math.abs(E(r, x) - 0.55))),
       "27.0: the matched rung is the one your rating is expected to score nearest 55% against (" + picks.map(([r, id]) => r + "→" + id).join(", ") + ")");
     assert(O.autoLevel(1300) === "easy" && O.autoLevel(1500) === "normalminus" && O.autoLevel(NaN) === null,
-      "27.0: …1300 plays 本 (1264), 1500 plays 薇拉 (1480); no rating, no match");
+      "27.0: …1300 plays 本 (1285), 1500 plays 薇拉 (1467); no rating, no match");
     const g = (diff, result, extra) => Object.assign({ diff, result }, extra);
     const ww = [g("easy", "win"), g("easy", "win")];
     assert(O.autoStep(ww, "easy") === null && O.autoStep(ww.concat([g("easy", "loss")]), "easy") === "up" &&

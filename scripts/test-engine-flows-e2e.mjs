@@ -1873,7 +1873,7 @@ await scenario("跟着我的水平", async () => {
   await page.waitForTimeout(400);
   const d0 = await dlg();
   assert(d0.open && d0.auto === "true" && d0.autoText === "跟着我的水平" && d0.on.join() === "ben",
-    "跟着我的水平：旧存档第一次打开对话框，默认跟着水平，按 1300 配到本（1264）", JSON.stringify(d0));
+    "跟着我的水平：旧存档第一次打开对话框，默认跟着水平，按 1300 配到本（1285）", JSON.stringify(d0));
   await page.click("#ng-start");
   await page.waitForTimeout(600);
   const d1 = await dlg();
@@ -1884,8 +1884,8 @@ await scenario("跟着我的水平", async () => {
   await resign(page);
   const after = await filedOf(page);
   const s2 = await page.evaluate(() => JSON.parse(localStorage.getItem("chess.settings") || "{}"));
-  assert(after.last && after.last.r === "loss" && after.last.diff === "easy" && /接下来换成 尼可（1374）/.test(after.rate) && s2.difficulty === "easyplus",
-    "跟着我的水平：三盘赢两盘，自动升一档，终局条上一句「接下来换成 尼可（1374）」", JSON.stringify({ rate: after.rate, diff: s2.difficulty }));
+  assert(after.last && after.last.r === "loss" && after.last.diff === "easy" && /接下来换成 尼可（1378）/.test(after.rate) && s2.difficulty === "easyplus",
+    "跟着我的水平：三盘赢两盘，自动升一档，终局条上一句「接下来换成 尼可（1378）」", JSON.stringify({ rate: after.rate, diff: s2.difficulty }));
   // the dialog: on 尼可, auto on; a card turns it off, the entry back on; Esc keeps the settings
   await page.keyboard.press("n");
   await page.waitForTimeout(400);
