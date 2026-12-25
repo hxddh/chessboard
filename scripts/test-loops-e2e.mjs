@@ -110,6 +110,46 @@ async function scenario(name, fn) {
   try { await fn(); } catch (e) { assert(false, name + "：走完", e.message.split("\n").slice(0, 3).join(" | ")); }
 }
 
+await scenario("重犯：重看一盘旧棋不算今天又犯", async () => {
+  const BOOK = { id: "bk", diff: "easy", style: "off", color: "b", result: "loss", moves: 4, pgn: MATED, ending: "" };
+  // 3... Nf6 allows mate; everything before it is level
+  const review = async (t, keys = {}) => {
+    const { ctx, page, errs } = await open({ view: "me", humanColor: "b" }, { keys: Object.assign({ "chess.stats": { v: 2, rating: STATS.rating, games: [Object.assign({}, BOOK, { t })] } }, keys) });
+    await page.evaluate(() => {
+      window.__chess.engine.isReady = () => true;
+      window.__chess.engine.init = async () => true;
+      window.__chess.engine.bestMove = async () => null;
+      window.__chess.engine.analyze = async (fen) => {
+        const lost = fen.includes("/2n2n2/"), turn = fen.split(" ")[1];
+        return { cp: lost ? (turn === "w" ? 1500 : -1500) : 0, mate: null, turn, best: fen.includes("Q") && turn === "b" && !lost ? "g7g6" : null, pv: [] };
+      };
+    });
+    await page.click("#lib-open");
+    await page.click("#lib-list button.pick-item[data-loc]");
+    await page.waitForTimeout(500);
+    if (await page.isVisible("#confirm-ok")) await page.click("#confirm-ok");
+    await page.waitForTimeout(400);
+    await page.evaluate(() => document.getElementById("an-run").click());
+    const got = () => page.evaluate(() => ({ acc: (JSON.parse(localStorage.getItem("chess.stats")).games[0] || {}).acc,
+      mines: (JSON.parse(localStorage.getItem("chess.mines") || "null") || { list: [] }), ps: JSON.parse(localStorage.getItem("chess.puzzles") || "null") }));
+    await until(async () => (await got()).acc != null, 15000);
+    await page.waitForTimeout(700);
+    const r = await got();
+    assert(!errs.length, "页面没有报错", errs.join(" / "));
+    await ctx.close();
+    return r;
+  };
+  const first = await review(NOW - 60000), m = first.mines.list.find((x) => x.played === "Nf6");
+  assert(!!m, "3... Nf6 收进错题", JSON.stringify(first.mines.list.map((x) => x.played)));
+  if (!m) return;
+  // the same drill, made in another game and learned ten days ago
+  const learned = { "chess.mines": Object.assign({}, first.mines, { list: [Object.assign({}, m, { t: NOW - 40 * DAY, from: { kind: "game", id: "other" } })] }),
+    "chess.puzzles": Object.assign({}, first.ps, { missed: { [m.id]: { s: 3, n: 3, due: NOW + 4 * DAY, ivl: 14 } } }) };
+  const old = await review(NOW - 60 * DAY, learned), now = await review(NOW - 60000, learned);
+  assert(old.mines.list[0].seen && old.ps.missed[m.id].s === 3, "两个月前的棋重新分析：学会的错还是学会的", JSON.stringify(old.ps.missed));
+  assert(now.ps.missed[m.id].s === 0 && now.ps.missed[m.id].due <= Date.now(), "刚下的棋里又犯：今天就再问", JSON.stringify(now.ps.missed));
+});
+
 await scenario("库里的棋：认得你，残局能重下", async () => {
   const { ctx, page, errs } = await open({ view: "me" }, { lib: [ENDING], keys: { "chess.stats": STATS } });
   await page.waitForTimeout(600);

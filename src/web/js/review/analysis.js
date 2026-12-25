@@ -36,6 +36,7 @@ import { ChessExplain } from "../explain.js";
 import { motifOf } from "../motif.js";
 import { tdot } from "../tdot.js";
 import { phaseLetter } from "../game-misses.js";
+import { playedAt } from "../learner.js";
 import { ownSide, youSide } from "../app-state.js";
 
 /**
@@ -255,7 +256,9 @@ export function createAnalysis(d) {
       // and only then adds what is new (audit F2)
       const rv = Mistakes.reviseMines(store.session.mines, cands, pass, store.session.humanColor, rev);
       // 37.0: a mistake the book already has, made again in this game, is owed again today
-      const re = Mistakes.relapse(rv.list, cands, store.session.puzzleState, { now: Date.now(), onMiss: ChessSrs.onMiss });
+      // — by the date the game was played: an old one reviewed now says nothing about since
+      const filed = loadStats().games.find((g) => g.id === store.game.recordedId);
+      const re = Mistakes.relapse(rv.list, cands, store.session.puzzleState, { now: Date.now(), playedAt: filed ? playedAt(filed) : undefined, onMiss: ChessSrs.onMiss });
       again = re.ids.length;
       const solvedIds = Mistakes.learnedIds(store.session.puzzleState, ChessSrs.GRADUATE);
       const r = Mistakes.addMines(rv.list, Mistakes.capPerGame(cands, Mistakes.PER_GAME, rv.list, an.one), Date.now(), solvedIds); // 21.0 T5
