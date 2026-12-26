@@ -354,7 +354,7 @@
       "curve.hover": "第 {0} 手 {1} {2}", "curve.win": "白の勝率 {0}%",
       "stats.wld": "{0}勝 {1}敗 {2}分",
       "idle.black": "黒番です。相手から指します。", "idle.draw": "開始時に手番を抽選します。",
-      "idle.turn": "白番です。指すと始まります。", "idle.other": "相手を変える", "idle.last": "前回の対局", "idle.ready": "準備完了",
+      "idle.turn": "白番です。どうぞ。", "idle.other": "相手を変える", "idle.last": "前回の対局", "idle.ready": "準備完了",
       "idle.vsHuman": "1 画面で 2 人",
       "aria.boardKeys": "チェス盤 · 矢印キーでカーソル移動、Enter で選択と着手、Esc で選択解除",
       "aria.panel": "サイドパネル", "aria.side": "対局パネル", "aria.board": "チェス盤",
