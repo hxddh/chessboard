@@ -373,21 +373,21 @@ function keyMoments(p, grades, firstMover, moveNo) {
  *
  * 38.0: …and so does one whose better move is out of the player's reach — one
  * that fewer than REACH of people 400 points above play (human/reach.js). A
- * reason still comes first among those in reach; and it may cost half as much,
- * which is where fewer than one review in ten was out of reach
- * (scripts/test-lesson-choice.mjs).
+ * reason still comes first among those in reach, and one with both may cost
+ * less (TAUGHT) than one that is only in reach (NEARLY_REACH): at one half for
+ * both, too many reviews lost their reason (scripts/test-lesson-choice.mjs).
  * @param {Array<{ply: number, tag: string|null, swing: number}>} list moments, or any rows of that shape
  * @param {function(number): boolean|number|null} [by] whether the mistake at a ply has a reason; or the ply the pass chose
  * @param {function(number): number|null} [up] how many people a little stronger play the better move at a ply (0–1), where that is known
  */
-const NEARLY = 0.6, REACH = 0.1, NEARLY_REACH = 0.5;
+const NEARLY = 0.6, REACH = 0.1, NEARLY_REACH = 0.5, TAUGHT = 0.4;
 function oneThing(list, by, up) {
   const bad = list.filter((m) => (m.tag === "?" || m.tag === "??") && !m.good);
   if (typeof by === "number") { const m = bad.find((x) => x.ply === by); if (m) return m; }
   const top = costliest(bad);
   if (!top || typeof by !== "function") return top;
-  const near = bad.filter((m) => m.swing >= top.swing * (up ? NEARLY_REACH : NEARLY)), able = (m) => { const p = up ? up(m.ply) : null; return p == null || p >= REACH; };
-  return costliest(near.filter((m) => by(m.ply) && able(m))) || (up && costliest(near.filter(able))) || costliest(near.filter((m) => by(m.ply))) || top;
+  const cost = (part) => bad.filter((m) => m.swing >= top.swing * part), near = cost(up ? NEARLY_REACH : NEARLY), able = (m) => { const p = up ? up(m.ply) : null; return p == null || p >= REACH; };
+  return costliest((up ? cost(TAUGHT) : near).filter((m) => by(m.ply) && able(m))) || (up && costliest(near.filter(able))) || costliest(near.filter((m) => by(m.ply))) || top;
 }
 function costliest(list) {
   return list.reduce((w, m) => (!w || m.swing > w.swing || (m.swing === w.swing && m.ply < w.ply) ? m : w), null);
