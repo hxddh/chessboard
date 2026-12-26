@@ -227,7 +227,7 @@ export async function run() {
       const TIP_OF = { easy: "tip.diffEasy", normal: "tip.diffNormal", hard: "tip.diffHard", casual: "tip.casual" };
       const wrong = [];
       for (const p of O.PERSONAS) {
-        const want = String(O.ratingOf(p.level));
+        const want = String(O.shownOf(p.level));
         const texts = Object.entries(LINES).map(([lang, T]) => [lang + " op." + p.id + ".hello", T[p.id].hello])
           .concat(Object.entries(ctx.ChessI18n.DICT).map(([lang, d]) => { const k = TIP_OF[p.level] || "tip.diff." + p.level; return [lang + " " + k, d[k] || ""]; }));
         for (const [where, s] of texts) {
@@ -545,8 +545,22 @@ export async function run() {
     // 32.0: one origin — the placement, the dialog and the first game's rating start from the same number
     assert(seedOf({ r: 1100 }, false).r === gameOf(1100) && seedOf({ r: 1100 }, false).rd < seedOf({ r: 1100, soft: true }, false).rd &&
       seedOf(null, true).r === 500 && seedOf(null, false).r === 830, "32.0: level.js: a placement, 会走子, 没下过棋 and nothing said each have one start, on the game's scale");
-    assert(levelText({ r: 1000, rd: 150 }, (k, v) => v.join("–")) === "850–1150" && levelText({ r: 1402.3, rd: 60 }, () => "") === "1402",
-      "32.0: a level is a range until it is settled, then a number");
+    {
+      // 38.0: rated on the ladder, said on Lichess's scale (scale.js)
+      loadModule(ctx, "src/web/js/scale.js");
+      const { KNOTS, shown, ladderOf } = ctx, to50 = (x) => Math.round(x / 50) * 50;
+      assert(levelText({ r: 1400, rd: 150 }, (k, v) => v.join("–")) === to50(shown(1250)) + "–" + to50(shown(1550)) && levelText({ r: 1402.3, rd: 60 }, () => "") === String(Math.round(shown(1402.3))),
+        "32.0: a level is a range until it is settled, then a number (38.0: on Lichess's scale)");
+      const rs = Array.from({ length: 300 }, (_, i) => 200 + i * 11);
+      assert(rs.every((r, i) => !i || shown(r) >= shown(rs[i - 1])) && KNOTS.every(([a, b]) => Math.round(shown(a)) === b && Math.round(ladderOf(b)) === a) &&
+        rs.filter((r) => r > KNOTS[0][0]).every((r) => Math.abs(ladderOf(shown(r)) - r) < 0.01),
+        "38.0: the scale only ever rises, meets its knots, and leads back to where it came from");
+      const said = O.LEVELS.map(O.shownOf);
+      assert(said[0] === 400 && said.every((x, i) => !i || x > said[i - 1]), "38.0: the weakest opponent is said as 400, Lichess's floor, and each one after it as more (" + said.join(" ") + ")");
+      const sc = JSON.parse(fs.readFileSync(path.join(root, "docs/measured.json"), "utf8")).scale;
+      if (sc) for (const b of [700, 2300]) assert(KNOTS.some(([a, l]) => l === b && Math.abs(a - (sc.k0 + sc.k1 * b)) <= 1), "38.0: scale.js's " + b + " is docs/measured.json's (" + Math.round(sc.k0 + sc.k1 * b) + ")");
+      assert(sc && Object.entries(sc.check).filter(([b]) => b <= 2100).every(([b, [said]]) => Math.abs(said - b) <= 150), "38.0: on people the line was not fitted to, 700 to 2100, it is within 150");
+    }
     // a filing: two wins and a loss at 本 → 尼可, saved, and the card says so
     store.session.difficulty = "easy"; store.session.personaId = "off"; saved = 0;
     const stats = { games: [g("easy", "win"), g("easy", "win")] };
@@ -554,7 +568,7 @@ export async function run() {
     const f = ui.filed({ id: "x", level: "easy", advice: "down", after: { r: 1280 } }, stats, rec);
     assert(store.session.difficulty === "easyplus" && saved === 1 && f.next === "nico" && f.advice === null && stats.games.length === 2,
       "27.0: after a rated game, 跟着我的水平 moves one rung (本 → 尼可), saves it, and drops the 5-game advice");
-    assert(ui.adviceLine(f, "easy") === "接下来换成 尼可（" + O.ratingOf("easyplus") + "）", "27.0: …the end-of-game bar says it in one line (" + ui.adviceLine(f, "easy") + ")");
+    assert(ui.adviceLine(f, "easy") === "接下来换成 尼可（" + O.shownOf("easyplus") + "）", "27.0: …the end-of-game bar says it in one line (" + ui.adviceLine(f, "easy") + ")");
     const f2 = ui.filed({ id: "y", level: "easyplus", advice: null }, { games: stats.games.concat([rec]) }, g("easyplus", "win", { id: "y" }));
     assert(store.session.difficulty === "easyplus" && !f2.next, "27.0: …one game at the new rung moves nothing");
     store.session.oppAuto = false;

@@ -299,8 +299,8 @@ function camp(learnState) {
 
 // ----------------------------------------------- the learning file merge
 {
-  const cur = { v: 1, done: { a: true }, last: 2, eg: { done: { x: 1 }, srs: { x: { s: 0, n: 1, due: 5, ivl: 0 }, y: { s: 2, n: 3, due: 9, ivl: 3 } } } };
-  const inc = { v: 1, done: { b: true }, last: 4, eg: { done: { z: 2 }, srs: { x: { s: 1, n: 2, due: 7, ivl: 1 }, y: { s: 1, n: 2, due: 1, ivl: 1 } } } };
+  const cur = { v: 1, ord: 2, done: { a: true }, last: 2, eg: { done: { x: 1 }, srs: { x: { s: 0, n: 1, due: 5, ivl: 0 }, y: { s: 2, n: 3, due: 9, ivl: 3 } } } };
+  const inc = { v: 1, ord: 2, done: { b: true }, last: 4, eg: { done: { z: 2 }, srs: { x: { s: 1, n: 2, due: 7, ivl: 1 }, y: { s: 1, n: 2, due: 1, ivl: 1 } } } };
   const out = ChessLearning.merge({ learn: JSON.stringify(cur) }, { kind: "chessboard-learning", v: 1, data: { learn: inc } }, 100).learn;
   assert(out.done.a && out.done.b && out.last === 4, "学习文件合并：课程照旧");
   assert(out.eg.done.x === 1 && out.eg.done.z === 2, "……残局做过的取并集");

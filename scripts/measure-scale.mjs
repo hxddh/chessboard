@@ -211,7 +211,79 @@ async function run(file, out) {
 const rowsOf = (files) => files.split(",").flatMap((f) => fs.readFileSync(f, "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l)));
 const mean = (xs) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
+/** Least squares: the coefficients of the columns of X. */
+function solve(X, y) {
+  const n = X[0].length, A = Array.from({ length: n }, () => new Array(n + 1).fill(0));
+  X.forEach((x, i) => { for (let a = 0; a < n; a++) { for (let b = 0; b < n; b++) A[a][b] += x[a] * x[b]; A[a][n] += x[a] * y[i]; } });
+  for (let c = 0; c < n; c++) {
+    let p = c;
+    for (let r = c; r < n; r++) if (Math.abs(A[r][c]) > Math.abs(A[p][c])) p = r;
+    [A[c], A[p]] = [A[p], A[c]];
+    for (let r = 0; r < n; r++) if (r !== c) { const f = A[r][c] / A[c][c]; for (let k = c; k <= n; k++) A[r][k] -= f * A[c][k]; }
+  }
+  return A.map((r, i) => r[n] / r[i]);
+}
+
+/**
+ * Where on the ladder each band's people stand: the rating at which a rung
+ * gives away as much as they do. Person and rung are compared in the same
+ * position, and the bands are then put in positions of the same difficulty —
+ * two rungs' losses there are the measure of it — or a band that happens to
+ * meet sharper positions would read as weaker people.
+ */
+function standing(rows) {
+  const bands = BANDS.filter((b) => rows.some((r) => r.b === b));
+  const ctl = (r) => [r.l.normal, r.l.beginner, Math.log1p(r.l.normal), Math.log1p(r.l.beginner)];
+  const mid = ctl(rows[0]).map((_, j) => mean(rows.map((r) => ctl(r)[j])));
+  const X = rows.map((r) => bands.map((b) => (r.b === b ? 1 : 0)).concat(ctl(r).map((x, j) => x - mid[j])));
+  const D = RUNGS.map((id) => solve(X, rows.map((r) => r.h - r.l[id])).slice(0, bands.length));
+  return bands.map((b, j) => {
+    const d = D.map((x) => x[j]);
+    for (let i = 1; i < d.length; i++) d[i] = Math.max(d[i], d[i - 1]); // a stronger rung does not give away more
+    const i = d.findIndex((x) => x >= 0), r = RUNGS.map((id) => Opponents.RATING[id]);
+    if (i < 0) return r[r.length - 1];
+    if (i === 0) return r[0];
+    return r[i - 1] + (r[i] - r[i - 1]) * (0 - d[i - 1]) / (d[i] - d[i - 1] || 1);
+  });
+}
+
+/** …and the error of each, from drawing the rows again. */
+function errors(rows, n) {
+  const by = BANDS.map((b) => rows.filter((r) => r.b === b)).filter((x) => x.length);
+  let s = 38;
+  const rng = () => { s = (Math.imul(s, 1103515245) + 12345) & 0x7fffffff; return s / 0x80000000; };
+  const runs = Array.from({ length: n }, () => standing(by.flatMap((x) => x.map(() => x[Math.floor(rng() * x.length)]))));
+  return by.map((_, j) => { const v = runs.map((r) => r[j]), m = mean(v); return Math.sqrt(mean(v.map((x) => (x - m) ** 2))); });
+}
+
+function curve(fitFiles, testFiles) {
+  const fit = rowsOf(fitFiles), at = standing(fit), se = errors(fit, 100), bands = BANDS.filter((b) => fit.some((r) => r.b === b));
+  // the error is in where they stand, not in the band: a line through that, the surer bands counting more
+  const w = se.map((e) => 1 / e), [k0, k1] = solve(bands.map((b, i) => [w[i], b * w[i]]), at.map((r, i) => r * w[i]));
+  const toLichess = (r) => (r - k0) / k1;
+  console.log("fitted on", fit.length, "positions: ladder =", k0.toFixed(0), "+", k1.toFixed(3), "x Lichess");
+  bands.forEach((b, i) => console.log("  " + b, "stand at", at[i].toFixed(0), "±" + se[i].toFixed(0), "-> says", toLichess(at[i]).toFixed(0)));
+  const out = { positions: fit.length, standing: Object.fromEntries(bands.map((b, i) => [b, [Math.round(at[i]), Math.round(se[i])]])), k0: Math.round(k0), k1: Math.round(k1 * 1000) / 1000 };
+  if (!testFiles) return out;
+  const test = rowsOf(testFiles), tat = standing(test), tse = errors(test, 100);
+  let bad = 0;
+  out.check = {};
+  BANDS.filter((b) => test.some((r) => r.b === b)).forEach((b, i) => {
+    const said = toLichess(tat[i]), off = said - b, held = b <= 2100;
+    out.check[b] = [Math.round(said), Math.round(tse[i] / k1)];
+    if (held && Math.abs(off) > 150) bad++;
+    console.log((held ? (Math.abs(off) <= 150 ? "ok: " : "FAIL: ") : "     ") + b, "says", said.toFixed(0), "±" + (tse[i] / k1).toFixed(0), "(" + (off > 0 ? "+" : "") + off.toFixed(0) + ")");
+  });
+  out.checkPositions = test.length;
+  if (bad) process.exitCode = 1;
+  return out;
+}
+
 const main = path.resolve(process.argv[1] || "") === path.join(ROOT, "scripts/measure-scale.mjs");
 if (!main) { /* imported by measure-lesson.mjs */ } else if (arg("sample", "")) sample(arg("sample", ""), Number(arg("per", "2000")), arg("out", ""));
 else if (arg("in", "")) await run(arg("in", ""), arg("out", ""));
+else if (arg("fit", "")) {
+  const got = curve(arg("fit", ""), arg("test", ""));
+  if (process.argv.includes("--record")) record("scale", { what: "where people of each Lichess blitz-to-classical rating stand on the ladder, and what the fitted line says of people it was not fitted on", script: "scripts/measure-scale.mjs --fit --test --record", months: arg("months", ""), ...got });
+}
 export { engine, rowsOf, mean, BANDS, RUNGS, read, record };

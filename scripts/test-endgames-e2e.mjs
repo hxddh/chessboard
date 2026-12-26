@@ -234,14 +234,16 @@ const occ = (page, sq) => page.evaluate((q) => {
   // 9.0 S3: 学习 opens on 课程 — the camp's list is 残局's, so wait for the lesson card
   // 26.0 F (L5): the bookmark (第 2 课) is done, so 课程 goes on to the next unfinished
   // one — the same lesson 今天 recommends (planner.js nextLesson); 8.0's progress still reads
-  await until(() => page.evaluate(() => /第 3 课/.test(document.getElementById("lesson-title").textContent)), 8000);
+  // 38.0: the course begins with moving a piece, and these two lessons come later in it:
+  // the next one not done is 第 1 课, which that player never had to begin with
+  await until(() => page.evaluate(() => /第 1 课/.test(document.getElementById("lesson-title").textContent)), 8000);
   const r = await page.evaluate(() => ({ prog: document.getElementById("learn-progress").textContent, title: document.getElementById("lesson-title").textContent }));
-  assert(/2\/\d+/.test(r.prog) && /第 3 课/.test(r.title), "8.0 的教学进度照读：做过 2 课，接着第 3 课", JSON.stringify(r));
+  assert(/2\/\d+/.test(r.prog) && /第 1 课/.test(r.title), "8.0 的教学进度照读：做过 2 课，接着新顺序里还没做的第一课", JSON.stringify(r));
   await page.click('#rail button[data-view="me"]');
   const meta = await until(() => page.evaluate(() => document.getElementById("eg-meta").textContent), 6000);
   assert(meta === "0/90", "……训练营从 0/90 开始", meta);
   const lk = await learnKey(page);
-  assert(lk && lk.done.board && lk.done.squares && lk.last === 2, "……存回去的 learn 键没丢东西（书签跟着打开的第 3 课）", JSON.stringify(lk));
+  assert(lk && lk.done.board && lk.done.squares && lk.last === 0, "……存回去的 learn 键没丢东西（书签跟着打开的那一课）", JSON.stringify(lk));
   assert(!errs.length, "旧存档：页面没有报错", errs.join(" / "));
   await ctx.close();
 }

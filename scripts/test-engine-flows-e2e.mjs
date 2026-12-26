@@ -87,6 +87,7 @@ import { ChessMistakes } from "../src/web/js/mistakes.js";
 import os from "os";
 import { GAMES } from "./fixtures/corpus.mjs";
 import { read as readMeasured, record, RECORDING } from "./measurements.mjs";
+import { loadAppModules } from "./lib/app-module.mjs";
 import { makeScenarioGate } from "./e2e-shard.mjs";
 
 // 9.0 M2: the mistakes list is in the review's second layer, 「完整报告」,
@@ -341,15 +342,25 @@ const readAn = (page) => page.evaluate(() => {
   };
 });
 
+const { shown } = loadAppModules(["src/web/js/scale.js"]); // 38.0: what a rating is said as
 const minesOf = (page) => page.evaluate(() =>
   (JSON.parse(localStorage.getItem("chess.mines") || "null") || { list: [] }).list);
+
+/** 38.0: 「你在棋谱里的名字」 is in 设置 → 数据: go there, type it, leave the field, and come back to 我的. */
+async function nameMe(page, name) {
+  await page.click('#rail button[data-view="settings"]');
+  await page.click("#cat-data");
+  await page.click("#lib-names");
+  await page.keyboard.type(name);
+  await page.keyboard.press("Tab");
+  await page.click('#rail button[data-view="me"]');
+}
 
 /** Import LIB_PGN into the library, claim hxddh's games and run the pass to the end. */
 async function libraryPass(page, file) {
   await page.click('#rail button[data-view="me"]');
   await importVia(page, "#lib-import", LIB_PGN, file);
-  await page.click("#lib-names");
-  await page.keyboard.type("hxddh");
+  await nameMe(page, "hxddh");
   await page.click("#lib-analyse");
   return until(async () => {
     const x = await libOf(page);
@@ -598,8 +609,7 @@ await scenario("棋谱库", async () => {
   await importVia(page, "#lib-import", LIB_PGN, "flows-lib.pgn");
   // the real path (v7-6-plan §6): type the name and go straight for 分析 —
   // the field's `change` fires on the way, as focus leaves it for the button
-  await page.click("#lib-names");
-  await page.keyboard.type("hxddh");
+  await nameMe(page, "hxddh");
   const lib = () => libOf(page);
   let l = await lib();
   assert(l && l.games.length === 3, "棋谱库：三局进库", l && l.games.length);
@@ -726,8 +736,7 @@ await scenario("持续分析+棋谱库", async () => {
   assert(!!(await until(livePv, 6000, 100)), "持续分析+棋谱库：持续分析先跑起来了");
   await page.click('#rail button[data-view="me"]');
   await importVia(page, "#lib-import", LIB_PGN, "flows-lib-live.pgn");
-  await page.click("#lib-names");
-  await page.keyboard.type("hxddh");
+  await nameMe(page, "hxddh");
   await page.click("#lib-analyse");
   const lib = () => libOf(page);
   // mid-pass: wait for the first game to be filed, then step back one move
@@ -1884,8 +1893,8 @@ await scenario("跟着我的水平", async () => {
   await resign(page);
   const after = await filedOf(page);
   const s2 = await page.evaluate(() => JSON.parse(localStorage.getItem("chess.settings") || "{}"));
-  assert(after.last && after.last.r === "loss" && after.last.diff === "easy" && /接下来换成 尼可（1378）/.test(after.rate) && s2.difficulty === "easyplus",
-    "跟着我的水平：三盘赢两盘，自动升一档，终局条上一句「接下来换成 尼可（1378）」", JSON.stringify({ rate: after.rate, diff: s2.difficulty }));
+  assert(after.last && after.last.r === "loss" && after.last.diff === "easy" && after.rate.includes("接下来换成 尼可（" + Math.round(shown(1378)) + "）") && s2.difficulty === "easyplus",
+    "跟着我的水平：三盘赢两盘，自动升一档，终局条上一句「接下来换成 尼可（…）」", JSON.stringify({ rate: after.rate, diff: s2.difficulty }));
   // the dialog: on 尼可, auto on; a card turns it off, the entry back on; Esc keeps the settings
   await page.keyboard.press("n");
   await page.waitForTimeout(400);
@@ -2031,8 +2040,7 @@ const F4_VIEW = { viewport: { width: 900, height: 700 } };
 async function startBgPass(page, back) {
   await page.click('#rail button[data-view="me"]');
   await importVia(page, "#lib-import", BG_PGN, "flows-bg.pgn");
-  await page.click("#lib-names");
-  await page.keyboard.type("hxddh");
+  await nameMe(page, "hxddh");
   await page.click("#lib-analyse");
   const on = await until(() => page.evaluate(() => window.__at.some((x) => x[1] === "go nodes 90000")), 30000, 100);
   if (back) { await page.click('#rail button[data-view="play"]'); await page.waitForTimeout(400); }
@@ -2292,7 +2300,7 @@ await scenario("Maia对手", async () => {
 // --- 32.0: 零基础到 1000 分 ------------------------------------------------------
 
 const LESSON_ROAD = ["board", "setup", "howtomove", "pawn", "rook", "bishop", "knight", "queen", "king", "check", "mate"];
-const learnt = (ids, at) => JSON.stringify({ v: 1, done: Object.fromEntries(ids.map((id) => [id, 1])), last: 0, ...(at ? { at } : {}) });
+const learnt = (ids, at) => JSON.stringify({ v: 1, done: Object.fromEntries(ids.map((id) => [id, 1])), last: 0, ord: 2, ...(at ? { at } : {}) });
 const FRESH = { mode: "learn", ob: { n: 1, done: true, fresh: true } };
 const nameAbove = (page) => page.evaluate(() => {
   return ["black-role", "black-level"].map((id) => document.getElementById(id).textContent.trim()).join(" ");
@@ -2343,7 +2351,7 @@ await scenario("帮忙不计分", async () => {
 await scenario("小对局", async () => {
   // 兵's last task: pawns against pawns, to the far rank. Any legal move is
   // answered; the board never leaves the lesson, whoever gets there first.
-  const { ctx, page, errs } = await openPage(FRESH, { "chess.learn": learnt(["board", "setup", "howtomove"], { id: "pawn", ti: 3 }) });
+  const { ctx, page, errs } = await openPage(FRESH, { "chess.learn": learnt(["howtomove", "rook", "bishop", "queen", "king", "knight"], { id: "pawn", ti: 3 }) });
   const at = () => page.evaluate(() => window.__chess.lesson());
   const start = await until(at, 8000);
   assert(!!start && !/[qrbn]/i.test(start.split(" ")[0]), "小对局：兵课最后一题摆出来的只有兵和王（" + start + "）");

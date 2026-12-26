@@ -4,7 +4,7 @@
  * The rungs were measured against each other (scripts/test-ladder.mjs), so a
  * rating here has always been a distance on the app's own ladder — right for
  * working out a game, and nobody's idea of a rating: people of 700 on Lichess
- * play about as well as a rung this ladder calls 1,150. 38.0 measured where
+ * play about as well as a rung this ladder calls 1,100. 38.0 measured where
  * the rungs stand among people (scripts/measure-scale.mjs) and says that.
  *
  * Only what is said changed. Games are still rated on the ladder, where the
@@ -19,7 +19,7 @@
  */
 
 /** [on the ladder, on Lichess]: docs/measured.json `scale` (npm run test holds them together). */
-export const KNOTS = [[605, 400], [1150, 700], [1790, 2300]];
+export const KNOTS = [[605, 400], [1119, 700], [1861, 2300]];
 
 /** A rating on the ladder, as Lichess would say it. */
 export function shown(r) {

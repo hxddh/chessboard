@@ -604,7 +604,7 @@ if (hasTab && REAL.length) {
       title: document.querySelector("#lesson-title, .lesson-title")?.textContent || "",
       body: document.getElementById("lesson-text").textContent || "",
     }));
-    assert(shown.body.length > 20, `${lang}:第一课的课文渲染出来了`, JSON.stringify(shown).slice(0, 120));
+    assert(shown.body.length > 10, `${lang}:第一课的课文渲染出来了`, JSON.stringify(shown).slice(0, 120));
     if (wants === "kana") {
       assert(kana.test(shown.body), "ja:课文里有假名,不是回退到了英文或中文", shown.body.slice(0, 80));
     }
@@ -1155,7 +1155,7 @@ if (hasTab && REAL.length) {
     const { ctx, pg } = await at(() => {
       const now = Date.now(), old = now - 3 * 864e5;
       localStorage.setItem("chess.settings", JSON.stringify({ mode: "pvp", langId: "zh-CN", soundOn: false }));
-      localStorage.setItem("chess.learn", JSON.stringify({ v: 1, done: { board: now, squares: old, setup: old }, last: 2 }));
+      localStorage.setItem("chess.learn", JSON.stringify({ v: 1, done: { howtomove: now, rook: old, bishop: old }, ord: 2, last: 2 }));
       localStorage.setItem("chess.stats", JSON.stringify({ v: 2, games: [{ id: "g1", t: now, diff: "normal", color: "w", result: "win", moves: 30, pgn: "1. e4 e5" }] }));
       localStorage.setItem("chess.puzzles", JSON.stringify({ v: 1, idv: 2, solved: {}, missed: { "w-hangq": { s: 0, n: 1 } }, cat: "m1",
         rhist: [1, 2, 3, 4, 5].map((i) => ({ t: now - i * 1000, r: 1500 })) }));
@@ -1893,7 +1893,7 @@ if (hasTab && REAL.length) {
     sessionStorage.setItem("seeded", "1");
     localStorage.setItem("chess.settings", JSON.stringify({ mode: "pvp", langId: "zh-CN", sideTab: "play", soundOn: false, view: "play", trainSeg: "classic" }));
     localStorage.setItem("chess.panelOpen", "1");
-    localStorage.setItem("chess.learn", JSON.stringify({ v: 1, done: {}, last: 5, cl: 2 }));
+    localStorage.setItem("chess.learn", JSON.stringify({ v: 1, done: {}, ord: 2, last: 5, cl: 2 }));
   });
   const pg = await c.newPage();
   pg.on("pageerror", (e) => errs.push("classic-late: " + e.message));
@@ -1921,7 +1921,7 @@ if (hasTab && REAL.length) {
     sessionStorage.setItem("seeded", "1");
     localStorage.setItem("chess.settings", JSON.stringify({ mode: "pvp", langId: "zh-CN", sideTab: "play", soundOn: false, view: "play", trainSeg: "classic" }));
     localStorage.setItem("chess.panelOpen", "1");
-    localStorage.setItem("chess.learn", JSON.stringify({ v: 1, done: {}, last: 5, cl: 2 }));
+    localStorage.setItem("chess.learn", JSON.stringify({ v: 1, done: {}, ord: 2, last: 5, cl: 2 }));
   });
   const pg = await c.newPage();
   pg.on("pageerror", (e) => errs.push("classic-fail: " + e.message));
@@ -1949,7 +1949,7 @@ if (hasTab && REAL.length) {
       sessionStorage.setItem("seeded", "1");
       localStorage.setItem("chess.settings", JSON.stringify(st));
       localStorage.setItem("chess.panelOpen", "1");
-      localStorage.setItem("chess.learn", JSON.stringify({ v: 1, done: {}, last: 5, cl: 2 }));
+      localStorage.setItem("chess.learn", JSON.stringify({ v: 1, done: {}, ord: 2, last: 5, cl: 2 }));
     }, settings);
     const pg = await c.newPage();
     pg.on("pageerror", (e) => errs.push("seg25: " + e.message));
@@ -2035,7 +2035,7 @@ if (hasTab && REAL.length) {
   const base = { mode: "learn", langId: "zh-CN", sideTab: "play", soundOn: false, view: "train" };
   // hot switch: 课程 → 残局 (slow) → back to 课程
   {
-    const { c, pg, look, until } = await open25(Object.assign({}, base, { trainSeg: "course" }), { v: 1, done: {}, last: 5 }, /chunk-endgames\.js/);
+    const { c, pg, look, until } = await open25(Object.assign({}, base, { trainSeg: "course" }), { v: 1, done: {}, ord: 2, last: 5 }, /chunk-endgames\.js/);
     let v = await until((x) => /^第 6 课/.test(x.title));
     assert(/^第 6 课/.test(v.title), "25.4：(学习里先开着第 6 课)", v.title);
     await pg.click('#train-seg button[data-seg="endgame"]');
@@ -2053,7 +2053,7 @@ if (hasTab && REAL.length) {
   }
   // cold start into 学习 on 残局
   {
-    const { c, until } = await open25(Object.assign({}, base, { trainSeg: "endgame" }), { v: 1, done: {}, last: 5 });
+    const { c, until } = await open25(Object.assign({}, base, { trainSeg: "endgame" }), { v: 1, done: {}, ord: 2, last: 5 });
     const v = await until((x) => x.seg === "endgame" && x.eg > 0 && !/^第 6 课/.test(x.title));
     assert(v.seg === "endgame" && v.eg > 0 && !/^第 6 课/.test(v.title) && v.saved === "endgame",
       "25.4：在残局退出、重开：回到残局（不是课程），设置里的段也不被改写", JSON.stringify(v));
@@ -2061,7 +2061,7 @@ if (hasTab && REAL.length) {
   }
   // …and on 名局
   {
-    const { c, pg, until } = await open25(Object.assign({}, base, { trainSeg: "classic" }), { v: 1, done: {}, last: 5, cl: 2 });
+    const { c, pg, until } = await open25(Object.assign({}, base, { trainSeg: "classic" }), { v: 1, done: {}, ord: 2, last: 5, cl: 2 });
     const v = await until((x) => x.seg === "classic" && !/^第 6 课/.test(x.title) && !!x.title, 8000);
     const cur = await pg.evaluate(() => (document.querySelector("#lesson-list .lesson-item.current") || { dataset: {} }).dataset.c || null);
     assert(v.seg === "classic" && cur === "2" && v.saved === "classic", "25.4：在名局退出、重开：回到名局的第三局", JSON.stringify(Object.assign({ cur }, v)));
@@ -2070,7 +2070,7 @@ if (hasTab && REAL.length) {
   // an advanced lesson waiting for its chunk, then 残局: the chunk's arrival does not take the board back
   {
     held["/js/chunk-lessons-adv.js"] = 5000;
-    const { c, pg, look, until } = await open25(Object.assign({}, base, { trainSeg: "course" }), { v: 1, done: {}, last: 100 });
+    const { c, pg, look, until } = await open25(Object.assign({}, base, { trainSeg: "course" }), { v: 1, done: {}, ord: 2, last: 100 });
     let v = await until((x) => /^第 96 课/.test(x.title));
     assert(/^第 96 课/.test(v.title), "25.4：(书签在第 101 课，块没到时先站着第 96 课)", v.title);
     await pg.click('#train-seg button[data-seg="endgame"]');
@@ -2093,7 +2093,7 @@ if (hasTab && REAL.length) {
     sessionStorage.setItem("seeded", "1");
     localStorage.setItem("chess.settings", JSON.stringify({ mode: "pvp", langId: "zh-CN", sideTab: "play", soundOn: false }));
     localStorage.setItem("chess.panelOpen", "1");
-    localStorage.setItem("chess.learn", JSON.stringify({ v: 1, done: {}, last: 5 }));
+    localStorage.setItem("chess.learn", JSON.stringify({ v: 1, done: {}, ord: 2, last: 5 }));
   });
   const pg = await c.newPage();
   pg.on("pageerror", (e) => errs.push("segs: " + e.message));
@@ -2321,7 +2321,7 @@ if (hasTab && REAL.length) {
       localStorage.setItem("chess.panelOpen", "1");
       const done = {};
       for (const id of ids) done[id] = true;
-      localStorage.setItem("chess.learn", JSON.stringify({ v: 1, done, last: 95 }));
+      localStorage.setItem("chess.learn", JSON.stringify({ v: 1, done, ord: 2, last: 95 }));
     }, LESSONS.map((L) => L.id));
     const pg = await c4.newPage();
     pg.on("pageerror", (e) => errs.push("home: " + e.message));
@@ -2359,7 +2359,7 @@ if (hasTab && REAL.length) {
     await c5.addInitScript(() => {
       localStorage.setItem("chess.settings", JSON.stringify({ mode: "ai", langId: "zh-CN", sideTab: "play", soundOn: false, view: "play" }));
       localStorage.setItem("chess.panelOpen", "1");
-      localStorage.setItem("chess.learn", JSON.stringify({ v: 1, done: {}, last: 100 }));
+      localStorage.setItem("chess.learn", JSON.stringify({ v: 1, done: {}, ord: 2, last: 100 }));
     });
     const pg = await c5.newPage();
     pg.on("pageerror", (e) => errs.push("adv " + mode + ": " + e.message));

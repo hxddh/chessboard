@@ -639,8 +639,8 @@ export function createLibraryUI(d) {
     // during a pass, under 暂停分析: nothing above those buttons may change
     // height here, or WebKit loses the click.
     // 38.0: how many of them are yours is said where the name is typed (设置 →
-    // 数据). Here one line at most: what is running, else what is in the way,
-    // else what is still to be had.
+    // 数据). Here what is running, else what is in the way,
+    // and what is still to be had.
     const claimed = list.filter((g) => g.side).length;
     const count = doc.getElementById("lib-names-count");
     if (count) {
@@ -685,7 +685,7 @@ export function createLibraryUI(d) {
       if (stuck && !run) line(tf("lib.unplayable", [stuck]));
       // 7.2 A1: the other queue — analysed, but only at scan depth
       const shallow = Library.deepenable(list, LIB_DEEP_BUDGET).length;
-      if (!run && shallow && !lines.length) line(tf("lib.deepable", [shallow]));
+      if (!run && shallow && lines.length < 2) line(tf("lib.deepable", [shallow]));
     }
     const status = doc.getElementById("lib-status");
     if (status) putLines(status, lines);

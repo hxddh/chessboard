@@ -236,10 +236,10 @@ export function createAnalysis(d) {
     // 35.0: the one move this review is about, chosen here once (review-grade.js
     // oneThing) — the lesson, the board and the drill are all that move
     const mine = youSide(store); // 37.0: a library game's you as well
-    const km = mine ? Grade.keyMoments({ sans: h, scalars, bests, seconds: p.seconds || [] }, grades, fens[0].split(" ")[1], (i) => i)[mine] : [];
-    const reach = await reachIn(pass, km);
+    const km = Grade.keyMoments({ sans: h, scalars, bests, seconds: p.seconds || [] }, grades, fens[0].split(" ")[1], (i) => i), list = mine ? km[mine] : [];
+    const reach = await reachIn(pass, list);
     if (game.pgn() !== sig) { store.session.analyzing = false; store.session.analyzeProgress = ""; setAnalyzeUI(); return; }
-    const one = Grade.oneThing(km, (i) => ChessExplain.hasReason(pass, i, Chess), reach && ((i) => (reach.get(i) || {}).up)), had = one && reach && reach.get(one.ply);
+    const one = Grade.oneThing(list, (i) => ChessExplain.hasReason(pass, i, Chess), reach && ((i) => (reach.get(i) || {}).up)), had = one && reach && reach.get(one.ply);
     // `v: 2` marks a node-limited, deepened, graded pass: analysis-store.js
     // never lets an earlier record (timed, ungraded) stand in for one
     const an = store.session.analysis = { sig, scalars, tags, pvs, bests, linesAt, depths, budget: perMove, acc: accuracyFrom(fens, scalars),
