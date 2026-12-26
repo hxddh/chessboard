@@ -44,6 +44,10 @@ if (!rootArg) {
   if (!fs.existsSync(src) || fs.statSync(src).size <= 2000000) {
     execFileSync(process.execPath, [path.join(HERE, "gen-engine-src.mjs")], { stdio: "inherit" });
   }
+  // 38.0: …and the opponents' weights, which the self-test now asks for a move; a clean checkout has neither
+  if (!fs.existsSync(path.join(ROOT, "js", "maia-3.js"))) {
+    execFileSync(process.execPath, [path.join(HERE, "gen-maia-src.mjs")], { stdio: "inherit" });
+  }
 }
 
 const { launchBrowser, ENGINE } = await import("./e2e-browser.mjs");
@@ -66,7 +70,11 @@ const server = http.createServer((req, res) => {
   // 7.6 self-test: the shipped page with its eco chunk missing
   const nochunk = p.startsWith("/nochunk/");
   if (nochunk) p = p.slice("/nochunk".length);
+  // 38.0: the shipped page with the opponents' weights missing
+  const nomaia = p.startsWith("/nomaia/");
+  if (nomaia) p = p.slice("/nomaia".length);
   if (p === "/") p = "/index.html";
+  if (nomaia && p === "/js/maia-3.js") { res.writeHead(404); res.end(); return; }
   if (nochunk && p === "/js/chunk-eco.js") { res.writeHead(404); res.end(); return; }
   if (broken && p === "/js/engine-src.js") {
     res.writeHead(200, { "content-type": "text/javascript" });
@@ -359,6 +367,7 @@ const [selfOk, selfOk2] = await selftestPage("", { reloads: 1 });
 const selfBad = await selftestPage("/broken");
 const selfNoWrite = await selftestPage("", { appdataWrite: "reject" });
 const selfNoChunk = await selftestPage("/nochunk");
+const selfNoMaia = await selftestPage("/nomaia");
 const selfNoFileCmds = await selftestPage("", { fileCommands: false });
 const selfLateLang = await selftestPage("", { lateLang: true });
 console.log("自检 · 原样:", JSON.stringify(brief(selfOk)));
@@ -371,7 +380,7 @@ console.log("自检 · 语言块没有同步加载:", JSON.stringify(brief(selfL
 assert(!!selfOk && selfOk.ok === true && typeof selfOk.move === "string" && selfOk.move.length >= 2,
   "自检（页面这一半）：原样页面报告 ok，并给出一步合法着法");
 assert(["engine", "opponent", "appdata", "chunk", "restart", "sound", "idb", "chunkSync", "nativeIo"].every((k) => passed(selfOk, k)) && !selfOk.err,
-  "自检：原样页面八项（engine、appdata、chunk、restart、sound、idb、chunkSync、nativeIo）分别报告通过");
+  "自检：原样页面九项（engine、opponent、appdata、chunk、restart、sound、idb、chunkSync、nativeIo）分别报告通过");
 // v8-1-plan N3 — the page half of the three new checks
 assert(!!selfOk && !!selfOk2 && selfOk.checks.idb.found == null && selfOk2.checks.idb.found === selfOk.checks.idb.wrote,
   "自检：idb 第二次启动读回了第一次写进 chessboard.games 的标记(" + (selfOk2 && selfOk2.checks.idb.found) + ")");
@@ -404,6 +413,10 @@ assert(!!selfNoWrite && selfNoWrite.ok === false && !passed(selfNoWrite, "appdat
 assert(!!selfNoChunk && selfNoChunk.ok === false && !passed(selfNoChunk, "chunk") && passed(selfNoChunk, "engine") &&
   /^chunk: .*chunk-eco\.js/.test(selfNoChunk.err || ""),
   "自检：eco 分块加载不到时 ok:false，err 点名 chunk 和那个文件");
+// 38.0: a rung whose net did not load still plays (Stockfish's row), so only the self-test can say so
+assert(!!selfNoMaia && selfNoMaia.ok === false && !passed(selfNoMaia, "opponent") && passed(selfNoMaia, "engine") && passed(selfNoMaia, "chunk") &&
+  /^opponent: .*Maia-3 did not answer/.test(selfNoMaia.err || ""),
+  "自检：Maia‑3 的权重加载不到、由 Stockfish 顶上时 ok:false，err 点名 opponent(" + (selfNoMaia && selfNoMaia.err) + ")");
 
 assert(shipped.plies >= 2, "原样页面里，人机走 1. e4，引擎应了一手(" + ENGINE + ")");
 assert(!shipped.errs.length, "…页面上没有报错");
