@@ -15,11 +15,9 @@
  */
   export const CHESS_LESSONS_EN = {
     board: {
-      part: "The board", title: "Squares and coordinates",
+      part: "Before your first game", title: "Every square has a name",
       text: [
-        "Chess is played on an 8×8 board of 64 squares, light and dark alternating.",
-        "From White's side: the rows across are ranks, numbered 1–8 from near to far; the columns are files, lettered a–h from left to right. Every square is named by its file and rank, e.g. e4.",
-        "When you set the board up, the near right-hand corner (h1) must be a light square.",
+        "Letter first, then number: where the e-file meets the 4th rank is e4.",
       ],
       tasks: [{
         prompt: "Find the named squares on the board",
@@ -32,7 +30,7 @@
       }],
     },
     squares: {
-      part: "The board", title: "Light squares and dark",
+      part: "Rules and results", title: "Light squares and dark",
       text: [
         "Thirty-two squares are light and thirty-two dark, alternating along every rank and file — which means **every square on a given diagonal is the same colour**.",
         "That is not decoration; it decides a piece's whole life. **A bishop only moves diagonally, so it stays on one colour from first move to last.** Your two bishops cover one colour each; only together do they cover the board.",
@@ -49,11 +47,9 @@
       ],
     },
     setup: {
-      part: "The board", title: "Setting the board up",
+      part: "Before your first game", title: "Setting up the board",
       text: [
-        "Each side has 16 men: 8 pawns, 2 rooks, 2 knights, 2 bishops, 1 queen, 1 king.",
-        "On the back rank, from the corner inwards: rook, knight, bishop. The queen goes on her own colour (white queen on light d1, black queen on dark d8), the king takes the e-file, and the pawns line up in front.",
-        "If the order will not stick, remember it as: **rooks in the corners, knights beside them, bishops next to the knights** — which leaves the middle two squares for queen and king. The queen picks her colour; the king takes what is left.",
+        "Rooks in the corners, then knights, then bishops. The white queen stands on a light square, the black queen on a dark one, each with her king beside her.",
       ],
       tasks: [{
         prompt: "Get to know the pieces",
@@ -66,7 +62,7 @@
       }],
     },
     pieces: {
-      part: "The board", title: "Six pieces, and what each is worth",
+      part: "Captures and value", title: "Six pieces, and what each is worth",
       text: [
         "The six pieces differ enormously in strength. Players estimate with a set of conventional **values**, counted in pawns:",
         "**Pawn 1 · Knight 3 · Bishop 3 · Rook 5 · Queen 9.** The king has no price — lose him and the game is over, so he is never traded.",
@@ -83,7 +79,7 @@
       }],
     },
     turns: {
-      part: "The board", title: "Taking turns: White moves first",
+      part: "Rules and results", title: "Taking turns: White moves first",
       text: [
         "The two players alternate. **You move exactly one piece, and you must move** — passing is not allowed, a rule that becomes deadly serious in the endgame.",
         "**White goes first.** One white move plus one black move makes a move pair, written \"1. e4 e5\" — the number in front is the move number.",
@@ -98,21 +94,18 @@
       ],
     },
     howtomove: {
-      part: "The board", title: "How to actually move a piece here",
+      part: "Before your first game", title: "Your first move",
       text: [
-        "Either way works: **click the piece, then click the destination**, or simply **drag** it across.",
-        "Once a piece is selected the board lights up every square it can reach. Picked the wrong piece? Click somewhere else to deselect — that does not count as a move.",
-        "And if you really do play a mistake, you can take it back: **⌘Z / Ctrl+Z**. Inside a lesson a wrong move is undone for you with a hint, so experiment freely.",
+        "Click the rook, then click the star.",
+        "Dragging it works too.",
       ],
-      tasks: [{
-        prompt: "Try it: select a centre pawn or a knight and develop it (e4, d4, Nf3 or Nc3 all count)",
-        retry: "Click the piece first — its squares light up — then click one of them",
-      },
-        { prompt: "Do it once more with a different piece — take the star with a knight (it hops out between the pawns)" },
+      tasks: [
+        { prompt: "Move the rook to the star" },
+        { prompt: "Two more moves: right first, then down" },
       ],
     },
     goal: {
-      part: "The board", title: "Winning is checkmate, not capturing everything",
+      part: "Rules and results", title: "Winning is checkmate, not capturing everything",
       text: [
         "**Capturing all the enemy pieces is not the goal, and it never happens.** There is one goal: **checkmate** the enemy king — he is under attack, and all three escapes (**move, block, capture**) are gone.",
         "The king is never actually captured; the game ends the moment mate arrives. That is why he has no value and can never be traded.",
@@ -127,80 +120,73 @@
       ],
     },
     pawn: {
-      part: "How the pieces move", title: "Pawn: forward to move, diagonal to take",
+      part: "Before your first game", title: "Pawns go forward and take sideways",
       text: [
-        "A pawn moves one square straight forward and can never go back.",
-        "On its very first move it may go two squares instead.",
-        "It captures differently: one square diagonally forward — never straight ahead.",
+        "One square at a time, two on the first move, never back. They take diagonally.",
       ],
       tasks: [
-        { prompt: "With the e2 pawn: capture the black pawn on d3 diagonally, then march up to d5, clearing a star each step" },
-        { prompt: "This pawn has not moved yet — use its first-move privilege to jump straight to a4" },
-        { prompt: "The e4 pawn is blocked by the e5 pawn — it cannot move straight (select it and see: e5 never lights up). Capture on d5 instead" },
-        { prompt: "The pawn war: only pawns move, and you go first — the first pawn to reach the last rank wins" },
+        { prompt: "Take the black pawn diagonally, then keep going forward" },
+        { prompt: "This pawn has not moved yet: go two squares at once" },
+        { prompt: "The way forward is blocked: take diagonally instead" },
+        { prompt: "Only pawns move, and you go first: the first pawn across wins" },
       ],
     },
     rook: {
-      part: "How the pieces move", title: "Rook: straight lines",
+      part: "Before your first game", title: "The rook goes straight",
       text: [
-        "The rook moves any distance along a rank or file, but cannot jump over pieces.",
-        "Rooks are heavy pieces, devastating in the endgame — and they also take part in castling (coming later).",
+        "Across or up and down, as far as it likes, but never over another piece.",
       ],
       tasks: [
         { prompt: "Use the rook's straight lines to collect all three stars" },
-        { prompt: "Your own pawn on c4 blocks the direct route — rooks cannot jump, so go around: h1 → h7 → c7" },
-        { prompt: "Capturing works just like moving: take the d3 pawn, sweep across to h3, then finish on h6" },
-        { prompt: "Rook against pawns: you have one rook, only their pawns move — take all three before one gets to the last rank" },
+        { prompt: "Your own pawn is in the way: go around it" },
+        { prompt: "Taking works just like moving: take both pawns, then go to the last star" },
+        { prompt: "Rook against three pawns: only their pawns move. Take all three before one gets across" },
       ],
     },
     bishop: {
-      part: "How the pieces move", title: "Bishop: diagonals",
+      part: "Before your first game", title: "The bishop goes diagonally",
       text: [
-        "The bishop moves any distance along a diagonal, and cannot jump over pieces.",
-        "Each bishop is stuck on one colour of square for the whole game — you start with one light-squared and one dark-squared bishop.",
+        "As far as it likes. A bishop that starts on a light square stays on light squares all game.",
       ],
       tasks: [
-        { prompt: "Use the bishop's diagonals to collect both stars" },
-        { prompt: "The a1–h8 diagonal is the bishop's highway: stop on d4, run to h8, then come back to c3" },
-        { prompt: "A dark-squared bishop only ever takes on dark squares: win the g3 pawn, then the far-off c7 pawn — the b3 pawn sits on a light square and is forever out of reach" },
+        { prompt: "Collect both stars with the bishop" },
+        { prompt: "Run up and down the long diagonal for all three stars" },
+        { prompt: "Take two pawns. The third stands on a light square, where this bishop can never go" },
       ],
     },
     knight: {
-      part: "How the pieces move", title: "Knight: the L-shape",
+      part: "Before your first game", title: "The knight jumps",
       text: [
-        "The knight moves in an L: two squares in a straight line, then one to the side (eight directions in all).",
-        "It is the only piece that jumps over others — nothing can block it.",
+        "Two squares straight, then one to the side. Only the knight can jump over pieces.",
       ],
       tasks: [
-        { prompt: "Hop the knight through all three stars" },
-        { prompt: "Boxed in by your own pawns? No matter — knights jump. Collect three stars from inside the crowd" },
-        { prompt: "Knights need planning: reach the star on e5 in two hops (work out the stepping stone before you move)" },
-        { prompt: "Knight and pawns: four pawns each, and you have a knight besides — take pawns with it, block their way, and get a pawn of yours to the last rank first" },
+        { prompt: "Hop over all three stars" },
+        { prompt: "Boxed in by your own pawns? Jump out, and collect three stars" },
+        { prompt: "Reach the star in two hops: pick the stepping stone first" },
+        { prompt: "Four pawns each, and you have a knight too: take pawns, block their way, and get a pawn across first" },
       ],
     },
     queen: {
-      part: "How the pieces move", title: "Queen: rook plus bishop",
+      part: "Before your first game", title: "The queen does both",
       text: [
-        "The queen = rook + bishop: any distance along ranks, files or diagonals, without jumping.",
-        "She is the strongest piece, which is exactly why losing her for nothing hurts most — don't bring her out too early.",
+        "She moves like a rook and like a bishop. She is the strongest piece, and the worst one to lose.",
       ],
       tasks: [
-        { prompt: "Take one star each with a straight, a vertical and a diagonal queen move" },
-        { prompt: "Combine her powers: diagonally to b4, straight up to take the b7 pawn, then diagonally out to g2" },
-        { prompt: "Harvest time: all four stars sit on black pawns — take them in the order e4 → c6 → c4 → e6" },
-        { prompt: "Queen against pawns: one queen, five pawns — take them all, and never stop where a pawn can take her" },
+        { prompt: "One star each: across, up and down, and diagonally" },
+        { prompt: "Diagonally, then straight to take the pawn, then diagonally again" },
+        { prompt: "All four stars sit on black pawns: take them all" },
+        { prompt: "Queen against five pawns: take them all, and never stop where a pawn can take her" },
       ],
     },
     king: {
-      part: "How the pieces move", title: "King: one square at a time",
+      part: "Before your first game", title: "The king takes one step",
       text: [
-        "The king moves one square in any direction.",
-        "He may never step onto a square the opponent attacks — you cannot move into check. Look after him: if he is checkmated, the game is over.",
+        "Any direction, but never onto a square where he could be taken.",
       ],
-      tasks: [{ prompt: "Walk the king one step at a time across all three stars" }],
+      tasks: [{ prompt: "Walk over all three stars, one step at a time" }],
     },
     kingsafe: {
-      part: "How the pieces move", title: "Where the king may not go",
+      part: "Rules and results", title: "Where the king may not go",
       text: [
         "The king can never move onto an attacked square — when you select him, those squares simply do not light up.",
         "Try it: the black rook covers a whole rank and file, so the king has to go the long way round, on the side where your own pawn blocks the rook's fire.",
@@ -314,17 +300,17 @@
       ],
     },
     check: {
-      part: "Rules and results", title: "Check and how to answer it",
+      part: "Before your first game", title: "Check",
       text: [
-        "Attacking the enemy king is check. The checked side must deal with it immediately, and there are only three ways: move the king, block the line, or capture the checking piece.",
-        "There is no \"ignoring\" a check — the board will only ever offer you legal replies.",
+        "Attacking the enemy king is called check.",
+        "The king must get out of it at once: move away, block, or take the attacker.",
       ],
       tasks: [
-        { prompt: "Play one queen move that gives check to the black king (more than one works)",
+        { prompt: "Give check with the queen (more than one way)",
           retry: "That move does not attack the black king — try again" },
-        { prompt: "Your king is in check from the black rook! Answers one and two: move the king, or block with the bishop",
+        { prompt: "The rook gives check to your king: move away, or block with the bishop",
           retry: "In check there are only three roads: move the king (d1/d2/f1/f2), block on the e-file with the bishop (Be3), or capture the attacker. The board will not let you play anything else" },
-        { prompt: "Checked by the rook again! This time use answer three — capture the attacker with your rook on a8",
+        { prompt: "Check again: this time take the attacker with your rook",
           retry: "Taking the black rook on e8 ends the check for good" },
       ],
     },
@@ -395,16 +381,14 @@
       ],
     },
     mate: {
-      part: "Rules and results", title: "Checkmate: ending the game",
+      part: "Before your first game", title: "Checkmate wins",
       text: [
-        "In check with no legal answer at all = checkmate. The game ends at once and the mating side wins.",
-        "One of the most common patterns is the back-rank mate: the king is boxed in by his own pawns and a heavy piece checks along the last rank.",
-        "Want more mating practice? Go to Puzzles — mate-in-one and mate-in-two sets are waiting.",
+        "In check, with no way to move, block or take: the game is over.",
       ],
       tasks: [
-        { prompt: "Mate in one: the black king is trapped on the back rank by his own pawns",
+        { prompt: "Mate in one: the black king is shut in by his own pawns",
           retry: "Not mate yet — think about the back rank" },
-        { prompt: "Mate in one: your king is already close by, finish with the queen",
+        { prompt: "Mate in one: use the queen, with your king guarding her",
           retry: "Not mate yet — the queen must give check *and* be defended by your king" },
       ],
     },

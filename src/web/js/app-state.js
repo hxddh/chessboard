@@ -94,6 +94,7 @@ export function initialState() {
       /** v7-8-plan §4: the last new game was started with 执子「随机」, so the
        *  dialog offers that again; humanColor is still the side actually drawn */
       colorRandom: false,
+      sideWait: null,   // 38.0: "b" | "random" — asked for on the untouched board, not started with yet (idle-card.js)
       /** 37.0: the games played against one opponent from one start (play-from.js) */
       match: null,
       /** 26.0 G: this and coachPending / coachHold below are read-only getters onto turn.js, which owns them */

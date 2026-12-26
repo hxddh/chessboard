@@ -49,12 +49,16 @@ const MAX_STEPS = 3;
 
 /**
  * 32.0: the road to a first whole game — the board, the six pieces, check and
- * mate, in the course's own order, eleven lessons. The course is right to go
+ * mate: the course's first part, eleven lessons. The course is right to go
  * deeper into each part, but a player who has never played was taught
  * interference and decoys (lessons 25 and 26) before check (27), and met
  * their first whole game at lesson 50. The rest of the course follows the game.
+ * 38.0: a piece is moved in the first minute. The road was the board's
+ * coordinates, sixteen men set up and three paragraphs on how to click before
+ * anything moved (some 390 characters and eight squares to tap); now it is
+ * the course's first part, in this order, and the names of the squares close it.
  */
-const FIRST_WEEK = ["board", "setup", "howtomove", "pawn", "rook", "bishop", "knight", "queen", "king", "check", "mate"];
+const FIRST_WEEK = ["howtomove", "rook", "bishop", "queen", "king", "knight", "pawn", "check", "mate", "setup", "board"];
 /** The next lesson on that road, or −1 when it is walked. */
 function firstWeek(lessons, done) {
   return lessons.findIndex((L) => FIRST_WEEK.includes(L.id) && !(done || {})[L.id]);

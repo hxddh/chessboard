@@ -2789,7 +2789,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     const card = !!end && store.session.goDismissed !== end.sig && isLive();
     const engineDown = !ChessEngine || !!store.session.engineDown;
     const wants = card ? (unanalysed && !engineDown ? "go-analyse" : "go-again")
-      : over && unanalysed ? "an-run" : null;
+      : over && unanalysed ? "an-run" : store.session.sideWait ? "idle-go" : null;
     for (const b of document.querySelectorAll(".act-btn.primary")) {
       // not this function's: the pages' fills (7.9 §4a), the trainers' bar (15.0 S3)
       if (b.id !== wants && !b.closest(".page, #tr-bar")) b.classList.remove("primary");
@@ -2843,7 +2843,10 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     // stood at the move looked at), so it hears the game slice, not settings'
     for (const slice of ["game", "session"]) store.subscribe(slice, renderMaterial);
     const IdleCard = createIdleCard({ store, t, tf, tdot, setText, sanHistory, loadStats, historyLabel, historyWhen, recommendation,
-      strip: (lv, st) => OppUI.strip(lv, st), paintHello: () => OppUI.paintHello(), portrait: setPortrait });
+      strip: (lv, st) => OppUI.strip(lv, st), paintHello: () => OppUI.paintHello(), portrait: setPortrait,
+      // 38.0: a side chosen on the untouched board; the engine waits while `sideWait` holds (turn.js)
+      pickSide: (c, wait) => { const s = store.session; s.sideWait = wait || null; s.colorRandom = false; s.humanColor = c; store.game.flipped = c === "b"; saveSettings(); store.commit("session", "side"); sync(); if (!wait) maybeEngineTurn(); },
+      pickClock: (id) => document.querySelector('#clock-seg [data-tc="' + id + '"]').click() });
     for (const slice of ["game", "session"]) store.subscribe(slice, IdleCard.render);
 
     // the settings panel reads the game too (the clock preset is a game fact),
@@ -3826,6 +3829,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     const listModal = document.getElementById("lib-list-modal");
     if (listModal) listModal.onclick = (ev) => { if (ev.target === listModal) closeLibList(); };
     const names = document.getElementById("lib-names");
+    el("lib-names-go").onclick = () => { store.ui.setCat = "data"; Shell.go("settings"); names.focus(); };
     if (names) {
       names.value = store.session.libNames.join(", ");
       // on `change` or a pause in typing, not on every keystroke: re-claiming
