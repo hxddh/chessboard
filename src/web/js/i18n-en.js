@@ -399,6 +399,7 @@
       "me.cal": "Practice calendar",
       "me.calMeta": "{0}-day streak · best {1}",
       "aria.cal": "Played or solved on {1:day|days} in the last {0} weeks",
+      "me.scale": "On the same scale as Lichess: the same number, about the same strength.", "me.scaleNew": "Now on the Lichess scale, your earlier ratings included. The number changed; your level did not.",
       "me.gameRating": "Game rating",
       "aria.gameRating": "Game rating over time",
       "me.m.convert": "Converting an advantage", "me.m.resil": "Resilience", "me.m.clock": "Blunders under time pressure", "me.m.convertV": "won {1} of {0} games after being 2 pawns up", "me.m.resilV": "saved {1} of {0} games after being 2 pawns down, {2} of them won", "me.m.clockV": "{1:blunder|blunders} in {0:move|moves} on a low clock; {2} otherwise", "me.m.clockNext": "Try a clock that adds seconds each move, so the last moves get some thought.",

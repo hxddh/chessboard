@@ -430,6 +430,7 @@ import { LANG_IDS, LANG_NAMES, FALLBACK_LANG, detectLang as detectFrom } from ".
       "me.cal": "练习日历",
       "me.calMeta": "连续 {0} 天 · 最长 {1} 天",
       "aria.cal": "最近 {0} 周里有 {1} 天下过棋或做过题",
+      "me.scale": "和 Lichess 同一把尺：相同的数，差不多的水平。", "me.scaleNew": "换成了 Lichess 的尺子，旧分数也一起换算了；数字变了，你的水平没变。",
       "me.gameRating": "对局等级分",
       "aria.gameRating": "对局等级分走势",
       "me.m.convert": "化优为胜", "me.m.resil": "逆境求生", "me.m.clock": "时间紧时的失误率", "me.m.convertV": "领先 2 兵以上的 {0} 局里赢下 {1} 局", "me.m.resilV": "落后 2 兵以上的 {0} 局里保住 {1} 局，其中赢下 {2} 局", "me.m.clockV": "时间紧时走了 {0} 步，失误 {1} 次；平时失误率 {2}", "me.m.clockNext": "换成每步加秒的棋钟，把最后几步想清楚。",

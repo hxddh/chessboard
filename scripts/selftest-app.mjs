@@ -12,6 +12,8 @@
  * (main.zig). Each launch gets 120 s. The report carries one entry per check:
  *
  *   engine   Stockfish starts and gives a legal move (7.5)
+ *   opponent Maia-3, the net twenty of the twenty-one opponents play with, plays a
+ *            real move for two of them, timed; Stockfish in its place fails (38.0)
  *   appdata  the native save file takes a write and gives it back (7.6)
  *   chunk    js/chunk-eco.js loads over zero:// and names 1.e4 c5 (7.6), and
  *            the language and mined-puzzle chunks load too (v8-0-plan F5)
@@ -77,7 +79,7 @@ const profile = process.platform === "win32"
   : { HOME: home };
 for (const d of Object.values(profile)) fs.mkdirSync(d, { recursive: true });
 const LIMIT_MS = 120000;
-const CHECKS = ["engine", "appdata", "chunk", "restart", "sound", "idb", "chunkSync", "nativeIo"];
+const CHECKS = ["engine", "opponent", "appdata", "chunk", "restart", "sound", "idb", "chunkSync", "nativeIo"];
 
 /** One launch. @returns {Promise<{report: object|null, code: number|null, why: string|null}>} */
 async function launch(n, cwd) {
@@ -156,7 +158,7 @@ if (failures.size) {
   process.exit(1);
 }
 const r1 = runs[0].report;
-console.log("ok: 打包好的应用启动了引擎（第一步 " + r1.move + "，" + r1.checks.engine.ms + " ms），存档读写来回一致，" +
+console.log("ok: 打包好的应用启动了引擎（第一步 " + r1.move + "，" + r1.checks.engine.ms + " ms），Maia-3 替两档对手真走了一步（" + r1.checks.opponent.moves.map((m) => m.id + " " + m.san + "，网络 " + m.net + " ms、连等待 " + m.all + " ms").join("；") + "），存档读写来回一致，" +
   "eco 分块查到「" + r1.checks.chunk.name + "」，重启后 localStorage 标记还在，" +
   r1.checks.sound.sounds + " 种音效离线渲染都有声；IndexedDB 标记重启后还在，" +
   synced[0].planned.join("、") + " 在首帧前已经执行，chess.openPgn / chess.saveText 都在");

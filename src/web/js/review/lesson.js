@@ -24,6 +24,7 @@ const W = {
     eye: "这盘只讲一件事 · 第 {0} 回合", ask: "第 {0} 回合 · 轮到{1}", askH: "自己找一步更好的", found: "找到了", answer: "答案",
     hanging: "{0}没有保护，你走了 {1}", cheap: "你走了 {1}，{0}会被{2}吃掉", mated: "你走了 {1}，让对方有了杀棋", missMate: "这里有杀棋，你走了 {1}",
     motif: "你走了 {1}，漏看了{2}", lost: "你走了 {1}，丢了子", free: "这里能赢子，你走了 {1}", plain: "你走了 {1}，胜率掉得最多",
+    many: "和你水平相近的人，约 {0}% 也会这样走。",
     win: "这一步让你的胜率从 {0}% 掉到 {1}%。", ok: "{0} 走对了", okBest: "引擎更想走 {0}。", best: "这里该走 {0}", next: "接下来大概是", later: "隔几天会再问你一次这个局面。",
     find: "自己找一步更好的", show: "直接看答案", same: "再看一处同样的错", more: "再看一处", wrap: "这盘学到什么", skip: "跳到最后", report: "完整报告", lesson: "回到短课",
     done: "这盘的课上完了", clean: "这盘没有大失误", cleanP: "没有哪一步让胜率明显下滑。", again: "再来一盘", redo: "从那里重下", from: "从这一步前重下", threwWin: "第 {0} 回合时残局还赢着（胜率 {1}%），后来没赢下来。", threwDraw: "第 {0} 回合时残局还守得住（胜率 {1}%），后来输了。", learn: "去学这一课", end: "回到终局", step: "第 {0} 步，共 3 步",
@@ -38,6 +39,7 @@ const W = {
     eye: "One thing from this game · move {0}", ask: "Move {0} · {1} to play", askH: "Find a better move", found: "Found it", answer: "The answer",
     hanging: "Your {0} had no defender when you played {1}", cheap: "{1} let a {2} take your {0}", mated: "{1} let them mate", missMate: "There was a mate here; you played {1}",
     motif: "{1} missed a {2}", lost: "{1} lost material", free: "You could win material here; you played {1}", plain: "{1} cost you the most",
+    many: "About {0}% of players at your level play it too.",
     win: "Your winning chance went from {0}% to {1}%.", ok: "{0} is right", okBest: "The engine prefers {0}.", best: "The move here is {0}", next: "What probably follows", later: "You will be asked this position again in a few days.",
     find: "Find a better move", show: "Show the answer", same: "One more like it", more: "One more", wrap: "What to take away", skip: "Skip to the end", report: "Full report", lesson: "Back to the lesson",
     done: "That is the lesson from this game", clean: "No big mistakes in this game", cleanP: "No move cost you much of your winning chance.", again: "Play again", redo: "Play it again from there", from: "Play again from before it", threwWin: "At move {0} the ending was still won ({1}%); it got away.", threwDraw: "At move {0} the ending still held ({1}%); then it was lost.", learn: "Take the lesson", end: "Final position", step: "Step {0} of 3",
@@ -52,6 +54,7 @@ const W = {
     eye: "この対局の要点はひとつ · {0} 手目", ask: "{0} 手目 · {1}の番", askH: "もっと良い手を探す", found: "正解", answer: "答え",
     hanging: "{0}に守りがないまま {1} と指した", cheap: "{1} で{0}を{2}に取られる", mated: "{1} で相手に詰みを許した", missMate: "ここで詰みがあったが {1} と指した",
     motif: "{1} で{2}を見落とした", lost: "{1} で駒を失った", free: "駒得できたのに {1} と指した", plain: "{1} で勝率が最も下がった",
+    many: "同じくらいの実力の人も、約 {0}% がこう指します。",
     win: "この手で勝率が {0}% から {1}% に下がりました。", ok: "{0} で正解", okBest: "エンジンの第一候補は {0} です。", best: "ここは {0}", next: "この後の進行", later: "数日後にこの局面をもう一度出題します。",
     find: "もっと良い手を探す", show: "答えを見る", same: "同じミスをもうひとつ", more: "もうひとつ見る", wrap: "まとめへ", skip: "最後へ", report: "詳しいレポート", lesson: "レッスンに戻る",
     done: "この対局のレッスンは終わりです", clean: "大きなミスはありません", cleanP: "勝率を大きく下げた手はありませんでした。", again: "もう一局", redo: "そこから指し直す", from: "この手の前から指し直す", threwWin: "{0} 手目の終盤はまだ勝ち（勝率 {1}%）でしたが、勝ちきれませんでした。", threwDraw: "{0} 手目の終盤はまだ守れていました（勝率 {1}%）が、負けました。", learn: "この課を学ぶ", end: "終局図へ", step: "3 段階中 {0}",
@@ -63,6 +66,8 @@ const W = {
     rCheap: "指す前に見る：安い駒に取られる駒はないか", rHang: "指す前に見る：守りのない駒はどれか", rMate: "指す前に見る：詰まされないか", rMiss: "まず王手から見る", rCastle: "キャスリング前に見る：王手でキングが追い出されないか", rChased: "指す前に見る：安い駒に追い払われる駒はないか", rChase: "自分の番で見る：安い駒で相手の駒を追い払えるか", rFree: "自分の番で見る：駒得できるか", rAny: "指す前に見る：相手の最善の応手",
   },
 };
+/** From this share up a mistake is one its player's level makes, and the lesson says so (38.0). */
+const MANY = 15;
 /** What the reason (explain.js's key, and the motif it names) is about: its headline, the rule it ends on, and whether its sentence keeps the answer to itself. */
 export function kindOf(key, motif) {
   const k = String(key || "").replace(/^ex\./, "");
@@ -243,6 +248,7 @@ export function createLesson(d) {
       withSan(head(), which, [man ? t("piece." + man) : "", null, k.head === "cheap" ? (by ? t("piece." + by) : "") : motif ? t("motif." + motif) : ""], 1, m.san, m.side);
       if (key0 && key0 !== "ex.better" && !k.tells) why();
       p(L("win", [Math.round(m.before), Math.round(m.after)]) + (d.ending(a) ? (store.ui.langId === "en" ? " " : "") + d.ending(a) : ""));
+      if (ply === a.one && a.same >= MANY) p(L("many", [a.same]));
       see(true);
       const can = !!(Retry.retryFacts(ply) || {}).better;
       if (can) {

@@ -3137,7 +3137,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     gameResultToken, resultFromFile, clearEndingFlags, forgetFileResult, adoptHeaderResult,
   } = GameCtl;
 
-  const placeOpponent = (r) => OppUI.place(gameOf(r));
+  const placeOpponent = (r, soft) => OppUI.place(gameOf(r, soft));
   /** 32.0: a first whole game is against the first rung's persona — unless one is already under way */
   function firstOpponent() {
     if (sanHistory().length && !appGameOver()) return;
@@ -3148,7 +3148,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     t, store, startLearn, setPanelOpen, panelCoversBoard, saveSettings, maybeEngineTurn,
     pickFromList: (...a) => pickFromList(...a), startPlacement, savePuzzleState, goHome: () => Shell.go("home"), goPlay: () => Shell.go("play"), paintMini, pieceSrc: (k, px) => BoardView.pieceSrc(k, px), setPortrait, opponent: () => OppUI.strip(store.session.difficulty, store.session.personaId), playNow: () => { switchMode("ai"); Shell.go("play"); }, chooseOpponent: () => { switchMode("ai"); requestNewGame(); },
     // 25.4: 会走子 starts where its placement would have — a provisional guess (runs.js PLACE_RD's spread), then a game
-    startAtBoard: (r) => { const st = store.session.puzzleState; if (!st.rating) st.rating = { r, rd: 350, vol: 0.06 }; st.placed = { r, at: Date.now(), soft: true }; savePuzzleState(); placeOpponent(r); },
+    startAtBoard: (r) => { const st = store.session.puzzleState; if (!st.rating) st.rating = { r, rd: 350, vol: 0.06 }; st.placed = { r, at: Date.now(), soft: true }; savePuzzleState(); placeOpponent(r, true); },
   })[r == null ? "run" : "placed"](r), () => {});
 
   // --- position editor + FEN loading ---

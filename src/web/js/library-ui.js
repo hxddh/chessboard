@@ -409,14 +409,14 @@ export function createLibraryUI(d) {
    * except where the arrays came from.
    * @returns {number} drills added
    */
-  function mineLibraryGame(entry, pass, budget) {
+  function mineLibraryGame(entry, pass, budget, chosen) {
     const none = { added: 0, revised: 0, withdrawn: 0 };
     if (!entry || !entry.side || !pass) return none;
     const rev = { budget, src: "lib", from: entry.id ? { kind: "lib", id: entry.id } : undefined };
     const cands = withMotifs(Mistakes.candidatesFrom(pass, entry.side, Chess, rev));
     // 35.0: the one the board's own review would be about (review-grade.js oneThing)
     const one = ChessReviewGrade.oneThing(cands.map((c) => ({ ply: c.ply, tag: pass.tags[c.ply], swing: Review.winPctDrop(pass.scalars[c.ply], pass.scalars[c.ply + 1], entry.side) })),
-      (i) => ChessExplain.hasReason(pass, i, Chess));
+      chosen != null ? chosen : (i) => ChessExplain.hasReason(pass, i, Chess));
     // …but the revision pass runs even with no candidates: "this game has no
     // ?? at 400ms" is exactly the sentence that withdraws the ones 200ms
     // minted, and returning early on an empty list would throw it away.
@@ -519,7 +519,7 @@ export function createLibraryUI(d) {
     const r = libRecord(p.fens, p.sans, p.scalars, p.bests, p.budget, p.pvs);
     entry.an = r.an;
     entry.motifs = r.motifs;
-    if (mine) mineLibraryGame(entry, r.pass, p.budget);
+    if (mine) mineLibraryGame(entry, r.pass, p.budget, p.one);
     saveLibrary();
     renderLibrary();
     renderLibList();

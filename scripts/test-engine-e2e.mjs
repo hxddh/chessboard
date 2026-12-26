@@ -370,7 +370,7 @@ console.log("自检 · 没有原生文件命令:", JSON.stringify(brief(selfNoFi
 console.log("自检 · 语言块没有同步加载:", JSON.stringify(brief(selfLateLang)));
 assert(!!selfOk && selfOk.ok === true && typeof selfOk.move === "string" && selfOk.move.length >= 2,
   "自检（页面这一半）：原样页面报告 ok，并给出一步合法着法");
-assert(["engine", "appdata", "chunk", "restart", "sound", "idb", "chunkSync", "nativeIo"].every((k) => passed(selfOk, k)) && !selfOk.err,
+assert(["engine", "opponent", "appdata", "chunk", "restart", "sound", "idb", "chunkSync", "nativeIo"].every((k) => passed(selfOk, k)) && !selfOk.err,
   "自检：原样页面八项（engine、appdata、chunk、restart、sound、idb、chunkSync、nativeIo）分别报告通过");
 // v8-1-plan N3 — the page half of the three new checks
 assert(!!selfOk && !!selfOk2 && selfOk.checks.idb.found == null && selfOk2.checks.idb.found === selfOk.checks.idb.wrote,

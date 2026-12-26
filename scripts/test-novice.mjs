@@ -18,88 +18,39 @@
 // roughly 250–350 for a real novice). That says "stronger than a beginner"
 // without saying whether a beginner ever wins. So play it out.
 //
-// The tier is replicated here exactly as engine.js does it — MultiPV 10 at
-// depth 2, Skill 0, and `worstBias` 0.6 meaning it deliberately plays the WORST
-// of the candidates six times out of ten, except that it never throws away a
-// mate it already found.
+// 38.0: against the rung a player meets — Maia-3 with the rung's own draw
+// (lib/ladder-player.mjs, the calibration's). From 13.0 to 37.0 this played
+// the Stockfish row a rung falls back to when the net cannot answer, which
+// had stopped being anybody's opponent. `--fallback` still measures that one,
+// and records nothing.
 //
 // Two stand-ins for a human novice, neither flattering:
 //   random  — any legal move at all
 //   careful — a random move, but not one that drops a piece to an immediate
 //             recapture; that is about as much as a raw beginner sees
-import fs from 'fs'; import path from 'path'; import vm from 'vm';
-import { createRequire } from 'module';
-import { compileModuleSync } from "./bundle.mjs";
+import { loadAppModules } from "./lib/app-module.mjs";
+import { startPlayer } from "./lib/ladder-player.mjs";
 import { record, RECORDING } from "./measurements.mjs";
-const require = createRequire(import.meta.url);
-const ROOT = path.join(path.dirname(new URL(import.meta.url).pathname), '..');
-const ctx = { console }; ctx.globalThis = ctx; ctx.window = ctx; vm.createContext(ctx);
-vm.runInContext(compileModuleSync(path.join(ROOT, 'src/web/js/chess.js')), ctx, { filename: "module" });
-const Chess = ctx.Chess;
+const C = loadAppModules(["src/web/js/chess.js", "src/web/js/engine.js", "src/web/js/persona.js", "src/web/js/opponents.js", "src/web/js/human/maia-net.js", "src/web/js/human/pick.js"]);
+const { Chess, ChessEngine, ChessPersona, Opponents, openNet, movePolicy } = C;
+const Pick = { pickHuman: C.pickHuman, freeTakes: C.freeTakes, guardMoves: C.guardMoves, guardPolicy: C.guardPolicy, slipMoves: C.slipMoves, slipPolicy: C.slipPolicy };
 
-const L = [];
-const engine = {
-  wasmBinary: new Uint8Array(fs.readFileSync(path.join(ROOT, 'third_party/stockfish/stockfish-19-lite-single.wasm'))),
-  listener: (l) => { for (const x of L.slice()) x(l); },
-};
-const factory = require(path.join(ROOT, 'third_party/stockfish/stockfish-19-lite-single.js'));
-await (factory.length >= 1 ? factory(engine) : factory()(engine));
-await new Promise((r) => { const t = () => (engine._isReady && !engine._isReady() ? setTimeout(t, 10) : r()); t(); });
-const send = (c) => engine.ccall('command', null, ['string'], [c], { async: /^go\b/.test(c) });
-const wf = (p, ms = 60000) => new Promise((res, rej) => {
-  const T = setTimeout(() => { d(); rej(new Error('timeout')); }, ms);
-  const h = (l) => { if (p(l)) { clearTimeout(T); d(); res(l); } };
-  const d = () => { const i = L.indexOf(h); if (i >= 0) L.splice(i, 1); };
-  L.push(h);
-});
-const uw = wf((l) => l === 'uciok', 30000); send('uci'); await uw;
-const ready = async () => { const w = wf((l) => l === 'readyok', 20000); send('isready'); await w; };
-
-// the 新手 tier, as engine.js configures it
 const arg = (name, dflt) => {
   const hit = process.argv.find((a) => a.startsWith('--' + name + '='));
   return hit ? hit.slice(name.length + 3) : dflt;
 };
-// The tier definition AND the rule that picks among its candidates are
-// engine.js's, not a copy: the tier row used to be scraped out of the source
-// text with a regex and the sampling re-typed below, so this script measured
-// its own transcription of the thing it was measuring.
-const engCtx = { console }; engCtx.globalThis = engCtx; engCtx.window = engCtx; vm.createContext(engCtx);
-vm.runInContext(compileModuleSync(path.join(ROOT, 'src/web/js/engine.js')), engCtx, { filename: "module" });
 const TIER_NAME = arg('tier', 'beginner');
-const TIER = engCtx.ChessEngine.TIERS[TIER_NAME];
-if (!TIER) { console.error('engine.js 里没有 ' + TIER_NAME + ' 这一档'); process.exit(1); }
-const pickCandidate = engCtx.ChessEngine.pickCandidate;
-if (TIER.elo != null) { console.log(TIER_NAME + ' 是按 Elo 限强的档位,这个脚本只量手工削弱的档'); process.exit(0); }
+const ROW = ChessEngine.TIERS[TIER_NAME];
+if (!ROW) { console.error('engine.js 里没有 ' + TIER_NAME + ' 这一档'); process.exit(1); }
+const FALLBACK = process.argv.includes('--fallback');
+const { maia, temp, floor, slip, freeMinor, guard, look, ...stockfish } = ROW;
+const TIER = FALLBACK ? stockfish : ROW;
+const STYLE = (Opponents.PERSONAS.find((p) => p.level === TIER_NAME) || {}).style || 'off';
 console.log(TIER_NAME + ' 档参数(读自 engine.js):', JSON.stringify(TIER));
-let configured = false;
-async function beginnerMove(fen) {
-  await ready();
-  if (!configured) {
-    send('setoption name UCI_LimitStrength value false');
-    send('setoption name Skill Level value ' + TIER.skill);
-    send('setoption name MultiPV value ' + TIER.multipv);
-    configured = true;
-  }
-  send('position fen ' + fen);
-  const lines = new Map();
-  const collect = (l) => {
-    const mp = /\bmultipv (\d+)\b/.exec(l);
-    const s = l.match(/\bscore (cp|mate) (-?\d+)\b/);
-    const pv = /\bpv ((?:[a-h][1-8][a-h][1-8][qrbn]?\s*)+)/.exec(l);
-    if (mp && s && pv) lines.set(Number(mp[1]), {
-      score: s[1] === 'mate' ? (Number(s[2]) > 0 ? 1e5 - Number(s[2]) : -1e5 - Number(s[2])) : Number(s[2]),
-      uci: pv[1].trim().split(/\s+/)[0],
-    });
-  };
-  L.push(collect);
-  const done = wf((l) => /^bestmove/.test(l), 60000);
-  send('go depth ' + TIER.depth);
-  const bm = await done;
-  L.splice(L.indexOf(collect), 1);
-  const list = [...lines.entries()].sort((a, b) => a[0] - b[0]).map(([, v]) => v);
-  if (!list.length) { const u = bm.split(/\s+/)[1]; return u && u !== '(none)' ? u : null; }
-  return pickCandidate(list, TIER, rnd) || list[0].uci;
+const player = await startPlayer({ Chess, ChessEngine, ChessPersona, openNet, movePolicy, Pick });
+async function rungMove(fens) {
+  const r = await player.move(fens[fens.length - 1], TIER, rnd, STYLE, fens.slice(-8));
+  return r ? r.uci : null;
 }
 
 const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
@@ -129,11 +80,12 @@ function noviceMove(g, careful) {
   return order[0];
 }
 
-let seed = 20260726;
+let seed = 20260726 + Number(arg('seed', 0));
 const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
 
 async function playGame(careful, noviceIsWhite) {
-  const g = new Chess();
+  const g = new Chess(), fens = [g.fen()];
+  await player.newGame();
   for (let ply = 0; ply < 300 && !g.game_over(); ply++) {
     const noviceTurn = (g.turn() === 'w') === noviceIsWhite;
     if (noviceTurn) {
@@ -141,10 +93,11 @@ async function playGame(careful, noviceIsWhite) {
       if (!m) break;
       g.move({ from: m.from, to: m.to, promotion: m.promotion || 'q' });
     } else {
-      const u = await beginnerMove(g.fen());
+      const u = await rungMove(fens);
       if (!u) break;
       if (!g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || 'q' })) break;
     }
+    fens.push(g.fen());
   }
   if (g.in_checkmate()) return (g.turn() === 'w') === noviceIsWhite ? 'loss' : 'win';
   return 'draw';
@@ -198,13 +151,11 @@ for (const careful of (process.env.ONLY_CAREFUL ? [true] : [false, true])) {
 // tier settings go in beside the result: a score rate is only meaningful next
 // to the parameters that produced it, and `worstBias` 0.6 vs 0.2 is exactly
 // the pair of runs that got mixed up before this file existed.
-if (RECORDING) {
-  // what plays here is the Stockfish row a rung falls back to: the net's own
-  // settings do not reach these games, so they are not recorded beside them
-  const { maia, temp, floor, slip, freeMinor, ...settings } = TIER;
+if (RECORDING && !FALLBACK) {
+  const settings = { maia, temp, floor, slip, guard, freeMinor };
   const prev = (await import('./measurements.mjs')).read().noviceScore || { tiers: {} };
   record('noviceScore', {
-    what: '一个只会「不一步送子」的随机机器人对下削弱档,得分率 = (胜 + 和/2) / 盘数',
+    what: '一个只会「不一步送子」的随机机器人对下削弱档,对的是真正上场的 Maia-3 那一档；得分率 = (胜 + 和/2) / 盘数',
     script: 'scripts/test-novice.mjs --record --tier <id> --games <n>',
     tiers: { ...(prev.tiers || {}), [TIER_NAME]: { settings, ...measured } },
   });
@@ -259,7 +210,7 @@ if (RECORDING) {
     steady: { careful: [0, 28], random: [0, 15] },
     solid: { careful: [0, 13], random: [0, 15] },
   };
-  const bands = BANDS[TIER_NAME];
+  const bands = FALLBACK ? null : BANDS[TIER_NAME];
   for (const [label, m] of Object.entries(measured)) {
     const band = bands && bands[label];
     if (!band) continue;
