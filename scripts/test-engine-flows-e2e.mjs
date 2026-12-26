@@ -2390,6 +2390,10 @@ await scenario("一件事", async () => {
   const said = await until(ls, 15000);
   assert(/第 13 回合/.test(said || "") && !/xf6/.test(said || ""), "34.0 短课：第一屏只说一件事，不说答案（" + said + "）");
   assert(!(await page.isVisible("#rv-km")), "34.0 短课：完整报告这时不在屏上");
+  // 38.0: the net was asked, how many at the player's level play it is on record, and said from 15% up
+  const rec38 = await page.evaluate(() => { const l = (JSON.parse(localStorage.getItem("chess.analyses") || "{}").list || []).map((x) => x.an).filter((x) => x.one != null); return l[l.length - 1] || null; });
+  assert(!!rec38 && rec38.one === 24 && Number.isInteger(rec38.same) && rec38.same >= 0 && rec38.same <= 100 && (rec38.same >= 15) === /% 也会这样走/.test(said || ""),
+    "38.0 短课：同水平的人有多少也会这样走，记下了（" + (rec38 && rec38.same) + "%），15% 起才说", JSON.stringify(rec38 && { one: rec38.one, same: rec38.same }) + " " + said);
   await page.click("#ls-go");
   await page.waitForTimeout(700);
   const ask = await ls();
