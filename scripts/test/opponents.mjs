@@ -560,8 +560,11 @@ export async function run() {
       const sc = JSON.parse(fs.readFileSync(path.join(root, "docs/measured.json"), "utf8")).scale;
       for (const [b, at] of [[700, sc.standing[700][0]], [900, sc.k0 + sc.k1 * 900], [2100, sc.k0 + sc.k1 * 2100]])
         assert(KNOTS.some(([a, l]) => l === b && Math.abs(a - at) <= 1), "38.0: scale.js's " + b + " is docs/measured.json's (" + Math.round(at) + ")");
-      const off = Object.entries(sc.held).filter(([b]) => b <= 2100).flatMap(([b, xs]) => xs.map((x) => [b, x])), far = off.filter(([, x]) => Math.abs(x) > 150);
-      assert(!far.length, "38.0: on people the scale was not made from, 700 to 2100, it is within 150 in every batch (" + far.map((x) => x.join(": ")).join(", ") + ")");
+      // The bar was every batch within 150; 1100 and 1300 each missed it once (+164, -212), and the owner
+      // moved it to the average over the batches: one batch of a band is off by a hundred by chance alone.
+      const off = Object.entries(sc.held).filter(([b]) => b <= 2100).map(([b, xs]) => [b, Math.round(xs.reduce((n, x) => n + x, 0) / xs.length), xs.length]);
+      assert(off.length === 8 && off.every(([, x, n]) => n >= 4 && Math.abs(x) <= 150),
+        "38.0: on people the scale was not made from, 700 to 2100, each band is within 150 on average (" + off.map(([b, x]) => b + ": " + x).join(", ") + ")");
     }
     // a filing: two wins and a loss at 本 → 尼可, saved, and the card says so
     store.session.difficulty = "easy"; store.session.personaId = "off"; saved = 0;
