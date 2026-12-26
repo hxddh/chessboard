@@ -37,6 +37,8 @@ import { motifOf } from "../motif.js";
 import { tdot } from "../tdot.js";
 import { phaseLetter } from "../game-misses.js";
 import { playedAt } from "../learner.js";
+import { humanEngine } from "../human-lazy.js";
+import { shown } from "../scale.js";
 import { ownSide, youSide } from "../app-state.js";
 
 /**
@@ -123,6 +125,8 @@ export function createAnalysis(d) {
    * trying to buy it with depth — 400 ms does not rescue it either.
    */
   const SCAN_BUDGET = 200;
+  /** 38.0: what a finished pass waits for the net before it chooses without it. */
+  const REACH_MS = 5000;
 
   /**
    * 27.0 §5.1 (review-26.0): the review runs itself. A game against the engine
@@ -142,6 +146,20 @@ export function createAnalysis(d) {
       if (store.game.recordedId === id && store.session.mode === "ai" && !analysisFor() && sanHistory().length &&
         (naturalGameOver() || ruleTerminated())) analyzeGame(SCAN_BUDGET, 1); // 32.0: still over — 续下 keeps the record's id
     }, 1e3));
+  }
+
+  /** The player's level as Lichess says it, or null before a rated game. */
+  const rated = () => { const r = loadStats().rating; return r ? shown(r.r) : null; };
+  /**
+   * 38.0: how many people a little stronger play the better move at each of
+   * `list` (human/reach.js). Null when the net is not there or not quick: the
+   * choice is then 35.0's.
+   */
+  async function reachIn(pass, list) {
+    const at = list.filter((m) => (m.tag === "?" || m.tag === "??") && !m.good).map((m) => m.ply);
+    if (!at.length) return null;
+    const late = new Promise((r) => { setTimeout(r, REACH_MS, null); });
+    return Promise.race([late, humanEngine().then((H) => H.reach(Chess, pass, at, rated() || 1500))]).catch(() => null);
   }
 
   async function analyzeGame(movetime, auto) {
@@ -214,13 +232,23 @@ export function createAnalysis(d) {
     // if nothing has asked for it yet — without it no move is called book)
     try { await ChessEco.ready(); } catch (_) { /* graded without book moves */ }
     p.book = Grade.bookPlies(fens, (f) => !!ChessEco.lookupPosition(new Chess(f)));
+    const pass = { fens, sans: h, tags, bests, scalars, pvs, losses: plyLosses(fens, scalars) }, grades = Grade.gradeMoves(p, Chess);
+    // 35.0: the one move this review is about, chosen here once (review-grade.js
+    // oneThing) — the lesson, the board and the drill are all that move
+    const mine = youSide(store); // 37.0: a library game's you as well
+    const km = Grade.keyMoments({ sans: h, scalars, bests, seconds: p.seconds || [] }, grades, fens[0].split(" ")[1], (i) => i), list = mine ? km[mine] : [];
+    const reach = await reachIn(pass, list);
+    if (game.pgn() !== sig) { store.session.analyzing = false; store.session.analyzeProgress = ""; setAnalyzeUI(); return; }
+    const one = Grade.oneThing(list, (i) => ChessExplain.hasReason(pass, i, Chess), reach && ((i) => (reach.get(i) || {}).up)), had = one && reach && reach.get(one.ply);
     // `v: 2` marks a node-limited, deepened, graded pass: analysis-store.js
     // never lets an earlier record (timed, ungraded) stand in for one
-    store.session.analysis = { sig, scalars, tags, pvs, bests, linesAt, depths, budget: perMove, acc: accuracyFrom(fens, scalars),
-      v: 2, seconds: p.seconds, deep: p.deep.flatMap((d, i) => (d ? [i] : [])), grades: Grade.gradeMoves(p, Chess) };
+    const an = store.session.analysis = { sig, scalars, tags, pvs, bests, linesAt, depths, budget: perMove, acc: accuracyFrom(fens, scalars),
+      v: 2, seconds: p.seconds, deep: p.deep.flatMap((d, i) => (d ? [i] : [])), grades };
+    if (one) an.one = one.ply;
+    if (had && rated()) an.same = Math.round(had.same * 100); // 38.0: how many at the player's level play it too
     store.session.analyzing = false;
     store.session.analyzeProgress = "";
-    fileAnalysis(fens[0], h, store.session.analysis);
+    fileAnalysis(fens[0], h, an);
     // Whether one side of this game is this player. An imported game keeps
     // whatever mode was on (usually ai), so the mode alone said "you" about a
     // pasted game and drilled whichever side humanColor last named — the
@@ -230,18 +258,8 @@ export function createAnalysis(d) {
     // a library game on the board: the deeper look goes back to its entry
     // (7.6 §1c). The miner below only runs where the game has a "you";
     // anywhere else the library's own miner takes this one.
-    LibraryUI.adoptBoardAnalysis({ fens, sans: h, scalars, bests, pvs, budget: perMove }, !hasYou);
+    LibraryUI.adoptBoardAnalysis({ fens, sans: h, scalars, bests, pvs, budget: perMove, one: an.one }, !hasYou);
     const rev = { budget: perMove, src: "auto", from: boardDrillSource() };
-    const pass = { fens, sans: h, tags, bests, scalars, pvs, losses: plyLosses(fens, scalars) };
-    // 35.0: the one move this review is about, chosen here once (review-grade.js
-    // oneThing) — the lesson, the board and the drill are all that move
-    const an = store.session.analysis;
-    const km = Grade.keyMoments({ sans: h, scalars, bests, seconds: an.seconds || [] }, an.grades, baseGame().turn(), (i) => i);
-    const mine = youSide(store); // 37.0: a library game's you as well
-    if (mine) {
-      const one = Grade.oneThing(km[mine], (i) => ChessExplain.hasReason(pass, i, Chess));
-      if (one) { an.one = one.ply; fileAnalysis(fens[0], h, an); }
-    }
     const cands = hasYou ? withMotifs(Mistakes.candidatesFrom(pass, store.session.humanColor, Chess, rev)) : [];
     // 27.0 §5.1 / 28.0 M0: the player's ? / ?? plies and their unified motif (refutation first, then missed tactic)
     recordAccuracy(tags.flatMap((tag, i) => (Mistakes.MINED.has(tag) && fens[i].split(" ")[1] === store.session.humanColor

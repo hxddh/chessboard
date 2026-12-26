@@ -16,6 +16,7 @@
 import { Opponents } from "./opponents.js";
 import { ChessRating } from "./rating.js";
 import { levelText } from "./level.js";
+import { shown } from "./scale.js";
 import { points } from "./play-from.js";
 import { endLine } from "./end-lines.js";
 import { OP_LINES } from "./opponents-lines.js";
@@ -30,7 +31,7 @@ export function createOpponentsUI(d) {
   const L = () => OP_LINES[d.lang()] || OP_LINES["zh-CN"];
   const fill = (s, v) => s.replace(/\{(\d)\}/g, (_, i) => String(v[i]));
   const nameOf = (p) => L()[p.id].name;
-  const helloOf = (p) => L()[p.id].hello.replace("{r}", String(Opponents.ratingOf(p.level)));
+  const helloOf = (p) => L()[p.id].hello.replace("{r}", String(Opponents.shownOf(p.level)));
 
   // --- the dialog's cards -------------------------------------------------
 
@@ -189,11 +190,11 @@ export function createOpponentsUI(d) {
       if (b.classList.contains("active") !== active) b.classList.toggle("active", active);
       if (b.getAttribute("aria-pressed") !== String(active)) b.setAttribute("aria-pressed", String(active));
       setText(b.querySelector(".op-name"), nameOf(p));
-      setText(b.querySelector(".op-rating"), String(Opponents.ratingOf(p.level)));
+      setText(b.querySelector(".op-rating"), String(Opponents.shownOf(p.level)));
       setText(b.querySelector(".op-style"), p.style === "off" ? diffName(p.level) : styleName(p.style));
       const tip = helloOf(p);
       if (b.title !== tip) b.title = tip;
-      const said = tdot(nameOf(p), String(Opponents.ratingOf(p.level)), p.style === "off" ? diffName(p.level) : styleName(p.style));
+      const said = tdot(nameOf(p), String(Opponents.shownOf(p.level)), p.style === "off" ? diffName(p.level) : styleName(p.style));
       if (b.getAttribute("aria-label") !== said) b.setAttribute("aria-label", said);
     }
     const autoEl = el("op-auto");
@@ -237,7 +238,7 @@ export function createOpponentsUI(d) {
       if (ai && d.portrait) d.portrait(face, who);
     }
     setText(el("op-pick"), !ai ? t("ng.pvpName") : p ? nameOf(p) : "Stockfish");
-    setText(el("ng-say"), !ai ? t("ng.pvpSay") : tdot(String(Opponents.ratingOf(ng.difficulty)), p && helloOf(p)));
+    setText(el("ng-say"), !ai ? t("ng.pvpSay") : tdot(String(Opponents.shownOf(ng.difficulty)), p && helloOf(p)));
   }
 
   /**
@@ -268,7 +269,7 @@ export function createOpponentsUI(d) {
    */
   function strip(level, style) {
     const p = Opponents.personaFor(level, style);
-    const r = Opponents.ratingOf(level);
+    const r = Opponents.shownOf(level);
     const bits = [r ? tf("ui.pair", [diffName(level), r]) : diffName(level)];
     if (style && style !== "off") bits.push(styleName(style));
     return {
@@ -296,9 +297,9 @@ export function createOpponentsUI(d) {
   /** "等级分 1402（+17）· 最近 10 盘表现分 1420", and the advice if any. */
   function ratingLine(filed) {
     if (!filed || !filed.after) return "";
-    const now = Math.round(filed.after.r);
+    const now = Math.round(shown(filed.after.r));
     // a first game moves the newcomer's 1500 (rating.js), and says by how much
-    const delta = now - Math.round(filed.before ? filed.before.r : ChessRating.DEFAULT.r);
+    const delta = now - Math.round(shown(filed.before ? filed.before.r : ChessRating.DEFAULT.r));
     // 10.0 M0: while it is provisional a game moves it by hundreds (+305
     // for a first win), which on the result bar read as a broken number —
     // the rating alone, marked 暂定, until it settles
@@ -309,12 +310,12 @@ export function createOpponentsUI(d) {
   function adviceLine(filed, level) {
     // 27.0: 跟着我的水平 has already moved: 「接下来换成 本（1264）」
     const nx = filed && filed.next && Opponents.personaById(filed.next);
-    if (nx) return tf("go.next", [nameOf(nx), Opponents.ratingOf(nx.level)]);
+    if (nx) return tf("go.next", [nameOf(nx), Opponents.shownOf(nx.level)]);
     if (!filed || !filed.advice) return "";
     const p = Opponents.neighbour(level, filed.advice);
     if (!p) return "";
     return tf(filed.advice === "up" ? "go.up" : "go.down",
-      [nameOf(p), Opponents.ratingOf(p.level)]);
+      [nameOf(p), Opponents.shownOf(p.level)]);
   }
 
   // --- the engine's draw offer ---------------------------------------------

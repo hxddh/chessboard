@@ -15,6 +15,7 @@
  * @module human/worker
  */
 import { maiaCore, ELO_MIN, ELO_MAX } from "./maia-net.js";
+import { reachOf } from "./reach.js";
 import { pickHuman, freeTakes, guardMoves, guardPolicy, slipMoves, slipPolicy } from "./pick.js";
 
 /** The worker's whole program — its text is the worker's source, called with maiaCore. */
@@ -155,5 +156,5 @@ export function createHuman(d) {
   }
 
   // the draw rides along: engine.js reaches it here, outside the first paint
-  return { load, policy, pick: pickHuman, freeTakes, guardMoves, guardPolicy, slipMoves, slipPolicy };
+  return { load, policy, reach: (...a) => reachOf(policy, ...a), pick: pickHuman, freeTakes, guardMoves, guardPolicy, slipMoves, slipPolicy };
 }

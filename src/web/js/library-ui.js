@@ -409,14 +409,14 @@ export function createLibraryUI(d) {
    * except where the arrays came from.
    * @returns {number} drills added
    */
-  function mineLibraryGame(entry, pass, budget) {
+  function mineLibraryGame(entry, pass, budget, chosen) {
     const none = { added: 0, revised: 0, withdrawn: 0 };
     if (!entry || !entry.side || !pass) return none;
     const rev = { budget, src: "lib", from: entry.id ? { kind: "lib", id: entry.id } : undefined };
     const cands = withMotifs(Mistakes.candidatesFrom(pass, entry.side, Chess, rev));
     // 35.0: the one the board's own review would be about (review-grade.js oneThing)
     const one = ChessReviewGrade.oneThing(cands.map((c) => ({ ply: c.ply, tag: pass.tags[c.ply], swing: Review.winPctDrop(pass.scalars[c.ply], pass.scalars[c.ply + 1], entry.side) })),
-      (i) => ChessExplain.hasReason(pass, i, Chess));
+      chosen != null ? chosen : (i) => ChessExplain.hasReason(pass, i, Chess));
     // …but the revision pass runs even with no candidates: "this game has no
     // ?? at 400ms" is exactly the sentence that withdraws the ones 200ms
     // minted, and returning early on an empty list would throw it away.
@@ -519,7 +519,7 @@ export function createLibraryUI(d) {
     const r = libRecord(p.fens, p.sans, p.scalars, p.bests, p.budget, p.pvs);
     entry.an = r.an;
     entry.motifs = r.motifs;
-    if (mine) mineLibraryGame(entry, r.pass, p.budget);
+    if (mine) mineLibraryGame(entry, r.pass, p.budget, p.one);
     saveLibrary();
     renderLibrary();
     renderLibList();
@@ -627,21 +627,28 @@ export function createLibraryUI(d) {
     const analysed = list.filter((g) => g.an && g.side);
     const queuedGames = Library.pending(list).filter((g) => !g.unplayable);
     const queued = queuedGames.length;
-    const meta = doc.getElementById("lib-meta");
     // v8-1-plan F3: before the games, the summary knows how many there are
     // 30.0 心智减法: …and the games played here are the library's too — the
     // block's 「全部 N 局」 is the one door to every source (对局历史 is gone)
     const local = (store.session.histCache || []).length;
     const shown = (list.length || (!libDb && libEarly ? libEarly.count : 0)) + local;
-    if (meta) { meta.hidden = !shown; meta.textContent = tf("lib.count", [shown]); }
-    const namesRow = doc.getElementById("lib-names-row");
-    if (namesRow) namesRow.hidden = !list.length;
     // 7.6 (v7-6-plan §2): the counts stay above the buttons and are updated
     // in place; every line that comes and goes goes to #lib-status, under
     // them. This runs on the name field's first `change` — which is focus
     // leaving it, i.e. the mouse-down of the click on 分析 — and once a ply
     // during a pass, under 暂停分析: nothing above those buttons may change
     // height here, or WebKit loses the click.
+    // 38.0: how many of them are yours is said where the name is typed (设置 →
+    // 数据). Here what is running, else what is in the way,
+    // and what is still to be had.
+    const claimed = list.filter((g) => g.side).length;
+    const count = doc.getElementById("lib-names-count");
+    if (count) {
+      count.hidden = !list.length;
+      setText(count, tdot(tf("lib.claimed", [claimed]), tf("lib.analysed", [analysed.length]), queued ? tf("lib.queued", [queued]) : ""));
+    }
+    const go = doc.getElementById("lib-names-go");
+    if (go) go.hidden = !list.length || claimed > 0 || !!store.session.libRun;
     const lines = [];
     const line = (text, cls) => { lines.push({ text, cls: cls || "hint" }); };
     // 7.9 §4a: empty, the section is one dashed card with 导入棋谱文件
@@ -664,20 +671,7 @@ export function createLibraryUI(d) {
       // (see .empty-note)
       putLines(body, [{ text: t("lib.empty"), cls: "hint empty-note" }]);
     } else {
-      const claimed = list.filter((g) => g.side).length;
-      let row = body.firstElementChild;
-      if (!row || row.className !== "stat-row" || body.childElementCount !== 1) {
-        row = doc.createElement("div");
-        row.className = "stat-row";
-        const k = doc.createElement("span");
-        k.className = "stat-k";
-        const v = doc.createElement("span");
-        v.className = "stat-v num";
-        row.append(k, v);
-        body.replaceChildren(row);
-      }
-      setText(row.children[0], tf("lib.claimed", [claimed]));
-      setText(row.children[1], tdot(tf("lib.analysed", [analysed.length]), queued ? tf("lib.queued", [queued]) : ""));
+      body.replaceChildren();
       const run = store.session.libRun;
       if (run && run.deep) line(tf("lib.deepWorking", [run.name || "", run.plies ? run.ply + "/" + run.plies : ""]));
       else if (run) line(tf("lib.working", [run.done + 1, run.total, run.plies ? run.ply + "/" + run.plies : run.name || ""]));
@@ -688,10 +682,10 @@ export function createLibraryUI(d) {
       // queue that quietly gets shorter is how you end up wondering why the
       // count stopped moving. Say how many and leave them in the list.
       const stuck = list.filter((g) => g.unplayable).length;
-      if (stuck) line(tf("lib.unplayable", [stuck]));
+      if (stuck && !run) line(tf("lib.unplayable", [stuck]));
       // 7.2 A1: the other queue — analysed, but only at scan depth
       const shallow = Library.deepenable(list, LIB_DEEP_BUDGET).length;
-      if (!run && shallow) line(tf("lib.deepable", [shallow]));
+      if (!run && shallow && lines.length < 2) line(tf("lib.deepable", [shallow]));
     }
     const status = doc.getElementById("lib-status");
     if (status) putLines(status, lines);

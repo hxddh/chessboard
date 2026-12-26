@@ -534,7 +534,8 @@ if (scenario()) {
   // v8-0-plan B4: the persona of the rung, with its rating — 10.0 T1: a new
   // install's rung is 休闲 (托莫, an hourglass), no longer 中级 (索尔)
   // (the rating is the ladder's, docs/measured.json: a re-calibration moves it)
-  const casualR = JSON.parse(fs.readFileSync(path.join(HERE, "..", "docs", "measured.json"), "utf8")).ladder.rating.casual;
+  // (38.0: …said on Lichess's scale, scale.js)
+  const casualR = Math.round(loadAppModules(["src/web/js/scale.js"]).shown(JSON.parse(fs.readFileSync(path.join(HERE, "..", "docs", "measured.json"), "utf8")).ladder.rating.casual));
   assert(r.bName === "托莫" && r.bLevel.includes("休闲 " + casualR), "the engine's strip names its persona, level and rating (" + r.bName + " · " + r.bLevel + ")");
   // v11-0-plan V1: the persona is a face (托莫's portrait), you keep your icon
   assert(r.bIcon === "pt:tomo" && r.wIcon === "user", "…with the persona's portrait on it, and your icon on your own (" + r.bIcon + " / " + r.wIcon + ")");
@@ -1433,7 +1434,7 @@ if (scenario()) {
     [...document.querySelectorAll("button, input, select, [role=tab]")]
       .filter((e) => e.offsetParent)
       .filter((e) => !(e.getAttribute("aria-label") || e.textContent.trim() ||
-                       e.title || e.getAttribute("aria-labelledby")))
+                       e.title || e.getAttribute("aria-labelledby") || (e.labels && e.labels.length)))
       .map((e) => e.id || e.className || e.tagName));
   const anon = [];
   for (const cat of CATS) { await showCat(page, cat); anon.push(...await nameless()); }
@@ -4816,9 +4817,18 @@ if (scenario()) {
           assert(pk.modeCut.length === 0 && pk.modeH.length === 1 && pk.modeH.every((h) => h === 32 || h === 36),
             at + "换个练法：标签一行不出格，按钮 32/36 (" + pk.modeCut.join(", ") + "; " + pk.modeH.join(", ") + ")");
         }
+// (38.0: lesson 1 has a demonstration now, so three buttons share the narrowest panel: a label
+        // that needs more than a third has exactly what it needs, and the others stay equal)
         const ctl = await page.evaluate(() => [...document.querySelectorAll(".lesson-controls.fit-row button")]
-          .filter((b) => b.checkVisibility()).map((b) => b.getBoundingClientRect().width));
-        if (ctl.length) assert(Math.max(...ctl) - Math.min(...ctl) <= 1, at + "§1b 课程/做题那一行等宽（" + ctl.map(Math.round).join("/") + "）");
+          .filter((b) => b.checkVisibility()).map((b) => {
+            const w = b.getBoundingClientRect().width, was = b.style.cssText;
+            b.style.cssText = "flex: 0 0 auto; min-width: 0; width: max-content";
+            const need = b.getBoundingClientRect().width;
+            b.style.cssText = was;
+            return { w, need };
+          }));
+        const even = ctl.filter((b) => b.w > b.need + 1).map((b) => b.w);
+        if (even.length) assert(Math.max(...even) - Math.min(...even) <= 1 && ctl.every((b) => b.w >= b.need - 1), at + "§1b 课程/做题那一行等宽，字多的那个正好放得下（" + ctl.map((b) => Math.round(b.w)).join("/") + "）");
         await ctx.close();
       }
     }
@@ -6107,16 +6117,13 @@ if (scenario()) {
       await page.evaluate(seedLibrary, { v: 1, names: [], games });
       await page.reload();
       await page.waitForTimeout(1200);
+      // 38.0: the counts are said where the name is typed, 设置 → 数据
+      await page.click('.rail-btn[data-view="settings"]'); await showCat(page, "data");
       const r = await page.evaluate(() => {
-        const body = document.getElementById("lib-body");
-        const card = body && body.closest(".side-sec, .rec-block, section") || body;
-        const edge = card.getBoundingClientRect().right;
-        const parts = [...body.querySelectorAll(".stat-row > *")];
-        return { n: parts.length, text: body.textContent.trim(),
-          past: parts.filter((e) => e.getBoundingClientRect().right > edge + 0.5 || e.scrollWidth > e.clientWidth + 1)
-            .map((e) => e.textContent + "@" + Math.round(e.getBoundingClientRect().right) + ">" + Math.round(edge)) };
+        const e = document.getElementById("lib-names-count"), card = e.closest(".setting-group, section, .page-card") || e.parentElement;
+        return { shown: !!e.offsetParent, text: e.textContent.trim(), past: e.getBoundingClientRect().right > card.getBoundingClientRect().right + 0.5 || e.scrollWidth > e.clientWidth + 1 };
       });
-      assert(r.n === 2 && /2/.test(r.text) && r.past.length === 0, tag + ": 计数一行都在卡片里，没有字被截 (" + JSON.stringify(r) + ")");
+      assert(r.shown && /2/.test(r.text) && !r.past, tag + ": 计数一行都在卡片里，没有字被截 (" + JSON.stringify(r) + ")");
       assert(errs.length === 0, tag + ": 没有页面异常 " + errs.join(" / "));
       await ctx.close();
     }

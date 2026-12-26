@@ -602,8 +602,8 @@ export async function run() {
           achievements: { seen: ["second"] },
           stats: { v: 2, games: [{ id: "g2", t: 20 }] },
         } };
-      const m1 = L.merge(bag, other, 50);
-      assert(m1.learn.done.l1 && m1.learn.done.l2 && m1.learn.last === 3, "lessons done are unioned, the bookmark keeps the further one");
+      const m1 = L.merge(bag, other, 50), LX = ctx.CHESS_LESSONS;
+      assert(m1.learn.done.l1 && m1.learn.done.l2 && m1.learn.last === LX.findIndex((x) => x.id === "squares") && m1.learn.ord === 2, "lessons done are unioned, the bookmark keeps the further one");
       assert(m1.puzzles.solved.a && m1.puzzles.solved.c && m1.puzzles.missed.b.s === 2 &&   // srs.js entries (M3 评审: this fixture used to carry a `streak` no entry has)
              m1.puzzles.tally.m1 === 4 && m1.puzzles.tally.m2 === 9,
         "solves union, the review entry further along wins, counters take the max and never the sum");
@@ -1023,11 +1023,15 @@ export async function run() {
       const C = ctx.CHESS_LESSONS || [];
       const solvable = C.filter((L) => L.tasks[0] && L.tasks[0].solution && /^(stars|move)$/.test(L.tasks[0].type)).length;
       assert(C.length === 96 && solvable >= 40, "27.0 先做后看：（" + solvable + " / " + C.length + " 节基础课的第一题有解可演示 —— 都等你先走）");
-      // 前 4 课：一个没下过棋的人第 2 课就动子（点格子 27 → 14 下）
-      const taps = C.slice(0, 4).reduce((n, L) => n + L.tasks.reduce((k, t) => k + (t.steps ? t.steps.length : 0), 0), 0);
-      const firstMove = C.findIndex((L) => L.tasks.some((t) => t.type !== "tap"));
-      assert(firstMove === 1 && taps <= 14 && C.slice(0, 5).map((L) => L.id).join() === "board,squares,setup,pieces,turns",
-        "27.0：前 4 课点格子 " + taps + " 下、第 " + (firstMove + 1) + " 课第一次走子；课的 id 与顺序不变");
+      // 38.0：第 1 课第一题就动子；动子之前读的字、前 11 课总共的字都有上限
+      const read = (x) => x.title.length + x.text.join("").length, first = C[0], road = C.slice(0, 11);
+      const before = read(first) + first.tasks[0].prompt.length, all = road.reduce((n, x) => n + read(x), 0);
+      assert(first.tasks[0].type === "stars" && before <= 60, "38.0：第一课第一题就走子，走之前读 " + before + " 字（要 ≤ 60）");
+      assert(all <= 430, "38.0：前 11 课的正文 " + all + " 字（37.0 是 860，要减半）");
+      // …and a bookmark from before the course was put in this order stays on its lesson
+      const { inOrder } = ctx, OLD = "board squares setup pieces turns howtomove goal pawn rook bishop knight queen king kingsafe values protect defend fork skewer discovery trade deflect remove overload decoy interfere check pin mate".split(" ");
+      assert(OLD.every((id, i) => !i || C[inOrder({ last: i }).last].id === id) && inOrder({ last: 40 }).last === 40 && inOrder({ last: 5, ord: 2 }).last === 5 && inOrder({ last: 0 }).last === 0,
+        "38.0：旧存档的书签指的还是那一课；只换一次；没打开过课的仍从第一课开始");
     }
 
     // 26.0 F (review-24.0 L1): one ledger. One save — a placement half from

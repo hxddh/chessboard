@@ -86,8 +86,23 @@ function further(a, b) {
   return sa > sb || (sa === sb && num(a && a.n) > num(b && b.n));
 }
 
+/**
+ * 38.0: the course was put in another order (planner.js FIRST_WEEK), and the
+ * bookmark (`last`) is a number in it. A learn record from before carries no
+ * `ord`; its bookmark is moved to where that lesson stands now. The first
+ * twenty-nine changed places among themselves; the rest stand where they stood.
+ */
+const WAS = "board squares setup pieces turns howtomove goal pawn rook bishop knight queen king kingsafe values protect defend fork skewer discovery trade deflect remove overload decoy interfere check pin mate".split(" ");
+const IS = "howtomove rook bishop queen king knight pawn check mate setup board pieces values protect defend fork skewer discovery trade deflect remove overload decoy interfere turns goal squares kingsafe pin".split(" ");
+export function inOrder(ls) {
+  if (!ls || ls.ord >= 2) return ls;
+  // (0 is also what a record that never opened a lesson has: the course begins at its beginning)
+  const at = ls.last && WAS[ls.last] ? IS.indexOf(WAS[ls.last]) : ls.last;
+  return Object.assign({}, ls, { last: at, ord: 2 });
+}
+
 function mergeLearn(cur, inc) {
-  const c = obj(cur), i = obj(inc);
+  const c = obj(inOrder(cur)), i = obj(inOrder(inc));
   const out = Object.assign({}, c, {
     v: Math.max(num(c.v), num(i.v)) || 1,
     done: unionKeys(c.done, i.done),

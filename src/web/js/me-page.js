@@ -24,6 +24,7 @@
  * @param {object} d everything this module borrows from app.js
  */
 import { levelText } from "./level.js";
+import { shown } from "./scale.js";
 import { CHESS_ACHIEVEMENTS } from "./achievements.js";
 import { ChessTally as Tally, achSummary, badges } from "./tally.js";
 import { ChessLearner as Learner } from "./learner.js";
@@ -299,9 +300,12 @@ export function createMePage(d) {
     const showRating = series.length >= 1;
     byId("me-rating-head").hidden = !showRating;
     byId("me-rating").hidden = series.length < 2;
+    // 38.0: whose scale this is — and, to someone who knew their number on the old one, that only the ruler changed
+    byId("me-scale").hidden = !showRating;
+    setTxt(byId("me-scale"), t(stats.games.some((g) => Metrics.ratingAfter(g) != null && !g.sc) ? "me.scaleNew" : "me.scale"));
     if (showRating) {
       setBig(byId("me-rating-meta"), levelText(stats.rating || series[series.length - 1], tf));
-      if (series.length >= 2) drawRatingTrend(byId("me-rating"), series.map((p) => p.r));
+      if (series.length >= 2) drawRatingTrend(byId("me-rating"), series.map((p) => shown(p.r)));
     }
     rs.hidden = !pz && !showRating;
     // the calendar and its streak

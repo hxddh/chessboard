@@ -214,8 +214,9 @@ const play = (moves, fen, elo) => {
   assert((await lineFor("8/8/8/4k3/8/8/8/KR6 w - - 0 1", [])).length === 1, "…but on a live one, yes");
   // 27.0 (review-26.0 W7): 「水平相近」 only when it is. 37.0: the net is asked
   // at your own rating — every level from 600 to 2600, not five bands
-  const heads = {};
-  for (const [k, st] of [["low", { rating: { r: 797 } }], ["none", null], ["floor", { rating: { r: 420 } }], ["top", { rating: { r: 2430 } }]]) {
+  // (38.0: a rating is kept on the ladder and asked about on Lichess's scale)
+  const heads = {}, onLadder = loadAppModules(["src/web/js/scale.js"]).ladderOf;
+  for (const [k, st] of [["low", { rating: { r: onLadder(797) } }], ["none", null], ["floor", { rating: { r: onLadder(420) } }], ["top", { rating: { r: onLadder(2430) } }]]) {
     const o = {};
     await lineFor(START_FEN, ["e4"], st, o);
     heads[k] = o.head + " " + o.elo;

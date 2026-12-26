@@ -3690,31 +3690,30 @@
     }
   },
   "noviceScore": {
-    "what": "一个只会「不一步送子」的随机机器人对下削弱档,得分率 = (胜 + 和/2) / 盘数",
+    "what": "一个只会「不一步送子」的随机机器人对下削弱档,对的是真正上场的 Maia-3 那一档；得分率 = (胜 + 和/2) / 盘数",
     "script": "scripts/test-novice.mjs --record --tier <id> --games <n>",
     "tiers": {
       "beginner": {
         "settings": {
-          "skill": 0,
-          "depth": 2,
-          "multipv": 10,
-          "worstBias": 0.2,
-          "minMs": 350
+          "maia": 600,
+          "floor": 0.002,
+          "slip": 0.062,
+          "freeMinor": true
         },
         "random": {
           "games": 100,
           "matches": 5,
           "gamesPerMatch": 20,
           "win": 1,
-          "draw": 0,
-          "loss": 99,
-          "scorePct": 1,
+          "draw": 32,
+          "loss": 67,
+          "scorePct": 17,
           "runs": [
-            0,
-            5,
-            0,
-            0,
-            0
+            15,
+            18,
+            18,
+            20,
+            15
           ],
           "sdPct": 2.2
         },
@@ -3722,233 +3721,221 @@
           "games": 100,
           "matches": 5,
           "gamesPerMatch": 20,
-          "win": 42,
-          "draw": 32,
-          "loss": 26,
-          "scorePct": 58,
+          "win": 31,
+          "draw": 42,
+          "loss": 27,
+          "scorePct": 52,
           "runs": [
-            65,
+            48,
+            53,
+            45,
             57,
-            43,
-            55,
-            70
+            57
           ],
-          "sdPct": 10.3
+          "sdPct": 5.4
         }
       },
       "casual": {
         "settings": {
-          "skill": 0,
-          "depth": 2,
-          "multipv": 8,
-          "worstBias": 0.1,
-          "minMs": 350
+          "maia": 600,
+          "floor": 0.002,
+          "slip": 0.04,
+          "freeMinor": true
         },
         "random": {
           "games": 100,
           "matches": 5,
           "gamesPerMatch": 20,
           "win": 0,
-          "draw": 0,
-          "loss": 100,
-          "scorePct": 0,
+          "draw": 22,
+          "loss": 78,
+          "scorePct": 11,
           "runs": [
-            0,
-            0,
-            0,
-            0,
-            0
+            10,
+            10,
+            23,
+            8,
+            5
           ],
-          "sdPct": 0
+          "sdPct": 6.9
         },
         "careful": {
           "games": 100,
           "matches": 5,
           "gamesPerMatch": 20,
-          "win": 26,
-          "draw": 27,
-          "loss": 47,
-          "scorePct": 40,
+          "win": 27,
+          "draw": 39,
+          "loss": 34,
+          "scorePct": 47,
           "runs": [
             53,
-            45,
-            40,
             38,
-            23
+            55,
+            30,
+            57
           ],
-          "sdPct": 11
+          "sdPct": 11.9
         }
       },
       "learner": {
         "settings": {
-          "skill": 1,
-          "depth": 2,
-          "multipv": 10,
-          "winT": 37,
-          "minMs": 350
+          "maia": 600,
+          "floor": 0.002,
+          "slip": 0.019
         },
         "random": {
           "games": 100,
           "matches": 5,
           "gamesPerMatch": 20,
           "win": 0,
-          "draw": 0,
-          "loss": 100,
-          "scorePct": 0,
+          "draw": 5,
+          "loss": 95,
+          "scorePct": 3,
           "runs": [
             0,
+            5,
+            3,
             0,
-            0,
-            0,
-            0
+            5
           ],
-          "sdPct": 0
-        },
-        "careful": {
-          "games": 100,
-          "matches": 5,
-          "gamesPerMatch": 20,
-          "win": 20,
-          "draw": 19,
-          "loss": 61,
-          "scorePct": 30,
-          "runs": [
-            20,
-            18,
-            43,
-            40,
-            28
-          ],
-          "sdPct": 11.4
-        }
-      },
-      "improver": {
-        "settings": {
-          "skill": 2,
-          "depth": 2,
-          "multipv": 10,
-          "winT": 20,
-          "minMs": 350
-        },
-        "random": {
-          "games": 100,
-          "matches": 5,
-          "gamesPerMatch": 20,
-          "win": 0,
-          "draw": 0,
-          "loss": 100,
-          "scorePct": 0,
-          "runs": [
-            0,
-            0,
-            0,
-            0,
-            0
-          ],
-          "sdPct": 0
+          "sdPct": 2.5
         },
         "careful": {
           "games": 100,
           "matches": 5,
           "gamesPerMatch": 20,
           "win": 9,
-          "draw": 13,
+          "draw": 11,
+          "loss": 80,
+          "scorePct": 14,
+          "runs": [
+            0,
+            20,
+            8,
+            13,
+            33
+          ],
+          "sdPct": 12.5
+        }
+      },
+      "improver": {
+        "settings": {
+          "maia": 640,
+          "temp": 1
+        },
+        "random": {
+          "games": 100,
+          "matches": 5,
+          "gamesPerMatch": 20,
+          "win": 0,
+          "draw": 22,
           "loss": 78,
-          "scorePct": 16,
+          "scorePct": 11,
           "runs": [
             15,
-            23,
-            23,
             8,
-            10
+            8,
+            5,
+            20
           ],
-          "sdPct": 7
+          "sdPct": 6.1
+        },
+        "careful": {
+          "games": 100,
+          "matches": 5,
+          "gamesPerMatch": 20,
+          "win": 12,
+          "draw": 30,
+          "loss": 58,
+          "scorePct": 27,
+          "runs": [
+            25,
+            28,
+            28,
+            28,
+            28
+          ],
+          "sdPct": 1.3
         }
       },
       "steady": {
         "settings": {
-          "skill": 3,
-          "depth": 3,
-          "multipv": 8,
-          "winT": 19,
-          "minMs": 350
+          "maia": 715,
+          "temp": 1
         },
         "random": {
           "games": 100,
           "matches": 5,
           "gamesPerMatch": 20,
           "win": 0,
-          "draw": 0,
-          "loss": 100,
-          "scorePct": 0,
+          "draw": 8,
+          "loss": 92,
+          "scorePct": 4,
           "runs": [
-            0,
-            0,
-            0,
-            0,
-            0
+            5,
+            3,
+            3,
+            3,
+            8
           ],
-          "sdPct": 0
+          "sdPct": 2.2
         },
         "careful": {
           "games": 100,
           "matches": 5,
           "gamesPerMatch": 20,
-          "win": 2,
-          "draw": 11,
-          "loss": 87,
-          "scorePct": 8,
+          "win": 0,
+          "draw": 9,
+          "loss": 91,
+          "scorePct": 5,
           "runs": [
-            18,
             3,
+            0,
+            8,
             5,
-            3,
-            10
+            8
           ],
-          "sdPct": 6.4
+          "sdPct": 3.4
         }
       },
       "solid": {
         "settings": {
-          "skill": 4,
-          "depth": 4,
-          "multipv": 8,
-          "winT": 14,
-          "minMs": 350
+          "maia": 805,
+          "temp": 1
         },
         "random": {
           "games": 100,
           "matches": 5,
           "gamesPerMatch": 20,
           "win": 0,
-          "draw": 0,
-          "loss": 100,
-          "scorePct": 0,
+          "draw": 5,
+          "loss": 95,
+          "scorePct": 3,
           "runs": [
             0,
-            0,
-            0,
-            0,
-            0
+            3,
+            3,
+            3,
+            5
           ],
-          "sdPct": 0
+          "sdPct": 1.8
         },
         "careful": {
           "games": 100,
           "matches": 5,
           "gamesPerMatch": 20,
-          "win": 1,
-          "draw": 5,
-          "loss": 94,
-          "scorePct": 4,
+          "win": 0,
+          "draw": 1,
+          "loss": 99,
+          "scorePct": 1,
           "runs": [
-            8,
-            5,
+            0,
+            0,
             0,
             3,
-            3
+            0
           ],
-          "sdPct": 2.9
+          "sdPct": 1.3
         }
       }
     }
@@ -4115,6 +4102,108 @@
       "msPerGame": 9930
     },
     "found": 61
+  },
+  "scale": {
+    "what": "where people of each Lichess blitz-to-classical rating stand on the ladder; and, each batch left out in turn, how far off the scale made from the others is",
+    "script": "scripts/measure-scale.mjs --batches --record",
+    "months": "2026-10; 2026-06; 2026-05; 2026-03 with 02 and 01",
+    "positions": 48187,
+    "standing": {
+      "700": [
+        1071,
+        26
+      ],
+      "900": [
+        1251,
+        15
+      ],
+      "1100": [
+        1341,
+        14
+      ],
+      "1300": [
+        1372,
+        12
+      ],
+      "1500": [
+        1472,
+        21
+      ],
+      "1700": [
+        1594,
+        17
+      ],
+      "1900": [
+        1667,
+        11
+      ],
+      "2100": [
+        1759,
+        20
+      ],
+      "2300": [
+        1958,
+        35
+      ]
+    },
+    "k0": 850,
+    "k1": 0.428,
+    "held": {
+      "700": [
+        138,
+        13,
+        -138,
+        -118
+      ],
+      "900": [
+        -1,
+        127,
+        -6,
+        -7
+      ],
+      "1100": [
+        -64,
+        -31,
+        2,
+        164
+      ],
+      "1300": [
+        -212,
+        -118,
+        -8,
+        -53
+      ],
+      "1500": [
+        -98,
+        -76,
+        -9,
+        -22
+      ],
+      "1700": [
+        91,
+        -16,
+        -44,
+        77
+      ],
+      "1900": [
+        33,
+        -108,
+        84,
+        28
+      ],
+      "2100": [
+        38,
+        12,
+        -4,
+        6
+      ],
+      "2300": [
+        -38,
+        24,
+        53,
+        24
+      ]
+    }
   },
   "scanNoise": {
     "what": "同一局连跑两次快扫,比较两次的标注集合与逐点评估抖动",

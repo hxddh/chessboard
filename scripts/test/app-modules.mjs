@@ -235,7 +235,7 @@ export async function run() {
     let fen = "F1", over = false, synced = 0;
     const store = { game: { engineToken: 0 }, session: { mode: "ai", humanColor: "w", engineThinking: false, coachHold: null, coachPending: null } };
     const game = { fen: () => fen, turn: () => "b" };
-    const T = c.createTurn({ store, game, t: (k) => k, toast: () => {}, sync: () => synced++, ownSide: () => true, appGameOver: () => over,
+    const T = c.createTurn({ store, game, t: (k) => k, toast: () => {}, sync: () => synced++, ownSide: () => true, appGameOver: () => over, sanHistory: () => [],
       stopLiveAnalysis: () => new Promise(() => {}), OppUI: {} });
     assert(T.state() === "idle" && store.session.engineThinking === false && store.session.coachHold === null, "26.0 G: a fresh turn is idle");
     try { store.session.engineThinking = true; } catch (_) { /* strict code throws; the getter stands either way */ }
@@ -249,6 +249,10 @@ export async function run() {
     T.maybeEngineTurn();
     assert(T.state() === "thinking" && store.session.engineThinking === true && store.game.engineToken === 1, "26.0 G: …and with none, the engine's reply is under way");
     T.invalidateEngine();
+    store.session.sideWait = "b";
+    T.maybeEngineTurn();
+    assert(T.state() === "idle", "38.0: a side chosen on the untouched board and not started with yet: the engine waits for 开始");
+    store.session.sideWait = null;
     assert(T.state() === "idle" && store.session.engineThinking === false && store.game.engineToken === 2, "26.0 G: any game mutation drops the search");
     T.note({ san: "e4" });
     assert(store.session.coachPending.san === "e4" && T.takeNote().san === "e4" && T.pending === null, "26.0 G: the coach's note is taken once");

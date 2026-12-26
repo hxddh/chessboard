@@ -1342,7 +1342,7 @@ export function createLessonsRunner(d) {
     document.getElementById("learn-reset").onclick = async () => {
       if (!(await confirmNative(t("dlg.resetLearn"), t("dlg.resetLearnTitle"),
         { ok: t("act.reset"), cancel: t("act.cancel"), danger: true }))) return;
-      store.session.learnState = { v: 1, done: {}, last: 0 };
+      store.session.learnState = { v: 1, done: {}, last: 0, ord: 2 };
       saveLearnState();
       if (store.session.learn) startLesson(0);
       toast(t("lm.progressReset"));

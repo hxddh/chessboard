@@ -31,6 +31,9 @@ import { fileURLToPath } from "url";
 import { launchBrowser, ENGINE } from "./e2e-browser.mjs";
 import { seedLibrary } from "./lib/library-view.mjs";
 import { PROSE_COUNT } from "./lib/prose-count.mjs";
+import { loadAppModules } from "./lib/app-module.mjs";
+
+const { shown, seedOf, levelText } = loadAppModules(["src/web/js/rating.js", "src/web/js/scale.js", "src/web/js/level.js"]);
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, "..", "src", "web");
@@ -197,7 +200,7 @@ const state = (page) => page.evaluate(() => {
 {
   const { ctx, page, errs } = await open();
   // the course bookmarked at lesson 5 (an older profile's shape: no stamps)
-  await page.evaluate(() => localStorage.setItem("chess.learn", JSON.stringify({ v: 1, done: {}, last: 4 })));
+  await page.evaluate(() => localStorage.setItem("chess.learn", JSON.stringify({ v: 1, done: {}, ord: 2, last: 4 })));
   await page.reload();
   await page.waitForTimeout(900);
   await page.click("#pick-cancel", { timeout: 500 }).catch(() => {});
@@ -322,7 +325,7 @@ const state = (page) => page.evaluate(() => {
   const { ctx, page, errs } = await open({ view: "home" });
   await page.evaluate(() => {
     const at = Date.now();
-    localStorage.setItem("chess.learn", JSON.stringify({ v: 1, done: {}, last: 0, gs: {
+    localStorage.setItem("chess.learn", JSON.stringify({ v: 1, done: {}, ord: 2, last: 0, gs: {
       "morphy-opera-1858": { w: { same: 17, n: 17, avg: 0, at } },
       "labourdonnais-mcdonnell-1834": { b: { same: 20, n: 25, avg: 3.1, at } } } }));
   });
@@ -1028,7 +1031,7 @@ for (const lang of ["en", "ja"]) {
 {
   const { ctx, page, errs } = await open();
   await page.evaluate(() => {
-    localStorage.setItem("chess.learn", JSON.stringify({ v: 1, done: { board: true }, last: 2 }));
+    localStorage.setItem("chess.learn", JSON.stringify({ v: 1, done: { howtomove: true }, ord: 2, last: 2 }));
     // (32.0: a game played — a first week has no 继续 cards)
     localStorage.setItem("chess.stats", JSON.stringify({ v: 2, games: [{ id: "g0", t: Date.now() - 3 * 864e5, diff: "beginner", color: "w", result: "loss", moves: 20, pgn: "1. e4 e5" }] }));
   });
@@ -1331,7 +1334,7 @@ for (const v of ["home", "me", "settings"]) {
     assert(today22.plan.length >= 1 && !today22.plan[0].includes(today22.title) && today22.plan.some((x) => /第 51 课/.test(x)),
       "22.0 A2 今天：清单不把主卡的标题再说一遍，「学一节新课」写明是第 51 课(" + JSON.stringify([today22.title, today22.plan]) + ")");
     assert(today22.contHead === "从这里开始", "22.0 A2 今天：三张卡都没开始过时，这一栏不叫「继续」(" + today22.contHead + ")");
-    assert(today22.nums === 1 && /^约 1250–1550$/.test(today22.level) && /定级/.test(today22.note),
+    assert(today22.nums === 1 && today22.level === levelText(seedOf({ r: 1675 }), (_, v) => "约 " + v.join("–")) && /定级/.test(today22.note),
       "22.0 B1 / 32.0 今天：只有一个水平；还没下过棋时用定级的结果（谜题 1675 换到对局的尺子上，说成一段），并写明是暂定(" + JSON.stringify([today22.level, today22.note, today22.nums]) + ")");
     // 22.0 B2 / F7: 我的 — the badge within reach follows the placement, and
     // the entry card does not say 「现在还空着」 over a rating
@@ -1382,7 +1385,7 @@ for (const v of ["home", "me", "settings"]) {
     // 19.0 S3: 我的 is four blocks — the ratings, the calendar, the camp, the next badge
     assert(JSON.stringify(s.blocks) === JSON.stringify(["sec-ratings", "sec-cal", "sec-endgame", "sec-ach"]) && s.gone.length === 0,
       "19.0 S3: 「我的」四块:等级分、练习日历、残局训练营、成就;统计、做题战绩、进步、跨局指标、失误按阶段、计算专项都没有了(" + JSON.stringify({ blocks: s.blocks, gone: s.gone }) + ")");
-    assert(/1510/.test(s.ratingMeta), "B5 对局评级读的是每局存下的评级(" + s.ratingMeta + ")");
+    assert(s.ratingMeta.trim() === String(Math.round(shown(1510))), "B5 对局评级读的是每局存下的评级(" + s.ratingMeta + ")");
     assert(s.calW > 1, "B5 日历按显示宽度画(" + s.calW + ")");
     assert(/10/.test(s.calMeta), "B5 连续 10 天写在日历上(" + s.calMeta + ")");
     assert(/捉双/.test(s.swText) && /牵制/.test(s.swText), "B5 强弱项读的是主题评级(" + s.swText + ")");
@@ -1452,7 +1455,7 @@ for (const v of ["home", "me", "settings"]) {
   // 24.0 (review-23.0 W3): the number as 今天 and the result card say it — 「477（暂定）」 while provisional
   // 32.0: …and while it is provisional, as a range around it (level.js)
   const span = /^约 (\d+)–(\d+)$/.exec(me.meta.trim());
-  assert(me.shown && (me.meta.trim() === String(ras[2]) || !!span && Number(span[1]) < ras[2] && ras[2] < Number(span[2])), "B4→B5 「我的」页的评级曲线出现，写着的水平围着最后一盘之后的分数（" + ras[2] + "；" + JSON.stringify(me) + "）");
+  assert(me.shown && (me.meta.trim() === String(Math.round(shown(ras[2]))) || !!span && Number(span[1]) <= shown(ras[2]) && shown(ras[2]) < Number(span[2])), "B4→B5 「我的」页的评级曲线出现，写着的水平围着最后一盘之后的分数（" + ras[2] + "；" + JSON.stringify(me) + "）");
   assert(errs.length === 0, "B4→B5:没有页面异常 " + errs.join(" / "));
   await ctx.close();
 }
@@ -1472,15 +1475,15 @@ for (const v of ["home", "me", "settings"]) {
   let p = await pal();
   assert(p.open && asked.length === 1 && p.rows.length > 10 && /动作/.test(p.rows[0]), "A3：⌘K 打开命令面板（取了一次分块），先列动作", JSON.stringify(p.rows.slice(0, 3)));
   // a lesson by its title: Enter opens it
-  await page.keyboard.type("棋盘与坐标");
+  await page.keyboard.type("每个格子都有名字");
   await page.waitForTimeout(150);
   p = await pal();
-  assert(p.rows.length >= 1 && /第 1 课 · 棋盘与坐标/.test(p.on) && /课程/.test(p.on), "A3：输入课名，第一行就是那一课", JSON.stringify(p.rows));
+  assert(p.rows.length >= 1 && /第 \d+ 课 · 每个格子都有名字/.test(p.on) && /课程/.test(p.on), "A3：输入课名，第一行就是那一课", JSON.stringify(p.rows));
   await page.keyboard.press("Enter");
   await page.waitForTimeout(600);
   const lesson = await page.evaluate(() => ({ open: document.getElementById("palette-modal").classList.contains("show"),
     mode: JSON.parse(localStorage.getItem("chess.settings") || "{}").mode, title: (document.getElementById("lesson-title") || {}).textContent }));
-  assert(!lesson.open && lesson.mode === "learn" && /棋盘与坐标/.test(lesson.title || ""), "A3：回车 —— 面板关上，第 1 课开在棋盘上", JSON.stringify(lesson));
+  assert(!lesson.open && lesson.mode === "learn" && /每个格子都有名字/.test(lesson.title || ""), "A3：回车 —— 面板关上，那一课开在棋盘上", JSON.stringify(lesson));
   // ↓ moves the choice; a settings category by its name
   await page.keyboard.press(key);
   await page.waitForTimeout(300);

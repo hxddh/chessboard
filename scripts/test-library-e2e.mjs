@@ -131,9 +131,19 @@ async function importFile(page, text, button) {
   await page.waitForTimeout(600);
 }
 
+/** 38.0: 「你在棋谱里的名字」 is in 设置 → 数据: go there, type it, leave the field, and come back to 我的. */
+async function nameMe(page, name) {
+  await page.click('#rail button[data-view="settings"]');
+  await page.click("#cat-data");
+  await page.click("#lib-names");
+  await page.keyboard.type(name);
+  await page.keyboard.press("Tab");
+  await page.click('#rail button[data-view="me"]');
+}
+
 /** What the library section says: the counts above the buttons and the
     status lines under them (7.6 moved those below, see renderLibrary). */
-const libText = (page) => page.evaluate(() => ["lib-body", "lib-status"]
+const libText = (page) => page.evaluate(() => ["lib-body", "lib-status", "lib-names-count"]
   .map((id) => (document.getElementById(id) || {}).textContent || "").join("\n"));
 
 /** 9.0 S4: the list's filters other than the search are a fold, closed until
@@ -149,7 +159,7 @@ async function openFilters(page) {
   const ctx = await freshContext();
   const { page, errs } = await open(ctx);
 
-  assert(await page.isHidden("#lib-meta"), "空库不摆一个 0 出来");
+  assert(await page.isHidden("#lib-open"), "空库不摆一个 0 出来");
   await importFile(page, PGN);
 
   let lib = await libOf(page);
@@ -159,7 +169,7 @@ async function openFilters(page) {
   assert(first && first.sans === "e4 e5 Nf3 Nc6 Bb5 a6",
     "每局的着法都跟着存下来了 —— 只存局数的话，诊断就只能给数字、给不出那局棋",
     first && first.sans);
-  assert(await page.isVisible("#lib-names-row"), "有棋之后,认领的输入框才出现");
+  assert(await page.isVisible("#lib-claim") || await page.isVisible("#lib-names-go"), "有棋之后，问你是谁");
 
   // 没填名字 → 一局都不认领,而且说出来
   assert(lib.games.every((g) => g.side === null), "还没说自己是谁的时候,一局都不认");
@@ -169,9 +179,7 @@ async function openFilters(page) {
   // 填上名字 → 已经在库里的棋也要重新认一遍
   // typed, and left the way a person leaves a field — no hand-made `change`:
   // the event the app actually gets is the one focus leaving produces
-  await page.click("#lib-names");
-  await page.keyboard.type("hxddh");
-  await page.keyboard.press("Tab");
+  await nameMe(page, "hxddh");
   await page.waitForTimeout(300);
   lib = await libOf(page);
   const mine = lib.games.filter((g) => g.side);
@@ -197,8 +205,8 @@ async function openFilters(page) {
   const second = await open(ctx);
   const after = await libOf(second.page);
   assert(after.games.length === 4 && after.names[0] === "hxddh", "重启之后棋和名字都还在");
-  assert(/认出是你的 3 局/.test(await second.page.textContent("#lib-body")),
-    "……页面也还这么说", await second.page.textContent("#lib-body"));
+  assert(/认出是你的 3 局/.test(await second.page.textContent("#lib-names-count")),
+    "……页面也还这么说", await second.page.textContent("#lib-names-count"));
   assert(errs.length === 0 && second.errs.length === 0,
     "两轮都没有 JS 异常", errs.concat(second.errs).join(" / "));
   await ctx.close();
@@ -1423,8 +1431,7 @@ async function openFilters(page) {
     };
   });
   assert(/一局都没认出是你下的/.test(await libText(page)), "打名字之前，页面说一局都没认出来");
-  await page.click("#lib-names");
-  await page.keyboard.type("hxddh");
+  await nameMe(page, "hxddh");
   const r = await heldClick(page, "#lib-analyse");
   console.log("  lib-names → 分析：按住期间按钮位移 " + r.drift + "px，节点" + (r.replaced ? "被换掉了" : "还是原来那个") +
     "，按钮里的 DOM 变动 " + r.mutated + " 处");
@@ -1615,12 +1622,15 @@ async function openFilters(page) {
     await page.waitForTimeout(1500);
     const task = () => page.evaluate(() => (document.getElementById("lesson-task") || {}).textContent || "");
     const first = await task();
-    // lesson 1's first step asks for e4: do it, so the lesson is one step in
-    const pt = await page.evaluate(() => {
-      const r = document.getElementById("board").getBoundingClientRect(), z = r.width / 8;
-      return { x: r.left + 4.5 * z, y: r.top + 4.5 * z };
-    });
-    await page.mouse.click(pt.x, pt.y);
+    // lesson 1's first step: the rook on a1 to the star on a5 (38.0); do it, so the lesson is one step in
+    for (const rank of [1, 5]) {
+      const pt = await page.evaluate((k) => {
+        const r = document.getElementById("board").getBoundingClientRect(), z = r.width / 8;
+        return { x: r.left + 0.5 * z, y: r.top + (8.5 - k) * z };
+      }, rank);
+      await page.mouse.click(pt.x, pt.y);
+      await page.waitForTimeout(250);
+    }
     await page.waitForTimeout(1200);
     const before = await task();
     await page.click('#rail button[data-view="me"]');
@@ -2778,7 +2788,7 @@ let t5Export = "";
   const sample = () => {
     const count = () => {
       if (!window.__chess) return 0;
-      const st = document.getElementById("lib-meta");
+      const st = document.getElementById("lib-open");
       const m = st && !st.hidden ? /\d+/.exec(st.textContent || "") : null;
       return Math.max(window.__chess.library().games.length, m ? Number(m[0]) : 0);
     };

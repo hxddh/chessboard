@@ -31,6 +31,7 @@ import { ChessReview } from "../review.js";
 import { ChessReviewGrade } from "../review-grade.js";
 import { tdot } from "../tdot.js";
 import { ChessPlanner } from "../planner.js";
+import { inOrder } from "../learning.js";
 import { hintReason } from "../play-hint.js";
 import { createEndgames } from "./endgames.js";
 import { createAdvLessons } from "./lessons-adv.js";
@@ -63,7 +64,7 @@ export function createLessonsUI(d) {
   const Body = createLessonBodies(CHESS_LESSONS || [], () => toast(t("learn.advFailed"), "fix"));
   const LESSONS = Body.lessons.concat(Adv.stubs);
   function loadLearnState() {
-    return Persist.read("learn").value || { v: 1, done: {}, last: 0 };
+    return inOrder(Persist.read("learn").value) || { v: 1, done: {}, last: 0, ord: 2 };
   }
   store.session.learnState = loadLearnState();
   function saveLearnState() {

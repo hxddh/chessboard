@@ -9,6 +9,7 @@
  * ends and the ratings the dialog shows are the ones the harness measured.
  * @module opponents
  */
+import { shown } from "./scale.js";
 import { ChessRating } from "./rating.js";
 
 /** The rungs, weakest first. Every id has a row in engine.js TIERS. */
@@ -152,6 +153,8 @@ function personaFor(level, style) {
   return PERSONAS.find((p) => p.level === level && p.style === (style || "off")) || null;
 }
 function ratingOf(level) { return Number.isFinite(RATING[level]) ? RATING[level] : null; }
+/** 38.0: …and as the page says it, on Lichess's scale (scale.js). */
+function shownOf(level) { const r = ratingOf(level); return r == null ? null : Math.round(shown(r)); }
 
 // --- the clock -----------------------------------------------------------
 
@@ -405,6 +408,7 @@ function fileRating(stats, rec, now, seed) {
   rec.rb = before ? Math.round(before.r) : null;
   rec.ra = Math.round(after.r);
   rec.perf = perf;
+  rec.sc = 1; // 38.0: filed since the page says ratings on Lichess's scale (me-page.js)
   // the advice reads this rung's own last games, however many others came between (Codex #89)
   const rung = prior.filter((g) => g.diff === rec.diff).slice(-(ADVICE_GAMES - 1)).concat([rec])
     .map((g) => ({ level: g.diff, result: g.result }));
@@ -491,6 +495,6 @@ function neighbour(level, dir) {
 export const Opponents = {
   LEVELS, RATING, RATING_SE, LADDER, RATING_80, PERSONAS, EN_NAME, PACE_CAP_MS, NODES_PER_MS,
   personaById, personaFor, ratingOf, thinkPlan, shouldResign, shouldOfferDraw, acceptsDraw,
-  opponentOf, rateGame, rateHistory, fileRating, validRating, ratingOfStats, performance, advice, neighbour,
+  shownOf, opponentOf, rateGame, rateHistory, fileRating, validRating, ratingOfStats, performance, advice, neighbour,
   AUTO_EXPECT, autoLevel, autoStep,
 };

@@ -4,6 +4,8 @@
  * to the native side, which records it and exits.
  *
  *   engine   can it start Stockfish and get a legal move (7.5)
+ *   opponent does the net the twenty rungs play with answer — a real move each,
+ *            timed; Stockfish standing in for it is a failure here (38.0)
  *   appdata  does the native save file take a write and give it back (7.6)
  *   chunk    does a lazy chunk arrive over zero:// and answer a lookup (7.6)
  *   restart  does localStorage keep a marker: every run reports the marker
@@ -87,6 +89,30 @@ async function runChecks(d, { within, errText, nonce }) {
     engine.move = report.move = legal.san;
   } catch (err) { engine.err = errText(err); }
   engine.ms = Math.round(performance.now() - te);
+
+  // 38.0: every opponent but 全力 is Maia-3, and nothing had asked it for a
+  // move in the packaged app: when its worker or its weights do not load, the
+  // rung's Stockfish row plays instead and the game goes on — a player meets
+  // somebody else under the same name and rating. Two rungs, the lowest (it
+  // slips) and one with a guard, after 1.e4 e5 2.Nf3 Nc6 3.Bb5; the first move
+  // waits for the weights, the second is what a move costs.
+  const opponent = report.checks.opponent = { pass: false, moves: [] };
+  try {
+    if (!engine.pass) throw new Error("no engine to ask");
+    const g = new Chess(), fens = [g.fen()];
+    for (const san of ["e4", "e5", "Nf3", "Nc6", "Bb5"]) { g.move(san); fens.push(g.fen()); }
+    for (const id of ["beginner", "normal"]) {
+      if (!ChessEngine.TIERS[id].maia) throw new Error(id + " is not a Maia rung");
+      const was = ChessEngine.human().fails, at = performance.now();
+      const mv = await within(ChessEngine.bestMove(g.fen(), id, 0, { id: "off", Chess, fens }), 60000, id + "'s move");
+      const legal = mv && new Chess(g.fen()).move({ from: mv.from, to: mv.to, promotion: mv.promotion || "q" });
+      const now = ChessEngine.human();
+      opponent.moves.push({ id, san: legal ? legal.san : null, net: Math.round(now.ms), all: Math.round(performance.now() - at) });
+      if (!legal) throw new Error(id + " gave no legal move");
+      if (now.fails > was || !(now.ms > 0)) throw new Error("Maia-3 did not answer for " + id + ": Stockfish played its move");
+    }
+    opponent.pass = true;
+  } catch (err) { opponent.err = errText(err); }
 
   // v8-0-plan F3: the round trip goes through the per-key store the
   // profile now lives in, under a key of its own ("selftest", which

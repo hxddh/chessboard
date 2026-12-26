@@ -9,7 +9,7 @@ export async function run() {
   const { Chess, movesOf, reply, outcome, passed } = ctx;
   const lessons = ctx.CHESS_LESSONS;
   const minis = lessons.flatMap((L) => (L.tasks || []).filter((t) => t.type === "mini").map((t) => [L.id, t]));
-  assert(minis.map((m) => m[0]).join() === "pawn,rook,knight,queen", "the small games are the pawn's, the rook's, the knight's and the queen's (" + minis.map((m) => m[0]).join() + ")");
+  assert(minis.map((m) => m[0]).join() === "rook,queen,knight,pawn", "the small games are the pawn's, the rook's, the knight's and the queen's (" + minis.map((m) => m[0]).join() + ")");
   let s = 11;
   const rnd = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
   const any = (xs) => xs[Math.floor(rnd() * xs.length)];
@@ -49,6 +49,7 @@ export async function run() {
     return Object.assign(c, { win: Math.round(100 * (c.win || 0) / N) });
   };
   for (const [id, task] of minis) {
+    s = 11; // each game its own draw: the course's order is not part of the question
     const a = rate(task, plain, 0), b = rate(task, careless, 3);
     assert(!a.check && !b.check, id + ": the student's king is never in check", JSON.stringify([a, b]));
     assert(!a.long, id + ": the game ends", JSON.stringify(a));

@@ -23,6 +23,8 @@
  * and the worker's maker in it (the chunk carries no copy of either).
  * @module review/human-line
  */
+import { shown } from "../scale.js";
+
 /** Below this share, the game's move is 「少有人走」. */
 const RARE = 0.05;
 /** At or above this share, a ? / ?? is the level's common mistake. */
@@ -55,7 +57,7 @@ export function createHumanLine(d) {
 
   function rating() {
     const s = loadStats();
-    return s && s.rating ? s.rating.r : NaN;
+    return s && s.rating ? shown(s.rating.r) : NaN;
   }
   const level = () => levelOf(rating());
   /**
