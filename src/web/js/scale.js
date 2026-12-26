@@ -20,7 +20,7 @@
  */
 
 /** [on the ladder, on Lichess]: docs/measured.json `scale` (npm run test holds them together). */
-export const KNOTS = [[605, 400], [1137, 700], [1748, 2100]];
+export const KNOTS = [[605, 400], [1071, 700], [1235, 900], [1749, 2100]];
 
 /** A rating on the ladder, as Lichess would say it. */
 export function shown(r) {

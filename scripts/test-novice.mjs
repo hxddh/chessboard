@@ -197,18 +197,20 @@ if (RECORDING && !FALLBACK) {
 // the one the tiers were calibrated against. The pure-random bot is recorded
 // at 0 % — a mover that hangs its queen loses to any engine, and its band
 // says only that: the release gate first applied the careful band to both
-// and failed v6.0.0 on a 0 % that measured.json had always said.
+// and failed v6.0.0 on a 0 % that measured.json had always said. (38.0: the
+// Maia rungs do let it draw, 11 to 32 games in 100 at the weakest and at 进步,
+// so its bands follow what was measured.)
 {
   // v8-0-plan B4: beginner (worstBias 0.15) and casual (8 candidates,
   // worstBias 0.12) re-measured, and the four rungs above them — the ramp that
   // replaced the cliff to 1320
   const BANDS = {
-    beginner: { careful: [27, 89], random: [0, 15] },   // 27.0: 58 ± 3×10.3 (cooled after freeMinor)
-    casual: { careful: [7, 73], random: [0, 15] },   // 27.0: 40 ± 3×11 (cooled after freeMinor)
-    learner: { careful: [0, 65], random: [0, 15] },
-    improver: { careful: [0, 37], random: [0, 15] },
-    steady: { careful: [0, 28], random: [0, 15] },
-    solid: { careful: [0, 13], random: [0, 15] },
+    beginner: { careful: [35, 69], random: [0, 35] },   // 38.0: 52 ± 3×5.4, the first measured on the Maia rungs; random 17
+    casual: { careful: [11, 83], random: [0, 32] },   // 38.0: 47 ± 3×11.9; random 11
+    learner: { careful: [0, 52], random: [0, 15] },
+    improver: { careful: [23, 31], random: [0, 30] },
+    steady: { careful: [0, 16], random: [0, 15] },
+    solid: { careful: [0, 5], random: [0, 15] },
   };
   const bands = FALLBACK ? null : BANDS[TIER_NAME];
   for (const [label, m] of Object.entries(measured)) {

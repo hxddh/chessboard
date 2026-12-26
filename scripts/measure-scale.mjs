@@ -11,9 +11,9 @@
  *
  *   node scripts/measure-scale.mjs --sample=2026-10 --per=2000 --out=fit.json   (minutes; network)
  *   node scripts/measure-scale.mjs --in=fit.json --shard=1/4 --out=fit.1.jsonl  (each resumes where it stopped)
- *   node scripts/measure-scale.mjs --fit=fit.1.jsonl,… --test=test.1.jsonl,… [--record]
+ *   node scripts/measure-scale.mjs "--batches=a.1.jsonl,…;b.1.jsonl,…" [--record]
  *
- * The month the curve is fitted on is not the month it is checked on. The
+ * Every batch is checked against the scale made from the others. The
  * positions are the Lichess open database's (CC0): rated, at least three
  * minutes a side, both players within 50 points of the band, one position a
  * game from plies 10–59. They are not kept in the repository; the months are
@@ -261,35 +261,40 @@ function errors(rows, n) {
   return by.map((_, j) => { const v = runs.map((r) => r[j]), m = mean(v); return Math.sqrt(mean(v.map((x) => (x - m) ** 2))); });
 }
 
-function curve(fitFiles, testFiles) {
-  const fit = rowsOf(fitFiles), at = standing(fit), se = errors(fit, 100), bands = BANDS.filter((b) => fit.some((r) => r.b === b));
-  // the error is in where they stand, not in the band: a line through that, the surer bands counting more
-  // …up to TOP; past it the ladder's own distances go on (scale.js), and 2300 says whether they do
-  const w = se.map((e, i) => (bands[i] <= TOP ? 1 / e : 0)), [k0, k1] = solve(bands.map((b, i) => [w[i], b * w[i]]), at.map((r, i) => r * w[i]));
-  const toLichess = (r) => Math.min((r - k0) / k1, TOP) + Math.max(0, r - k0 - k1 * TOP);
-  console.log("fitted on", fit.length, "positions: ladder =", k0.toFixed(0), "+", k1.toFixed(3), "x Lichess");
-  bands.forEach((b, i) => console.log("  " + b, "stand at", at[i].toFixed(0), "±" + se[i].toFixed(0), "-> says", toLichess(at[i]).toFixed(0)));
-  const out = { positions: fit.length, standing: Object.fromEntries(bands.map((b, i) => [b, [Math.round(at[i]), Math.round(se[i])]])), k0: Math.round(k0), k1: Math.round(k1 * 1000) / 1000 };
-  if (!testFiles) return out;
-  const test = rowsOf(testFiles), tat = standing(test), tse = errors(test, 100);
-  let bad = 0;
-  out.check = {};
-  BANDS.filter((b) => test.some((r) => r.b === b)).forEach((b, i) => {
-    const said = toLichess(tat[i]), off = said - b, held = b <= TOP;
-    out.check[b] = [Math.round(said), Math.round(b > TOP ? tse[i] : tse[i] / k1)];
-    if (held && Math.abs(off) > 150) bad++;
-    console.log((held ? (Math.abs(off) <= 150 ? "ok: " : "FAIL: ") : "     ") + b, "says", said.toFixed(0), "±" + (b > TOP ? tse[i] : tse[i] / k1).toFixed(0), "(" + (off > 0 ? "+" : "") + off.toFixed(0) + ")");
-  });
-  out.checkPositions = test.length;
-  if (bad) process.exitCode = 1;
-  return out;
+/**
+ * The scale from where the bands stand: 700 where it stands itself, a line
+ * from 900 to TOP, the surer bands counting more. One line from 700 said 150
+ * too little of the people of 700 in four batches taken together.
+ */
+function scaleOf(rows, n) {
+  const at = standing(rows), se = errors(rows, n), bands = BANDS.filter((b) => rows.some((r) => r.b === b));
+  const on = bands.map((b, i) => (b >= 900 && b <= TOP ? 1 / se[i] : 0));
+  const [k0, k1] = solve(bands.map((b, i) => [on[i], b * on[i]]), at.map((r, i) => r * on[i]));
+  return { at, se, bands, k0, k1, low: at[0] };
+}
+/** A place on the ladder, in Lichess's numbers. */
+function saidBy({ k0, k1, low }, r) {
+  const a = k0 + k1 * 900, z = k0 + k1 * TOP;
+  if (r < a) return 700 + (r - low) * 200 / (a - low);
+  return r <= z ? (r - k0) / k1 : TOP + r - z; // past the line the ladder's own distances go on (scale.js)
+}
+
+/** --batches=a.1,a.2;b.1,b.2;… — the scale from all of them; and, each left out in turn, what the others' says of it. */
+function curve(batches) {
+  const sets = batches.split(";").map(rowsOf), all = sets.flat(), m = scaleOf(all, 100);
+  console.log("fitted on", all.length, "positions: 700 stands at", m.low.toFixed(0) + ", and from 900 ladder =", m.k0.toFixed(0), "+", m.k1.toFixed(3), "x Lichess");
+  m.bands.forEach((b, i) => console.log("  " + b, "stand at", m.at[i].toFixed(0), "±" + m.se[i].toFixed(0), "-> says", saidBy(m, m.at[i]).toFixed(0)));
+  const off = sets.map((one, i) => { const by = scaleOf(sets.flatMap((s, j) => (j === i ? [] : s)), 40); return standing(one).map((r, k) => Math.round(saidBy(by, r) - m.bands[k])); });
+  const held = Object.fromEntries(m.bands.map((b, k) => [b, off.map((o) => o[k])]));
+  for (const b of m.bands) console.log("  left out,", b, "is said", held[b].map((x) => (x > 0 ? "+" : "") + x).join(" "), "off; on average", Math.round(mean(held[b])));
+  return { positions: all.length, standing: Object.fromEntries(m.bands.map((b, i) => [b, [Math.round(m.at[i]), Math.round(m.se[i])]])), k0: Math.round(m.k0), k1: Math.round(m.k1 * 1000) / 1000, held };
 }
 
 const main = path.resolve(process.argv[1] || "") === path.join(ROOT, "scripts/measure-scale.mjs");
 if (!main) { /* imported by measure-lesson.mjs */ } else if (arg("sample", "")) sample(arg("sample", ""), Number(arg("per", "2000")), arg("out", ""));
 else if (arg("in", "")) await run(arg("in", ""), arg("out", ""));
-else if (arg("fit", "")) {
-  const got = curve(arg("fit", ""), arg("test", ""));
-  if (process.argv.includes("--record")) record("scale", { what: "where people of each Lichess blitz-to-classical rating stand on the ladder, and what the fitted line says of people it was not fitted on", script: "scripts/measure-scale.mjs --fit --test --record", months: arg("months", ""), ...got });
+else if (arg("batches", "")) {
+  const got = curve(arg("batches", ""));
+  if (process.argv.includes("--record")) record("scale", { what: "where people of each Lichess blitz-to-classical rating stand on the ladder; and, each batch left out in turn, how far off the scale made from the others is", script: "scripts/measure-scale.mjs --batches --record", months: arg("months", ""), ...got });
 }
 export { engine, rowsOf, mean, BANDS, RUNGS, read, record };

@@ -558,8 +558,10 @@ export async function run() {
       const said = O.LEVELS.map(O.shownOf);
       assert(said[0] === 400 && said.every((x, i) => !i || x > said[i - 1]), "38.0: the weakest opponent is said as 400, Lichess's floor, and each one after it as more (" + said.join(" ") + ")");
       const sc = JSON.parse(fs.readFileSync(path.join(root, "docs/measured.json"), "utf8")).scale;
-      if (sc) for (const b of [700, 2100]) assert(KNOTS.some(([a, l]) => l === b && Math.abs(a - (sc.k0 + sc.k1 * b)) <= 1), "38.0: scale.js's " + b + " is docs/measured.json's (" + Math.round(sc.k0 + sc.k1 * b) + ")");
-      assert(sc && Object.entries(sc.check).filter(([b]) => b <= 2100).every(([b, [said]]) => Math.abs(said - b) <= 150), "38.0: on people the line was not fitted to, 700 to 2100, it is within 150");
+      for (const [b, at] of [[700, sc.standing[700][0]], [900, sc.k0 + sc.k1 * 900], [2100, sc.k0 + sc.k1 * 2100]])
+        assert(KNOTS.some(([a, l]) => l === b && Math.abs(a - at) <= 1), "38.0: scale.js's " + b + " is docs/measured.json's (" + Math.round(at) + ")");
+      const off = Object.entries(sc.held).filter(([b]) => b <= 2100).flatMap(([b, xs]) => xs.map((x) => [b, x])), far = off.filter(([, x]) => Math.abs(x) > 150);
+      assert(!far.length, "38.0: on people the scale was not made from, 700 to 2100, it is within 150 in every batch (" + far.map((x) => x.join(": ")).join(", ") + ")");
     }
     // a filing: two wins and a loss at 本 → 尼可, saved, and the card says so
     store.session.difficulty = "easy"; store.session.personaId = "off"; saved = 0;
