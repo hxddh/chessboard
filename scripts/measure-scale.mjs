@@ -36,6 +36,8 @@ const arg = (name, dflt) => {
   return a ? a.slice(name.length + 3) : dflt;
 };
 const BANDS = [700, 900, 1100, 1300, 1500, 1700, 1900, 2100, 2300];
+/** Where the fitted line ends (scale.js's last knot). */
+const TOP = 2100;
 /** What judges a move, and the depth a rung's own look has (engine.js: 8, or `look`). */
 const JUDGE = 10, JUDGE_NODES = 1000000, LOOK = 8;
 
@@ -49,6 +51,9 @@ const wp = (cp) => 100 / (1 + Math.exp(-0.00368208 * Math.max(-1500, Math.min(15
 function sample(month, per, out) {
   const whole = process.argv.includes("--whole"); // whole games, for measure-lesson.mjs
   const got = Object.fromEntries(BANDS.map((b) => [b, []]));
+  // --bands=700:3000,2300:1000 — how many of each instead of --per; a band left out is not sampled (people of 700 are rare)
+  const caps = Object.fromEntries(arg("bands", "").split(",").filter(Boolean).map((x) => x.split(":").map(Number)));
+  const cap = (b) => (arg("bands", "") ? caps[b] || 0 : per);
   let seed = Number(month.replace("-", ""));
   const rng = () => {
     seed = (seed + 0x6d2b79f5) >>> 0;
@@ -72,7 +77,7 @@ function sample(month, per, out) {
     const w = Number(h.WhiteElo), b = Number(h.BlackElo);
     if (!(parseInt((h.TimeControl || "").split("+")[0], 10) >= 180) || /BOT/.test((h.WhiteTitle || "") + (h.BlackTitle || ""))) return;
     const band = BANDS.find((x) => Math.abs(w - x) <= 50 && Math.abs(b - x) <= 50);
-    if (!band || got[band].length >= per) return;
+    if (!band || got[band].length >= cap(band)) return;
     const sans = line.replace(/\{[^}]*\}/g, "").replace(/\$\d+/g, "").split(/\s+/)
       .map((x) => x.replace(/^\d+\.+/, "").replace(/[?!]+$/, "")).filter((x) => x && !/^(1-0|0-1|1\/2-1\/2|\*)$/.test(x));
     const at = 10 + Math.floor(rng() * 50);
@@ -106,7 +111,7 @@ function sample(month, per, out) {
         if (t) head[t[1]] = t[2];
         else if (l.trim()) { games++; game(head, l); head = {}; }
       }
-      if (BANDS.every((b) => got[b].length >= per)) return done();
+      if (BANDS.every((b) => got[b].length >= cap(b))) return done();
     }
     q = q.subarray(p);
   });
@@ -259,8 +264,9 @@ function errors(rows, n) {
 function curve(fitFiles, testFiles) {
   const fit = rowsOf(fitFiles), at = standing(fit), se = errors(fit, 100), bands = BANDS.filter((b) => fit.some((r) => r.b === b));
   // the error is in where they stand, not in the band: a line through that, the surer bands counting more
-  const w = se.map((e) => 1 / e), [k0, k1] = solve(bands.map((b, i) => [w[i], b * w[i]]), at.map((r, i) => r * w[i]));
-  const toLichess = (r) => (r - k0) / k1;
+  // …up to TOP; past it the ladder's own distances go on (scale.js), and 2300 says whether they do
+  const w = se.map((e, i) => (bands[i] <= TOP ? 1 / e : 0)), [k0, k1] = solve(bands.map((b, i) => [w[i], b * w[i]]), at.map((r, i) => r * w[i]));
+  const toLichess = (r) => Math.min((r - k0) / k1, TOP) + Math.max(0, r - k0 - k1 * TOP);
   console.log("fitted on", fit.length, "positions: ladder =", k0.toFixed(0), "+", k1.toFixed(3), "x Lichess");
   bands.forEach((b, i) => console.log("  " + b, "stand at", at[i].toFixed(0), "±" + se[i].toFixed(0), "-> says", toLichess(at[i]).toFixed(0)));
   const out = { positions: fit.length, standing: Object.fromEntries(bands.map((b, i) => [b, [Math.round(at[i]), Math.round(se[i])]])), k0: Math.round(k0), k1: Math.round(k1 * 1000) / 1000 };
@@ -269,10 +275,10 @@ function curve(fitFiles, testFiles) {
   let bad = 0;
   out.check = {};
   BANDS.filter((b) => test.some((r) => r.b === b)).forEach((b, i) => {
-    const said = toLichess(tat[i]), off = said - b, held = b <= 2100;
-    out.check[b] = [Math.round(said), Math.round(tse[i] / k1)];
+    const said = toLichess(tat[i]), off = said - b, held = b <= TOP;
+    out.check[b] = [Math.round(said), Math.round(b > TOP ? tse[i] : tse[i] / k1)];
     if (held && Math.abs(off) > 150) bad++;
-    console.log((held ? (Math.abs(off) <= 150 ? "ok: " : "FAIL: ") : "     ") + b, "says", said.toFixed(0), "±" + (tse[i] / k1).toFixed(0), "(" + (off > 0 ? "+" : "") + off.toFixed(0) + ")");
+    console.log((held ? (Math.abs(off) <= 150 ? "ok: " : "FAIL: ") : "     ") + b, "says", said.toFixed(0), "±" + (b > TOP ? tse[i] : tse[i] / k1).toFixed(0), "(" + (off > 0 ? "+" : "") + off.toFixed(0) + ")");
   });
   out.checkPositions = test.length;
   if (bad) process.exitCode = 1;

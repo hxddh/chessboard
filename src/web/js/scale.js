@@ -13,13 +13,14 @@
  * scale without being rewritten, and an older version still reads the file.
  *
  * Between the first and the last measured knot this is a measurement; below
- * it nobody plays (Lichess starts at 400), and above it nobody was measured:
- * there the ladder's own distances go on.
+ * it nobody plays (Lichess starts at 400), and above it the ladder's own
+ * distances go on, which people of 2300 agree with; nobody above them was
+ * measured.
  * @module scale
  */
 
 /** [on the ladder, on Lichess]: docs/measured.json `scale` (npm run test holds them together). */
-export const KNOTS = [[605, 400], [1119, 700], [1861, 2300]];
+export const KNOTS = [[605, 400], [1137, 700], [1748, 2100]];
 
 /** A rating on the ladder, as Lichess would say it. */
 export function shown(r) {
