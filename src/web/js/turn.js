@@ -151,7 +151,9 @@ export function createTurn(d) {
     // v10-0-plan A1: on the analysis board nobody is playing the engine — nor
     // in a file opened mid-game (25.1, review-25.0 §3: ownSide, app-state.js)
     if (!ownSide(store) || !ChessEngine) return;
+    if (sanHistory().length) store.session.sideWait = null;
     if (appGameOver() || game.turn() === store.session.humanColor) return;
+    if (store.session.sideWait) return; // 38.0: chosen on the untouched board, 开始 not pressed yet (idle-card.js)
     if (holds()) return; // 21.0 T2: the coach is holding the reply for a take-back
     // a failed boot is not retried by moving: the pill says so instead
     if (engineOut()) { sync(); return; }

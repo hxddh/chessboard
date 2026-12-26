@@ -24,6 +24,7 @@ import { ChessProgressMetrics as Metrics } from "./progress-metrics.js";
 import { ChessProgress } from "./progress.js";
 import { ChessPlanner } from "./planner.js";
 import { levelText } from "./level.js";
+import { shown } from "./scale.js";
 import { ChessTally as Tally } from "./tally.js";
 
 const TODAY_GOALS = Tally.TODAY_GOALS;
@@ -210,7 +211,7 @@ export function createTodayPage(d) {
     const all = loadStats().games.filter((g) => Number.isFinite(Metrics.ratingAfter(g))).sort((a, b) => a.t - b.t);
     const delta = (g) => {
       const i = all.indexOf(g);
-      return i > 0 ? Metrics.ratingAfter(g) - Metrics.ratingAfter(all[i - 1]) : null;
+      return i > 0 ? shown(Metrics.ratingAfter(g)) - shown(Metrics.ratingAfter(all[i - 1])) : null;
     };
     const sig = games.map((g) => g.id + ":" + g.t).join() + "|" + store.ui.langId;
     $("today-games-empty").hidden = games.length > 0;
@@ -255,7 +256,7 @@ export function createTodayPage(d) {
     // 23.0 (§3.1-9): only the placement makes the puzzle rating a stand-in for
     // the player's level — puzzles solved without one are not "provisional by placement"
     const placed = !series.length && !!(Tally.placement(st) || {}).rated;
-    const ys = series.map((p) => p.r);
+    const ys = series.map((p) => shown(p.r));
     // 24.0 (review-23.0 W3): the same words as the result card — 暂定 while the
     // game rating is provisional — and, after a resignation, that it was a loss
     const stats = loadStats(), last = stats.games[stats.games.length - 1];

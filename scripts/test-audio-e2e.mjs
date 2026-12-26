@@ -601,7 +601,7 @@ for (const local of [true, false]) {
     await page.waitForTimeout(1000);
     const one = await page.evaluate(() => window.__said.slice());
     const line = await page.evaluate(() => document.body.innerText);
-    assert(one.length === 1 && /e4/.test(one[0]) && line.includes(one[0]), `32.0 朗读:打开第 1 课,念一遍棋盘下写的那句(听到 ${JSON.stringify(one)})`);
+    assert(one.length === 1 && /星星/.test(one[0]) && line.includes(one[0]), `32.0 朗读:打开第 1 课,念一遍棋盘下写的那句(听到 ${JSON.stringify(one)})`);
   }
   assert(errs.length === 0, `32.0 朗读:没有页面异常 ${errs.join(" / ")}`);
   await ctx.close();

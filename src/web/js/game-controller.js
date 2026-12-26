@@ -225,6 +225,7 @@ export function createGameController(d) {
     const wasDown = engineOut();
     invalidateEngine();
     if (ChessEngine) ChessEngine.newGame();
+    store.session.sideWait = null;
     gameReset();
     if (from && gameLoadPgn(from.pgn || '[SetUp "1"]\n[FEN "' + from.fen + '"]\n\n*', { sloppy: true })) {
       store.game.from = from;

@@ -14,6 +14,7 @@
  * @module level
  */
 import { ChessRating } from "./rating.js";
+import { ladderOf, shown } from "./scale.js";
 
 /** How far a puzzle rating runs ahead of a game rating (v10-0-plan T1's 300). */
 export const PUZZLE_AHEAD = 300;
@@ -23,8 +24,13 @@ const NEW = { r: 500, rd: 200 }, UNKNOWN = { r: 830, rd: 350 };
 /** A placement's six puzzles; 会走子 is only what they said of themselves. */
 const PLACED_RD = 150, SAID_RD = 200;
 
-/** A placement's puzzle rating as a game rating. */
-export const gameOf = (puzzleR) => puzzleR - PUZZLE_AHEAD;
+/**
+ * A placement's puzzle rating as a game rating, on the ladder games are rated
+ * on. The puzzles are Lichess's and so were the 300 points: 38.0 takes them
+ * off there and then crosses over (scale.js). What a player only said of
+ * themselves is no measurement, and starts as low as it did.
+ */
+export const gameOf = (puzzleR, soft) => (soft ? puzzleR - PUZZLE_AHEAD : ladderOf(puzzleR - PUZZLE_AHEAD));
 
 /**
  * The rating a player's first game starts from — and, before it, their level.
@@ -32,14 +38,14 @@ export const gameOf = (puzzleR) => puzzleR - PUZZLE_AHEAD;
  * @param {boolean} isNew they answered 没下过棋
  */
 export function seedOf(placed, isNew) {
-  if (placed && Number.isFinite(placed.r)) return { r: gameOf(placed.r), rd: placed.soft ? SAID_RD : PLACED_RD, vol: 0.06 };
+  if (placed && Number.isFinite(placed.r)) return { r: gameOf(placed.r, placed.soft), rd: placed.soft ? SAID_RD : PLACED_RD, vol: 0.06 };
   return Object.assign({ vol: 0.06 }, isNew ? NEW : UNKNOWN);
 }
 
-/** 「1402」 once it is settled; 「900–1200」 while it is not — one deviation either way, to the fifty. */
+/** `r` on the ladder; said on Lichess's scale (38.0, scale.js). 「1402」 once it is settled; 「900–1200」 while it is not — one deviation either way, to the fifty. */
 export function levelText(r, tf) {
   // (a point off the curve, of a file with games and no rating kept: no error bar to say)
-  if (r.rd == null || !ChessRating.isProvisional(r)) return String(Math.round(r.r));
+  if (r.rd == null || !ChessRating.isProvisional(r)) return String(Math.round(shown(r.r)));
   const to50 = (x) => Math.max(100, Math.round(x / 50) * 50);
-  return tf("rating.range", [to50(r.r - r.rd), to50(r.r + r.rd)]);
+  return tf("rating.range", [to50(shown(r.r - r.rd)), to50(shown(r.r + r.rd))]);
 }
