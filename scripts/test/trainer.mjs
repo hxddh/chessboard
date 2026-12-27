@@ -1028,6 +1028,9 @@ export async function run() {
       const before = read(first) + first.tasks[0].prompt.length, all = road.reduce((n, x) => n + read(x), 0);
       assert(first.tasks[0].type === "stars" && before <= 60, "38.0：第一课第一题就走子，走之前读 " + before + " 字（要 ≤ 60）");
       assert(all <= 430, "38.0：前 11 课的正文 " + all + " 字（37.0 是 860，要减半）");
+      // 39.0：第 12–42 课，走第一个子之前最多读 60 字（标题、正文、先看到的题面）；挪到题后面的话三种语言段数一样
+      const upTo = (L) => L.title.length + L.text.join("").length + L.tasks[0].prompt.length, long = C.slice(11, 42).filter((L) => upTo(L) > 60);
+      assert(!long.length, "39.0：第 12–42 课走子之前最多读 60 字（现在最多 " + Math.max(...C.slice(11, 42).map(upTo)) + "）", long.map((L) => L.id + " " + upTo(L)).join("; "));
       // …and a bookmark from before the course was put in this order stays on its lesson
       const { inOrder } = ctx, OLD = "board squares setup pieces turns howtomove goal pawn rook bishop knight queen king kingsafe values protect defend fork skewer discovery trade deflect remove overload decoy interfere check pin mate".split(" ");
       assert(OLD.every((id, i) => !i || C[inOrder({ last: i }).last].id === id) && inOrder({ last: 40 }).last === 40 && inOrder({ last: 5, ord: 2 }).last === 5 && inOrder({ last: 0 }).last === 0,

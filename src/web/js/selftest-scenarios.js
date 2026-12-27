@@ -575,7 +575,8 @@ const SCENARIOS = {
           document.getElementById("an-text").value = REVIEW_PGN;
           click("#an-go");
           // the real engine's pass over four plies (scripted in the browser check)
-          if (!await until(() => { const r = document.getElementById("report-card"); return r && !r.hidden && boxOf(r); }, 90000, 250)) {
+          // 39.0: a game brought in is first asked about — neither player is you
+          if (!await until(() => { const r = document.getElementById("report-card"), n = document.getElementById("ls-none"); if (n && !n.disabled && boxOf(n)) n.click(); return r && !r.hidden && boxOf(r); }, 90000, 250)) {
             throw new Error("the review's report card did not appear in 90 s");
           }
         }

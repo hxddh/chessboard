@@ -21,12 +21,10 @@
  * @module review/retry
  */
 
-import { showLine, showSmall } from "./show-line.js";
+import { showLine, showSmall, showBetter, farLines, further, furtherWords, wantsFar } from "./show-line.js";
 import { positionalFact } from "../positional.js";
 
-/** 32.0: the one longer search a mistake with nothing to show gets, ms a position */
-const SHOW_MS = 1200;
-/** and how long each move of the line stands on the board */
+/** 32.0: how long each move of the line stands on the board */
 const STEP_MS = 1100;
 /**
  * @param {object} d everything this module borrows from app.js
@@ -44,6 +42,8 @@ export function createRetry(d) {
   } = d;
   const document = doc;
   ChessExplain.facts.positional = positionalFact;
+  ChessExplain.facts.further = further; // 39.0
+  ChessExplain.facts.words = (key) => furtherWords(key, store.ui.langId);
   const BoardView = ChessBoardView;
   const Review = ChessReview;
 
@@ -70,7 +70,7 @@ export function createRetry(d) {
     if (!memo) { memo = new Map(); whyMemo.set(a, memo); }
     if (memo.has(i)) return memo.get(i);
     const h = sanHistory();
-    const ex = i < h.length && a.bests[i] ? ChessExplain.explainMistake({
+    const ex = i < h.length && a.bests[i] ? ChessExplain.explainMistake({ far: a.far && a.far[i],
       fen: gameAt(i).fen(), played: h[i], best: a.bests[i],
       bestLine: a.pvs ? a.pvs[i] : null, line: a.pvs ? ChessExplain.lineAfter(a.pvs, h, i) : null, evalBefore: a.scalars && a.scalars[i], evalAfter: a.scalars && a.scalars[i + 1],
     }, Chess) : null;
@@ -162,47 +162,45 @@ export function createRetry(d) {
 
   /**
    * 32.0: what the board can show about ply `i` — the line that punishes it,
-   * or the one it missed (review/show-line.js), or null. Read off the pass's
-   * own lines; where those are too short to show anything and the sentence has
-   * no reason either, one longer search is asked for, once, and the card is
-   * drawn again when it is back.
+   * or the one it missed (review/show-line.js), or null.
+   *
+   * 39.0: where the pass's own lines give no reason, or only a count of men,
+   * a second look is asked for, once, and kept with the analysis (`far`); what
+   * is said and shown is what both say. With neither man nor mate nor any of
+   * the smaller things in it, that is said too, and the line is the better move's.
    */
   function shownLine(i) {
-    const a = analysisFor();
-    const ex = mistakeFacts(i);
+    const a = analysisFor(), ex = mistakeFacts(i);
     if (!a || !ex) return null;
     const memo = whyMemo.get(a), key = "s" + i;
     if (memo.has(key)) return memo.get(key);
-    const h = sanHistory(), fen = gameAt(i).fen(), words = (s) => (s || "").split(" ").filter(Boolean);
-    const ask = (line, bestLine) => showLine({ fen, played: h[i], line, bestLine }, Chess);
-    const line = ChessExplain.lineAfter(a.pvs || [], h, i), bestLine = words(a.pvs && a.pvs[i]), quick = ask(line, bestLine);
-    // 36.0: with no man lost or missed anywhere, the smaller things: a man driven off, a king that cannot castle
-    const small = (l, b) => showSmall({ fen, played: h[i], line: l, bestLine: b }, Chess);
+    const h = sanHistory(), fen = gameAt(i).fen(), far = a.far && a.far[i], words = (s) => (s || "").split(" ").filter(Boolean);
+    const x = { fen, played: h[i], line: ChessExplain.lineAfter(a.pvs || [], h, i), bestLine: words(a.pvs && a.pvs[i]) };
+    const keep = (s) => { memo.set(key, s); return s; };
+    const quick = () => showLine(x, Chess);
     // a sentence with a reason in it does not need the board to make its case
-    const said = ChessExplain.explainKey(ex);
-    if (!quick && (said && said !== "ex.better" || store.session.analyzing)) return null;
-    if (quick || !ChessEngine || !ChessEngine.isReady || !ChessEngine.isReady()) {
-      const s = quick || small(line, bestLine);
-      memo.set(key, s);
-      return s;
-    }
-    memo.set(key, null);
-    const g = new Chess(fen);
-    g.move(h[i]);
-    const sans = (e, f) => {
-      const p = new Chess(f), out = [];
-      for (const u of (e && e.pv) || []) { const m = p.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || "q" }); if (!m) break; out.push(m.san); }
-      return out;
-    };
-    const search = (f) => ChessEngine.analyze(f, SHOW_MS, { bg: true });
-    search(g.fen()).then((after) => search(fen).then((before) => {
-      const l = sans(after, g.fen()), b = sans(before, fen);
-      const deep = ask(l, b) || small(l, b) || small(line, bestLine);
-      if (!deep) return;
-      memo.set(key, deep);
-      if (analysisFor() === a) sync();
-    })).catch(() => {});
+    if (far || !wantsFar(ChessExplain.explainKey(ex))) return keep(ex.show || ex.small || (/^ex\.(better$|pos)/.test(ChessExplain.explainKey(ex)) ? null : quick()) || (far && !ex.better.pos ? showBetter({ played: h[i], bestLine: words(far.b)[0] === x.bestLine[0] ? words(far.b) : x.bestLine }) : null));
+    if (store.session.analyzing) return null;
+    if (!ChessEngine || !ChessEngine.isReady || !ChessEngine.isReady()) return keep(quick() || showSmall(x, Chess));
+    keep(null);
+    farLines(ChessEngine, Chess, fen, h[i]).then((f) => {
+      if (!f) return;
+      a.far = Object.assign({}, a.far, { [i]: f });
+      memo.delete(key); memo.delete(i);
+      if (analysisFor() === a) { d.farFound(a); sync(); }
+    }).catch(() => {});
     return null;
+  }
+  /**
+   * 39.0: a second look at each of `at` that wants one, all at once, into
+   * `pass.far` — for the pass itself, which chooses by reasons (analysis.js).
+   */
+  function secondLook(pass, at) {
+    if (!ChessEngine.isReady()) return null;
+    const into = pass.far; // the caller may stop waiting, and take what is there
+    const want = at.filter((i) => !pass.far[i] && wantsFar(ChessExplain.explainKey(ChessExplain.explainMistake({ fen: pass.fens[i], played: pass.sans[i], best: pass.bests[i], bestLine: pass.pvs[i],
+      line: ChessExplain.lineAfter(pass.pvs, pass.sans, i), evalBefore: pass.scalars[i], evalAfter: pass.scalars[i + 1] }, Chess))));
+    return Promise.all(want.map((i) => farLines(ChessEngine, Chess, pass.fens[i], pass.sans[i]).then((f) => { if (f) into[i] = f; }, () => {})));
   }
   /** Play it on the board, a move at a time; any way back to the game stops it. */
   function playShown(i) {
@@ -225,7 +223,7 @@ export function createRetry(d) {
     step(0);
   }
   const SHOWN = { mated: "rv.show.mated", loses: "rv.show.loses", losesFor: "rv.show.losesFor", missed: "rv.show.missed", missedFor: "rv.show.missedFor", missedMate: "rv.show.missedMate",
-    chased: "rv.show.chased", chase: "rv.show.chase", uncastled: "rv.show.uncastled" };
+    better: "rv.show.better", chased: "rv.show.chased", chase: "rv.show.chase", uncastled: "rv.show.uncastled" };
   /** 「走到这里，你丢了马。」 — the men, by name (review/show-line.js) */
   function showSays(s) {
     const names = (l) => tdot(...l.map((k) => t("piece." + k)));
@@ -694,7 +692,7 @@ export function createRetry(d) {
   }
 
   return { renderMistakeList, bank, bankState, renderWhyLine, startRetry, retryModel, retryClick, renderRetry, clockNote, clockThought,
-    mistakeFacts, shownLine, playShown, shownFact, retryFacts, writeWhy, showAnswer, plyLabel, learnPlies, startLearn, mistakePlies,
+    secondLook, mistakeFacts, shownLine, playShown, shownFact, retryFacts, writeWhy, showAnswer, plyLabel, learnPlies, startLearn, mistakePlies,
     /** 28.0 M2: red refutation arrow & threatened squares for ply `i`, or empty shapes */
     causeShapes: (i) => { const ex = mistakeFacts(i); return ex ? ChessExplain.causeShapes(ex, gameAt(i).fen(), Chess) : { arrows: [], circles: [] }; },
     /** 19.0 T2: the motif the reason for ply `i` names, or null */

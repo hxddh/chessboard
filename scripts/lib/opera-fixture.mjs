@@ -83,10 +83,24 @@ export async function scriptOpera(page) {
   }, operaTable());
 }
 
+/**
+ * 39.0: a reviewed game brought in from a file asks 「你是哪一方？」 first. A test
+ * that is about the report answers neither, and has the full report.
+ * @param {number} [ms] how long the question may take to come
+ */
+export async function neither(page, ms) {
+  const asked = await page.waitForFunction(() => {
+    const b = document.getElementById("ls-none"), d = document.getElementById("sec-moves").dataset;
+    return b && b.offsetParent && !b.disabled ? "ask" : d.card || (d.lesson && d.lesson !== "who") ? "no" : null;
+  }, null, { timeout: ms || 8000 }).then((h) => h.jsonValue(), () => "no");
+  if (asked === "ask") { await page.click("#ls-none"); await page.waitForTimeout(150); }
+}
+
 /** Script the engine with the table and run 分析; resolves once the report is up. */
 export async function analyseOpera(page) {
   await scriptOpera(page);
   await page.click("#an-run");
   await page.waitForFunction(() => !document.getElementById("report-card").hidden, null, { timeout: 20000 });
+  await neither(page, 3000);
   await page.waitForTimeout(400);
 }

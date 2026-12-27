@@ -23,7 +23,7 @@ import { ChessDeepLink } from "./deeplink.js";
  */
 export function createIO(d) {
   const {
-    Chess, ChessDialog, ChessEditor, ChessTree, ChessHost, ChessPgnParser, ChessPgn, tdot,
+    Chess, ChessDialog, ChessEditor, ChessTree, ChessHost, ChessPgnParser, ChessPgn, ChessLibrary, tdot, sideName,
     doc, t, tf, Persist, game, store, gameLoad, gameLoadPgn, sanHistory, startFen, headerPairs, baseGame, toast,
     confirmNative, saveSettings, saveGame, OppUI, invalidateEngine, maybeEngineTurn, tcTag, resetClocks,
     loadLearnState, Mistakes, loadMines, Progress, loadPuzzleState, restoreAnalysis, statsCache, renderStats,
@@ -269,11 +269,11 @@ export function createIO(d) {
     }
     // the parser is the reader now (v6-plan Q2.2); chess.js's load_pgn only
     // gets a look at text the parser cannot place
-    let parsed = false;
+    let parsed = false, at = null;
     try {
       const g = ChessPgnParser.parsePgn(text0).games[0];
       parsed = !!g && g.root.children.length > 0;
-    } catch (_) { parsed = false; }
+    } catch (err) { parsed = false; at = err && err.move; }
     if (!parsed && ChessPgn.legacyReadable(text0)) { // 23.0: never a text that would freeze it (pgn.js)
       const probe = new Chess();
       parsed = probe.load_pgn(text0, { sloppy: true }) && probe.history().length > 0;
@@ -284,7 +284,8 @@ export function createIO(d) {
     // than call the file malformed.
     const importFen = parsed ? null : ChessPgn.startFen(text0);
     if (!parsed && (!importFen || !new Chess().validate_fen(importFen).valid)) {
-      toast(t("msg.import.badPgn"), "fault");
+      // 39.0: the move it stops at, where the parser could name one
+      toast(at ? tf("msg.import.badMove", [at.no, sideName(at.side), at.san.slice(0, 12)]) : t("msg.import.badPgn"), "fault");
       return false;
     }
     // 6.1 (v6-plan Q2.2 said this and it was only ever wired into the manual
@@ -319,6 +320,10 @@ export function createIO(d) {
     // this, analysing it wrote its accuracy onto that earlier record
     // (v10-0-plan A1; loadHistoryRecord sets its own id after the import)
     store.game.recordedId = null;
+    { // 39.0: a player of it is you, by the names you told the library or answered to in a review
+      const h = game.header() || {};
+      store.game.side = ChessLibrary.sideOf(["White", "Black"].map((k) => [k, h[k] || ""]), (store.session.libNames || []).concat(store.session.youNames || []));
+    }
     clearEndingFlags();
     // the file's [Result] survives the import as a terminal state: a decisive
     // result that the board does not explain is a resignation, a draw that

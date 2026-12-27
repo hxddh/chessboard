@@ -175,7 +175,7 @@ export function reviewFacts(d, pgn) {
   /** The coach's sentence at ply `i`, plain SAN, or null where it has none. */
   const whyAt = (i) => {
     if (!a.bests || !a.bests[i] || (a.tags[i] !== "?" && a.tags[i] !== "??")) return null;
-    const ex = ChessExplain.explainMistake({
+    const ex = ChessExplain.explainMistake({ far: a.far && a.far[i],
       fen: gameAt(i).fen(), played: h[i], best: a.bests[i],
       bestLine: a.pvs ? a.pvs[i] : null, line: a.pvs ? ChessExplain.lineAfter(a.pvs, h, i) : null,
       evalBefore: a.scalars && a.scalars[i], evalAfter: a.scalars && a.scalars[i + 1],

@@ -452,7 +452,14 @@ function parseGameAt(text, tokens, i, chess) {
         } else {
           if (!chess.load(cur.fen)) fail(text, t.pos, t.text, "cannot load position");
           const mv = chess.move(t.text, { sloppy: true });
-          if (!mv) fail(text, t.pos, t.text, "illegal move " + JSON.stringify(t.text));
+          if (!mv) {
+            try { fail(text, t.pos, t.text, "illegal move " + JSON.stringify(t.text)); } catch (err) {
+              // 39.0: …and which move it was, for whoever has to find it in the file
+              const f = cur.fen.split(" ");
+              err.move = { no: Number(f[5]) || 1, side: f[1], san: t.text };
+              throw err;
+            }
+          }
           const fen = chess.fen();
           node = linkChild(mv.san, (fresh) => {
             fresh.fen = fen;

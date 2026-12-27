@@ -57,6 +57,8 @@ export function createMoments(d) {
 
   /** Your side, in a game against the engine; null where nobody at the board is "you". */
   const you = () => youSide(store);
+  /** 39.0: a game brought in, and nobody has said which player of it is you — "" is the answer 「都不是」, kept with the game (play-from.js) */
+  const asks = (a) => !!a && !inModal() && !you() && store.session.mode === "pvp" && !!store.game.imported && store.game.side !== "" && !store.session.analyzing && sanHistory().length > 0;
   /**
    * The moments of the analysed game, in the order they were played — 14.0
    * B: in a game of yours, yours first, then the opponent's (the review is
@@ -118,9 +120,9 @@ export function createMoments(d) {
       // game still being played here keeps its board on the move to be made.
       const over = store.game.imported || (!!result && result() !== "*");
       // 32.0: on the one the review is about — the costliest, not the earliest
-      const lead = oneOf(list) || list[0];
+      const lead = asks(a) ? null : oneOf(list) || list[0];
       if (lead) v.at = list.indexOf(lead);
-      if (fresh && over && list.length && store.game.viewIndex === sanHistory().length && !store.session.analyzing && !store.session.retry) {
+      if (fresh && over && lead && store.game.viewIndex === sanHistory().length && !store.session.analyzing && !store.session.retry) {
         setViewIndex(lead.ply + 1);
         // 23.0 (review-22.0 §3.1-11): said, not only shown — to a screen
         // reader the board otherwise just moved under them
@@ -139,7 +141,17 @@ export function createMoments(d) {
     if (here >= 0 && here !== v.at) Object.assign(v, { at: here, whyOpen: null });
     if (v.at >= list.length) v.at = 0;
     const at = v.at;
-    if (Lesson.paint(a, oneOf(list), !!a && !inModal() && !!you() && result() !== "*")) {
+    // 39.0: a game brought in is over, whether its file says how it ended or not
+    const over = result() !== "*" || store.game.imported;
+    if (asks(a)) {
+      Lesson.who(a, d.names(), (side, name) => {
+        d.claim(side, name).then(() => { const m = oneOf(momentsOf(a)); if (m) setViewIndex(m.ply + 1); store.commit("session", "sync"); });
+      });
+      delete document.getElementById("sec-moves").dataset.card;
+      setKmShapes(null);
+      return;
+    }
+    if (Lesson.paint(a, oneOf(list), !!a && !inModal() && !!you() && over)) {
       const r = store.session.retry, one = oneOf(list);
       const sh = one && !r && store.game.viewIndex === one.ply + 1 ? Retry.causeShapes(one.ply) : null;
       setKmShapes(sh && (sh.arrows.length || sh.circles.length) ? { vi: one.ply + 1, arrows: sh.arrows, circles: sh.circles } : null);
@@ -149,6 +161,8 @@ export function createMoments(d) {
     renderSummary(a, list);
     if (!box) return;
     box.hidden = !list.length;
+    const sec = document.getElementById("sec-moves"); // styles.css: the opening is one line over the card
+    if (list.length) sec.dataset.card = "1"; else delete sec.dataset.card;
     if (!list.length) { box.dataset.key = ""; setKmShapes(null); return; }
     const m = list[at];
     // 14.0 B: 再试一次 is for your own moves — the opponent's are not yours to replay
@@ -174,7 +188,7 @@ export function createMoments(d) {
     // move allowed spoils nothing; what it missed is the answer, so that one
     // waits for 为什么 while the move can still be tried again
     const line = good0 || store.session.retry ? null : Retry.shownLine(m.ply);
-    const show = line && (line.kind !== "missed" || whyOpen) ? line : null;
+    const show = line && ((line.kind !== "missed" && line.kind !== "better") || whyOpen) ? line : null;
     const fact = show ? Retry.shownFact(m.ply) : "";
     // 7.6: rebuilt only when what it shows changes — the step keys are
     // written once in the page and never rebuilt, so they can be pressed
@@ -245,7 +259,7 @@ export function createMoments(d) {
     whyBtn.setAttribute("aria-expanded", whyOpen ? "true" : "false");
     // 19.0 T2: no reason in words, no 为什么 — it only said the win chance again
     whyBtn.hidden = !good0 && !Retry.mistakeFacts(m.ply);
-    if (show) act("show", show.kind === "missed" || show.kind === "chase" ? "rv.show.goMissed" : "rv.show.go", () => Retry.playShown(m.ply));
+    if (show) act("show", show.kind === "better" ? "rv.show.goBetter" : show.kind === "missed" || show.kind === "chase" ? "rv.show.goMissed" : "rv.show.go", () => Retry.playShown(m.ply));
     act("lines", "rv.km.lines", () => {
       // the position before the move: the review's lines and their arrows
       // are the engine's answer there (setAnalyzeUI draws them on the sync)
@@ -275,6 +289,12 @@ export function createMoments(d) {
         coach.className = "km-coach";
         Retry.writeWhy(coach, ex, m.ply);
         why.append(coach);
+        if (show && show.kind === "better") {
+          const none = document.createElement("span");
+          none.className = "km-none";
+          none.textContent = t("ex.none");
+          why.append(none);
+        }
       }
       if (!good && !ex) why.hidden = true;
     }
@@ -359,48 +379,15 @@ export function createMoments(d) {
     const motif = Retry.mistakeMotif(ply) || KIND_OF(Retry.mistakeKey(ply));
     return { motif, li: LESSONS && LESSON_OF[motif] ? LESSONS.findIndex((L) => L.id === LESSON_OF[motif]) : -1 };
   }
-  /**
-   * 32.0: …and one is enough. It named the motif behind most of the marks
-   * while the board stood on another move; now the summary, the card and the
-   * board are about the same move — the costliest — and what is offered first
-   * is to play it again. The lesson, where that move's motif has one.
-   */
-  function oneOn(list) {
-    const m = oneOf(list);
-    if (!m) return null;
-    const { motif, li } = courseOf(m.ply);
-    return { m, li, motif: li < 0 ? null : motif, can: !store.session.retry && list[view().at] !== m && // on it, the card's own 再试一次 is right below
-         !!(Retry.retryFacts(m.ply) || {}).better };
-  }
+  // 39.0: 「这盘就记一件事」 under the summary said what the summary and the card
+  // say (the same move, by oneOf), and pushed 再试一次 off a small window; the
+  // course that teaches it is the lesson's last page
   function renderSummary(a, list) {
     const el = document.getElementById("rv-summary");
     if (!el) return;
     const text = a && !inModal() && !store.session.analyzing ? summaryText(a, list) : "";
     el.hidden = !text;
     if (el.textContent !== text) el.textContent = text;
-    // the one thing to work on, its own line under the summary
-    let box = document.getElementById("rv-work");
-    if (!box) { box = document.createElement("p"); box.id = "rv-work"; box.className = "rv-work"; el.after(box); }
-    const w = text ? oneOn(list) : null;
-    box.hidden = !w;
-    const key = w ? [w.m.ply, w.li, w.can, store.ui.langId].join("|") : "";
-    if (box.dataset.key === key) return;
-    box.dataset.key = key;
-    box.replaceChildren();
-    if (!w) return;
-    const line = document.createElement("span");
-    line.textContent = w.motif ? tf("rv.one", [w.m.moveNo, w.motif === "loss" ? t("rv.sum.workLoss") : t("motif." + w.motif)]) : tf("rv.onePlain", [w.m.moveNo]);
-    box.append(line);
-    const go = (label, fn, main) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "pv-act rv-work-go" + (main ? " primary" : "");
-      b.textContent = t(label);
-      b.onclick = fn;
-      box.append(b);
-    };
-    if (w.can) go("rv.one.go", () => Retry.startRetry(w.m.ply), true);
-    if (w.li >= 0) go("rv.sum.workGo", () => openLesson(w.li));
   }
 
   /** 从错误中学, with how many there are to learn from — absent when none. */

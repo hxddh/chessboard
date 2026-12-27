@@ -162,6 +162,40 @@ export function createAnalysis(d) {
     return Promise.race([late, humanEngine().then((H) => H.reach(Chess, pass, at, rated() || 1500))]).catch(() => null);
   }
 
+  /**
+   * 39.0: …and, at the same time, a second look at the mistakes among them the
+   * pass has no sure reason for (review/show-line.js wantsFar), into `pass.far`. The
+   * review waits for it no longer than for the net; what has not come by then
+   * is asked for as its move is shown (review/retry.js shownLine).
+   */
+  async function bothIn(pass, list) {
+    const R = list.length && d.reasons ? await d.reasons().catch(() => null) : null;
+    pass.far = pass.far || {};
+    const late = new Promise((r) => { setTimeout(r, REACH_MS, null); }), at = list.filter((m) => (m.tag === "?" || m.tag === "??") && !m.good).map((m) => m.ply);
+    const far = R && R.secondLook(pass, at);
+    const [reach] = await Promise.all([reachIn(pass, list), Promise.race([late, far])]);
+    pass.far = Object.assign({}, pass.far); // one that comes later than this is not half in the record
+    return reach;
+  }
+
+  /**
+   * 39.0: the choice again, for a game whose player is only known now —
+   * 「你是哪一方」 is asked of a pass that is over (review/lesson.js who).
+   */
+  async function chooseOne() {
+    const a = analysisFor(), side = youSide(store), h = sanHistory();
+    if (!a || !side || !Array.isArray(a.grades)) return;
+    const g = baseGame(), fens = [g.fen()];
+    for (const san of h) { g.move(san); fens.push(g.fen()); }
+    const list = Grade.keyMoments({ sans: h, scalars: a.scalars, bests: a.bests, seconds: a.seconds || [] }, a.grades, fens[0].split(" ")[1], (i) => i)[side];
+    if (!list.length) return;
+    const pass = { fens, sans: h, bests: a.bests, scalars: a.scalars, pvs: a.pvs, far: Object.assign({}, a.far) };
+    const reach = await bothIn(pass, list);
+    a.far = Object.assign({}, a.far, pass.far);
+    const one = Grade.oneThing(list, (i) => ChessExplain.hasReason(pass, i, Chess), reach && ((i) => (reach.get(i) || {}).up));
+    if (one) a.one = one.ply;
+  }
+
   async function analyzeGame(movetime, auto) {
     if (store.session.analyzing || !ChessEngine) return;
     await stopLiveAnalysis();
@@ -237,7 +271,8 @@ export function createAnalysis(d) {
     // oneThing) — the lesson, the board and the drill are all that move
     const mine = youSide(store); // 37.0: a library game's you as well
     const km = Grade.keyMoments({ sans: h, scalars, bests, seconds: p.seconds || [] }, grades, fens[0].split(" ")[1], (i) => i), list = mine ? km[mine] : [];
-    const reach = await reachIn(pass, list);
+    // 39.0: what a line comes to further on counts as a reason (explain.js facts.further), and that is the review's chunk
+    const reach = await bothIn(pass, list);
     if (game.pgn() !== sig) { store.session.analyzing = false; store.session.analyzeProgress = ""; setAnalyzeUI(); return; }
     const one = Grade.oneThing(list, (i) => ChessExplain.hasReason(pass, i, Chess), reach && ((i) => (reach.get(i) || {}).up)), had = one && reach && reach.get(one.ply);
     // `v: 2` marks a node-limited, deepened, graded pass: analysis-store.js
@@ -245,6 +280,7 @@ export function createAnalysis(d) {
     const an = store.session.analysis = { sig, scalars, tags, pvs, bests, linesAt, depths, budget: perMove, acc: accuracyFrom(fens, scalars),
       v: 2, seconds: p.seconds, deep: p.deep.flatMap((d, i) => (d ? [i] : [])), grades };
     if (one) an.one = one.ply;
+    if (pass.far && Object.keys(pass.far).length) an.far = pass.far;
     if (had && rated()) an.same = Math.round(had.same * 100); // 38.0: how many at the player's level play it too
     store.session.analyzing = false;
     store.session.analyzeProgress = "";
@@ -562,7 +598,7 @@ export function createAnalysis(d) {
   }
 
   return {
-    evalScalar, analysisFor, SCAN_BUDGET, analyzeGame, autoReview, keyMoment, recallAnalysis, restoreAnalysis, plyLosses, withMotifs,
+    evalScalar, analysisFor, SCAN_BUDGET, analyzeGame, chooseOne, refile: () => { const a = analysisFor(); if (a) fileAnalysis(baseGame().fen(), sanHistory(), a); }, autoReview, keyMoment, recallAnalysis, restoreAnalysis, plyLosses, withMotifs,
     recordAccuracy, clockAt, wire,
   };
 }

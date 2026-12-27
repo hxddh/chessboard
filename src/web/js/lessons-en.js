@@ -31,11 +31,8 @@
     },
     squares: {
       part: "Rules and results", title: "Light squares and dark",
-      text: [
-        "Thirty-two squares are light and thirty-two dark, alternating along every rank and file — which means **every square on a given diagonal is the same colour**.",
-        "That is not decoration; it decides a piece's whole life. **A bishop only moves diagonally, so it stays on one colour from first move to last.** Your two bishops cover one colour each; only together do they cover the board.",
-        "It is also what makes \"the queen goes on her own colour\" easy to remember: the white queen's d1 is light, the black queen's d8 is dark.",
-      ],
+      text: ["Squares on a diagonal are always one color."],
+      after: ["So a bishop keeps to one color all its life, and it takes two to cover the board. At the start each queen stands on her own color: White's on light, Black's on dark."],
       tasks: [{
         prompt: "Get clear on which squares are which",
         steps: [
@@ -63,11 +60,8 @@
     },
     pieces: {
       part: "Captures and value", title: "Six pieces, and what each is worth",
-      text: [
-        "The six pieces differ enormously in strength. Players estimate with a set of conventional **values**, counted in pawns:",
-        "**Pawn 1 · Knight 3 · Bishop 3 · Rook 5 · Queen 9.** The king has no price — lose him and the game is over, so he is never traded.",
-        "These numbers are not a rule, they are **the arithmetic of trading**: giving a knight (3) for a rook (5) is a profit; giving a rook for a knight is a loss. A whole later section, \"Captures and value\", is built on these five numbers. Learn them now.",
-      ],
+      text: ["The king has no price: lose him and the game is over."],
+      after: ["Pawn 1 · knight 3 · bishop 3 · rook 5 · queen 9. It is the arithmetic of trading: a knight for a rook is a profit, a rook for a knight a loss."],
       tasks: [{
         prompt: "Tap White's pieces in order of value, highest first",
         steps: [
@@ -80,13 +74,10 @@
     },
     turns: {
       part: "Rules and results", title: "Taking turns: White moves first",
-      text: [
-        "The two players alternate. **You move exactly one piece, and you must move** — passing is not allowed, a rule that becomes deadly serious in the endgame.",
-        "**White goes first.** One white move plus one black move makes a move pair, written \"1. e4 e5\" — the number in front is the move number.",
-        "The bar above the board says whose turn it is. When it is your opponent's turn your own pieces will not pick up; that is the rule working, not the app freezing.",
-      ],
+      text: ["One piece a turn, and you must move."],
+      after: ["A white move and a black move make one numbered move: 1. e4 e5. On their turn your pieces do not pick up."],
       tasks: [{
-        prompt: "White to move — play anything and spend the first move",
+        prompt: "White to move: play anything",
         retry: "Click one of your pieces, then click a square it can go to",
       },
         { prompt: "Black has answered (1. e4 e5) — move two, and it is your turn again",
@@ -106,13 +97,10 @@
     },
     goal: {
       part: "Rules and results", title: "Winning is checkmate, not capturing everything",
-      text: [
-        "**Capturing all the enemy pieces is not the goal, and it never happens.** There is one goal: **checkmate** the enemy king — he is under attack, and all three escapes (**move, block, capture**) are gone.",
-        "The king is never actually captured; the game ends the moment mate arrives. That is why he has no value and can never be traded.",
-        "The other ending is a **draw**: no legal move while not in check (stalemate), too little material to mate, agreement, and a few more. A draw is half a point each — and it is what the losing side is usually playing for.",
-      ],
+      text: ["A king attacked with no way out has lost."],
+      after: ["The king is never actually taken: checkmate ends the game. There are draws too: no legal move without check, too little material to mate, or agreement. Each side gets half a point."],
       tasks: [{
-        prompt: "Queen and king, mate in one — bring the queen to g7",
+        prompt: "Queen to g7: mate in one",
         retry: "Qg7: the queen sits right against the black king with your own king behind her, so he can neither take her nor step away",
       },
         { prompt: "One more: the black king is shut in by his own three pawns — mate in one",
@@ -187,18 +175,14 @@
     },
     kingsafe: {
       part: "Rules and results", title: "Where the king may not go",
-      text: [
-        "The king can never move onto an attacked square — when you select him, those squares simply do not light up.",
-        "Try it: the black rook covers a whole rank and file, so the king has to go the long way round, on the side where your own pawn blocks the rook's fire.",
-      ],
-      tasks: [{ prompt: "Walk the king to the star on e6 — the squares the rook covers are closed to him, so go around on the right" }],
+      text: ["A king may not step onto an attacked square."],
+      after: ["Those squares do not light up. Your own pawn can shield him from a rook."],
+      tasks: [{ prompt: "Walk the king to the star on e6. The rook shuts squares off, so go around on the right" }],
     },
     values: {
       part: "Captures and value", title: "Piece value: don't trade at a loss",
-      text: [
-        "The usual counts: pawn 1 · knight/bishop 3 (the minor pieces) · rook 5 · queen 9. The king is priceless — lose him and you lose the game.",
-        "Do the arithmetic before you trade: a 3-point knight for a 5-point rook is a good deal; your queen for a rook is a disaster.",
-      ],
+      text: ["Do the sum before you trade."],
+      after: ["A 3-point knight or bishop for a 5-point rook wins 2. A queen for a rook loses 4."],
       tasks: [{
         prompt: "Get to know the pieces by their value",
         steps: [
@@ -218,12 +202,10 @@
     },
     protect: {
       part: "Captures and value", title: "Look for defenders before you take",
-      text: [
-        "Can take ≠ should take: capture a defended piece and it simply gets taken back.",
-        "The rule: before capturing, count the defenders. Taking a cheap defended piece with an expensive one is almost always a losing deal.",
-      ],
+      text: ["Take a guarded piece and they take back."],
+      after: ["Count the defenders first. Taking a guarded small piece with the queen almost always loses."],
       tasks: [{
-        prompt: "Your queen can take two pawns: b7 is defended by the rook, h5 is not — take the safe one",
+        prompt: "The rook guards b7; nothing guards h5. Take the safe pawn",
         retry: "The b7 pawn is defended by the b8 rook! Taking it trades your 9-point queen for a 1-point pawn — take the undefended one instead",
       },
         { prompt: "The queen eyes both the knight on d5 and the bishop on f5 — count the defenders before you take",
@@ -232,12 +214,10 @@
     },
     defend: {
       part: "Captures and value", title: "Rescue a piece under attack",
-      text: [
-        "After every enemy move, ask yourself: what is it threatening? Is one of my pieces attacked?",
-        "Deal with an attacked valuable piece at once: move it away, defend it, or simply capture the attacker.",
-      ],
+      text: ["After every move of theirs, ask what it attacks."],
+      after: ["An attacked piece can move away, be defended, or take the attacker. If it is worth more than the attacker, defending it is not enough."],
       tasks: [{
-        prompt: "The black rook is attacking your queen along the 5th rank! Move the queen to safety — or just take the rook",
+        prompt: "The rook attacks your queen. Move her to safety, or take the rook",
         retry: "That square is still covered by Black, the queen would be taken for free — think again",
       },
         { prompt: "This time it is the rook: the bishop on b8 is aiming down the long diagonal at e5 — move the rook where the bishop cannot reach",
@@ -246,12 +226,10 @@
     },
     fork: {
       part: "Captures and value", title: "Fork: one piece, two targets",
-      text: [
-        "One piece attacking two enemy targets at once is a fork — the opponent can only save one of them.",
-        "A fork with check is the deadliest: they must answer the check, and the second target is yours. The knight is the great forker — nothing can block its attack.",
-      ],
+      text: ["They can save only one."],
+      after: ["A fork with check is the strongest: the check must be answered, and the other piece is yours. A knight's attack cannot be blocked, so knights fork best."],
       tasks: [
-        { prompt: "Jump the knight to a square that attacks the black king and the e8 rook at the same time — with check!",
+        { prompt: "Jump the knight to a square that attacks the king and the e8 rook",
           retry: "Find the knight square that hits both the king on a8 and the rook on e8" },
         { prompt: "The black king has stepped out of check — collect your prize: take the rook on e8",
           retry: "Take the rook on e8, that is what the fork won you" },
@@ -259,12 +237,10 @@
     },
     skewer: {
       part: "Captures and value", title: "Skewer: force the front man aside",
-      text: [
-        "A skewer is a pin in reverse: attack the *valuable* piece in front on a line, force it to move, and take what stood behind it.",
-        "The sharpest version puts the king in front — check! The king must step aside and whatever was behind him is yours.",
-      ],
+      text: ["The front piece moves; the one behind is yours."],
+      after: ["It is a pin turned round: the dearer piece stands in front. With the king in front it is strongest, because check must be answered."],
       tasks: [
-        { prompt: "Move the rook to the h-file with check — the black king and the queen behind him are skewered",
+        { prompt: "Check on the h-file: the queen stands behind the king",
           retry: "Put the rook on h1 so the h-file skewers the king and the queen" },
         { prompt: "The king has been forced aside — take the queen behind him on the h-file",
           retry: "Take the queen on h8 along the h-file; that is what the skewer wins" },
@@ -272,12 +248,10 @@
     },
     discovery: {
       part: "Captures and value", title: "Discovered attack: move one, strike with another",
-      text: [
-        "Move a piece out of the way so the piece *behind* it on the same line opens fire — that is a discovered attack. The piece that steps aside can grab something on its way, so one move does two jobs.",
-        "The strongest form is discovered check: what you unmask is a check. The opponent has to answer it, and whatever the moving piece took stays taken.",
-      ],
+      text: ["When the knight leaves, the rook behind it gives check."],
+      after: ["That is a discovered check. They must answer it, so the piece that moved takes something for free. Without the check it is a discovered attack."],
       tasks: [{
-        prompt: "The e4 knight has the e1 rook behind it, aimed at the black king — the moment the knight moves it is a discovered check: let it take Black's most valuable piece on the way",
+        prompt: "Take Black's most valuable piece with the e4 knight",
         retry: "Take the queen on f6 with the knight (once it moves, the rook on the e-file gives check)",
       },
         { prompt: "Same idea, different pieces: the knight on e4 unmasks the rook on e1 the moment it moves — pick the landing square that also takes the rook on c5",
@@ -286,13 +260,10 @@
     },
     trade: {
       part: "Captures and value", title: "Trading: when it pays",
-      text: [
-        "A trade is: I take one of yours, you take one of mine back. Whether it pays is straight subtraction of the values — **a knight (3) for a rook (5) nets you 2**; the other way round loses 2.",
-        "One thing to watch: **being able to take is not the same as should take.** Before you capture, look once — after I take, can anything take back? If it can, both sides of the exchange go into the sum.",
-        "And a rule of thumb: **trade pieces when you are ahead, avoid trades when you are behind.** If you are a rook up, the fewer men left on the board, the more that rook decides.",
-      ],
+      text: ["Give the cheaper piece, take the dearer one."],
+      after: ["If they can take back, count both sides. Trade pieces when you are ahead; avoid it when you are behind."],
       tasks: [{
-        prompt: "The knight on d3 (3) can take the rook on b4 (5), and nothing can recapture — take it",
+        prompt: "Take the 5-point rook with the 3-point knight. Nothing can take back",
         retry: "Nxb4: the knight hops to b4 and wins the rook, up 2. Count what defends b4 first — the answer is nothing",
       },
         { prompt: "Not a win this time but the lesson's last line: you are a knight up — trade a pair of rooks off",
@@ -316,66 +287,54 @@
     },
     pin: {
       part: "Rules and results", title: "Pin: the piece that cannot move",
-      text: [
-        "If moving a piece would expose its own king to check, the rules forbid it from moving at all — that piece is pinned.",
-        "Click a fully pinned piece and no target squares light up. That is not a bug, it is the rules. To break a pin: move the king off the line, block the line, or capture the pinning piece.",
-      ],
+      text: ["If moving it exposes the king, it cannot move."],
+      after: ["A pinned piece shows no squares when you click it: that is the rule. To break a pin, move the king, block the line, or take the pinning piece."],
       tasks: [{
-        prompt: "First click the knight on e2 — pinned by the black rook on e4, it cannot move a single square! Instead, step the king off the e-file to break the pin",
+        prompt: "The e4 rook pins your e2 knight. Step the king off the e-file",
         retry: "The knight is still pinned — move the king off the e-file",
       }],
     },
     deflect: {
       part: "Tactics", title: "Deflection: send the defender away",
-      text: [
-        "A piece is often safe only because **something else is guarding it**. To win it you do not have to attack it head-on — get the guard to leave first.",
-        "The bluntest way is a check: the opponent must answer it, the guard is dragged off its post, and the thing it was watching is suddenly nobody's job.",
-      ],
-      tasks: [{ prompt: "The knight on d5 is guarded by the rook on d8. Find a check that forces that rook off the d-file — once it leaves, the knight is on its own", retry: "Ask first: what is guarding d5, and how do you force it off the d-file?" },
+      text: ["The target is guarded, so move the guard first."],
+      after: ["Check is the surest way: it must be answered, and the guard has to leave."],
+      tasks: [{ prompt: "The d8 rook guards the d5 knight. Give a check that pulls it off the d-file", retry: "Ask first: what is guarding d5, and how do you force it off the d-file?" },
         { prompt: "The black rook has been dragged to e8 and the d-file is empty — collect the knight",
           retry: "Who reaches d5? The bishop on g2, along g2–f3–e4–d5" },
       ],
     },
     remove: {
       part: "Tactics", title: "Removing the defender: just take the guard",
-      text: [
-        "There are two ways to get rid of a guard: force it to move (deflection), or **capture it outright**.",
-        "Before any exchange, ask one more question: what is the piece I am taking currently guarding? Once it is gone, that thing is yours.",
-      ],
-      tasks: [{ prompt: "The rook on b8 is guarded by a knight. Take the guard itself — with check if you can — and the rook is left standing alone", retry: "Do not grab the rook first — look at who is guarding it" },
+      text: ["Take the guard, and what it guarded is yours."],
+      after: ["When you trade, ask what the piece you take was guarding."],
+      tasks: [{ prompt: "A knight guards the b8 rook. Take the knight", retry: "Do not grab the rook first — look at who is guarding it" },
         { prompt: "The king has recaptured the knight — the guard is gone, so take the rook",
           retry: "The b-file is clear: Rxb8" },
       ],
     },
     overload: {
       part: "Tactics", title: "Overloading: one piece cannot do two jobs",
-      text: [
-        "A piece guarding two things at once is **overloaded**. It looks like it covers both, but force it to attend to one and the other collapses.",
-        "When an enemy piece is holding down two jobs, attack one of them — it can save that, or the other, not both.",
-      ],
-      tasks: [{ prompt: "The rook on c8 guards both the back rank and the knight on c5 — two jobs. Find a check on the back rank and make it deal with that", retry: "Find the piece doing two jobs, then make it choose" },
+      text: ["Make it do one job, and the other is left undone."],
+      after: ["When one piece guards two things, attack one of them."],
+      tasks: [{ prompt: "The c8 rook guards the back rank and the c5 knight. Check on the back rank", retry: "Find the piece doing two jobs, then make it choose" },
         { prompt: "The rook went to mind the back rank — its other job, guarding the knight on c5, has collapsed. Take it",
           retry: "The bishop on a3 looks straight down a3–b4–c5 at that knight" },
       ],
     },
     decoy: {
       part: "Tactics", title: "Decoy: lure a piece to the square you want it on",
-      text: [
-        "Deflection drives a piece **away**. A decoy does the opposite — it lures a piece **towards** you, onto a square where standing there is fatal.",
-        "The usual method is a sacrifice with check: the opponent has to take, and taking puts his king exactly where your knight forks it.",
-      ],
-      tasks: [{ prompt: "Give up a rook with check to lure the black king onto one square — the square where a knight can fork king and queen at once", retry: "Work out first: which square does the king have to be lured to for your knight to fork it and the queen?" },
+      text: ["Give up a piece to put the king on a bad square."],
+      after: ["Deflection drives a piece away; a decoy brings it in. A sacrifice with check does it best, because it has to be taken."],
+      tasks: [{ prompt: "Give up the rook with check, so the knight can fork king and queen", retry: "Work out first: which square does the king have to be lured to for your knight to fork it and the queen?" },
         { prompt: "The king has been lured to h8 — now hop the knight to the square that forks king and queen",
           retry: "The knight goes from g5 to f7, taking the pawn on the way: check, and the queen on d8 attacked at the same time" },
       ],
     },
     interfere: {
       part: "Tactics", title: "Interference: cut the line the guard is watching along",
-      text: [
-        "A guard watches its target along a line — a rank, a file or a diagonal. **Put a piece in the middle of that line** and the sight is broken; the target is undefended.",
-        "The piece you interpose usually can be taken, so it either needs protecting, or taking it has to cost more than losing the target.",
-      ],
-      tasks: [{ prompt: "Black's rook on b8 guards the bishop on b5 down the b-file. Cut the line with your knight — on a square your pawn protects, so taking it is a bad deal", retry: "Which line is the rook guarding along? Put something protected in the middle of it" },
+      text: ["Put a piece in the middle of that line."],
+      after: ["Best if your piece there is protected, so taking it is a bad deal."],
+      tasks: [{ prompt: "The b8 rook guards the bishop down the b-file. Block it with the knight, on a square your pawn protects", retry: "Which line is the rook guarding along? Put something protected in the middle of it" },
         { prompt: "The knight stands on b6 and the b-file is cut — the rook can no longer see its bishop. Collect it",
           retry: "The rook on a5 steps one square right and takes the bishop on b5" },
       ],
@@ -394,63 +353,51 @@
     },
     stalemate: {
       part: "Rules and results", title: "Stalemate: even a won game can be drawn",
-      text: [
-        "Side to move, not in check, and not one legal move available = stalemate, and the game is a draw!",
-        "Stalemate is easiest to blunder into when you are winning easily — always leave the enemy king one legal move until the moment you mate him.",
-      ],
+      text: ["No check and no legal move is a draw."],
+      after: ["It happens most when you are far ahead. Until it is mate, always leave their king a square."],
       tasks: [{
-        prompt: "Mate the black king in one — careful! One tempting-looking move only stalemates",
+        prompt: "Mate in one. Careful: one move only stalemates",
         retry: "Not mate yet, try again",
       }],
     },
     castle: {
       part: "Rules and results", title: "Castling: two pieces in one move",
-      text: [
-        "The king steps two squares towards a rook and that rook hops to the king's other side — one move that tucks the king away and develops the rook.",
-        "Conditions: neither the king nor that rook has moved; the squares between them are empty; the king is not in check, does not pass through an attacked square, and does not land on one.",
-      ],
+      text: ["The king goes two squares; the rook hops over."],
+      after: ["Conditions: neither has moved, nothing stands between them, and the king is not in check, does not cross an attacked square and does not land on one."],
       tasks: [
-        { prompt: "Short castling: click the white king, then g1", retry: "That is not castling — the king moves two squares, to g1" },
+        { prompt: "Short castling: click the king, then g1", retry: "That is not castling — the king moves two squares, to g1" },
         { prompt: "Long castling: click the white king, then c1", retry: "That is not castling — the king moves two squares, to c1" },
       ],
     },
     enpassant: {
       part: "Rules and results", title: "En passant",
-      text: [
-        "When an enemy pawn uses its first-move double step to slip past the square your pawn attacks, you may — on your very next move — take it exactly as if it had only moved one square. That is capturing en passant.",
-        "The chance lasts one move only; miss it and the right is gone for good.",
-      ],
+      text: ["A pawn that runs two squares past yours can still be taken."],
+      after: ["Take it as if it had moved one square. Only on the very next move; after that the chance is gone."],
       tasks: [{
-        prompt: "The black pawn just went d7–d5 — take it en passant with your e5 pawn (landing on d6)",
+        prompt: "The black pawn just went d7–d5. Take it with the e5 pawn, landing on d6",
         retry: "Capture diagonally onto d6 — that is the en-passant capture",
       }],
     },
     promotion: {
       part: "Rules and results", title: "Promotion: a pawn becomes a queen",
-      text: [
-        "A pawn reaching the far rank must immediately become a queen, rook, bishop or knight. It cannot stay a pawn, and it cannot become a king.",
-        "Take the queen nearly every time. Occasionally a knight gives an immediate check, or a rook/bishop avoids stalemating the opponent.",
-      ],
-      tasks: [{ prompt: "Push the a7 pawn to the last rank and pick a piece in the dialog — it gives check too!",
+      text: ["A pawn on the last rank must become another piece."],
+      after: ["Queen, rook, bishop or knight. Nearly always a queen; now and then a knight gives check at once, or a rook avoids stalemate."],
+      tasks: [{ prompt: "Push the a7 pawn to the last rank and pick a piece",
         retry: "This lesson wants the promotion itself — play a7–a8 and choose a piece in the dialog. A king move does not count" }],
     },
     draws: {
       part: "Rules and results", title: "The many ways a game is drawn",
-      text: [
-        "Besides stalemate: neither side has mating material (bare kings, for instance — an automatic draw); the same position occurs three times, or 50 moves pass with no capture and no pawn move (both of these must be *claimed* — click \"Claim draw\" when it lights up; at five repetitions or 75 moves the draw becomes automatic); or both players simply agree.",
-        "One more thing: when a position is truly lost you can resign gracefully — the button is in the moves panel.",
-      ],
+      text: ["Too little material to mate is a draw."],
+      after: ["The same position three times, or 50 moves with no capture and no pawn move: press Claim draw. At five times or 75 moves it is automatic. The players can also agree.", "In a lost position you may resign instead of playing to mate."],
       tasks: [{
-        prompt: "Take Black's last rook — bare kings means insufficient material and an automatic draw",
+        prompt: "Take the last rook, so only the kings are left",
         retry: "Try taking that rook first",
       }],
     },
     notation: {
       part: "Rules and results", title: "Reading a game: algebraic notation",
-      text: [
-        "Letters name the piece: K king · Q queen · R rook · B bishop · N knight. Pawns get no letter — just the destination square.",
-        "Common symbols: x capture · + check · # checkmate · O-O short castling · O-O-O long castling · =Q promotion to a queen. Learn these and the move list and replay controls all make sense.",
-      ],
+      text: ["One letter per piece; pawns have none."],
+      after: ["K king · Q queen · R rook · B bishop · N knight. x takes · + check · # mate · O-O short castling · O-O-O long castling · =Q promotes to a queen."],
       tasks: [{
         prompt: "Read the move, click the destination",
         steps: [
@@ -463,12 +410,10 @@
     },
     ladder: {
       part: "Mating patterns", title: "The two-rook ladder mate",
-      text: [
-        "Two heavy pieces (rooks or queen) take turns cutting off a rank and checking, walking the enemy king up the board like a ladder until he is mated on the edge. It is the easiest forced mate to learn.",
-        "The recipe: one piece fences off the king's escape rank, the other checks from the next rank along. The king retreats a rank, so you climb a rung.",
-      ],
+      text: ["One shuts the way, the other checks, in turns."],
+      after: ["Each time the king steps back, climb a rung, until the edge. If he comes near a rook, slide it far away first."],
       tasks: [
-        { prompt: "Rung one: put either rook on the 7th rank to shut the black king onto the back rank",
+        { prompt: "Put either rook on the 7th rank",
           retry: "Don't rush the check — fence off the 7th rank with a rook (a7 or b7)" },
         { prompt: "Rung two: the b7 rook holds the 7th rank, so run the other rook down the a-file to mate on the back rank!",
           retry: "Send the a2 rook straight to a8 — check on the 8th rank, with the 7th already sealed off" },
@@ -476,10 +421,8 @@
     },
     smother: {
       part: "Mating patterns", title: "Smothered mate: the knight's specialty",
-      text: [
-        "When a king is hemmed in by his own pieces, a single check is mate. The knight is the only piece that checks *through* other pieces, so smothered mate is essentially its private trick.",
-        "The classic picture: the king wedged in the corner, his own men all around him, and a knight landing on f7 (or f2) to finish it.",
-      ],
+      text: ["A king boxed in by his own men dies to one knight check."],
+      after: ["Only a knight checks over other pieces. The king is usually in the corner, and the knight lands on f7 or f2."],
       tasks: [
         { prompt: "First, see why the black king has nowhere to go",
           steps: [
@@ -493,12 +436,10 @@
     },
     qrladder: {
       part: "Mating patterns", title: "Queen and rook: mating on the edge",
-      text: [
-        "Queen plus rook climbs the ladder just like two rooks, and the queen seals ranks more tightly — but she also stalemates far more easily, so keep leaving the king a legal move until you mate him.",
-        "The ladder is the model for driving a king to the edge. The next four lessons flip the problem: **the king is already on the edge or in the corner — how do you close the net in one move?**",
-      ],
+      text: ["The queen shuts a rank, the rook gives check."],
+      after: ["Same as the two-rook ladder, but a queen too close stalemates easily, so keep her a square away."],
       tasks: [
-        { prompt: "The queen fences the 7th rank first — put her on b7, one square away from the black king (too close invites stalemate)",
+        { prompt: "Queen to b7: shut the 7th rank, but not right beside the king",
           retry: "Play the queen to b7: the whole 7th rank plus c8 come under fire and the black king can only shuffle along the back rank" },
         { prompt: "The black king can only run along the back rank — bring the rook down the h-file to finish it!",
           retry: "Rh8 gives check while the queen covers the whole 7th rank — that's the move" },
@@ -506,13 +447,10 @@
     },
     backrank: {
       part: "Mating patterns", title: "Back-rank mate: smothered by your own pawns",
-      text: [
-        "**The most common mate in practical play — and it usually lands while neither player is looking.** The king castles to g1/g8, the three pawns in front of him never move, and those pawns are blocking his only exit.",
-        "A rook or queen drops onto the back rank with check, and the king **cannot go up** (his own pawns) and **cannot go sideways** (the rook's line). That is mate, with nothing sacrificed.",
-        "Preventing it takes one move: **push a pawn in advance** — usually the h-pawn — to give the king an air hole. Strong players do it in quiet moments without thinking.",
-      ],
+      text: ["Three unmoved pawns, and the king cannot get out."],
+      after: ["The most common mate in real games. One move prevents it: push a pawn early, often the h-pawn, to give the king air."],
       tasks: [
-        { prompt: "The black king is on g8 and f7/g7/h7 have never moved — take the back rank",
+        { prompt: "Rook to the back rank: mate",
           retry: "Ra8: check on the back rank. The king would love the 7th rank, but f7, g7 and h7 are occupied by his own pawns" },
         { prompt: "Black has a rook on a7 — can it defend the back rank? Count before you move",
           retry: "Re8: the a7 rook is on the 7th rank, cannot reach the 8th, and cannot interpose either (only f8 would block, and it cannot get there)" },
@@ -520,13 +458,10 @@
     },
     qkiss: {
       part: "Mating patterns", title: "Queen-next-to-king: get close, but bring support",
-      text: [
-        "The queen delivering check from **right beside** the enemy king is often called the kiss of death. From there she seals off the whole ring of squares around him at once.",
-        "Everything hangs on **support**: standing next to the king puts the queen inside his reach, so **another piece must defend that square** or he simply eats her and you have thrown a queen away. Here the supporting piece is the bishop on h6, watching g7 from the side.",
-        "So the checklist has exactly two questions: **can the queen get next to him, and is that square defended?** Both yes, it is mate. Only the first, it is a blunder.",
-      ],
+      text: ["A queen beside the king needs a protector."],
+      after: ["Ask two things first: can the queen get there, and is that square protected? Without the second you are giving her away."],
       tasks: [
-        { prompt: "The bishop on h6 covers g7 — step the queen up",
+        { prompt: "The h6 bishop covers g7. Step the queen up",
           retry: "Qg7: the queen lands beside the king, defended by the h6 bishop, and h7 and g8 are both sealed off by the queen herself" },
         { prompt: "This time Black's own h7 pawn blocks his escape — same single move",
           retry: "Qg7: the same h6 bishop supports her, and h7 is taken by Black's own pawn" },
@@ -534,13 +469,10 @@
     },
     arabian: {
       part: "Mating patterns", title: "The Arabian mate: rook and knight",
-      text: [
-        "**Rook plus knight** is the best-matched mating pair there is, because their fields of fire do not overlap at all — the knight covers exactly what the rook cannot.",
-        "The standard shape: king in the corner, **knight two squares away** (king h8, knight f6), where that one knight covers **g8** and **h7** together. The rook then arrives on h7 with check, defended by the knight.",
-        "The mnemonic is simply: **knight first, sealing both escape squares; rook last, giving check.** Reverse the order and the rook just gets captured.",
-      ],
+      text: ["The knight covers two exits; the rook gives check."],
+      after: ["King on h8, knight on f6: g8 and h7 are covered. The knight comes first and the rook last, or the rook is simply taken."],
       tasks: [
-        { prompt: "The f6 knight already covers g8 and h7 — swing the rook along the 7th rank",
+        { prompt: "The f6 knight covers g8 and h7. Rook to h7",
           retry: "Rh7: check, and h7 is defended by the knight on f6; g8 is in the knight's field too" },
         { prompt: "Other corner: black king a8, knight on c6 — same shape, where does the rook go?",
           retry: "Ra7: the c6 knight covers a7 (defending the rook) and b8 (sealing the escape) — the same picture as before" },
@@ -548,13 +480,10 @@
     },
     boden: {
       part: "Mating patterns", title: "Boden's mate: two diagonals crossing",
-      text: [
-        "**Two bishops** run on opposite colours, so their fire never overlaps — and once the two diagonals cross they weave a net the king cannot leave. This is the pay-off of \"Light squares and dark\" from the very first section.",
-        "The classic setting is after the opponent castles **queenside**: the king on c8, his own rook on d8 and pawn on d7 already blocking half his escape. One bishop checks from a6 along a6–c8; the other, from f4, covers b8 and c7 in one stroke.",
-        "The two diagonals cross, all four directions are taken, and that is Boden's mate. It is often bought with a queen sacrifice, because once the shape appears it cannot be stopped.",
-      ],
+      text: ["Two crossing bishops leave the king no square."],
+      after: ["It mostly follows long castling: his own rook and pawn block half the way out. It often takes a queen sacrifice to open the line."],
       tasks: [
-        { prompt: "The f4 bishop already covers b8 and c7 — bring the other bishop to the a6 diagonal",
+        { prompt: "The f4 bishop covers b8 and c7. Bring the other to a6",
           retry: "Ba6: check along a6–b7–c8. b8 and c7 belong to the f4 bishop, while d8 and d7 are blocked by Black's own rook and pawn" },
         { prompt: "Same position, but the bishop starts on e2 — go to the same square",
           retry: "Ba6: e2–d3–c4–b5–a6 is clear, and on arrival it is the same net" },

@@ -27,7 +27,7 @@ import { launchBrowser, ENGINE } from "./e2e-browser.mjs";
 import { heldClick } from "./lib/held-click.mjs";
 import { seedLibrary } from "./lib/library-view.mjs";
 import { settle } from "./lib/settle.mjs";
-import { OPERA, playOpera, analyseOpera, scriptOpera } from "./lib/opera-fixture.mjs";
+import { OPERA, playOpera, analyseOpera, scriptOpera, neither } from "./lib/opera-fixture.mjs";
 import { Chess } from "../src/web/js/chess.js";
 import { ChessReview } from "../src/web/js/review.js";
 
@@ -992,8 +992,10 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
           lines: [{ cp, mate: null, pv: ["e2e4"], depth: 12 }] };
       };
     });
+    await neither(pgC, 1500); // the second page has the first one's review of this game
     await pgC.click("#an-run");
-    await pgC.waitForTimeout(4000);
+    await neither(pgC, 20000);
+    await pgC.waitForTimeout(1000);
     await pgC.click("#rep-start");
     await settle(pgC);
     const box = await pgC.evaluate(() => {
@@ -1065,6 +1067,7 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
     });
     await pgC.click("#an-run");
     await pgC.waitForTimeout(4000);
+    await neither(pgC, 8000);
     const g = await pgC.evaluate(() => {
       const el = document.getElementById("eval-curve");
       const ctx = el.getContext("2d");
@@ -2013,11 +2016,6 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
       await pg.click("#rv-km .km-next"); await settle(pg);
     }
     assert(sides.length > 0 && sides.every((x) => /^黑方/.test(x)), "19.0 T2：人机对局的关键时刻只有你的（黑方）", sides.join(" / "));
-    // …and where the reason for the costliest names no motif, no motif is said:
-    // every one of Black's here is a plain 「更好的是 …」. 32.0: which move it is
-    // is still true, so that is all the line says — and no lesson with it
-    const w = await pg.evaluate(() => { const e = document.getElementById("rv-work"); return e && !e.hidden ? e.textContent : null; });
-    assert(/^这盘就记一件事：第 \d+ 步。(?:再走一次这一步)?$/.test(w || ""), "19.0 T2 / 32.0：说不出原因的那一步，只说是第几步，不编一个原因，也不指一课", w);
   }
   // v10-0-plan T4: with no Black book, the report offers to keep this
   // game's opening; kept, it points at the first move the book stops before

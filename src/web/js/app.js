@@ -1409,7 +1409,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     setAnalyzeUI: () => setAnalyzeUI(), stopLiveAnalysis,
     LibraryUI: { adoptBoardAnalysis: (...args) => LibraryUI.adoptBoardAnalysis(...args) },
     boardDrillSource, saveMines, savePuzzleState, saveProgress,
-    naturalGameOver, ruleTerminated, loadStats, saveStats, renderStats, earlyNote: () => TodayUI.earlyNote(),
+    naturalGameOver, ruleTerminated, loadStats, saveStats, renderStats, earlyNote: () => TodayUI.earlyNote(), reasons: () => Retry.ensure(),
   });
   const {
     evalScalar, analysisFor, SCAN_BUDGET, analyzeGame, recallAnalysis, restoreAnalysis, plyLosses, withMotifs,
@@ -1431,6 +1431,8 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     doc: document, store, t, tf, tdot, sideName, analysisFor, sanHistory, gameAt, startFen, boardMoveNo, writeSan,
     setViewIndex, inModal, sync, draw, kingSquare, cursorSquare, bestArrowAt, choosePromotion,
     selectSquare, clearSelection, moveSound, evalScalar, SCAN_BUDGET, toast, playOn: (o) => GameCtl.playFrom(o),
+    // 39.0: a second look at a mistake came back: kept with the analysis, and the report's sentence is written again
+    farFound: () => { Analysis.refile(); const rb = document.getElementById("review-body"); if (rb) rb.dataset.key = ""; renderReview(); },
     pinLine, said, boardDrillSource, saveMines, savePuzzleState, Srs,
     // 32.0: a mistake found again in its own review: its drill moves up the ladder (srs.js), so it is asked in a few days
     found: (fen, played) => {
@@ -1446,7 +1448,15 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   // v8-0-plan A4: the key moments and 从错误中学 live in review/moments.js, a chunk
   const Moments = createMomentsLazy({ doc: document, store, youSide, t, tf, tdot, sideName, analysisFor, sanHistory, startFen, boardMoveNo, draw, said,
     setViewIndex, writeSan, inModal, Retry, Review: ChessReview, result: () => gameResultToken(), LESSONS, lessonText, openLesson: (i) => { store.session.learnState.last = i; Shell.openTrain("course"); if (store.session.learn && store.session.learn.li !== i) startLesson(i); }, // 9.0 M2: the summary speaks as the game's opponent
-    oppName: () => { const o = store.game.opp; return OppUI.strip(o ? o.diff : store.session.difficulty, o ? o.style : store.session.personaId).name; }, momentLine: (ply, guess) => TodayUI.momentLine(ply, guess), loadStats: () => loadStats(), gameAt, playFrom: (o) => GameCtl.playFrom(o) });
+    oppName: () => { const o = store.game.opp; return OppUI.strip(o ? o.diff : store.session.difficulty, o ? o.style : store.session.personaId).name; }, momentLine: (ply, guess) => TodayUI.momentLine(ply, guess), loadStats: () => loadStats(), gameAt, playFrom: (o) => GameCtl.playFrom(o),
+    // 39.0: 「你是哪一方」, answered: the board turns to that side, and the name is not asked about again this session
+    names: () => { const h = game.header(), n = (k) => (h[k] && h[k] !== "?" ? h[k] : ""); return { w: n("White"), b: n("Black") }; },
+    claim: async (side, name) => {
+      store.game.side = side || ""; // "": neither
+      if (name) (store.session.youNames = store.session.youNames || []).push(name);
+      if (side) { setFlipped(side === "b", true); await Analysis.chooseOne(); }
+      saveGame();
+    } });
 
   // v8-0-plan F4: the eval gauge, the curve and the marks' colours live in
   // review/eval-graph.js
@@ -2791,8 +2801,8 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     const wants = card ? (unanalysed && !engineDown ? "go-analyse" : "go-again")
       : over && unanalysed ? "an-run" : store.session.sideWait ? "idle-go" : null;
     for (const b of document.querySelectorAll(".act-btn.primary")) {
-      // not this function's: the pages' fills (7.9 §4a), the trainers' bar (15.0 S3)
-      if (b.id !== wants && !b.closest(".page, #tr-bar")) b.classList.remove("primary");
+      // not this function's: the pages' fills (7.9 §4a), the trainers' bar (15.0 S3), the lesson's one key (39.0)
+      if (b.id !== wants && !b.closest(".page, #tr-bar, #ls-foot")) b.classList.remove("primary");
     }
     if (wants) {
       const b = el(wants);
@@ -3376,14 +3386,14 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
    * the one action with three doors: the button announced the new view in a
    * toast and the other two changed it in silence.
    */
-  function setFlipped(v) {
+  function setFlipped(v, quiet) {
     const want = !!v;
     if (store.game.flipped === want) return;
     store.game.flipped = want;
     saveSettings();
     draw();
     store.commit("game", "sync");
-    toast(want ? t("msg.view.black") : t("msg.view.white"));
+    if (!quiet) toast(want ? t("msg.view.black") : t("msg.view.white"));
   }
 
   document.getElementById("undo").onclick = undo;
@@ -4049,7 +4059,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   // the text-export fallbacks, the game picker, the learning file and the
   // whole profile — live in io.js
   const IO = createIOLazy({
-    doc: document, t, tf, Persist, game, store, gameLoad, gameLoadPgn, sanHistory, startFen, headerPairs, baseGame, toast,
+    doc: document, t, tf, sideName, Persist, game, store, gameLoad, gameLoadPgn, sanHistory, startFen, headerPairs, baseGame, toast,
     confirmNative, saveSettings, saveGame, OppUI, invalidateEngine, maybeEngineTurn, tcTag, resetClocks,
     loadLearnState, Mistakes, loadMines, Progress, loadPuzzleState, restoreAnalysis, statsCache, renderStats,
     LibraryUI, RepUI, loadAchSeen, syncAutoFlip, gameResultToken, clearEndingFlags, adoptHeaderResult,

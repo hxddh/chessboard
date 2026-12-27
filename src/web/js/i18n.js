@@ -167,6 +167,8 @@ import { LANG_IDS, LANG_NAMES, FALLBACK_LANG, detectLang as detectFrom } from ".
       "ex.posKingCentre": "残局里王该往中间走；更好的是 {0}",
       "ex.posIsolated": "{0} 留下一个孤兵（{1} 线）；更好的是 {2}",
       "ex.posDoubled": "{0} 叠起了兵（{1} 线）；更好的是 {2}", "ex.betterWins": "更好的是 {0}，能赢下对方一个{1}",
+
+
       "ex.mate1Motif": "有 {0} 一步杀没走（{1}）",
       "ex.mateNMotif": "有 {0} 起的 {1} 步杀没走（{2}）",
       "ex.threatMate": "没防住对方 {0} 一步杀的威胁",
@@ -388,7 +390,7 @@ import { LANG_IDS, LANG_NAMES, FALLBACK_LANG, detectLang as detectFrom } from ".
       "idle.vsHuman": "双人同屏",
       "aria.boardKeys": "棋盘 · 方向键移动光标，回车选子与落子，Esc 取消选择",
       "aria.panel": "侧栏", "aria.side": "对局面板", "aria.board": "棋盘",
-      "aria.lessonList": "课程列表", "aria.lessonUnit": "本单元", "aria.puzzleList": "题目列表", 
+      "aria.lessonList": "课程列表", "aria.lessonUnit": "本单元", "aria.puzzleList": "题目列表",
       "aria.palette": "棋子", "aria.moveList": "着法列表", "aria.evalCurve": "局势曲线",
       "aria.evalBar": "当前局面形势", "rv.evalNone": "未测",
       "aria.confirm": "确认",
@@ -423,9 +425,6 @@ import { LANG_IDS, LANG_NAMES, FALLBACK_LANG, detectLang as detectFrom } from ".
       "daily.why.review": "到期的复习", "daily.why.mine": "你走错过的局面", "daily.why.weak": "战绩最弱的题型",
       "daily.why.lesson": "课程的下一课", "daily.why.op": "还没走熟的开局", "daily.why.game": "今天还没下过棋",
       "daily.why.motif": "反复出错的战术主题",
-      
-      
-      
       // v8-0-plan B5: 成长 on 我的 (me-page.js)
       "me.cal": "练习日历",
       "me.calMeta": "连续 {0} 天 · 最长 {1} 天",
@@ -439,12 +438,6 @@ import { LANG_IDS, LANG_NAMES, FALLBACK_LANG, detectLang as detectFrom } from ".
       "me.sw.theme": "谜题等级分 {0}",
       "me.sw.motif": "对局里栽过 {0} 次",
       "me.sw.eco": "得分 {0}% · {1} 局",
-      
-      
-      
-      
-      
-      
       "pz.cat.real": "实战",
       "pz.cat.def": "防守", "pz.cat.draw": "求和",
       "pz.more": "更多练法", "pz.smart": "为你出一题",
@@ -462,7 +455,6 @@ import { LANG_IDS, LANG_NAMES, FALLBACK_LANG, detectLang as detectFrom } from ".
       "study.lineNext": "下一步",
       "study.lineBack": "回到主线",
       "pz.smart.done": "全书都做完了 —— 没有可推荐的了",
-      
       "pz.side": "执方",
       "tip.opSide.w": "执白照谱走，黑方谱着自动应出",
       "tip.opSide.b": "执黑照谱应，白方谱着自动走出",
@@ -482,10 +474,8 @@ import { LANG_IDS, LANG_NAMES, FALLBACK_LANG, detectLang as detectFrom } from ".
       "lm.mini.queened": "对方的兵先到底线了 —— 再来一次",
       "lm.mini.lost": "你的子被吃掉了 —— 再来一次",
       "lm.mini.stuck": "双方的兵都顶住了，没有分出胜负 —— 再来一次",
-      "rv.one": "这盘就记一件事：第 {0} 步，{1}。",
-      "rv.onePlain": "这盘就记一件事：第 {0} 步。",
-      "rv.one.go": "再走一次这一步",
       "rv.show.go": "看对方怎么走",
+      "rv.show.goBetter": "看更好的走法", "rv.show.better": "更好的走法，接下来大概是这样。", "ex.none": "往后多算了几步，没看到丢子或杀棋，差在局面上。",
       "rv.show.goMissed": "看错过了什么",
       "rv.show.mated": "走到这里，你被将死了。",
       "rv.show.missedMate": "走到这里，本可以将死对方。", "rv.show.uncastled": "走到这里，你的王动过了，不能再易位。", "rv.show.chased": "走到这里，你的{0}被赶走，对方白得一步。", "rv.show.chase": "走到这里，对方的{0}被赶走，你白得一步。",
@@ -505,7 +495,7 @@ import { LANG_IDS, LANG_NAMES, FALLBACK_LANG, detectLang as detectFrom } from ".
       "side.moves": "棋谱", "side.ach": "成就",
       "learn.doneN": "完成 {0}/{1}", "learn.doneOf": "已完成的课数",
       "side.learn": "教学", "side.puzzle": "做题", "side.editor": "编辑局面",
-      "mode.ai": "人机", "mode.pvp": "双人", 
+      "mode.ai": "人机", "mode.pvp": "双人",
       "diff.groupSpar": "陪练档", "diff.groupEngine": "棋力档",
       "ach.nextOf": "下一个够得着的：{0} · {1}",
       "rec.emptyLead": "下完第一盘，或者解出第一道题，这里就会有你的战绩、棋谱和成就。",
@@ -541,8 +531,6 @@ import { LANG_IDS, LANG_NAMES, FALLBACK_LANG, detectLang as detectFrom } from ".
       "st.learn": "教学模式", "st.puzzle": "做题练习", "st.lessonDone": "课程完成", "st.puzzleDone": "解出 · 下一题", "st.puzzleSeen": "看过答案 · 下一题",
       "ach.unlocked": "成就解锁",
       "brand": "国际象棋", "vs.player": "你",
-      
-      
       "tipRun.analyze": "快速过一遍每一步，标出失着",
       "tipRun.stop": "停止复盘（保留已算出的部分）",
       "tipRun.claimThreefold": "同一局面已第三次出现，可依规则判和",
@@ -578,6 +566,7 @@ import { LANG_IDS, LANG_NAMES, FALLBACK_LANG, detectLang as detectFrom } from ".
       "msg.export.restrictedCopied": "导出受限，PGN 已复制到剪贴板",
       "msg.export.bridgeCopied": "文件对话框不可用 —— 内容已复制到剪贴板", "msg.export.tooLargeCopied": "文件太大，没有写入 —— 内容已复制到剪贴板", "msg.export.bridgeFailed": "文件对话框不可用，图片没有保存",
       "msg.import.empty": "没有可导入的内容",
+      "msg.import.badMove": "棋谱第 {0} 回合{1}的「{2}」走不了，没有导入。请检查这一步。",
       "msg.import.badPgn": "无法解析 PGN 棋谱",
       "msg.import.cancelled": "已取消导入",
       "msg.clipboard.readFailed": "无法读取剪贴板",
@@ -722,7 +711,7 @@ import { LANG_IDS, LANG_NAMES, FALLBACK_LANG, detectLang as detectFrom } from ".
       "lib.filters": "筛选",
       "keys.go": "前往：今天、下棋、训练、棋谱、我的",
       "rv.sum.turn": "{0}：第 {1} 步之前你还领先（胜率 {2}%）；那一步之后，局面就到了我这边。",
-      "rv.sum.turnBack": "{0}：第 {1} 步让你的胜率从 {2}% 掉到 {3}%，局面一度到了我这边——后来你又扳了回来。", "rv.sum.workLoss": "丢子", "rv.sum.workGo": "去学这一课", "rv.sum.drop": "{0}：这盘最要紧的是第 {1} 步——你的胜率从 {2}% 掉到 {3}%。",
+      "rv.sum.turnBack": "{0}：第 {1} 步让你的胜率从 {2}% 掉到 {3}%，局面一度到了我这边——后来你又扳了回来。", "rv.sum.drop": "{0}：这盘最要紧的是第 {1} 步——你的胜率从 {2}% 掉到 {3}%。",
       "rv.sum.clean": "{0}：这盘你没有哪一步让胜率明显下滑。",
       "rv.sum.side": "全盘的转折是 {0}：{1}胜率从 {2}% 掉到 {3}%。",
       "rv.sum.resignAhead": "你认输时胜率还有 {0}% —— 这盘本来还能下下去。", "rv.sum.reversed": "你曾有 {0}% 的胜率（第 {1} 回合），这盘赢棋被逆转了。", "rv.sum.flagDrawn": "超时输在一个差不多均势的局面（胜率 {0}%）—— 时间比局面先用完了。", "rv.sum.calm": "全盘没有哪一步让胜率明显下滑。",
@@ -818,10 +807,10 @@ import { LANG_IDS, LANG_NAMES, FALLBACK_LANG, detectLang as detectFrom } from ".
       "pal.kind.game": "棋谱",
       "nav.me": "我的", "tip.prefs": "设置（Ctrl 或 ⌘ 加逗号）",
       "prefs.look": "外观", "side.display": "显示",
-      "ng.mode": "对手", 
-      "home.cont.live": "{0}对局进行中 · 第 {1} 回合", 
+      "ng.mode": "对手",
+      "home.cont.live": "{0}对局进行中 · 第 {1} 回合",
       // 7.0 棋谱库
-      "lib.title": "棋谱库", "lib.import": "导入到库", 
+      "lib.title": "棋谱库", "lib.import": "导入到库",
       "lib.sync": "从网站同步", "sync.user": "用户名", "sync.go": "同步", "sync.allow": "允许联网同步", "sync.hint": "默认关闭。打开后只在你点「同步」时联网，只发送用户名；另外每周最多一次向 GitHub 查询有没有新版本，不发送任何个人信息。", "sync.noHost": "只有桌面应用能联网同步。", "sync.fetching": "正在从 {0} 取棋…", "sync.offline": "连不上 {0}，请检查网络。", "sync.rate": "{0} 暂时限制了请求，请一分钟后再试。", "sync.notFound": "{0} 上没有用户 {1}", "sync.empty": "{0} 上还没有 {1} 的对局", "sync.failed": "同步没有完成（{0}）", "sync.badName": "用户名是 2 到 30 个字母、数字、- 或 _",
       "sync.limit": "上次以来的新对局，最多取", "sync.analyse": "同步完就开始复盘", "sync.progress": "正在从 {0} 取棋…已取到 {1} 局", "sync.none": "{0} 上没有 {1} 的新对局", "sync.timeout": "{0} 迟迟没有应答，请稍后再试。", "sync.busy": "上一次同步还没有结束，请稍后再试。", "sync.tooLarge": "{0} 返回的数据太大，没有导入。", "sync.partial": "{0} 中途停下了：只取到一部分对局，可以稍后再同步一次。",
       "pz.repBook": "书上走的是 {0}",
@@ -845,7 +834,7 @@ import { LANG_IDS, LANG_NAMES, FALLBACK_LANG, detectLang as detectFrom } from ".
       "rep.lineLen": "开局书里的一条线从起始局面开始，长 {0}–{1} 个半着",
       "rep.addedTo": "{0} 进了开局书（{1}）", "rep.removedFrom": "{0} 从开局书里拿掉了（{1}）", "rep.undo": "撤销",
       "rep.removeAsk": "从开局书（{1}）里拿掉 {0}？经过它的 {2} 条线会截短，其中 {3} 条整条删掉。拿掉之后可以撤销。", "rep.removeOk": "拿掉", "rep.already": "{0} 已经在开局书里了（{1}）",
-      "pz.cat.rep": "开局书", 
+      "pz.cat.rep": "开局书",
       "lib.namesGo": "填上名字",
       "lib.names": "你在棋谱里的名字",
       "lib.namesHint": "用逗号分隔多个账号名；大小写不论。认不出来的棋局会照样留着，只是不算进「你的」数字里。",

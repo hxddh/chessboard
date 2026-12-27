@@ -137,6 +137,8 @@
       "ex.posKingCentre": "終盤ではキングを中央へ。{0} が良かった",
       "ex.posIsolated": "{0} で {1} ファイルに孤立ポーンが残りました。{2} が良かった",
       "ex.posDoubled": "{0} で {1} ファイルにポーンが重なりました。{2} が良かった", "ex.betterWins": "{0} が良く、{1}を得られた",
+
+
       "ex.mate1Motif": "{0} の一手メイトを逃した（{1}）",
       "ex.mateNMotif": "{0} から始まる{1}手メイトを逃した（{2}）",
       "ex.threatMate": "{0} の一手メイトの脅威を防がなかった",
@@ -358,7 +360,7 @@
       "idle.vsHuman": "1 画面で 2 人",
       "aria.boardKeys": "チェス盤 · 矢印キーでカーソル移動、Enter で選択と着手、Esc で選択解除",
       "aria.panel": "サイドパネル", "aria.side": "対局パネル", "aria.board": "チェス盤",
-      "aria.lessonList": "レッスン一覧", "aria.lessonUnit": "このユニット", "aria.puzzleList": "問題一覧", 
+      "aria.lessonList": "レッスン一覧", "aria.lessonUnit": "このユニット", "aria.puzzleList": "問題一覧",
       "aria.palette": "駒", "aria.moveList": "棋譜", "aria.evalCurve": "形勢グラフ",
       "aria.evalBar": "この局面の形勢", "rv.evalNone": "未計測",
       "aria.confirm": "確認",
@@ -393,9 +395,6 @@
       "daily.why.review": "期限が来た復習", "daily.why.mine": "あなたが間違えた局面", "daily.why.weak": "成績が最も弱い分野",
       "daily.why.lesson": "次のレッスン", "daily.why.op": "まだ覚えていない定跡", "daily.why.game": "今日はまだ対局していない",
       "daily.why.motif": "繰り返し間違えている戦術テーマ",
-      
-      
-      
       "me.cal": "練習カレンダー",
       "me.calMeta": "連続 {0} 日 · 最長 {1} 日",
       "aria.cal": "直近 {0} 週のうち {1} 日に対局か問題",
@@ -408,12 +407,6 @@
       "me.sw.theme": "パズルレーティング {0}",
       "me.sw.motif": "対局で {0} 回見逃し",
       "me.sw.eco": "得点率 {0}% · {1} 局",
-      
-      
-      
-      
-      
-      
       "pz.cat.real": "実戦",
       "pz.cat.def": "受け", "pz.cat.draw": "引き分け狙い",
       "pz.more": "ほかの練習", "pz.smart": "おすすめの一問",
@@ -431,7 +424,6 @@
       "study.lineNext": "一手進む",
       "study.lineBack": "本譜に戻る",
       "pz.smart.done": "全問クリア \u2014 おすすめできる問題がありません",
-      
       "pz.side": "手番",
       "tip.opSide.w": "白番で定跡を指し、黒の定跡手は自動で応じられます",
       "tip.opSide.b": "黒番で定跡に応じ、白の定跡手は自動で指されます",
@@ -451,10 +443,8 @@
       "lm.mini.queened": "相手のポーンが先に最終段に着きました —— もう一度",
       "lm.mini.lost": "駒を取られました —— もう一度",
       "lm.mini.stuck": "ポーンがすべて止まり、勝負がつきません —— もう一度",
-      "rv.one": "この一局で覚えることは一つ：{0} 手目、{1}。",
-      "rv.onePlain": "この一局で覚えることは一つ：{0} 手目。",
-      "rv.one.go": "この一手をもう一度",
       "rv.show.go": "相手の応手を見る",
+      "rv.show.goBetter": "より良い手順を見る", "rv.show.better": "より良い手なら、だいたいこう進みます。", "ex.none": "数手先まで読んでも駒損や詰みはなく、差は局面の良し悪しです。",
       "rv.show.goMissed": "逃した手順を見る",
       "rv.show.mated": "ここであなたはメイトされています。",
       "rv.show.missedMate": "ここで相手をメイトできました。", "rv.show.uncastled": "ここであなたのキングが動き、もうキャスリングできません。", "rv.show.chased": "ここまでであなたの{0}が追い払われ、相手は一手得をしました。", "rv.show.chase": "ここまでで相手の{0}を追い払い、一手得ができました。",
@@ -474,7 +464,7 @@
       "side.moves": "棋譜", "side.ach": "実績",
       "learn.doneN": "完了 {0}/{1}", "learn.doneOf": "完了したレッスン数",
       "side.learn": "レッスン", "side.puzzle": "パズル", "side.editor": "局面編集",
-      "mode.ai": "エンジン", "mode.pvp": "2 人", 
+      "mode.ai": "エンジン", "mode.pvp": "2 人",
       "diff.groupSpar": "練習相手", "diff.groupEngine": "エンジン強度",
       "ach.nextOf": "いちばん近いのは：{0} · {1}",
       "rec.emptyLead": "最初の一局を指し終えるか、最初の一問を解くと、成績・棋譜・実績がここに残ります。",
@@ -523,6 +513,7 @@
       "msg.export.restrictedCopied": "書き出せないため PGN をクリップボードにコピーしました",
       "msg.export.bridgeCopied": "ファイルダイアログを使えません —— 内容をクリップボードにコピーしました", "msg.export.tooLargeCopied": "ファイルが大きすぎて書き込めません —— 内容をクリップボードにコピーしました", "msg.export.bridgeFailed": "ファイルダイアログを使えず、画像は保存されませんでした",
       "msg.import.empty": "読み込む内容がありません",
+      "msg.import.badMove": "{0} 手目（{1}）の「{2}」は指せないため、読み込みませんでした。この手を確認してください。",
       "msg.import.badPgn": "この PGN を解釈できませんでした",
       "msg.import.cancelled": "読み込みを中止しました",
       "msg.clipboard.readFailed": "クリップボードを読めませんでした",
@@ -573,8 +564,6 @@
       "msg.side.blackChosen": "黒番 · 黒から見た向き",
       "ach.unlocked": "実績を獲得",
       "brand": "チェス", "vs.player": "あなた",
-      
-      
       "tipRun.analyze": "全手をすばやく評価し、悪手に印を付けます",
       "tipRun.stop": "振り返りを中止（ここまでの結果は残します）",
       "tipRun.claimThreefold": "同一局面が 3 回現れました —— 引き分けを宣言できます",
@@ -690,7 +679,7 @@
       "lib.filters": "絞り込み",
       "keys.go": "移動：今日・対局・特訓・棋譜・マイ",
       "rv.sum.turn": "{0}：{1} 手目まではあなたが優勢（勝率 {2}%）。その一手のあと、形勢はこちらに来た。",
-      "rv.sum.turnBack": "{0}：第 {1} 手で勝率が {2}% から {3}% に落ち、一度はこちらの局面になった——そこから取り返したね。", "rv.sum.workLoss": "駒損", "rv.sum.workGo": "このレッスンへ", "rv.sum.drop": "{0}：いちばん大きかったのは {1} 手目。あなたの勝率が {2}% から {3}% に下がった。",
+      "rv.sum.turnBack": "{0}：第 {1} 手で勝率が {2}% から {3}% に落ち、一度はこちらの局面になった——そこから取り返したね。", "rv.sum.drop": "{0}：いちばん大きかったのは {1} 手目。あなたの勝率が {2}% から {3}% に下がった。",
       "rv.sum.clean": "{0}：この対局で、あなたの勝率を大きく下げた手はなかった。",
       "rv.sum.side": "分かれ目は {0}：{1}の勝率が {2}% から {3}% に下がった。",
       "rv.sum.resignAhead": "投了した時点で勝率はまだ {0}% —— この対局はまだ続けられました。", "rv.sum.reversed": "勝率 {0}%（{1} 手目）まであった勝ち局面を逆転されました。", "rv.sum.flagDrawn": "互角に近い局面（勝率 {0}%）での時間切れ負け —— 局面より先に時計が尽きました。", "rv.sum.calm": "この対局には、勝率を大きく下げた手はなかった。",
@@ -786,10 +775,10 @@
       "pal.kind.game": "棋譜",
       "nav.me": "マイ", "tip.prefs": "設定（Ctrl または ⌘ とカンマ）",
       "prefs.look": "外観", "side.display": "表示",
-      "ng.mode": "相手", 
-      "home.cont.live": "{0}の対局が進行中 · {1} 手目", 
+      "ng.mode": "相手",
+      "home.cont.live": "{0}の対局が進行中 · {1} 手目",
       // 7.0 棋譜ライブラリ
-      "lib.title": "棋譜ライブラリ", "lib.import": "ライブラリに読み込む", 
+      "lib.title": "棋譜ライブラリ", "lib.import": "ライブラリに読み込む",
       "lib.sync": "サイトから同期", "sync.user": "ユーザー名", "sync.go": "同期", "sync.allow": "オンライン同期を許可", "sync.hint": "初期設定はオフです。オンにしても、「同期」を押したときだけ Lichess または Chess.com に接続し、送るのはユーザー名だけです。ほかに週に一度まで GitHub に新しいバージョンがあるかを問い合わせます（個人情報は送りません）。", "sync.noHost": "オンライン同期はデスクトップアプリでのみ使えます。", "sync.fetching": "{0} から対局を取得しています…", "sync.offline": "{0} に接続できません。ネットワークを確認してもう一度お試しください。", "sync.rate": "{0} が一時的にリクエストを制限しています。1 分ほどしてからお試しください。", "sync.notFound": "{0} にユーザー {1} は見つかりません。", "sync.empty": "{0} には {1} の対局がまだありません。", "sync.failed": "同期を完了できませんでした（{0}）。", "sync.badName": "ユーザー名は英数字・-・_ の 2〜30 文字です。",
       "sync.limit": "前回以降の新しい対局（最大）", "sync.analyse": "同期したら振り返りを始める", "sync.progress": "{0} から対局を取得しています…{1} 局取得済み", "sync.none": "{0} には {1} の新しい対局はありません。", "sync.timeout": "{0} から応答がありません。しばらくしてからもう一度お試しください。", "sync.busy": "前回の同期がまだ終わっていません。しばらくしてからもう一度お試しください。", "sync.tooLarge": "{0} から返ってきたデータが大きすぎるため、取り込みませんでした。", "sync.partial": "{0} の同期が途中で止まりました。一部の対局だけ取り込みました。あとでもう一度同期できます。",
       "pz.repBook": "定跡書では {0}",
@@ -813,7 +802,7 @@
       "rep.lineLen": "定跡書の一本は初期配置から始まり、長さは {0}〜{1} 半手です",
       "rep.addedTo": "{0} を定跡書に追加しました（{1}）", "rep.removedFrom": "{0} を定跡書から外しました（{1}）", "rep.undo": "元に戻す",
       "rep.removeAsk": "定跡書（{1}）から {0} を外しますか？これを通る {2} 本が短くなり、うち {3} 本はまるごと消えます。外した後でも元に戻せます。", "rep.removeOk": "外す", "rep.already": "{0} はもう定跡書にあります（{1}）",
-      "pz.cat.rep": "定跡書", 
+      "pz.cat.rep": "定跡書",
       "lib.namesGo": "名前を入れる",
       "lib.names": "棋譜での自分の名前",
       "lib.namesHint": "複数のアカウント名はコンマで区切ってください。大文字小文字は問いません。どちらも自分でない対局も残りますが、「あなたの」数字には入りません。",

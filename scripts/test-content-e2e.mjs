@@ -2378,6 +2378,8 @@ if (hasTab && REAL.length) {
     assert(/^第 96 课/.test(w.title) && w.seg === "course" && w.list === 96 && /全部 96 课/.test(w.head) && w.last === 100,
       "M2 T1:书签在第 101 课、分块" + (mode === "fail" ? "取不到" : "还没到") + "时，学习页先开第 96 课和目录，书签不动", JSON.stringify(w).slice(0, 160));
     if (mode === "fail") {
+      // 39.0: said once the load has been tried again, twice (chunk.js)
+      for (let k = 0; k < 30 && !/进阶课程没能载入/.test(w.toast); k++) { await pg.waitForTimeout(100); w.toast = (await look()).toast; }
       assert(/进阶课程没能载入/.test(w.toast), "M2 T1:分块取不到，提示一句", w.toast);
     } else {
       let t = "";

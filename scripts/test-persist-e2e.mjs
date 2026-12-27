@@ -582,7 +582,7 @@ const PLACEMENT = STUDY.split(" ")[0];
     await paste();
     await answerIfAsked();
     const after = await seen();
-    assert(/无法解析|PGN/.test(after.toast) && after.plies === before,
+    assert((/无法解析|PGN/.test(after.toast) || /第 4 回合白方的「Qxq9」走不了，没有导入/.test(after.toast)) && after.plies === before,
       `喂它${what}:说得出「读不懂」,而且没动现在这局(「${after.toast.slice(0, 16)}」,${before} → ${after.plies} 着)`);
   }
   assert(errs.length === 0, `全程没有页面异常${errs.length ? " — " + errs[0] : ""}`);

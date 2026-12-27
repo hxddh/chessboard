@@ -50,12 +50,12 @@ export function savedFrom(f) {
 
 /** Into a save (saveGame) and out of one (tryLoadSave): optional fields, each vetted on the way back. */
 export function carry(store, payload) {
-  if (store.game.side) payload.side = store.game.side;
+  if (store.game.side || store.game.side === "") payload.side = store.game.side; // 39.0: "" — asked, and neither player is you
   if (store.game.from) payload.from = store.game.from;
   if (store.session.match) payload.match = store.session.match;
 }
 export function restore(store, s) {
-  store.game.side = side(s.side) || null;
+  store.game.side = s.side === "" ? "" : side(s.side) || null;
   store.game.from = savedFrom(s.from);
   store.session.match = savedMatch(s.match);
 }
