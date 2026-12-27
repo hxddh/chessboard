@@ -196,8 +196,9 @@ const occ = (page, sq) => page.evaluate((q) => {
   const done = await until(() => page.evaluate(() => /完成/.test(document.getElementById("lesson-task").textContent)), 20000, 250);
   assert(done, "走对：吃掉兵就是子力不足的和棋，目标达成");
   lk = await learnKey(page);
+  // due at the next midnight, however near it is (an hour ahead failed at 23:55 on main, 2026-12-26)
   const e2 = lk && lk.eg && lk.eg.srs && lk.eg.srs["mi-n-stop"];
-  assert(lk && lk.eg.done["mi-n-stop"] > 0 && e2 && e2.s === 1 && e2.due > Date.now() + 3600e3, "走对：记为做过，复习往后排", JSON.stringify(lk && lk.eg));
+  assert(lk && lk.eg.done["mi-n-stop"] > 0 && e2 && e2.s === 1 && e2.ivl === 1 && e2.due > lk.eg.done["mi-n-stop"], "走对：记为做过，复习往后排", JSON.stringify(lk && lk.eg));
   const next = await page.evaluate(() => { const b = document.getElementById("lesson-next"); return { shown: !b.hidden, text: b.textContent, primary: b.classList.contains("primary") }; });
   assert(next.shown && /下一个残局/.test(next.text) && next.primary, "「下一个残局」亮着", JSON.stringify(next));
   // 我的

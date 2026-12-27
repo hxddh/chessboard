@@ -158,7 +158,7 @@ const tmpFile = (name, text) => {
 };
 
 /** A fresh context and page in `mode`, with the side panel on screen. */
-async function openPage(settings, seed, ctxOpts) {
+async function openPage(settings, seed, ctxOpts, before) {
   const ctx = await browser.newContext(Object.assign({ viewport: { width: 1400, height: 1000 }, locale: "zh-CN" }, ctxOpts));
   await ctx.addInitScript(([s, sd]) => {
     // 10.0 M0: a scenario may move the saved rung between loads (flows.diff)
@@ -226,6 +226,7 @@ async function openPage(settings, seed, ctxOpts) {
     window.Worker.prototype = W.prototype;
   }, [settings, seed || null]);
   const page = await ctx.newPage();
+  if (before) await before(page);
   const errs = [];
   page.on("pageerror", (e) => errs.push("pageerror: " + e.message));
   await page.goto(`http://127.0.0.1:${PORT}/`);
@@ -1539,7 +1540,9 @@ await scenario("引擎认输", async () => {
       say: document.getElementById("go-say").hidden ? "" : document.getElementById("go-say").textContent.trim(),
       rate: document.getElementById("go-rating").hidden ? "" : document.getElementById("go-rating").textContent.trim() };
   });
-  assert(ok && (await resigned()) === "b", "引擎认输：输定了的一方（黑，引擎）认输，不再拖到被将死", JSON.stringify({ ok }));
+  assert(ok && (await resigned()) === "b", "引擎认输：输定了的一方（黑，引擎）认输，不再拖到被将死",
+    // what the rule had to go on: was the opponents module there, and what each search said
+    ok ? "" : JSON.stringify({ ok, module: await page.evaluate(() => !!window.CHESS_OPPONENTS), scores: await page.evaluate(() => window.__scores), errs }));
   assert(!!after.last && after.last.result === "win" && after.last.ending === "resigned" && /认输/.test(after.card),
     "引擎认输：记为你赢、对方认输，结果卡上写着", JSON.stringify({ last: after.last && { r: after.last.result, e: after.last.ending }, card: after.card }));
   // a position set up by hand is not a rated game (#89 review): recorded, not rated
@@ -2427,6 +2430,22 @@ await scenario("一件事", async () => {
   const kept = await minesOf(page);
   assert(kept.some((m) => m.played === "Qf3"), "一件事：这个局面在错题里，会再来", JSON.stringify(kept.map((m) => m.played)));
   assert(!errs.length, "一件事：页面没有报错", errs.join(" / "));
+  await ctx.close();
+});
+
+await scenario("对手模块补载", async () => {
+  // after 38.0: the opponents module failed to load once and was not asked for again: the whole session had
+  // no persona and no resignation, and its games were never rated (WebKit on main, 2026-12-26: no resignation)
+  let asked = 0;
+  const { ctx, page, errs } = await openPage({ mode: "ai", difficulty: "beginner", humanColor: "w" },
+    { "chess.save": setupSave("1n2k3/pp6/8/8/8/8/PPPPPPPP/RNBQKBNR w KQ - 0 1") }, null,
+    (p) => p.route("**/chunk-opponents.js*", (r) => (++asked <= 2 ? r.abort() : r.continue())));
+  const there = await until(() => page.evaluate(() => !!window.CHESS_OPPONENTS), 15000);
+  assert(there && asked === 3, "对手模块补载：头两次没加载成，会再试", JSON.stringify({ asked }));
+  const resigned = () => page.evaluate(() => (JSON.parse(localStorage.getItem("chess.save") || "{}").resigned) || null);
+  assert(await playQuietly(page, resigned, 16) && (await resigned()) === "b", "对手模块补载：之后照常认输");
+  assert(/^皮普：/.test(await page.evaluate(() => document.getElementById("go-say").textContent.trim())), "对手模块补载：角色也回来了");
+  assert(!errs.length, "对手模块补载：页面没有报错", errs.join(" / "));
   await ctx.close();
 });
 
