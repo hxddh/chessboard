@@ -16,6 +16,9 @@ import { tdot } from "./tdot.js";
 import { portraitsReady } from "./portrait-slot.js";
 
 const CHUNK = { file: "chunk-opponents.js", global: "CHESS_OPPONENTS" };
+/** after 38.0: a failed load is asked for again after each of these (ms). It was asked once: one failure left the
+ *  whole session without a persona or a resignation, and its games never rated. */
+const AGAIN = [500, 2000, 8000];
 
 
 /** @param {object} d opponents-ui.js's bag, plus loadStats and onReady */
@@ -114,7 +117,7 @@ export function createOpponentsLazy(d) {
   // but the boot one (test-board-e2e holds it to that)
   const later = (fn) => (typeof requestAnimationFrame === "function"
     ? requestAnimationFrame(() => setTimeout(fn, 0)) : setTimeout(fn, 0));
-  later(() => loadChunk(CHUNK.file, CHUNK.global).then((m) => {
+  const load = (n) => loadChunk(CHUNK.file, CHUNK.global).then((m) => {
     mod = m;
     portraitsReady(m.portraitSvg);
     ui = m.createOpponentsUI(Object.assign({}, d, { tdot, rating: () => m.Opponents.ratingOfStats(d.loadStats()) }));
@@ -122,6 +125,7 @@ export function createOpponentsLazy(d) {
     ui.wireOffer();
     flushLate();
     d.onReady();
-  }, () => { /* no chunk: the game plays on as 7.9 did */ }));
+  }, () => { if (n < AGAIN.length) setTimeout(() => load(n + 1), AGAIN[n]); /* no chunk: the game plays on as 7.9 did */ });
+  later(() => load(0));
   return facade;
 }
