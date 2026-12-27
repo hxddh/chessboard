@@ -7,7 +7,7 @@
 import { Chess, assert, ctx, loadModule } from "./harness.mjs";
 
 export async function run() {
-  for (const f of ["planner.js", "learner.js", "review-grade.js", "review/show-line.js", "speak.js"]) loadModule(ctx, "src/web/js/" + f);
+  for (const f of ["planner.js", "learner.js", "review-grade.js", "review/show-line.js", "explain.js", "speak.js"]) loadModule(ctx, "src/web/js/" + f);
   const P = ctx.ChessPlanner, L = ctx.CHESS_LESSONS;
 
   // --- the road ---------------------------------------------------------------
@@ -70,6 +70,28 @@ export async function run() {
     assert(show("3rk3/8/8/3p4/8/8/3R4/3RK3 w - - 0 1", "Rxd5", "Rxd5") === null, "32.0: …a line that ends where the last man can be taken back is not shown");
     const best = show("4k3/8/8/3r4/8/8/3R4/4K3 w - - 0 1", "Rxd5", "Kd7", "Rxd5");
     assert(best === null, "32.0: …and the best move, played, missed nothing");
+    // 39.0: what a line comes to further on is said only where two looks both say
+    // it — each on a position from people's games: [fen, played, best line, line; line and best line of the second look]
+    const X = ctx.ChessExplain, F = X.facts, kept = Object.assign({}, F);
+    F.further = ctx.further; F.words = (k) => ctx.furtherWords(k, "zh-CN");
+    try {
+      const facts = ([fen, played, best, line, l, b], far) => X.explainMistake({ fen, played, best: best.split(" ")[0], bestLine: best, line, far: far ? { l, b } : null }, Chess);
+      const zh = (k) => ({ "piece.p": "兵", "piece.q": "后" })[k] || k;
+      const win = ["rnbqkbnr/pp5p/4p1p1/3pNp1Q/8/8/PPPP1PPP/RNB1KB1R w KQkq - 0 7", "Qf3", "Nxg6 Nf6 Qh3 hxg6 Qxh8 Nc6 Qh4 e5 Bb5 Kf7 Bxc6 bxc6 d4 exd4 O-O Ba6 Rd1", "Nc6 d4 Qa5+ Qc3 Qxc3+ bxc3 Nxe5 dxe5 Bd7", "Nc6 Bb5 Ne7 d4 Bg7 c3 O-O Bxc6 Nxc6 Qg3 Qb6 f4 Nxe5 dxe5 d4 Kf2", "Nxg6 Nf6 Qh3 Rg8 Nxf8 Rxf8 d4 Nc6 Qh4 Qb6 c3 e5 Be2 Bd7 Bg5 O-O-O Nd2 Qxb2"];
+      assert(X.explainKey(facts(win)) === "ex.better" && X.explainText(facts(win, true), zh) === "更好的是 ♘xg6，再过几步能赢兵", "39.0: one look says nothing about later on; two that agree do (" + X.explainText(facts(win, true), zh) + ")");
+      const chased = ["rnb1k2r/pp3pbp/1q1ppnp1/2p5/P1B1P3/1P1PBN2/2P2PPP/RN1Q1RK1 b kq - 0 8", "Na6", "Ng4 Bb5+ Nc6 Bxc6+ Qxc6 Ra2 Nxe3 fxe3 O-O Qe1 a6", "Nc3 O-O h3 d5 Bxa6 bxa6 e5 Nd7", "a5 Qc7 Nc3 O-O Nb5 Qe7 Nxd6 Qxd6 e5 Qc7 exf6 Bxf6 Bxa6 bxa6 Bh6 Rd8", "Ng4 c3 Nxe3 fxe3 O-O d4 Nc6 Na3 a6 Qe1 Qc7 b4 b6 h3 Bb7"];
+      assert(X.explainText(facts(chased, true), zh) === "对方 a5 赶走你的后，白得一步", "39.0: …a smaller thing the line proves, where nothing is lost (" + X.explainText(facts(chased, true), zh) + ")");
+      const shaky = ["rn2k2r/pbpp1pbp/1p2pnp1/3P4/4P3/2N1BN2/PqPQBPPP/R4RK1 b kq - 0 10", "Nxe4", "Nxd5 Nxd5 exd5 Nd4 O-O Rab1 Qa3 exd5 Na6 Bf3 Nc5 Nb5 Qxa2 Nxc7 Rab8", "Nxe4 O-O Rfb1 Qa3 c4 Bxa1 Rxa1 Qe7 Bh6 exd5", "Nxe4 O-O Rfb1 Qa3 Bd4 f6 Bb2 Qe7 d6 Qf7 dxc7 Bxe4 cxb8=R Rfxb8 a4 d5 Nd4", "O-O Rab1 Qa3 Rfe1 Na6 dxe6 dxe6 e5 Nd5 Rb3 Qa5 Nxd5 Qxd5"];
+      assert(X.explainKey(facts(shaky)) === "ex.loss" && X.explainKey(facts(shaky, true)) === "ex.better", "39.0: …and a loss the second look does not find is not said");
+      const plain = ["q3k2r/2p2p1p/bp2p3/p2pN3/3P2Pn/1P2b3/P3N2P/R2Q1K1R b k - 2 19", "Rg8", "Qd8 Ke1 O-O Qc2 c5 Rd1 Qf6", "b4 Bc4 Rb1 Qd8 Ke1 Qf6 Qc2", "b4 Bc4 Qa4+ b5 Qxa5 Qxa5 bxa5 Bxd4 Nxc4 Bxa1 Na3 Bf6 Nxb5 Kd7 Nc1 c6 g5 Bxg5 Nd3 cxb5 Ne5+ Kc7", "Qd8 Ke1 Ng2+ Kf1 Nf4 Nc4 Qf6 Nxe3 Bxe2+ Qxe2 Nxe2+ Kxe2 Qxd4 Rhf1 Qe5 Rac1 Ke7 h4"];
+      assert(X.explainKey(facts(plain, true)) === "ex.better" && !facts(plain, true).say, "39.0: …with nothing in either there is no reason, and none is made up");
+      assert(ctx.wantsFar("ex.better") && ctx.wantsFar("ex.loss") && !ctx.wantsFar("ex.hanging") && !ctx.wantsFar(null), "39.0: a second look is for no reason, or one that only counts men");
+      const l = ctx.showBetter({ played: win[1], bestLine: win[2].split(" ") });
+      assert(l.kind === "better" && ctx.isMissed(l) && l.sans[0] === "Nxg6" && l.sans.length <= 5, "39.0: …then the board plays the better move instead (" + JSON.stringify(l) + ")");
+      const asked = [], E = { analyze: (f, ms) => { asked.push(ms); return Promise.resolve({ pv: f.split(" ")[1] === "w" ? ["e2e4", "e7e5"] : ["d7d5"] }); } };
+      const two = await ctx.farLines(E, Chess, new Chess().fen(), "a3");
+      assert(two.l === "d5" && two.b === "e4 e5" && asked.length === 2 && asked[0] >= 1000, "39.0: the second look is both lines, each searched far longer than a pass's (" + JSON.stringify(two) + ")");
+    } finally { Object.assign(F, kept); }
   }
 
   // --- the week -----------------------------------------------------------------

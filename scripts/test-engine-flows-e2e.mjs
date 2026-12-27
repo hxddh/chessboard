@@ -319,6 +319,7 @@ const anBusy = (page) => page.evaluate(() => /停/.test(document.getElementById(
 
 /** Press 分析 or 精析 and wait for the pass to finish; its wall time in ms. */
 async function runAn(page, sel, ms) {
+  await neither(page);
   const t0 = Date.now();
   if (sel === "#an-deep") await showDeep(page);
   await page.click(sel);
@@ -330,7 +331,13 @@ async function runAn(page, sel, ms) {
 }
 
 /** 34.0: the report card is a chunk of its own, asked for as the pass starts: painted before it is read. */
-const cardIn = (page) => until(() => page.evaluate(() => { const e = document.getElementById("acc-line"); return !!e && !e.hidden && !!e.textContent.trim(); }), 5000, 50);
+async function cardIn(page) { await neither(page, 6000); return cardShown(page); }
+/** 39.0: a game brought in is asked about first (「你是哪一方？」): neither, and the full report — these scenes read the report. */
+async function neither(page, ms) {
+  const there = () => page.evaluate(() => { const b = document.getElementById("ls-none"), d = document.getElementById("sec-moves").dataset; return b && b.offsetParent && !b.disabled ? "ask" : d.card || (d.lesson && d.lesson !== "who") ? "card" : null; });
+  if ((ms ? await until(there, ms, 100) : await there()) === "ask") { await page.click("#ls-none"); await page.waitForTimeout(150); }
+}
+const cardShown = (page) => until(() => page.evaluate(() => { const e = document.getElementById("acc-line"); return !!e && !e.hidden && !!e.textContent.trim(); }), 5000, 50);
 
 /** What the page shows of an analysis: the marks (with their ply), the accuracy line. */
 const readAn = (page) => page.evaluate(() => {
@@ -784,6 +791,7 @@ await scenario("分析中锁棋谱", async () => {
   await page.click("#an-run");
   await until(busy, 3000, 50);
   await until(async () => !(await busy()), 60000);
+  await neither(page, 6000);
   // (22.0 A1: the review opens on its first key moment — once its card's chunk
   // is in; this is about the last position, so wait for that and go back)
   await until(() => page.evaluate(() => !/^13 \//.test((document.getElementById("replay-pos").textContent || "").trim())), 5000, 100);
@@ -895,6 +903,8 @@ await scenario("精析回写库", async () => {
   // 9.0 S5: was a click on the panel's 对局 tab; the panel is one page now,
   // and a loaded game should already be on the board — make sure of the view
   if ((await page.getAttribute("#app", "data-view")) !== "play") await page.click('#rail button[data-view="play"]');
+  // 39.0: its White is the name on the player's own games, so it opens on the lesson; 精析 is in the report behind it
+  await page.click("#ls-report");
   const ms = await runAn(page, "#an-deep", 90000);
   const shown = await readAn(page);
   const l1 = await libOf(page);
@@ -1130,19 +1140,10 @@ await scenario("为什么", async () => {
   const said = at.line || at.card;
   assert(/捉双/.test(said) && /车/.test(said) && !(at.line && at.card),
     "为什么：光标停在 9. a3 上，这一句说一次（引擎线下面，或关键时刻卡片）", JSON.stringify(at));
-  // 19.0 T2: the one thing to work on — 9. a3 walked into a fork, and the
-  // course has a lesson on it
-  const work = await page.evaluate(() => { const e = document.getElementById("rv-work"); return e && !e.hidden ? e.textContent : null; });
-  // 32.0: one move of the game, the costliest, and not a count of motifs
-  assert(!!work && /^这盘就记一件事：第 \d+ 步，.+。/.test(work) && /去学这一课/.test(work), "19.0 T2 / 32.0：总结下面说这盘就记一件事——哪一步、错在哪——并连到讲它的那一课", work);
-  if (work) {
-    await page.click("#rv-work .rv-work-go");
-    await page.waitForTimeout(500);
-    const at = await page.evaluate(() => ({ view: document.getElementById("app").dataset.view, title: document.getElementById("lesson-title").textContent }));
-    assert(at.view === "train" && /捉双/.test(at.title), "19.0 T2：点「去学这一课」打开「捉双」那一课", JSON.stringify(at));
-    await page.click('#rail button[data-view="play"]');
-    await page.waitForTimeout(400);
-  }
+  // 39.0: the report says the one thing once — its summary's sentence, and no second line under it
+  assert(await page.evaluate(() => !document.getElementById("rv-work") && (document.body.innerText.match(/去学这一课|这盘就记一件事/g) || []).length === 0),
+    "39.0：复盘栏不再把同一件事说第二遍");
+
   if (process.env.FLOWS_SHOTS) await page.screenshot({ path: process.env.FLOWS_SHOTS + "/why-line.png" });
 
   // 再试一次: a3 again is wrong
@@ -2414,9 +2415,9 @@ await scenario("一件事", async () => {
   assert((await minesOf(page)).some((m) => m.played === "Qf3"), "34.0 短课：这一步已经记下，过几天再考");
   await page.click("#ls-report");
   // …and the whole report is one click away, on the same move
-  const one = await until(() => page.evaluate(() => { const e = document.getElementById("rv-work"); return e && e.offsetParent && /这盘就记一件事/.test(e.textContent) ? e.textContent.replace(/\s+/g, " ") : null; }), 10000);
-  const card = await page.evaluate(() => document.getElementById("rv-km").textContent);
-  assert(!!one && /第 13 步/.test(one) && /13\./.test(card), "一件事：完整报告说的是同一件事，下面的卡片就停在那一步（" + one + "）", card.slice(0, 120));
+  const card = await until(() => page.evaluate(() => { const e = document.getElementById("rv-km"); return e && e.offsetParent && /13\./.test(e.textContent) ? e.textContent : null; }), 10000);
+  const sum = await page.evaluate(() => (document.getElementById("rv-summary") || {}).textContent || "");
+  assert(!!card && /第 1[23] (?:步|回合)/.test(sum), "一件事：完整报告的卡片就停在短课讲的那一步，总结说的是同一处（" + sum + "）", (card || "").slice(0, 120));
   await page.click('#rv-km [data-act="show"]');
   const told = await until(() => page.evaluate(() => { const e = document.querySelector("#rv-km .km-shown"); return e ? e.textContent : null; }), 20000);
   assert(/^走到这里，你丢了 后/.test(told || ""), "一件事：「看对方怎么走」走完，说出丢了什么（" + told + "）");
@@ -2430,6 +2431,56 @@ await scenario("一件事", async () => {
   const kept = await minesOf(page);
   assert(kept.some((m) => m.played === "Qf3"), "一件事：这个局面在错题里，会再来", JSON.stringify(kept.map((m) => m.played)));
   assert(!errs.length, "一件事：页面没有报错", errs.join(" / "));
+  await ctx.close();
+});
+
+await scenario("导入的棋", async () => {
+  // 39.0: a game from a file is reviewed as one of yours — once it is known which side you were
+  const MOVES = "1. e4 e5 2. Nf3 Nc6 3. Nc3 Nf6 4. Bc4 d6 5. Ng5 d5 6. exd5 Na5 7. Bb5+ c6 8. dxc6 bxc6 9. Ba4 h6 10. Nge4 Nxe4 11. Nxe4 Qd4 12. d3 Qxa4 13. b3 Qb4+ 14. Bd2 Qb6 15. Bxa5 Qxa5+ 16. Qd2 Qxd2+ 17. Nxd2 Bc5";
+  const pgn = (w, b) => `[White "${w}"]\n[Black "${b}"]\n[Result "0-1"]\n\n${MOVES} 0-1`;
+  const { ctx, page, errs } = await openPage({ mode: "pvp" });
+  await page.setViewportSize({ width: 1024, height: 612 });
+  const paste = async (text) => {
+    await page.click('#rail button[data-view="home"]');
+    await page.evaluate(() => { document.getElementById("today-more").open = true; });
+    await page.click("#today-analyse"); await page.waitForTimeout(300);
+    await page.fill("#an-text", text); await page.click("#an-go"); await page.waitForTimeout(300);
+    await page.evaluate(() => { const b = document.getElementById("confirm-ok"); if (b && b.offsetParent) b.click(); });
+  };
+  const seen = (sel) => page.evaluate((q) => { const e = document.querySelector(q); return e && e.offsetParent ? e.innerText.replace(/\s+/g, " ") : null; }, sel);
+  const inView = (sel) => page.evaluate((q) => { const e = document.querySelector(q); if (!e || !e.offsetParent) return false; const r = e.getBoundingClientRect(), h = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return r.top >= 0 && r.bottom <= innerHeight && !!h && e.contains(h); }, sel);
+
+  await paste("1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Bxd7 Nf6");
+  const told = await until(() => page.evaluate(() => { const m = document.body.innerText.match(/棋谱第.*请检查这一步/); return m && m[0]; }), 5000);
+  assert(/第 4 回合白方的「Bxd7」/.test(told || ""), "导入的棋：棋谱有一步走不了时，说出是第几回合的哪一步（" + told + "）");
+  await page.keyboard.press("Escape"); await page.waitForTimeout(300);
+
+  await paste(pgn("Ann", "Bo"));
+  const q = await until(() => seen("#ls"), 60000);
+  assert(/你是哪一方/.test(q || "") && /Ann/.test(q) && /Bo/.test(q) && /黑方胜/.test(q), "导入的棋：先问你是哪一方，列出两个名字和结果（" + q + "）");
+  assert(!/回合/.test(q || "") && !(await seen("#rv-km")), "导入的棋：还没答之前，不露出是哪一步", q);
+  assert(await inView('.ls-side[data-side="b"]') && await inView("#ls-none"), "导入的棋：1024×612 里三个回答都看得见");
+  await page.click('.ls-side[data-side="w"]');
+  const first = await until(async () => { const x = await seen("#ls"); return /这盘只讲一件事/.test(x || "") ? x : null; }, 30000);
+  assert(/第 12 回合/.test(first || "") && await inView("#ls-go"), "导入的棋：选了白方，接着就是白方那一步的短课（" + first + "）");
+  await page.click("#ls-report");
+  await until(() => seen("#rv-km"), 5000);
+  assert(await inView('#rv-km [data-act="retry"], #rv-km .km-acts .act-btn'), "复盘栏：1024×612 里「再试一次」不用滚动就看得见");
+
+  await paste(pgn("Ann", "Cy"));
+  const again = await until(async () => { const x = await seen("#ls"); return /这盘只讲一件事|你是哪一方/.test(x || "") ? x : null; }, 60000);
+  assert(/这盘只讲一件事/.test(again || ""), "导入的棋：同一个名字的第二盘不再问（" + again + "）");
+
+  await paste(pgn("Dee", "Eve"));
+  await until(async () => /你是哪一方/.test((await seen("#ls")) || ""), 60000);
+  await page.click("#ls-none");
+  const rep = await until(() => seen("#rv-km"), 8000);
+  assert(!!rep && !(await seen("#ls")), "导入的棋：「都不是」打开完整报告", rep);
+  await page.reload(); await page.waitForTimeout(1500);
+  if ((await page.getAttribute("#app", "data-view")) !== "play") await page.click('#rail button[data-view="play"]');
+  const back = await until(() => page.evaluate(() => { const d = document.getElementById("sec-moves").dataset; return d.lesson || d.card || null; }), 15000);
+  assert(back === "1", "导入的棋：答过「都不是」，重开应用不再问", back);
+  assert(!errs.length, "导入的棋：页面没有报错", errs.join(" / "));
   await ctx.close();
 });
 

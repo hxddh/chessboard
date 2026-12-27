@@ -1264,7 +1264,7 @@ const visMoves = (page, ms = 20000) => page.waitForFunction(() => document.getEl
   await answerLook(page, h, q);
   assert(/答对了/.test(await h.feedback()), "j/T1: 本地题照常作答", await h.feedback());
   await openPzMore(page); await page.click('#pz-modes button[data-run="blind"]');
-  await page.waitForTimeout(900);
+  await page.waitForTimeout(2600); // 39.0: the band is asked for twice more first (chunk.js)
   const p = VIS.blindPick(LOCAL_BLIND, seed, 0, 0, []);
   assert(!p.id.startsWith("lc-") && await h.faces(p.fen) === (p.fen.split(" ")[1] === "b"), "j/T1: 分段载不进来，盲走从本地的一步杀出题", p.id);
   assert(errs.length === before, "j/T1: 分段失败没有异常", errs.slice(before).join(" | "));

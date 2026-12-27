@@ -42,7 +42,7 @@ const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
  * its facts only ever carry a review's sentence, and a review's sentence is
  * only ever written there. Out of the bundle, it paid for this version's room.
  */
-export const facts = { positional: null };
+export const facts = { positional: null, further: null, words: null };
 
 /**
  * How many plies of the engine line the material count may walk. Four is
@@ -174,6 +174,7 @@ function forkHits(Chess, fenBefore, mv) {
  * @param {string} x.best       the engine's best move there (UCI or SAN)
  * @param {string|string[]} [x.bestLine] the engine line from `fen` (SAN), starting with `best`
  * @param {string|string[]} [x.line]     the engine line after the mistake (SAN)
+ * @param {{l: string, b: string}} [x.far] the same two lines from a second, longer look (review/show-line.js farLines)
  * @param {number} [x.evalBefore] the pass's evaluation before the mistake (app evalScalar, White's view)
  * @param {number} [x.evalAfter]  … and after it — only a perpetual reads them
  * @param {Function} Chess      the rules engine (injected)
@@ -244,6 +245,9 @@ export function explainMistake(x, Chess) {
       out.threat = { san: first.san, motif: th.motif, piece: th.piece || null, by: th.by || null, free: !!th.free };
     }
   }
+
+  // --- 5: what the lines come to further on (39.0; review/show-line.js further) --
+  if (facts.further && x.far && out.better) facts.further(out, { fen: x.fen, line, bestLine: sansOf(x.bestLine), far: x.far }, Chess);
   return out;
 }
 
@@ -253,7 +257,9 @@ export function explainMistake(x, Chess) {
  * Order (v8-0-plan B3): a mate on the board; a threat the mistake ignored
  * (the same reply already worked before it); a perpetual; a man left
  * hanging; any other motif the line proves, with what it wins; the loss
- * alone; the better move, with its motif when its own line proves one.
+ * alone; the better move, with its motif when its own line proves one; what
+ * either line comes to further on; the smaller things a line proves (39.0);
+ * a positional fact.
  */
 function pick(ex) {
   const them = ex.side === "w" ? "b" : "w";
@@ -290,6 +296,7 @@ function pick(ex) {
   if (b && b.motif === "hanging") return took(b, "ex.betterHanging", "ex.betterCheap", me);
   if (b && b.motif) return ["ex.betterMotif", [san(b.san, me), { motif: b.motif }]];
   if (b && b.wins) return ["ex.betterWins", [san(b.san, me), { piece: b.wins }]];
+  if (ex.say) return ex.say;
   // 30.0: a positional fact the better move keeps and the played one gives up
   const pf = b && b.pos;
   if (pf) {
@@ -323,7 +330,7 @@ export function explainParts(ex, t) {
   const p = ex && pick(ex);
   if (!p) return [];
   const [key, args] = p;
-  const tpl = t(key);
+  const tpl = (ex.say && facts.words && facts.words(key)) || t(key);
   const out = [];
   const push = (s) => {
     if (!s) return;
@@ -516,7 +523,7 @@ export function causeShapes(ex, fenBefore, Chess) {
 
 /** 35.0: is there a reason for the mistake at ply `i` of a pass — more than 「更好的是 X」? */
 function hasReason(p, i, Chess) {
-  const key = explainKey(explainMistake({ fen: p.fens[i], played: p.sans[i], best: p.bests[i], bestLine: p.pvs[i],
+  const key = explainKey(explainMistake({ far: p.far && p.far[i], fen: p.fens[i], played: p.sans[i], best: p.bests[i], bestLine: p.pvs[i],
     line: lineAfter(p.pvs, p.sans, i), evalBefore: p.scalars[i], evalAfter: p.scalars[i + 1] }, Chess));
   return !!key && !/^ex\.(better$|pos)/.test(key);
 }

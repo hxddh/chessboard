@@ -29,6 +29,8 @@
    * that chunk — waiting for good.
    */
   export const CHUNK_MS = 30000;
+  /** 39.0: how long after a failed load it is tried again (ms) */
+  const AGAIN = [300, 1200], FAILED = " failed to load";
 
   /**
    * @param {string} file  file name under js/, e.g. "chunk-eco.js"
@@ -44,7 +46,7 @@
     // with the global it asked for, not the first caller's
     if (already) return already.then(() => (global[globalName] != null ? global[globalName]
       : Promise.reject(new Error(file + " loaded without " + globalName))));
-    const p = new Promise((resolve, reject) => {
+    const once = () => new Promise((resolve, reject) => {
       const doc = global.document;
       if (!doc || !doc.head) { reject(new Error("no document for " + file)); return; }
       const el = doc.createElement("script");
@@ -54,15 +56,21 @@
       // retries do not stack <script>s for one file
       const end = (err) => {
         clearTimeout(timer);
-        if (err) { el.remove(); reject(new Error(file + err)); } else resolve(global[globalName]);
+        if (err) { el.remove(); reject(Object.assign(new Error(file + err), { again: err === FAILED })); } else resolve(global[globalName]);
       };
       const timer = setTimeout(() => end(" timed out"), ms || CHUNK_MS);
       el.src = "js/" + file;
       el.async = true;
       el.onload = () => end(global[globalName] != null ? "" : " loaded without " + globalName);
-      el.onerror = () => end(" failed to load");
+      el.onerror = () => end(FAILED);
       doc.head.appendChild(el);
     });
+    // 39.0: a script that errors is asked for again, twice, before anyone is told
+    // it failed — most callers ask once a visit and go without after that. Not
+    // one that timed out (its caller has waited long enough), nor one that ran
+    // and left nothing behind (it would again)
+    const p = AGAIN.reduce((a, ms) => a.catch((err) => (!err.again ? Promise.reject(err)
+      : new Promise((r) => { setTimeout(r, ms); }).then(once))), once());
     // a failed load must not be remembered as the answer: the next caller
     // gets a fresh attempt (a packaged file can be missing on one launch and
     // present on the next, after an update)

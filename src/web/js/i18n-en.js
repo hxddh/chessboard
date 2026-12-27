@@ -137,6 +137,8 @@
       "ex.posKingCentre": "In the ending the king belongs in the centre; better was {0}",
       "ex.posIsolated": "{0} left an isolated pawn on the {1}-file; better was {2}",
       "ex.posDoubled": "{0} doubled pawns on the {1}-file; better was {2}", "ex.betterWins": "Better was {0}, winning a {1}",
+
+
       "ex.mate1Motif": "Missed mate in one: {0} ({1})",
       "ex.mateNMotif": "Missed mate in {1} starting with {0} ({2})",
       "ex.threatMate": "Ignored the threat of mate: {0}",
@@ -358,7 +360,7 @@
       "idle.vsHuman": "two players, one screen",
       "aria.boardKeys": "Chessboard · arrow keys move the cursor, Enter selects and plays, Esc clears the selection",
       "aria.panel": "Side panel", "aria.side": "Game panel", "aria.board": "Chessboard",
-      "aria.lessonList": "Lesson list", "aria.lessonUnit": "This unit", "aria.puzzleList": "Puzzle list", 
+      "aria.lessonList": "Lesson list", "aria.lessonUnit": "This unit", "aria.puzzleList": "Puzzle list",
       "aria.palette": "Pieces", "aria.moveList": "Move list", "aria.evalCurve": "Evaluation graph",
       "aria.evalBar": "Evaluation of this position", "rv.evalNone": "n/a",
       "aria.confirm": "Confirm",
@@ -393,9 +395,6 @@
       "daily.why.review": "Reviews due", "daily.why.mine": "A position you got wrong", "daily.why.weak": "Your weakest category",
       "daily.why.lesson": "Next in the course", "daily.why.op": "An opening you have not learned yet", "daily.why.game": "No game played today",
       "daily.why.motif": "A motif you keep missing",
-      
-      
-      
       "me.cal": "Practice calendar",
       "me.calMeta": "{0}-day streak · best {1}",
       "aria.cal": "Played or solved on {1:day|days} in the last {0} weeks",
@@ -408,12 +407,6 @@
       "me.sw.theme": "puzzle rating {0}",
       "me.sw.motif": "missed {0}× in games",
       "me.sw.eco": "scored {0}% in {1} games",
-      
-      
-      
-      
-      
-      
       "pz.cat.real": "Real games",
       "pz.cat.def": "Defence", "pz.cat.draw": "Saves",
       "pz.more": "More ways to practise", "pz.smart": "Pick for me",
@@ -431,7 +424,6 @@
       "study.lineNext": "Forward",
       "study.lineBack": "Back to the game",
       "pz.smart.done": "The whole book is solved \u2014 nothing left to recommend",
-      
       "pz.side": "Side",
       "tip.opSide.w": "Drill the line as White; Black's book replies play themselves",
       "tip.opSide.b": "Drill the line as Black; White's book moves play themselves",
@@ -451,10 +443,8 @@
       "lm.mini.queened": "Their pawn got to the last rank first — try again",
       "lm.mini.lost": "Your piece was taken — try again",
       "lm.mini.stuck": "All the pawns are blocked, nobody wins — try again",
-      "rv.one": "One thing to remember from this game: move {0}, {1}.",
-      "rv.onePlain": "One thing to remember from this game: move {0}.",
-      "rv.one.go": "Play that move again",
       "rv.show.go": "Show their reply",
+      "rv.show.goBetter": "Show the better move", "rv.show.better": "This is roughly where the better move leads.", "ex.none": "A few moves further on no piece is lost and there is no mate: the difference is in the position.",
       "rv.show.goMissed": "Show what you missed",
       "rv.show.mated": "By here you are checkmated.",
       "rv.show.missedMate": "By here you could have given checkmate.", "rv.show.uncastled": "By here your king has moved and can no longer castle.", "rv.show.chased": "By here your {0} has been chased away, and they gained a move.", "rv.show.chase": "By here their {0} would have been chased away, and you gained a move.",
@@ -474,7 +464,7 @@
       "side.moves": "Moves", "side.ach": "Achievements",
       "learn.doneN": "Done {0}/{1}", "learn.doneOf": "Lessons completed",
       "side.learn": "Lessons", "side.puzzle": "Puzzles", "side.editor": "Edit position",
-      "mode.ai": "Engine", "mode.pvp": "2 players", 
+      "mode.ai": "Engine", "mode.pvp": "2 players",
       "diff.groupSpar": "Sparring", "diff.groupEngine": "Engine strength",
       "ach.nextOf": "Closest to done: {0} · {1}",
       "rec.emptyLead": "Finish a game or solve a puzzle, and your record, your games and your badges are kept here.",
@@ -523,6 +513,7 @@
       "msg.export.restrictedCopied": "Export unavailable \u2014 PGN copied to the clipboard",
       "msg.export.bridgeCopied": "No file dialog available — copied to the clipboard instead", "msg.export.tooLargeCopied": "Too large to write as a file — copied to the clipboard instead", "msg.export.bridgeFailed": "No file dialog available; the picture was not saved",
       "msg.import.empty": "Nothing to import",
+      "msg.import.badMove": "Move {0} for {1}, \"{2}\", is not legal, so nothing was imported. Check that move.",
       "msg.import.badPgn": "Could not parse that PGN",
       "msg.import.cancelled": "Import cancelled",
       "msg.clipboard.readFailed": "Could not read the clipboard",
@@ -573,8 +564,6 @@
       "msg.side.blackChosen": "Playing Black \u00b7 Black's view",
       "ach.unlocked": "Achievement unlocked",
       "brand": "Chess", "vs.player": "You",
-      
-      
       "tipRun.analyze": "A quick pass over every move, flagging mistakes",
       "tipRun.stop": "Stop the review (keep what has been measured)",
       "tipRun.claimThreefold": "This position has occurred three times — the draw can be claimed",
@@ -690,7 +679,7 @@
       "lib.filters": "Filters",
       "keys.go": "Go to: Today, Play, Train, Games, Me",
       "rv.sum.turn": "{0}: Up to move {1} you were ahead ({2}% to win); after that move the game came my way.",
-      "rv.sum.turnBack": "{0}: move {1} took your win chance from {2}% to {3}% and the game was mine for a while — then you turned it back.", "rv.sum.workLoss": "losing material", "rv.sum.workGo": "Open the lesson", "rv.sum.drop": "{0}: The move that mattered most was move {1} — your chance to win went from {2}% to {3}%.",
+      "rv.sum.turnBack": "{0}: move {1} took your win chance from {2}% to {3}% and the game was mine for a while — then you turned it back.", "rv.sum.drop": "{0}: The move that mattered most was move {1} — your chance to win went from {2}% to {3}%.",
       "rv.sum.clean": "{0}: None of your moves this game let your chance to win slip by much.",
       "rv.sum.side": "The turning point was {0}: {1}'s chance to win went from {2}% to {3}%.",
       "rv.sum.resignAhead": "You resigned at {0}% — this game was still yours to play.", "rv.sum.reversed": "You stood at {0}% (move {1}) and this won game turned round.", "rv.sum.flagDrawn": "Lost on time in a level position ({0}%) — the clock ran out before the game did.", "rv.sum.calm": "No move in this game let either side's chance to win slip by much.",
@@ -786,10 +775,10 @@
       "pal.kind.game": "Game",
       "nav.me": "Me", "tip.prefs": "Settings (⌘, / Ctrl+,)",
       "prefs.look": "Appearance", "side.display": "Display",
-      "ng.mode": "Opponent", 
-      "home.cont.live": "{0} game in progress · move {1}", 
+      "ng.mode": "Opponent",
+      "home.cont.live": "{0} game in progress · move {1}",
       // 7.0 game library
-      "lib.title": "Game library", "lib.import": "Import to library", 
+      "lib.title": "Game library", "lib.import": "Import to library",
       "lib.sync": "Sync from a site", "sync.user": "User name", "sync.go": "Sync", "sync.allow": "Allow online sync", "sync.hint": "Off by default. When on, the app contacts Lichess or Chess.com only when you press Sync, and sends only the user name. It also asks GitHub at most once a week whether there is a new version, sending nothing about you.", "sync.noHost": "Online sync is available in the desktop app only.", "sync.fetching": "Fetching games from {0}…", "sync.offline": "Can't reach {0}. Check the connection and try again.", "sync.rate": "{0} is limiting requests for now. Try again in a minute.", "sync.notFound": "{0} has no user {1}.", "sync.empty": "{1} has no games on {0} yet.", "sync.failed": "The sync did not finish ({0}).", "sync.badName": "A user name is 2 to 30 letters, digits, - or _.",
       "sync.limit": "New games since last time, at most", "sync.analyse": "Review the games after syncing", "sync.progress": "Fetching games from {0}… {1:game|games} so far", "sync.none": "{1} has no new games on {0}.", "sync.timeout": "{0} took too long to answer. Please try again later.", "sync.busy": "The previous sync has not finished yet. Please try again shortly.", "sync.tooLarge": "{0} sent back more data than can be imported.", "sync.partial": "{0} stopped part-way: only some games came in. You can sync again later.",
       "pz.repBook": "the book plays {0}",
@@ -813,7 +802,7 @@
       "rep.lineLen": "A repertoire line starts from the initial position and is {0}\u2013{1} plies long",
       "rep.addedTo": "{0} added to your repertoire ({1})", "rep.removedFrom": "{0} taken out of your repertoire ({1})", "rep.undo": "Undo",
       "rep.removeAsk": "Take {0} out of your repertoire ({1})? {2:line|lines} through it will be cut short, {3} of them removed entirely. You can undo this afterwards.", "rep.removeOk": "Take out", "rep.already": "{0} is already in your repertoire ({1})",
-      "pz.cat.rep": "Repertoire", 
+      "pz.cat.rep": "Repertoire",
       "lib.namesGo": "Enter your name",
       "lib.names": "Your name in these games",
       "lib.namesHint": "Separate several account names with commas; case does not matter. Games where neither side is you are kept, but they do not count towards “your” numbers.",

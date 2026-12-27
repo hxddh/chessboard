@@ -71,6 +71,7 @@ export function createTrainerContent(d) {
       part: contentField("lessons", lesson.id, "part") || lesson.part,
       title: contentField("lessons", lesson.id, "title") || lesson.title,
       text: contentField("lessons", lesson.id, "text") || lesson.text,
+      after: contentField("lessons", lesson.id, "after") || lesson.after || [],
     };
   }
   /** localised prose for task `ti` of `lesson` (prompt / retry / tap tips) */

@@ -172,7 +172,9 @@ export function createLibraryUI(d) {
   // 31.0 (P3): cleared before the chunk was in — its boot read the old games
   // meanwhile, and they were drawn for one frame before the queued clear ran
   let clearedEarly = false;
-  const libDbReady = new Promise((resolve) => {
+  // 39.0: a load that failed is made again by the next thing that needs it — it was
+  // null for the rest of the session
+  const libBoot = () => new Promise((resolve) => {
     const later = (fn) => (typeof requestAnimationFrame === "function"
       ? requestAnimationFrame(() => setTimeout(fn, 0)) : setTimeout(fn, 0));
     // v8-1-plan F3: opening on the library page, chunk-boot.js has put the
@@ -196,8 +198,14 @@ export function createLibraryUI(d) {
       if (d.onLibraryLoaded) d.onLibraryLoaded();
       renderLibrary();
       resolve(c);
-    }, () => resolve(null)));
+    }, () => { libDbReady.failed = true; resolve(null); }));
   });
+  const libDbReady = { p: null, failed: false, then: (ok, no) => libAsk().then(ok, no) };
+  function libAsk() {
+    if (!libDbReady.p || libDbReady.failed) { libDbReady.failed = false; libDbReady.p = libBoot(); }
+    return libDbReady.p;
+  }
+  libAsk();
   Persist.attachBulk({
     names: () => (libDb ? libDb.shardNames() : null),
     read: (name) => (libDb ? libDb.shardText(name) : null),
@@ -273,7 +281,7 @@ export function createLibraryUI(d) {
    */
   async function importPgnToLibrary(text, label, opts) {
     const c = await libDbReady;
-    if (!c) { toast(t("msg.import.badPgn"), "fault"); return null; }
+    if (!c) { toast(t("msg.file.readFailed"), "fault"); return null; }
     return c.importPgn(text, label, opts);
   }
 
@@ -958,7 +966,7 @@ export function createLibraryUI(d) {
     reclaimLibrary, renderLibList, renderLibrary, runLibraryPass, saveLibrary,
     // v8-0-plan C1: the query API (library-query.js), over imported + 本机
     // games, once the chunk is in — the seam C3's explorer reads
-    ready: () => libDbReady,
+    ready: () => libAsk(),
     syncLocal: () => { if (libDb) libDb.syncLocal(); },
     query: (q) => libDbReady.then((c) => (c ? c.query(q) : [])),
     gamesWithPosition: (fen) => libDbReady.then((c) => (c ? c.gamesWithPosition(fen) : null)),

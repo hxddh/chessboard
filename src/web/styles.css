@@ -3063,12 +3063,6 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
     .rv-summary {
       margin: 0 0 4px; font-size: 1rem; line-height: var(--lh-body); color: var(--text);
     }
-    /* 19.0 T2: the one thing to work on, and the way to the lesson */
-    .rv-work {
-      margin: 0 0 8px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
-      font-size: 0.875rem; line-height: var(--lh-body); color: var(--text);
-    }
-    .rv-work[hidden] { display: none; }
     /* 9.0 M2: the second layer — accuracies, grades, 从错误中学 and every
        ? / ??, folded under one quiet heading, shut until asked for */
     .rv-full { margin-top: 12px; }
@@ -3097,6 +3091,33 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
     .ls-foot[hidden] { display: none; }
     [data-lesson="report"] > .ls-foot { order: -1; margin: 0; padding: 0; }
     .side-pane:has([data-lesson]:not([data-lesson="report"])) #opening-line { display: none; }
+    /* 39.0: over the report's card the opening is one line — three of them, and
+       the gap under them, were what kept 再试一次 out of a small window */
+    .side-pane:has([data-card]) #opening-line { display: flex; align-items: center; gap: 8px; height: var(--ctl-h-sm); margin: 0 0 8px; padding-right: calc(4 * 40px); }
+    .side-pane:has([data-card]) #opening-line > .ol-eco { flex: none; height: auto; padding: 0; }
+    .side-pane:has([data-card]) #opening-line > .ol-name { font-size: 1rem; }
+    .side-pane:has([data-card]) #opening-line > .ol-var { display: none; }
+    /* 39.0: 「你是哪一方」 */
+    .ls-who { margin-top: 24px; border-top: 1px solid var(--line); }
+    .ls-side { appearance: none; display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--ctl-h-lg); padding: 0 4px; border: 0; border-bottom: 1px solid var(--line); background: none; font: inherit; color: var(--text); text-align: start; cursor: pointer; }
+    .ls-side:hover { background: var(--btn-ghost); }
+    .ls-side:disabled { background: none; cursor: default; }
+    .ls-side:disabled:not([aria-busy]) { opacity: .45; }
+    .ls-side b { flex: 1; min-width: 0; overflow: hidden; font-size: 1rem; text-overflow: ellipsis; white-space: nowrap; }
+    .ls-side span { flex: none; font-size: 0.8125rem; color: var(--muted); }
+    .km-none { display: block; margin-top: 4px; }
+    .ls-disc { flex: none; width: 22px; height: 22px; border: 1px solid var(--btn-edge); border-radius: 50%; }
+    .ls-disc.w { background: var(--side-white); }
+    .ls-disc.b { background: var(--side-black); }
+    #sec-moves[data-lesson="who"] > :not(#eval-wrap, #ls-foot), #sec-moves[data-lesson="who"] > #eval-wrap > :not(#ls) { display: none; }
+    #app:has(#sec-moves[data-lesson="who"]) .go-card { display: none; }
+    #app.panel-open:has(#sec-moves[data-lesson="who"]) #pane-play { padding-top: 0; }
+    /* 39.0: the room under the panel is for the game's own keys; a review with none of them on the board has it back */
+    @media (min-width: 821px) {
+      @media not all and (max-aspect-ratio: 1/1) {
+        #app:has(#sec-moves:is([data-lesson], [data-card])):not(:has(:is(#btn-hint, #undo):not(.slot-empty))) #pane-play { margin-bottom: 8px; }
+      }
+    }
     [data-lesson]:not([data-lesson="report"]) > #eval-wrap { padding-bottom: 16px; }
     .ls-quiet { display: flex; justify-content: space-between; gap: 12px; }
     .ls-link {
@@ -3121,7 +3142,7 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
        it. A solid card like the report's: the dashed boxes it replaces
        read as placeholders. */
     .rv-km {
-      padding: 16px 0 0; margin-top: 16px; border-top: 1px solid var(--line);
+      padding: 8px 0 0; margin-top: 8px; border-top: 1px solid var(--line);
     }
     .km-head { display: flex; align-items: center; gap: 8px; }
     .km-h { margin: 0; font-size: 0.8125rem; font-weight: 400; color: var(--muted); }
@@ -3147,11 +3168,13 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
     .km-win { margin: 2px 0 0; color: var(--muted); }
     /* 27.0 §5.3: a mistake of this week's focus motif, joined to the longer run */
     .km-long { margin: 2px 0 0; }
-    .km-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-    .km-acts .pv-act { margin-left: 0; white-space: nowrap; }
+    .km-acts { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 12px; }
+    /* 39.0: one key across the card; the rest are words under it */
+    .km-acts .pv-act { margin-left: 0; padding: 0; border: 0; background: none; color: var(--muted); white-space: nowrap; }
+    .km-acts .pv-act:hover { color: var(--text); }
     /* 21.0 T1: 再试一次 is the card's main action — the accent, filled, the way
        .tool-btn.primary is everywhere else */
-    .km-acts .pv-act.primary { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
+    .km-acts .pv-act.primary { flex: 1 0 100%; min-height: var(--ctl-h-lg); border-radius: var(--radius-full); font-size: 1rem; color: var(--on-accent); background: var(--accent); }
     /* 10.1 F5: the coach's reasons are paragraphs — the prose leading */
     .km-why { margin: 8px 0 0; color: var(--muted); line-height: var(--lh-prose); }
     .km-coach { color: var(--text); }

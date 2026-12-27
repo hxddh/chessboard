@@ -219,7 +219,7 @@ export function createCoach(d) {
       ...(e.need ? [{ kind: "need", n: e.need, have: e.games }] : []),
     ];
     sec.hidden = !rows.length;
-    // the outcome, a line under the list (made here, like the review's rv-work)
+    // the outcome, a line under the list (made here)
     let note = el("today-focus-note");
     if (!note) { note = document.createElement("p"); note.id = "today-focus-note"; note.className = "hint today-focus-note"; ol.after(note); }
     const said = f.items.length ? outcome(f.items) : "";

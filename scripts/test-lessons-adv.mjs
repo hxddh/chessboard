@@ -298,7 +298,15 @@ const IDS = shell.ADV_IDS;
   // a 404
   const p1 = ck.loadChunk("chunk-x.js", "X_GLOBAL", 5000);
   const el1 = head.kids[0];
+  // 39.0: it is asked for twice more before the caller is told
+  const again = async () => { for (let k = 0; k < 150 && !head.kids.length; k++) await new Promise((r) => setTimeout(r, 20)); return head.kids[0]; };
   el1.onerror();
+  const gone = !head.kids.length, el1b = await again();
+  const quiet = await settle(p1, 10);
+  if (el1b) el1b.onerror();
+  const el1c = await again();
+  assert(gone && el1b && el1c && el1b !== el1 && el1c !== el1b && quiet[0] === "pending", "39.0 chunk.js：没载入成的，自己再试两次才报错", JSON.stringify(quiet));
+  if (el1c) el1c.onerror();
   const r1 = await settle(p1, 50);
   assert(r1[0] === "err" && !head.kids.length, "25.4 chunk.js：载入失败时拒绝，并删掉那个死掉的 <script>", JSON.stringify(r1) + " / " + head.kids.length);
   // no answer at all
@@ -318,6 +326,16 @@ const IDS = shell.ADV_IDS;
   const r4 = await settle(ck.loadChunk("chunk-x.js", "X_GLOBAL"), 50);
   assert(!threw && r3[0] === "ok" && r4[0] === "ok" && r4[1].ok === 1, "25.4 chunk.js：超时后才到的脚本无害，之后的调用直接拿到全局", JSON.stringify([threw && threw.message, r3, r4]));
   assert(typeof ck.CHUNK_MS === "number" && ck.CHUNK_MS >= 10000 && ck.CHUNK_MS <= 60000, "25.4 chunk.js：默认时限 10–60 秒（" + ck.CHUNK_MS + "）");
+  // 39.0: …and the caller never hears of a failure the next try puts right
+  head.kids.length = 0;
+  const pr = ck.loadChunk("chunk-r.js", "R_GLOBAL", 5000), seat = head.kids[0];
+  seat.onerror();
+  const seat2 = await again();
+  ck.R_GLOBAL = 7;
+  seat2.onload();
+  const rr = await settle(pr, 50);
+  assert(rr[0] === "ok" && rr[1] === 7, "39.0 chunk.js：第二次载入成了，要它的人只等久一点", JSON.stringify(rr));
+  head.kids.length = 0;
   // 27.0: one file, two globals (chunk-mined.js) — the second caller gets its own
   const pa = ck.loadChunk("chunk-two.js", "TWO_A", 5000);
   const pb = ck.loadChunk("chunk-two.js", "TWO_B", 5000);

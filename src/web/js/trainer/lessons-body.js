@@ -33,7 +33,7 @@ export function lessonIndex(list) {
 /** What the chunk carries: id → the lesson's paragraphs and tasks. */
 export function lessonBodies(list) {
   const out = {};
-  for (const L of list) out[L.id] = { text: L.text, tasks: L.tasks };
+  for (const L of list) out[L.id] = L.after ? { text: L.text, after: L.after, tasks: L.tasks } : { text: L.text, tasks: L.tasks };
   return out;
 }
 
@@ -66,6 +66,7 @@ export function createLessonBodies(list, onFail) {
   const body = (id) => (byId && byId[id]) || null;
   const lessons = list.map((ix) => Object.defineProperties(Object.assign({}, ix), {
     text: { get() { const b = body(ix.id); return b ? b.text : []; }, enumerable: true },
+    after: { get() { const b = body(ix.id); return (b && b.after) || []; }, enumerable: true },
     tasks: { get() { const b = body(ix.id); return b ? b.tasks : []; }, enumerable: true },
   }));
   /** run `fn` once the chunk is here — now, if it is; only the latest waits */

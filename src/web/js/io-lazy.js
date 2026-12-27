@@ -13,6 +13,7 @@ import { ChessTree } from "./game-tree.js";
 import { ChessHost } from "./host.js";
 import { ChessPgnParser } from "./pgn-parser.js";
 import { ChessPgn } from "./pgn.js";
+import { ChessLibrary } from "./library.js";
 import { tdot } from "./tdot.js";
 
 /**
@@ -20,7 +21,7 @@ import { tdot } from "./tdot.js";
  */
 export function createIOLazy(d) {
   const state = { real: null, loading: null };
-  const bag = Object.assign({ Chess, ChessDialog, ChessEditor, ChessTree, ChessHost, ChessPgnParser, ChessPgn, tdot }, d);
+  const bag = Object.assign({ Chess, ChessDialog, ChessEditor, ChessTree, ChessHost, ChessPgnParser, ChessPgn, tdot, ChessLibrary }, d);
 
   function ensure() {
     if (state.real) return Promise.resolve(state.real);

@@ -68,7 +68,8 @@ const DAY = 86400000, T0 = Date.UTC(2026, 11, 1, 12);
   const st = (s, g) => ({ session: Object.assign({ humanColor: "w", analysisBoard: false }, s), game: Object.assign({ imported: true, recordedId: null }, g) });
   assert(youSide(st({ mode: "pvp" }, { side: "b" })) === "b", "库里认领过的一盘，复盘知道你执黑");
   assert(youSide(st({ mode: "pvp" }, { side: null })) === null, "没认领的、两人对下的，还是没有「你」");
-  assert(youSide(st({ mode: "pvp", analysisBoard: true }, { side: "b" })) === null, "分析盘上没有「你」");
+  assert(youSide(st({ mode: "pvp", analysisBoard: true }, { side: "b", imported: false })) === null && youSide(st({ mode: "pvp", analysisBoard: true }, { side: null })) === null
+    && youSide(st({ mode: "pvp", analysisBoard: true }, { side: "b" })) === "b", "分析盘上没有「你」；39.0：导入的棋认领了哪一方，就有");
   assert(ownSide(st({ mode: "pvp" }, { side: "b" })) === null, "引擎不会在库里的棋上替对方走棋");
   assert(ownSide(st({ mode: "ai" }, { imported: false, side: null })) === "w", "人机对局照旧");
 }

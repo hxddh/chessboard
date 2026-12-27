@@ -272,12 +272,14 @@ export function initialState() {
  * two-player game have no "you". 37.0: a library game that knows which
  * player is you (`store.game.side`, library-ui.js loadLibraryEntry) is yours
  * too — through 36.0 a game you had imported and claimed was reviewed as two
- * strangers', and its opening was never held against your book.
+ * strangers', and its opening was never held against your book. 39.0: the same
+ * for any game brought in — by the names you have told the library are yours
+ * (io.js), or by your answer to 「你是哪一方」 (review/lesson.js who).
  * @returns {"w"|"b"|null}
  */
 export function youSide(store) {
   const s = store.session;
-  if (s.analysisBoard) return null;
+  if (s.analysisBoard) return store.game.imported ? store.game.side || null : null;
   // 37.0: a game out of the library whose player the library knows
   return s.mode === "ai" ? s.humanColor : s.mode === "pvp" ? store.game.side || null : null;
 }

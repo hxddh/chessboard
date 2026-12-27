@@ -1105,7 +1105,10 @@ export function createLessonsRunner(d) {
     if (gs) Gs.m.render(textEl);
     else if (textEl) {
       textEl.replaceChildren();
-      for (const p of loc.text) {
+      // 39.0: `after` is read once the lesson's last move is made — then it stands
+      // open, on its own; behind 说明 it follows the rest
+      const lr = store.session.learn, fresh = lr.done && lr.infoOpen !== L.id && loc.after.length;
+      for (const p of fresh ? loc.after : lr.ti > 0 || lr.done || store.session.learnState.done[L.id] ? loc.text.concat(loc.after) : loc.text) {
         textEl.appendChild(lessonParagraph(p));
       }
     }
@@ -1113,7 +1116,7 @@ export function createLessonsRunner(d) {
     // a lesson finished before, they fold behind 说明, which opens them again
     const lr = store.session.learn;
     const read = !gs && (lr.ti > 0 || !!lr.done || (!eg && !!store.session.learnState.done[L.id]));
-    if (textEl) textEl.hidden = read && lr.infoOpen !== L.id;
+    if (textEl) textEl.hidden = read && lr.infoOpen !== L.id && !(lr.done && !gs && loc.after.length);
     if (info) { info.hidden = !read; info.setAttribute("aria-expanded", String(!(textEl && textEl.hidden))); }
     const task = document.getElementById("lesson-task");
     if (task) task.textContent = learnTaskText();

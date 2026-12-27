@@ -266,6 +266,7 @@ export async function run() {
       if (!Array.isArray(tr.text) || tr.text.length !== L.text.length) {
         failEn(id, "text paragraph count differs:", tr.text && tr.text.length, "vs", L.text.length);
       }
+      if ((tr.after || []).length !== (L.after || []).length) failEn(id, "39.0 after-the-task paragraph count differs:", (tr.after || []).length, "vs", (L.after || []).length);
       if (tr.tasks) {
         // Fewer translated tasks than real ones used to pass silently, which is
         // how a task added to the Chinese course ships showing Chinese prose to
@@ -287,7 +288,7 @@ export async function run() {
       }
       // a translation must not smuggle in chess data
       for (const k of Object.keys(tr)) {
-        if (!["part", "title", "text", "tasks"].includes(k)) failEn(id, "unexpected key in translation:", k);
+        if (!["part", "title", "text", "tasks", "after"].includes(k)) failEn(id, "unexpected key in translation:", k);
       }
     }
     assert(badEn === 0, lang + " lessons match the originals");

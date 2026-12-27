@@ -69,7 +69,7 @@ function unsettled(g, last, against) {
 }
 
 /** Does showing it give the better move away? */
-export const isMissed = (s) => s.kind === "missed" || s.kind === "chase";
+export const isMissed = (s) => s.kind === "missed" || s.kind === "chase" || s.kind === "better";
 
 /**
  * Walk `sans` from `fen`: where it mates, or where `side` has first lost
@@ -161,6 +161,85 @@ export function showSmall(x, Chess) {
   if (away) return out("chased", line.slice(0, 3), [away]);
   const theirs = best.length && best[0] !== x.played ? chases(Chess, x.fen, best, 0) : null;
   return theirs ? out("chase", best.slice(0, 2), [theirs]) : null;
+}
+
+/**
+ * 39.0: what a mistake's lines come to further on, put into explain.js's record
+ * (`show`, `small`) for its sentence.
+ *
+ * A pass's own line is not enough to say it: of 87 such sentences 22 did not
+ * come back in a search many times longer; of the 58 a second look said as
+ * well, three. So: both looks, or nothing — and the four-ply loss and win
+ * explain.js counts are held to the same.
+ * @param {object} out explainMistake()'s record, with `better`
+ * @param {{fen: string, line: string[], bestLine: string[], far: {l: string, b: string}}} x
+ */
+export function further(out, x, Chess) {
+  const words = (s) => (s || "").split(" ").filter(Boolean), mine = (b) => (b[0] === out.better.san ? b : []);
+  const at = (line, bestLine) => (line.length || bestLine.length ? showLine({ fen: x.fen, played: out.played, line, bestLine }, Chess) : null);
+  const l2 = words(x.far.l), b1 = mine(x.bestLine), b2 = mine(words(x.far.b));
+  // of the two, the one that claims less: men before a mate, fewer before more
+  const less = (p, q) => (!p || !q ? null : p.mate !== q.mate ? (p.mate ? q : p) : q.n > p.n ? p : q);
+  const bad = less(at(x.line, []), at(l2, [])), good = less(at([], b1), at([], b2));
+  out.show = bad || good;
+  if (!bad) out.lost = null;
+  if (!good) out.better.wins = null;
+  if (!out.show) out.small = showSmall({ fen: x.fen, played: out.played, line: l2, bestLine: b2 }, Chess);
+  out.say = sentence(out);
+}
+/** The record's own sentence for it, as explain.js's: a key and what goes in it. */
+function sentence(out) {
+  const me = out.side, them = me === "w" ? "b" : "w", s = out.show, q = out.small, man = (x) => ({ piece: x.men[0] });
+  const his = (x) => ({ san: x.sans[1], color: them }), mine = (x) => ({ san: x.sans[0], color: me });
+  if (s && s.kind === "mated") return ["ex.laterMated", [his(s)]];
+  if (s && s.kind === "loses") return ["ex.laterLoss", [his(s), man(s)]];
+  if (s && s.kind === "missed") return s.mate ? ["ex.laterMate", [mine(s)]] : ["ex.laterWin", [mine(s), man(s)]];
+  if (q && q.kind === "uncastled") return ["ex.smallKing", [his(q)]];
+  if (q && q.kind === "chased") return ["ex.smallChased", [his(q), man(q)]];
+  if (q && q.kind === "chase") return ["ex.smallChase", [mine(q), man(q)]];
+  return null;
+}
+/** Their words, here and not in i18n.js: no part of the first paint. */
+const WORDS = {
+  "zh-CN": { "ex.smallKing": "对方 {0} 之后，王只能走开，不能再易位", "ex.smallChased": "对方 {0} 赶走你的{1}，白得一步", "ex.smallChase": "更好的是 {0}，能赶走对方的{1}，白得一步", "ex.laterMated": "对方 {0} 之后，再过几步就能将死你", "ex.laterLoss": "对方 {0} 之后，再过几步丢{1}", "ex.laterMate": "更好的是 {0}，再过几步就能将死对方", "ex.laterWin": "更好的是 {0}，再过几步能赢{1}" },
+  en: { "ex.smallKing": "After {0} your king has to move and can no longer castle", "ex.smallChased": "{0} chases your {1} away and gains a move", "ex.smallChase": "Better was {0}, chasing their {1} away and gaining a move", "ex.laterMated": "After {0} you are mated a few moves later", "ex.laterLoss": "After {0} the {1} is lost a few moves later", "ex.laterMate": "Better was {0}, which mates a few moves later", "ex.laterWin": "Better was {0}, which wins the {1} a few moves later" },
+  ja: { "ex.smallKing": "{0} のあとキングが動くしかなく、もうキャスリングできない", "ex.smallChased": "{0} で{1}を追われ、相手が一手得した", "ex.smallChase": "{0} なら相手の{1}を追って一手得できた", "ex.laterMated": "{0} から数手で詰まされる", "ex.laterLoss": "{0} から数手で{1}を失う", "ex.laterMate": "{0} なら数手で詰みだった", "ex.laterWin": "{0} なら数手で{1}を取れた" },
+};
+/** @returns {string|undefined} the template of one of them in language `lang` */
+export const furtherWords = (key, lang) => (WORDS[lang] || WORDS.en)[key];
+/** The sentences a second look is had for: none, or one that only counts men at the end of a line. */
+export const wantsFar = (key) => !!key && /^ex\.(better$|pos|loss$|betterWins$)/.test(key);
+
+/** The second look's own length: about eight times a pass's scan of a position (engine.js nodesFor). */
+const FAR_MS = 1200;
+/**
+ * 39.0: the second look at a mistake — the line after it and the line it should
+ * have been, each searched longer than the pass did.
+ * @param {object} Engine engine.js
+ * @returns {Promise<{l: string, b: string}|null>} SAN lines, spaced; null when a search did not come back
+ */
+export async function farLines(Engine, Chess, fen, played) {
+  const g = new Chess(fen);
+  if (!g.move(played)) return null;
+  const look = async (f) => {
+    const e = await Engine.analyze(f, FAR_MS, { bg: true, wide: true }), p = new Chess(f), out = [];
+    for (const u of (e && e.pv) || []) { const m = p.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] || "q" }); if (!m) break; out.push(m.san); }
+    return out.join(" ");
+  };
+  const [l, b] = await Promise.all([look(g.fen()), look(fen)]);
+  return l || b ? { l, b } : null;
+}
+
+/**
+ * 39.0: nothing was lost, missed or driven off, in the pass's lines or the
+ * longer ones — then that is what is said, and what the board can still show
+ * is the better move and what it leads to. No claim goes with it.
+ * @param {object} x as showLine's
+ * @returns {null|{kind: "better", mate: false, sans: string[], n: number, men: string[], back: string[]}}
+ */
+export function showBetter(x) {
+  const best = x.bestLine || [];
+  return best.length >= 3 && best[0] !== x.played ? { kind: "better", mate: false, sans: best.slice(0, 5), n: 0, men: [], back: [] } : null;
 }
 
 /** Does move `i` of the line attack a man with a cheaper one, and the next move take that man away without a capture? The man, or null. */

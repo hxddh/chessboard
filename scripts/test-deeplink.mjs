@@ -106,7 +106,7 @@ assert(r.ok && r.fen === "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1" && L.linkPgn(r).inclu
   const views = [], toasts = [], analysed = [];
   const passes = [];
   const io = ctx.createIO({
-    Chess, ChessPgnParser, ChessPgn: ctx.ChessPgn, ChessTree, ChessEditor: null, ChessHost: {}, ChessDialog: {}, tdot: (...a) => a.join(" "),
+    Chess, ChessPgnParser, ChessPgn: ctx.ChessPgn, ChessLibrary: { sideOf: () => null }, ChessTree, ChessEditor: null, ChessHost: {}, ChessDialog: {}, tdot: (...a) => a.join(" "),
     doc: stubDoc, t: (k) => k, tf: (k, a) => k + ":" + (a || []).join(","), Persist: {}, store,
     game: { header: () => {}, pgn: () => cur.pgn() },
     gameLoad: (fen) => { cur = new Chess(fen); store.game.tree = {}; },
