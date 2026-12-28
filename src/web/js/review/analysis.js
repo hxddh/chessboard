@@ -135,15 +135,16 @@ export function createAnalysis(d) {
    * boots — a stub or a failed boot gets no pass that could never end — and
    * only while that game is still the one on the board, unanalysed. It yields
    * to anything that needs the engine or the board: turn.js invalidateEngine
-   * (a new game, a trainer, a load, a move) stops it at once and it says
-   * nothing; the button stays for a re-run or 精析.
+   * (a new game, a load, a move) stops it at once and it says
+   * nothing; the button stays for a re-run or 精析. 40.1: 训练 is neither — it
+   * has its own board, and the pass is behind its searches.
    */
   function autoReview() {
     if (store.ui.autoReview === false || store.session.engineDown) return;
     const id = store.game.recordedId;
     // bootEngine: up already after a game against it; a boot that fails or never ends starts nothing
     bootEngine().then((up) => up && setTimeout(() => {
-      if (store.game.recordedId === id && store.session.mode === "ai" && !analysisFor() && sanHistory().length &&
+      if (store.game.recordedId === id && ownSide(store, true) && !analysisFor() && sanHistory().length &&
         (naturalGameOver() || ruleTerminated())) analyzeGame(SCAN_BUDGET, 1); // 32.0: still over — 续下 keeps the record's id
     }, 1e3));
   }
@@ -203,6 +204,10 @@ export function createAnalysis(d) {
     const h = sanHistory();
     if (!h.length) { toast(t("msg.analysis.noGame"), "fix"); return; }
     const sig = game.pgn();
+    // 40.1: whose game this is, asked as the review starts. Through 40.0 it was
+    // asked as it ended, and with 训练 on the board by then the answer was
+    // nobody: 「复盘完成」, and no accuracy, no mistake and no lesson kept.
+    const mine = youSide(store, true), own = ownSide(store, true);
     const g = baseGame();
     const fens = [g.fen()];
     for (const san of h) { g.move(san); fens.push(g.fen()); }
@@ -269,7 +274,6 @@ export function createAnalysis(d) {
     const pass = { fens, sans: h, tags, bests, scalars, pvs, losses: plyLosses(fens, scalars) }, grades = Grade.gradeMoves(p, Chess);
     // 35.0: the one move this review is about, chosen here once (review-grade.js
     // oneThing) — the lesson, the board and the drill are all that move
-    const mine = youSide(store); // 37.0: a library game's you as well
     const km = Grade.keyMoments({ sans: h, scalars, bests, seconds: p.seconds || [] }, grades, fens[0].split(" ")[1], (i) => i), list = mine ? km[mine] : [];
     // 39.0: what a line comes to further on counts as a reason (explain.js facts.further), and that is the review's chunk
     const reach = await bothIn(pass, list);
@@ -290,15 +294,15 @@ export function createAnalysis(d) {
     // pasted game and drilled whichever side humanColor last named — the
     // opponent's mistakes, half the time (Codex on #113). Only a game from
     // this app's own record (recordedId) has a "you".
-    const hasYou = !!ownSide(store);
+    const hasYou = !!own;
     // a library game on the board: the deeper look goes back to its entry
     // (7.6 §1c). The miner below only runs where the game has a "you";
     // anywhere else the library's own miner takes this one.
     LibraryUI.adoptBoardAnalysis({ fens, sans: h, scalars, bests, pvs, budget: perMove, one: an.one }, !hasYou);
     const rev = { budget: perMove, src: "auto", from: boardDrillSource() };
-    const cands = hasYou ? withMotifs(Mistakes.candidatesFrom(pass, store.session.humanColor, Chess, rev)) : [];
+    const cands = hasYou ? withMotifs(Mistakes.candidatesFrom(pass, own, Chess, rev)) : [];
     // 27.0 §5.1 / 28.0 M0: the player's ? / ?? plies and their unified motif (refutation first, then missed tactic)
-    recordAccuracy(tags.flatMap((tag, i) => (Mistakes.MINED.has(tag) && fens[i].split(" ")[1] === store.session.humanColor
+    if (hasYou) recordAccuracy(own, tags.flatMap((tag, i) => (Mistakes.MINED.has(tag) && fens[i].split(" ")[1] === own
       ? [[i, (cands.find((c) => c.ply === i) || {}).motif || plyMotif(pass, i)]] : [])));
     // 错题自炼: the pass just judged every move — bank the player's ?? plies
     // as drills before the judgement scrolls away. Only in games where one
@@ -308,7 +312,7 @@ export function createAnalysis(d) {
       // 5.1: a deeper pass first corrects what the book already says about
       // this game — a changed answer, a ?? that did not survive the depth —
       // and only then adds what is new (audit F2)
-      const rv = Mistakes.reviseMines(store.session.mines, cands, pass, store.session.humanColor, rev);
+      const rv = Mistakes.reviseMines(store.session.mines, cands, pass, own, rev);
       // 37.0: a mistake the book already has, made again in this game, is owed again today
       // — by the date the game was played: an old one reviewed now says nothing about since
       const filed = loadStats().games.find((g) => g.id === store.game.recordedId);
@@ -338,7 +342,7 @@ export function createAnalysis(d) {
     // 25.0 (review-24.0 N5, 一本账): the count is the key moments card's own
     // list — the same call, the same side — not a second tally of ?/?? tags
     // (24.0 still said 「1 处失着」 over a card of 「2 / 2」: a ?! and a good move)
-    const you = youSide(store), bad = you ? km[you].length : km.w.length + km.b.length;
+    const bad = mine ? km[mine].length : km.w.length + km.b.length;
     // Stop while deepening (p.deepCut): graded and filed all the same (review of PR #87)
     const say = tdot(bad ? tf("msg.analysis.doneMoments", [bad]) : t("msg.analysis.doneClean"), mined ? tf("msg.mined", [mined]) : "", again ? tf("msg.again", [again]) : "");
     const done = tdot(say,
@@ -539,11 +543,11 @@ export function createAnalysis(d) {
    * record's shape.
    * @param {Array<[number, string|null]>} [mx]
    */
-  function recordAccuracy(mx) {
-    if (store.session.mode !== "ai" || !store.session.analysis || !store.session.analysis.acc) return;
+  function recordAccuracy(own, mx) {
+    if (!store.session.analysis || !store.session.analysis.acc) return;
     if (!(naturalGameOver() || ruleTerminated())) return;
-    const mine = store.session.humanColor === "w" ? store.session.analysis.acc.w : store.session.analysis.acc.b;
-    const acpl = store.session.humanColor === "w" ? store.session.analysis.acc.wAcpl : store.session.analysis.acc.bAcpl;
+    const mine = own === "w" ? store.session.analysis.acc.w : store.session.analysis.acc.b;
+    const acpl = own === "w" ? store.session.analysis.acc.wAcpl : store.session.analysis.acc.bAcpl;
     if (mine == null) return;
     const s = loadStats();
     // By id. Until 1.25 the key was the PGN, so two games played the same way
@@ -564,7 +568,7 @@ export function createAnalysis(d) {
     // for 化优为胜 / 逆境求生 on 我的 — two numbers, not the curve
     // 37.0: and, on a clock, how many moves were made short of time, and the ?? among them
     const an = store.session.analysis;
-    const f = factsOf({ side: store.session.humanColor, outcome: rec.result, scalars: an.scalars, tags: an.tags, fen: baseGame().fen(), clk: sanHistory().map((_, i) => { const s = clockAt(i); return s == null ? null : Math.round(s); }) });
+    const f = factsOf({ side: own, outcome: rec.result, scalars: an.scalars, tags: an.tags, fen: baseGame().fen(), clk: sanHistory().map((_, i) => { const s = clockAt(i); return s == null ? null : Math.round(s); }) });
     if (f && f.hi != null) { rec.hi = f.hi; rec.lo = f.lo; }
     if (f && f.clocked) rec.ck = [f.press.n, f.press.b, f.calm.n, f.calm.b];
     if (Array.isArray(mx)) { rec.mx = mx; rec.mv = MX_RULE; }

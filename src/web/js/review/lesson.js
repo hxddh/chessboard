@@ -212,8 +212,9 @@ export function createLesson(d) {
    * @returns {boolean} whether the lesson is what the panel shows
    */
   function paint(a, m, fits) {
-    if (a !== state.a) Object.assign(state, { a, open: true, end: false, main: m ? m.ply : null, extra: false });
     if (!a || !fits) { off(); return false; }
+    // 40.1: once the game is on the board: read while 训练 is up, the review has no moment of yours, and the lesson never came
+    if (a !== state.a) Object.assign(state, { a, open: true, end: false, main: m ? m.ply : null, extra: false });
     const r = store.session.retry;
     // 从错误中学 is the report's own run
     const on = state.open && !(r && r.run);

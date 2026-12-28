@@ -262,6 +262,11 @@ export function initialState() {
   };
 }
 
+/** 40.1: 训练 has the board now, and the game waits behind it. */
+export const inTrainer = (store) => store.session.mode === "learn" || store.session.mode === "puzzle";
+/** 40.1: the mode of the game itself, whatever 训练 has over it. */
+const heldMode = (store) => (inTrainer(store) ? (store.ui.playMode === "pvp" ? "pvp" : "ai") : store.session.mode);
+
 /**
  * 25.1 (review-25.0 §3, 一本账): who "you" are in the game on the board —
  * two questions, each asked in one place.
@@ -275,13 +280,15 @@ export function initialState() {
  * strangers', and its opening was never held against your book. 39.0: the same
  * for any game brought in — by the names you have told the library are yours
  * (io.js), or by your answer to 「你是哪一方」 (review/lesson.js who).
+ * 40.1: `held` asks it of the game the board holds behind 训练 — a review that
+ * runs on while a lesson or a puzzle is up is still a review of your game.
  * @returns {"w"|"b"|null}
  */
-export function youSide(store) {
-  const s = store.session;
+export function youSide(store, held) {
+  const s = store.session, mode = held ? heldMode(store) : s.mode;
   if (s.analysisBoard) return store.game.imported ? store.game.side || null : null;
   // 37.0: a game out of the library whose player the library knows
-  return s.mode === "ai" ? s.humanColor : s.mode === "pvp" ? store.game.side || null : null;
+  return mode === "ai" ? s.humanColor : mode === "pvp" ? store.game.side || null : null;
 }
 
 /**
@@ -292,6 +299,6 @@ export function youSide(store) {
  * opened mid-way during an engine game was answered as if it were one.
  * @returns {"w"|"b"|null}
  */
-export function ownSide(store) {
-  return store.session.mode === "ai" && youSide(store) && (!store.game.imported || store.game.recordedId != null) ? store.session.humanColor : null;
+export function ownSide(store, held) {
+  return (held ? heldMode(store) : store.session.mode) === "ai" && youSide(store, held) && (!store.game.imported || store.game.recordedId != null) ? store.session.humanColor : null;
 }

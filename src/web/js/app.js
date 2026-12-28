@@ -1529,7 +1529,9 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   function readStats() {
     // the v1 → v2 unpacking of `sig` happens in persist.js, with the shape
     const s = Persist.read("stats").value;
-    return s && s.v === 2 && Array.isArray(s.games) ? s : { v: 2, games: [] };
+    if (!s || s.v !== 2 || !Array.isArray(s.games)) return { v: 2, games: [] };
+    s.games = s.games.filter((g) => g && typeof g === "object" && Number.isFinite(g.t)); // 40.1: one broken record does not take the page with it
+    return s;
   }
 
   /**
@@ -2255,7 +2257,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     if (!cur) el.scrollTop = 0;
     else if (cur.scrollIntoView) {
       // within the list only (by the boxes, v8-0-plan A2); past the end is asked for as the end — WebKit clamped `+=` short of it (9.0)
-      const want = el.scrollTop + cur.getBoundingClientRect().top - el.getBoundingClientRect().top - el.clientHeight / 2; el.scrollTop = want >= el.scrollHeight - el.clientHeight - 1 ? el.scrollHeight : Math.max(0, want);
+      const want = el.scrollTop + cur.getBoundingClientRect().top + cur.offsetHeight / 2 - el.getBoundingClientRect().top - el.clientHeight / 2; el.scrollTop = want >= el.scrollHeight - el.clientHeight - 1 ? el.scrollHeight : Math.max(0, want);
       el.dispatchEvent(new Event("ml-placed")); // play-layout looks again (30.0: WebKit)
     }
   }
@@ -4031,7 +4033,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
    */
   function switchMode(mode) {
     if (!mode || mode === store.session.mode) return;
-    invalidateEngine();
+    invalidateEngine(mode === "learn" || mode === "puzzle"); // 40.1: the review of the game runs on
     clearPreview();
     stopEditor(t("msg.editor.exited"));
     const wasLearn = store.session.mode === "learn";

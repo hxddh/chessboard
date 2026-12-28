@@ -9,9 +9,11 @@ name: nightly
 # than the engine's choice — but it is 15% of the bank, so the other 85% has
 # to be searched somewhere. Here.
 #
-# Nothing else lives in this workflow on purpose. A nightly job that also
-# runs the fast suites is a nightly job whose failures are usually not about
-# the thing it exists for.
+# Nothing the PR checks already run lives in this workflow, on purpose. A
+# nightly job that also runs the fast suites is a nightly job whose failures
+# are usually not about the thing it exists for. 40.1 added `wander`, for the
+# same reason the sweep is here: it takes longer than a PR should wait, and it
+# looks where no written scenario does. Its own job, so a red one says which.
 on:
   schedule:
     # 03:20 UTC. Not on the hour: a cron shared with everyone else's cron is
@@ -39,6 +41,36 @@ jobs:
       # so a stripped checkout reports "skipped" rather than a false green.
       - name: engine checks (full)
         run: npm run test:engine
+
+  # 40.1: four walks at random over the real page with the real engine
+  # (scripts/wander.mjs), another way every night: the seeds follow the run's
+  # number, and a failure prints its own and the steps that led there.
+  wander:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: install build deps
+        run: npm ci
+      - name: build
+        run: npm run build
+      - name: install playwright
+        run: |
+          npm install --no-save playwright@1.66.1
+          npx --yes playwright@1.66.1 install --with-deps chromium
+          node -e "require('fs').appendFileSync(process.env.GITHUB_ENV, 'CHROME_PATH=' + require('playwright').chromium.executablePath() + '\n')"
+      - name: wander
+        run: |
+          bad=0
+          n=$((GITHUB_RUN_NUMBER * 4))
+          node scripts/wander.mjs --secs=240 --seed=$n --lang=zh-CN --size=1440x900 || bad=1
+          node scripts/wander.mjs --secs=240 --seed=$((n + 1)) --lang=en --size=1024x612 || bad=1
+          node scripts/wander.mjs --secs=240 --seed=$((n + 2)) --lang=ja --size=1200x860 || bad=1
+          node scripts/wander.mjs --secs=240 --seed=$((n + 3)) --lang=zh-CN --size=520x520 || bad=1
+          exit $bad
 
   # v8-1-plan §1.7: is anything in docs/deps-inventory.json behind npm's
   # `latest` (SDK, esbuild, Playwright, Stockfish.js)? Its own job, and one

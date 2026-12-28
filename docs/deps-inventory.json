@@ -159,7 +159,7 @@
     {
       "name": "actions/checkout",
       "kind": "GitHub Action",
-      "current": "@v7（全部 19 处）",
+      "current": "@v7（全部 20 处）",
       "pinnedIn": [
         ".github/workflows/*.yml"
       ],
