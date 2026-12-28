@@ -419,6 +419,123 @@ await scenario("今天页的棋盘走到下棋页", async () => {
   }
 });
 
+// --- 40.1 --------------------------------------------------------------------
+const FOOL = { id: "bk", t: NOW - 60000, diff: "easy", style: "off", color: "b", result: "loss", moves: 4, pgn: MATED, ending: "" };
+/** Black walks into Scholar's mate at 3…Nf6; each position takes the engine `ms`. */
+const judge = (page, ms = 0, replies = null) => page.evaluate(([ms, rs]) => {
+  const E = window.__chess.engine; let k = 0;
+  E.isReady = () => true; E.init = async () => true;
+  E.bestMove = async () => { const m = rs && rs[k++]; return m ? { from: m.slice(0, 2), to: m.slice(2, 4) } : null; };
+  E.analyze = async (fen) => { if (ms) await new Promise((r) => setTimeout(r, ms)); const lost = fen.includes("/2n2n2/"), turn = fen.split(" ")[1];
+    return lost ? { cp: null, mate: turn === "w" ? 1 : -1, turn, best: turn === "w" ? "h5f7" : null, pv: turn === "w" ? ["h5f7"] : [] } : { cp: 0, mate: null, turn, best: fen.includes("Q") && turn === "b" ? "g7g6" : null, pv: [] }; };
+}, [ms, replies]);
+const goTo = (page, v) => page.evaluate((v) => document.querySelector('[data-view="' + v + '"]').click(), v);
+const openFool = async (page) => {
+  await page.click("#lib-open");
+  await page.click("#lib-list button.pick-item[data-loc]");
+  await page.waitForTimeout(500);
+  if (await page.isVisible("#confirm-ok")) await page.click("#confirm-ok");
+  await page.waitForTimeout(400);
+  await page.evaluate(() => document.getElementById("an-run").click());
+};
+
+await scenario("对手还在想的时候换页：不报错", async () => {
+  const { ctx, page, errs } = await open({});
+  await page.evaluate(() => { const E = window.__chess.engine; E.isReady = () => true; E.init = async () => true; E.bestMove = () => new Promise(() => {}); });
+  await move(page, "e2e4");
+  await page.waitForTimeout(400);
+  const endless = await page.evaluate(() => document.getAnimations().filter((a) => a.effect.getComputedTiming().endTime === Infinity).length);
+  assert(endless > 0, "「思考中」的动画正转着，它没有终点", endless);
+  for (const v of ["home", "play", "train", "play", "me", "play", "home"]) { await goTo(page, v); await page.waitForTimeout(500); }
+  assert(!errs.length, "来回换页没有报错", errs);
+  await ctx.close();
+});
+
+await scenario("复盘中途换页：结果一样都不少", async () => {
+  const kept = (page) => page.evaluate(() => { const g = JSON.parse(localStorage.getItem("chess.stats")).games[0] || {};
+    return { acc: g.acc, mx: (g.mx || []).length, mines: (JSON.parse(localStorage.getItem("chess.mines") || "{}").list || []).length }; });
+  for (const [how, to] of [["自动", "train"], ["自动", "home"], ["自己点", "train"], ["自己点", "me"]]) {
+    const auto = how === "自动", say = how + "的复盘，中途去 " + to + "：";
+    const { ctx, page, errs } = auto ? await open({ humanColor: "b", autoReview: true }, { keys: { "chess.stats": { v: 2, rating: STATS.rating, games: [] } } })
+      : await open({ view: "me", humanColor: "b" }, { keys: { "chess.stats": { v: 2, rating: STATS.rating, games: [FOOL] } } });
+    await judge(page, 150, ["e2e4", "f1c4", "d1h5", "h5f7"]);
+    if (auto) {
+      // the opponent has White and asked for the engine before the stub was in: 重试
+      await page.evaluate(() => { const b = [...document.querySelectorAll("#engine-fault button")].find((x) => /重试/.test(x.textContent)); if (b) b.click(); });
+      for (const [i, m] of ["e7e5", "b8c6", "g8f6"].entries()) {
+        await until(async () => (await game(page)).history().length === 2 * i + 1, 1500);
+        await move(page, m);
+      }
+      await page.waitForTimeout(600);
+      await page.evaluate(() => document.getElementById("btn-resign").click()); // the opponent plays its own book, so the game ends by hand
+      await page.waitForTimeout(400);
+      if (await page.isVisible("#confirm-ok")) await page.click("#confirm-ok");
+    } else await openFool(page);
+    assert(await until(() => page.evaluate(() => /\d+\/\d+/.test(document.getElementById("an-run").textContent)), 6000), say + "复盘正在跑");
+    await goTo(page, to);
+    await until(async () => (await kept(page)).mines, 15000);
+    const k = await kept(page);
+    assert(k.acc != null && k.mx > 0 && k.mines === 1, say + "准确率、错在哪一类、错题都记下了", k);
+    await goTo(page, "play");
+    assert(await until(() => page.isVisible("#ls-show")), say + "回来有这盘的课");
+    await page.waitForTimeout(300);
+    const cur = await page.evaluate(() => { const c = document.querySelector("#move-list .current"); return c && c.textContent; });
+    assert(/f6/.test(cur || ""), say + "棋盘停在讲的那一步", cur);
+    assert(!errs.length, say + "没有报错", errs);
+    await ctx.close();
+  }
+});
+
+await scenario("主按钮总在屏幕上：三种语言、三档字号、大小窗口", async () => {
+  const SIZES = [[520, 520], [520, 900], [800, 600], [1024, 612], [1100, 650], [1200, 860], [1440, 900]];
+  const cut = async (page, ids, at, bad) => {
+    for (const [width, height] of SIZES) {
+      await page.setViewportSize({ width, height });
+      await page.waitForTimeout(180);
+      for (const x of await page.evaluate((ids) => ids.map((id) => {
+        const n = document.getElementById(id);
+        if (!n || !n.offsetParent) return id + " 没有";
+        const r = n.getBoundingClientRect(); let t = Math.max(0, r.top), b = Math.min(innerHeight, r.bottom), rt = innerWidth;
+        for (let a = n.parentElement; a; a = a.parentElement) if (getComputedStyle(a).overflowY !== "visible") { const q = a.getBoundingClientRect(); t = Math.max(t, q.top); b = Math.min(b, q.bottom); rt = Math.min(rt, q.right); }
+        const top = document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2);
+        return b - t >= r.height - 1 && r.right <= rt + 1 && n.scrollWidth <= n.clientWidth + 1 && top && n.contains(top) ? null : id + " " + Math.round(100 * Math.max(0, b - t) / r.height) + "%";
+      }).filter(Boolean), ids)) bad.push(`${at} ${width}×${height}: ${x}`);
+    }
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.waitForTimeout(200);
+  };
+  await Promise.all(["zh-CN", "en", "ja"].map(async (langId) => {
+    for (const textSize of ["s", "m", "l"]) {
+      const bad = [], { ctx, page, errs } = await open({ view: "me", humanColor: "b", langId, textSize }, { keys: { "chess.stats": { v: 2, rating: STATS.rating, games: [FOOL] } } });
+      await judge(page);
+      await openFool(page);
+      await until(() => page.isVisible("#ls-show"), 15000);
+      await page.waitForTimeout(600);
+      await cut(page, ["ls-go"], "第一页", bad);
+      await page.click("#ls-show");
+      await page.waitForTimeout(400);
+      await cut(page, ["ls-go"], "第二页", bad);
+      await page.click("#ls-go");
+      await page.waitForTimeout(500);
+      await cut(page, ["ls-more", "ls-again"], "最后一页", bad);
+      await goTo(page, "home");
+      await page.waitForTimeout(600);
+      await cut(page, ["today-go"], "今天", bad);
+      assert(!bad.length, `${langId} · ${textSize}：短课三页和「今天」的主按钮都完整`, bad);
+      assert(!errs.length, `${langId} · ${textSize}：没有报错`, errs);
+      await ctx.close();
+    }
+  }));
+});
+
+await scenario("存档里有坏的对局记录：跳过它，别的照常", async () => {
+  const { ctx, page, errs } = await open({ view: "me" }, { keys: { "chess.stats": { v: 2, rating: STATS.rating, games: [null, 5, "x", { id: "a" }, { pgn: "zzz", t: "b" }, FOOL] } } });
+  for (const v of ["home", "play", "train", "me"]) { await goTo(page, v); await page.waitForTimeout(400); }
+  assert(!errs.length, "各页都没有报错", errs);
+  assert(/1/.test(await text(page, "lib-open")), "好的那一局还在", await text(page, "lib-open"));
+  await ctx.close();
+});
+
 await browser.close();
 server.close();
 console.log(failed ? `\n${failed} 项失败` : "\n全部通过");

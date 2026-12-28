@@ -110,7 +110,8 @@ export function createMoments(d) {
     const a = analysisFor();
     const list = a && !inModal() ? momentsOf(a) : [];
     const v = view();
-    if (a !== v.forA) {
+    // 40.1: one that arrived while 训练 was up is still new when the game is back
+    if (a !== v.forA && !inModal()) {
       const fresh = !!a && !!v.forA !== !!a;
       Object.assign(v, { forA: a, at: 0, whyOpen: null, lines: null });
       // 22.0 A1: a review that has just arrived opens on its first key

@@ -146,7 +146,8 @@ export function createShell(d) {
   function carry(id, from) {
     const node = doc.getElementById(id), r = rectOf(id);
     if (!r || !node.animate || !appEl.getAnimations) return;
-    for (const a of appEl.getAnimations({ subtree: true })) if (a.animationName) a.finish();
+    // 40.1: the thinking pulse never ends, and finish() of one that never ends throws
+    for (const a of appEl.getAnimations({ subtree: true })) if (a.animationName && a.effect.getComputedTiming().endTime !== Infinity) a.finish();
     const still = { transformOrigin: "0 0", transform: "none" };
     // the canvas is not animated itself: its box is what holds it, the coordinates and the marks
     const box = id === "board" ? node.parentElement : node, b = box.getBoundingClientRect(), k = from.width / r.width;

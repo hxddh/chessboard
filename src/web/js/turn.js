@@ -23,6 +23,7 @@
  * code as it was (v8-0-plan F4's rule), handed what they read in `d`.
  * @module turn
  */
+import { inTrainer } from "./app-state.js";
 import { ChessEngine } from "./engine.js";
 import { ChessRepertoire } from "./repertoire.js";
 import { createPersonaBook } from "./persona-book.js";
@@ -70,15 +71,21 @@ export function createTurn(d) {
   /** …taken once: the note, and none left. */
   const takeNote = () => { const p = s.pending; s.pending = null; return p; };
 
-  /** Drop any in-flight engine search; call before every game mutation. */
-  function invalidateEngine() {
+  /**
+   * Drop any in-flight engine search; call before every game mutation.
+   * 40.1: 训练 has a board of its own. Going there (`keepPass`), and anything
+   * done there, leaves the game alone, so its automatic review runs on —
+   * behind every search the trainer asks for (it is a `bg` pass). Through
+   * 40.0 it was stopped, and the game's mistakes were never collected.
+   */
+  function invalidateEngine(keepPass) {
     store.game.engineToken++;
     think(false);
     store.session.hintMove = store.session.hintPiece = null; // 21.0 T3: a first press's ring goes with any mutation (Codex on #133)
     store.session.premove = null;
     // 27.0 §5.1: the automatic review steps aside for whatever mutates the game
     // or needs the engine — its searches cut now, not after the next position
-    const auto = store.session.autoPass;
+    const auto = store.session.autoPass && keepPass !== true && !inTrainer(store);
     if (auto) store.session.analyzeAbort = true;
     if (ChessEngine) ChessEngine.cancel(auto);
   }

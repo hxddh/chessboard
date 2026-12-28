@@ -717,9 +717,12 @@ export async function run() {
     // 25.1 (review-25.0 §3): the rule has one home, app-state.js ownSide, and
     // the engine's reply asks it too
     const stateSrc = fs.readFileSync(path.join(root, "src/web/js/app-state.js"), "utf8");
-    assert(/return store\.session\.mode === "ai" && youSide\(store\) && \(!store\.game\.imported \|\| store\.game\.recordedId != null\) \? store\.session\.humanColor : null;/.test(stateSrc) &&
-           /const hasYou = !!ownSide\(store\);/.test(appSrc) &&
-           /hasYou \? withMotifs\(Mistakes\.candidatesFrom\(pass, store\.session\.humanColor, Chess, rev\)\) : \[\]/.test(appSrc) &&
+    assert(/return \(held \? heldMode\(store\) : store\.session\.mode\) === "ai" && youSide\(store, held\) && \(!store\.game\.imported \|\| store\.game\.recordedId != null\) \? store\.session\.humanColor : null;/.test(stateSrc) &&
+           // 40.1: asked once, before the first search, of the game behind 训练 —
+           // asked at the end, a walk to a puzzle made it nobody's game
+           /const mine = youSide\(store, true\), own = ownSide\(store, true\);\s*const g = baseGame\(\);/.test(appSrc) &&
+           /const hasYou = !!own;/.test(appSrc) &&
+           /hasYou \? withMotifs\(Mistakes\.candidatesFrom\(pass, own, Chess, rev\)\) : \[\]/.test(appSrc) &&
            /const pass = \{ fens, sans: h, tags, bests, scalars, pvs, losses: plyLosses\(fens, scalars\) \}/.test(appSrc),
       "analyzeGame banks the human side's ?? plies, and only in games with a human side");
     {
@@ -739,7 +742,7 @@ export async function run() {
       "mistakes.js takes the loss from the caller — the clamp has one home");
     // 5.1: …after letting the pass revise what the book already says about this
     // game — corrected answers and withdrawn ?? — through the same module
-    assert(/Mistakes\.reviseMines\(store\.session\.mines, cands, pass, store\.session\.humanColor, rev\)/.test(appSrc) &&
+    assert(/Mistakes\.reviseMines\(store\.session\.mines, cands, pass, own, rev\)/.test(appSrc) &&
            /Mistakes\.addMines\(rv\.list, Mistakes\.capPerGame\(cands, Mistakes\.PER_GAME, rv\.list, an\.one\), Date\.now\(\), solvedIds\)/.test(appSrc),
       "a deeper pass revises the book before extending it (audit F2), and adds at most 21.0 T5's few");
     // 7.1: and the library's pass banks them too — v7-plan §6.3, which 7.0
