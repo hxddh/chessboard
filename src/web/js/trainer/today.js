@@ -431,9 +431,10 @@ export function createTodayUI(d) {
         return true;
       }
       const MOTIF_THEME = { fork: "fork", pin: "pin", skewer: "skewer", discovered: "discovered", double: "double",
-        hanging: "hanging", backRank: "backRank", discoveredAttack: "discoveredAttack", promotion: "promotion", mateThreat: "def" };
+        hanging: "hanging", backRank: "backRank", discoveredAttack: "discoveredAttack", promotion: "promotion", mateThreat: "def",
+        drop: "fork", win: "hanging", missMate: "m2" }; // 40.0: a double attack is what most lost men were lost to
       const MOTIF_LESSON = { hanging: "defend", backRank: "backrank", mateThreat: "mate", removeDefender: "remove",
-        overload: "overload", deflection: "deflect", decoy: "decoy", promotion: "promotion" };
+        overload: "overload", deflection: "deflect", decoy: "decoy", promotion: "promotion", tempo: "opening" };
       const theme = MOTIF_THEME[step.motif];
       if (theme && d.goTheme) { d.goTheme(theme); return true; }
       const lid = MOTIF_LESSON[step.motif];

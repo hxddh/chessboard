@@ -8,6 +8,7 @@
  * theme does (puzzle-modes.js rateThemes), rather than moving this one.
  * @module trainer/puzzle-rating
  */
+import { Chess } from "../chess.js";
 import { ChessPicker as Picker } from "../picker.js";
 import { ChessProgress as Progress } from "../progress.js";
 import { ChessRating } from "../rating.js";
@@ -15,11 +16,37 @@ import { ChessSrs as Srs } from "../srs.js";
 import { loadChunk } from "../chunk.js";
 
 /**
+ * 40.0: the difficulty of a hand-made puzzle, which has no rating of its own.
+ * It was one of 1200 / 1500 / 1800 by tier, so the diagrams of the first
+ * lessons stood at 1500 exactly and were the nearest puzzle a 1500 player had.
+ * Now it is read off the shape of the puzzle, with the weights a least-squares
+ * fit to the ratings of 6,000 Lichess puzzles gives (docs/v40-0-plan.md §7).
+ * The first answer to it takes over, as before.
+ */
+const EST = new Map();
+/** How many moves there are to choose from, and whether it is check; the usual number for a position that will not load. */
+function openTo(fen) {
+  try { const g = new Chess(fen); return [g.moves().length, g.in_check()]; } catch (_) { return [30, false]; }
+}
+export function estimateRating(p) {
+  if (EST.has(p.id)) return EST.get(p.id);
+  const sol = p.line || p.solution || [], key = sol[0] || "", mate = /^m[123]$/.test(p.cat), loud = /[x+#]/.test(key);
+  const [moves, check] = openTo(p.fen);
+  const men = String(p.fen || "").split(" ")[0].replace(/[^a-zA-Z]/g, "").length;
+  const r = 461 + (mate ? { m1: -31, m2: 183, m3: 245 }[p.cat] : 238 * Math.min(5, Math.ceil(sol.length / 2)) + (loud ? 0 : 159)) +
+    (/x/.test(key) ? (mate ? -26 : 5) : 0) + (/[+#]/.test(key) ? 78 : 0) + 12.3 * men + (key[0] === "Q" ? 52 : 0) + 13 * moves +
+    (check ? 25 : 0) - 10.8 * Math.min(9, p.gain || 0);
+  const out = Math.round(Math.max(600, Math.min(2200, r)));
+  EST.set(p.id, out);
+  return out;
+}
+
+/**
  * @param {object} d app.js's bag, the book (puzzle-book.js) and the trainer's `Modes` forwarder
  */
 export function createPuzzleRating(d) {
   const {
-    store, tf, motifKeyOf, Modes, saveProgress, bookNow, isRatedCat, puzzleTier,
+    store, tf, motifKeyOf, Modes, saveProgress, bookNow, isRatedCat,
     savePuzzleState, Bank,
   } = d;
 
@@ -70,10 +97,7 @@ export function createPuzzleRating(d) {
     if (!st.pr) st.pr = {};
     if (st.pr[p.id]) return st.pr[p.id];
     if (Number.isFinite(p.rating)) return { r: p.rating, rd: 150, vol: 0.06 };
-    const tier = p.cat === "mine" ? "mid" : puzzleTier(p);
-    const base = tier === "easy" ? 1200 : tier === "hard" ? 1800 : 1500;
-    const bump = p.cat === "m3" ? 100 : p.cat === "m1" ? -100 : 0;
-    return { r: base + bump, rd: 200, vol: 0.06 };
+    return { r: p.cat === "mine" ? 1500 : estimateRating(p), rd: 200, vol: 0.06 };
   }
   /** @returns {number|null} null for the categories that are not on the scale */
   function puzzleRatingOf(p) { return isRatedCat(p.cat) ? Math.round(puzzleRating(p).r) : null; }

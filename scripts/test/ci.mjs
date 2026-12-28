@@ -265,14 +265,20 @@ export async function run() {
         const rows = new Set(cg.map((g) => JSON.stringify(g)));
         const names = ex.map((e) => e.group && e.group.name).sort().join(", ");
         assert(ex.length === 7 && ex.every((e) => e.engine === "webkit" && rows.has(asRow(e.group))) &&
-          names === "board + clock, lessons, panel layout 1/5, panel layout 2/5, panel layout 3/5, panel layout 4/5, panel layout 5/5" &&
-          !/exclude:/.test(releaseWf.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n")),
+          names === "board + clock, lessons, panel layout 1/5, panel layout 2/5, panel layout 3/5, panel layout 4/5, panel layout 5/5",
           "E2：PR 上布局五片、课程、棋盘 + 棋钟只跑 Chromium（排除项与分组逐字段相同），发布照跑两个引擎（" + names + "）");
-        assert(/^  reuse:$/m.test(releaseWf) && /checks\.yml\/runs\?head_sha=\$\{SHA\}&event=push&status=success/.test(releaseWf) &&
-          /^  static:\n    needs: reuse\n    if: needs\.reuse\.outputs\.green != 'true'/m.test(releaseWf) &&
+        assert(/^  reuse:$/m.test(releaseWf) && /checks\.yml\/runs\?status=success&per_page=100/.test(releaseWf) && /select\(\.head_commit\.tree_id == /.test(releaseWf) &&
+          /^  static:\n    needs: reuse\n    if: needs\.reuse\.outputs\.green == 'false'/m.test(releaseWf) &&
           /^  browser:\n    needs: reuse\n    if: needs\.reuse\.outputs\.green != 'true'/m.test(releaseWf) &&
           /needs: \[preflight, reuse, static, engine, browser, build-macos, build-windows\]\n[\s\S]{0,200}if: \$\{\{ !cancelled\(\) && !contains\(needs\.\*\.result, 'failure'\) && !contains\(needs\.\*\.result, 'cancelled'\) \}\}/.test(releaseWf),
-          "E2：同一提交在 main 上的 checks 已绿时，发布复用静态与浏览器两道门；引擎门与两个平台构建照跑；失败或取消照样不发布");
+          "E2：同一份代码（按树比）的 checks 已绿时，发布复用静态与浏览器两道门；引擎门与两个平台构建照跑；失败或取消照样不发布");
+        // 40.0: only a pull request's run to go by — what that run left out is exactly what the release still runs
+        const rm = /exclude: \$\{\{ needs\.reuse\.outputs\.green == 'pr' && fromJSON\('(.*)'\) \|\| fromJSON\('\[\]'\) \}\}/.exec(releaseWf);
+        const rx = rm ? JSON.parse(rm[1]) : [], off = new Set(ex.map((e) => asRow(e.group)));
+        const cut = new Set(rx.filter((e) => e.group).map((e) => asRow(e.group)));
+        assert(rx.some((e) => e.engine === "chromium" && !e.group) && rx.filter((e) => e.group).every((e) => e.engine === "webkit") &&
+          [...rows].filter((g) => !/"performance"/.test(g)).every((g) => cut.has(g) !== off.has(g)) && cut.size === rx.length - 1 && cut.size + off.size === 15,
+          "40.0：只有 PR 的检查可复用时，发布补跑 PR 没跑的 " + off.size + " 组 WebKit，一组不漏");
       }
       // v10-0-plan E4: every id in the page is one something uses — a script,
       // the stylesheet, the page's own aria-*/for, or a test. Twenty were

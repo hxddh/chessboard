@@ -11,6 +11,7 @@
  * @module i18n-en
  */
   export const CHESS_I18N_EN = {
+      "motif.drop": "Material lost in a few moves", "motif.win": "Missed win of material", "motif.missMate": "Missed mate", "motif.tempo": "Lost tempo",
       "motif.fork": "Fork",
       "motif.pin": "Pin",
       "motif.skewer": "Skewer",
@@ -61,6 +62,11 @@
       "go.r.seventyfive": "75 moves without a capture or pawn move",
       "go.r.file": "Result as recorded in the file",
       "pz.fb.best": "Best move!", "pz.fb.answered": "You saw the answer, so this one is not counted as solved", "pz.hintPiece": "Hint: move the ringed piece. Press again for the answer",
+      "pz.rf.w": "White", "pz.rf.b": "Black", "pz.rf.wait": "Watch the reply…", "pz.fb.again": "Watch again",
+      "pz.rf.mates": "{0} plays {1} and mates you", "pz.rf.soon": "{0} plays {1} and mates in a few moves", "pz.rf.stale": "{1} is stalemate",
+      "pz.rf.lost": "{0} plays {1}: you lost a {2}", "pz.rf.lostSoon": "{0} plays {1}, and you will lose a {2}", "pz.rf.turns": "{0} plays {1} and takes over",
+      "pz.rf.holds": "{0} plays {1} and holds", "pz.rf.less": "{0} plays {1}, and most of your advantage is gone", "pz.rf.noMate": "{0} plays {1}: no mate yet", "pz.rf.plain": "{0} would play {1}",
+      "pz.rf.drop": "After {0} your winning chance goes from {1}% to {2}%.",
       "pz.fb.keepGoing": "Right — keep going",
       "pz.fb.retry": "Think again",
       "pz.fb.streak": "{0} in a row",
@@ -412,7 +418,7 @@
       "pz.more": "More ways to practise", "pz.smart": "Pick for me",
       "pz.smart.review": "Review first: {0} still owed", "pz.smart.again": "Review: the one you just missed, again",
       "pz.smart.weak": "\u201c{0}\u201d is where you miss most",
-      "pz.smart.motif": "You keep missing {0}s — here is one",
+      "pz.smart.motif": "Often missed: {0} — here is one",
       "pz.drillAt": "This line: {0}/{1} moves", "pz.line": "Then", "pz.lineStart": "Start",
       "pz.smart.explore": "Trying \u201c{0}\u201d \u2014 barely touched yet",
       "pz.smart.rated": "A puzzle at your level ({0})", "pz.ratingOf": "Difficulty {0}", "rec.rating": "Puzzle rating", "rating.prov": "{0} (provisional)", "rating.provTag": "provisional", "pz.curveSoon": "{0} more to draw a curve", "tip.ratingProv": "Still provisional: a few more results and it settles", "aria.trendRating": "Puzzle rating trend", "tip.trendRating": "Your puzzle rating after each of the last 60 first attempts",
@@ -1077,8 +1083,6 @@
       "lm.nudge.capture": "Check which piece is the right target and whether it is defended",
       "lm.nudge.safe": "Pick a square where the piece cannot be captured",
       "act.practiceTheme": "Practise",
-      "pz.refuteMate1": "{0} allows mate in one with {1}",
-      "pz.refuteHang": "After {0}, the opponent can play {1}",
       "rt.playOn": "Play on from here",
       "rt.playOnToast": "Playing on against the engine from this move (unrated)",
       "rep.playLine": "Spar with book",

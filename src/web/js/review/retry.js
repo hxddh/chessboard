@@ -696,5 +696,5 @@ export function createRetry(d) {
     /** 28.0 M2: red refutation arrow & threatened squares for ply `i`, or empty shapes */
     causeShapes: (i) => { const ex = mistakeFacts(i); return ex ? ChessExplain.causeShapes(ex, gameAt(i).fen(), Chess) : { arrows: [], circles: [] }; },
     /** 19.0 T2: the motif the reason for ply `i` names, or null */
-    mistakeMotif: (i) => ChessExplain.explainMotif(mistakeFacts(i)), mistakeKey: (i) => ChessExplain.explainKey(mistakeFacts(i)) };
+    mistakeClass: (i) => ChessExplain.mistakeClassOf(mistakeFacts(i)), mistakeMotif: (i) => ChessExplain.explainMotif(mistakeFacts(i)), mistakeKey: (i) => ChessExplain.explainKey(mistakeFacts(i)) };
 }

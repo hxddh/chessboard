@@ -596,7 +596,7 @@ export async function run() {
       // whose value is 「3 · 2 · 1」, term lining up with term; spelling them out
       // as words is what the row is getting away from.
       ja: new Set(["act.fen", "hist.pgn", "live.pieceW", "ed.crK", "ed.crQ", "rv.marks",
-        "lm.tip2", "ui.dot", "rv.dot", "ui.pair", "pz.catNo", "lib.sfPlayer",
+        "pz.rf.w", "lm.tip2", "ui.dot", "rv.dot", "ui.pair", "pz.catNo", "lib.sfPlayer",
         // the strongest rung (v9-0-plan S6): 全力 is the Japanese word too —
         // the ja persona lines said 「全力の Stockfish」 before it was a name
         "diff.extreme",

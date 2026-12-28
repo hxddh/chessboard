@@ -206,6 +206,15 @@ export const BUNDLE_BUDGET = 942990;
  * `void 0`, shorter conditionals).
  */
 export const MINIFY = { minifyWhitespace: true, minifySyntax: true, minifyIdentifiers: false };
+/**
+ * 40.0: bundle.js alone is also shipped with short local names (−140 KB; the
+ * chunks keep theirs). What the names were for is kept another way:
+ *   - a stack trace from a player's machine is read with the map of the tag it
+ *     came from — `node scripts/bundle.mjs --map=out.map`, same bytes, same map;
+ *   - the checks that look for a declaration by name read the named form of
+ *     the same graph, `build({ names: true })`, which is never written out.
+ */
+export const SHIP = { ...MINIFY, minifyIdentifiers: true };
 
 /**
  * Load esbuild, or explain how to get it.
@@ -286,14 +295,9 @@ function lessonsIndexPlugin() {
   };
 }
 
-export async function build({ write = true, minify = true } = {}) {
-  const esbuild = await loadEsbuild();
-  // Until 8.0 this was `minify: false`: a desktop app loading from disk, and
-  // a stack trace that points at real source. MINIFY keeps the second (the
-  // names survive) and drops what the first never needed. `minify: false` is
-  // still here for scripts/measure-boot.mjs's before/after (v8-1-plan F2).
-  const min = minify ? MINIFY : {};
-  const r = await esbuild.build({
+/** The first paint's options: `names` keeps every identifier, `map` adds the source map. */
+function bundleOptions(shape, map) {
+  return {
     entryPoints: [ENTRY],
     bundle: true,
     plugins: [lessonsIndexPlugin()],
@@ -302,11 +306,28 @@ export async function build({ write = true, minify = true } = {}) {
     target: ["chrome111", "safari16.4"],
     charset: "utf8",
     legalComments: "inline",
-    ...min,
+    ...shape,
+    ...(map ? { sourcemap: "external", outfile: OUT } : {}),
     write: false,
     logLevel: "silent",
-  });
+  };
+}
+/** The source map of the shipped bundle.js, for reading a stack trace (40.0). */
+export async function bundleMap() {
+  const r = await (await loadEsbuild()).build(bundleOptions(SHIP, true));
+  return r.outputFiles.find((f) => f.path.endsWith(".map")).text;
+}
+
+export async function build({ write = true, minify = true, names = false } = {}) {
+  const esbuild = await loadEsbuild();
+  // Until 8.0 this was `minify: false`: a desktop app loading from disk, and
+  // a stack trace that points at real source. SHIP keeps the second by its map
+  // (--map) and drops what the first never needed. `minify: false` is
+  // still here for scripts/measure-boot.mjs's before/after (v8-1-plan F2).
+  const min = minify ? MINIFY : {};
+  const r = await esbuild.build(bundleOptions(minify ? (names ? MINIFY : SHIP) : {}));
   const text = r.outputFiles[0].text;
+  if (names) return text; // for reading, never for shipping
   if (write) fs.writeFileSync(OUT, text);
   for (const c of CHUNKS) {
     const cr = await esbuild.build({
@@ -418,6 +439,8 @@ if (runDirectly) {
   const kb = (t) => (Buffer.byteLength(t, "utf8") / 1024).toFixed(1);
   console.log(`bundle.js: ${kb(text)} KB` +
     CHUNKS.map((c) => `, ${path.basename(c.out)}: ${kb(fs.readFileSync(path.join(root, c.out), "utf8"))} KB`).join(""));
+  const map = process.argv.find((x) => x.startsWith("--map="));
+  if (map) fs.writeFileSync(path.resolve(map.slice(6)), await bundleMap());
   if (process.argv.includes("--check")) {
     const again = await build({ write: false });
     if (again !== text) { console.error("构建不是幂等的"); process.exit(1); }

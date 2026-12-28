@@ -6,7 +6,7 @@
 import fs from "fs";
 import path from "path";
 import vm from "vm";
-import { compileModuleSync, CHUNKS, build, BUNDLE_BUDGET } from "../bundle.mjs";
+import { compileModuleSync, CHUNKS, build, bundleMap, BUNDLE_BUDGET } from "../bundle.mjs";
 import { assert, root, loadModule } from "./harness.mjs";
 
 export async function run() {
@@ -21,7 +21,9 @@ export async function run() {
     // Build first: bundle.js and the chunks are generated and gitignored, so a
     // fresh checkout (CI) has neither, and this block reads both. compileModuleSync
     // elsewhere in this file compiles single modules, which does not produce them.
-    const bundleSrc = await build({ write: true });
+    const shipped = await build({ write: true });
+    // 40.0: what ships has short local names; what is in it is asked of the same graph with its names kept
+    const bundleSrc = await build({ write: false, names: true });
     const syncSrc = fs.readFileSync(path.join(root, "scripts/sync-dist.mjs"), "utf8");
     for (const c of CHUNKS) {
       const out = path.join(root, c.out);
@@ -55,7 +57,7 @@ export async function run() {
     // The first-paint budget (bundle.mjs BUNDLE_BUDGET), and it is a line, not
     // a one-time measurement: one static import of a chunk's module and
     // esbuild inlines it again without a word. Minified bytes (v8-1-plan F2).
-    const bundleBytes = Buffer.byteLength(bundleSrc, "utf8");
+    const bundleBytes = Buffer.byteLength(shipped, "utf8");
     console.log("  bundle.js " + bundleBytes + " bytes minified (budget " + BUNDLE_BUDGET + ")");
     assert(bundleBytes <= BUNDLE_BUDGET,
       "bundle.js stays within the first-paint budget (" + bundleBytes + (bundleBytes <= BUNDLE_BUDGET ? " ≤ " : " > ") + BUNDLE_BUDGET + " bytes)");
@@ -143,6 +145,12 @@ export async function run() {
     const BUNDLE_BYTES_310 = 750000;
     assert(bundleBytes <= BUNDLE_BYTES_310,
       "31.0: bundle.js stays within 750,000 bytes (" + bundleBytes + (bundleBytes <= BUNDLE_BYTES_310 ? " ≤ " : " > ") + BUNDLE_BYTES_310 + " bytes)");
+    // 40.0: short local names in bundle.js (bundle.mjs SHIP) — 749,612 → 609,600
+    // bytes with the same code. The new line leaves that release room to be
+    // written in and still takes 100 KB off the old one.
+    const BUNDLE_BYTES_400 = 650000;
+    assert(bundleBytes <= BUNDLE_BYTES_400,
+      "40.0: bundle.js stays within 650,000 bytes (" + bundleBytes + (bundleBytes <= BUNDLE_BYTES_400 ? " ≤ " : " > ") + BUNDLE_BYTES_400 + " bytes)");
     {
       const read = (f) => fs.readFileSync(path.join(root, "src/web/js", f), "utf8");
       assert(!/function learnMove\(/.test(bundleSrc) && !/function drawMoveAxis\(/.test(bundleSrc) && !/function playerSummary\(/.test(bundleSrc),
@@ -166,7 +174,7 @@ export async function run() {
     // history is what the rule is checked against.
     {
       const LINES = [["15.0", BUNDLE_BYTES_150], ["17.0", BUNDLE_BYTES_170], ["19.0", BUNDLE_BYTES_190],
-        ["25.0", BUNDLE_BYTES_250], ["25.2", BUNDLE_BYTES_252], ["26.0", BUNDLE_BYTES_260], ["29.0", BUNDLE_BYTES_290], ["30.0", BUNDLE_BYTES_300], ["31.0", BUNDLE_BYTES_310]];
+        ["25.0", BUNDLE_BYTES_250], ["25.2", BUNDLE_BYTES_252], ["26.0", BUNDLE_BYTES_260], ["29.0", BUNDLE_BYTES_290], ["30.0", BUNDLE_BYTES_300], ["31.0", BUNDLE_BYTES_310], ["40.0", BUNDLE_BYTES_400]];
       const up = LINES.filter((l, i) => i > 0 && l[1] > LINES[i - 1][1]).map((l) => l[0]);
       assert(up.length === 0, "26.0: the first-paint line only comes down, release by release (" + LINES.map((l) => l[0] + " " + l[1]).join(" → ") + ")" + (up.length ? " — raised in " + up.join(", ") : ""));
       assert(BUNDLE_BYTES_252 - BUNDLE_BYTES_310 >= 20000 && BUNDLE_BUDGET >= BUNDLE_BYTES_150,
@@ -193,9 +201,14 @@ export async function run() {
     // now; their games and Chinese notes were 22 KB of first-paint code
     assert(!bundleSrc.includes("anderssen-dufresne-1852") && !/from "\.\.\/classics\.js"/.test(fs.readFileSync(path.join(root, "src/web/js/trainer/lessons.js"), "utf8")),
       "25.2: the classics are not in bundle.js — trainer/lessons.js fills its catalog from the chunk");
-    // …minified without renaming: a player's stack trace still names the code
-    assert(/\bfunction createSettingsUI\(/.test(bundleSrc) && !/\n\s{2,}\S/.test(bundleSrc.slice(0, 20000)),
-      "F2: bundle.js is minified (no indented lines) and keeps its identifiers (createSettingsUI)");
+    // …minified, and a player's stack trace is still readable: the tag's own map names the code
+    {
+      const map = JSON.parse(await bundleMap());
+      assert(!/\n\s{2,}\S/.test(shipped.slice(0, 20000)) && fs.readFileSync(path.join(root, "src/web/js/bundle.js"), "utf8") === shipped,
+        "F2: bundle.js is minified (no indented lines), and what is on disk is the shipped form");
+      assert(map.names.includes("createSettingsUI") && map.sources.some((f) => /settings-ui\.js$/.test(f)) && /\bfunction createSettingsUI\(/.test(bundleSrc),
+        "40.0: its map (bundle.mjs --map) names the code — createSettingsUI, settings-ui.js");
+    }
 
     // The boot chunk is the one index.html loads, and it loads before the
     // bundle — that order is the whole reason the first frame is in the right

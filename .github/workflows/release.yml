@@ -98,19 +98,32 @@ jobs:
     outputs:
       green: ${{ steps.find.outputs.green }}
     steps:
-      - name: a green checks run on this commit's push to main?
+      # 40.0: …or of the same files. A squash merge makes a new commit of the
+      # tree its pull request's head had, and a release started right after it
+      # found no run on that commit and ran all of it a second time. So: by
+      # tree. A pull request's run leaves seven WebKit groups out (checks.yml's
+      # `exclude`); with only that one to go by the answer is `pr`, and those
+      # seven run here. The head's tree is main's now only if main had nothing
+      # the head lacked, so what that run checked out was this tree too.
+      - name: a green checks run on this commit's files?
         id: find
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          n=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/checks.yml/runs?head_sha=${SHA}&event=push&status=success&per_page=1" --jq '.total_count' || echo 0)
-          if [ "${n:-0}" -gt 0 ]; then echo "green=true" >> "$GITHUB_OUTPUT"; echo "checks.yml is green on ${SHA}: static and browser gates reused"; else echo "green=false" >> "$GITHUB_OUTPUT"; fi
+          tree=$(gh api "repos/${GITHUB_REPOSITORY}/git/commits/${SHA}" --jq '.tree.sha')
+          runs=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/checks.yml/runs?status=success&per_page=100" \
+            --jq ".workflow_runs[] | select(.head_commit.tree_id == \"${tree}\" and .head_repository.full_name == \"${GITHUB_REPOSITORY}\") | .event" || echo "")
+          if [ -z "$tree" ] || [ -z "$runs" ]; then green=false
+          elif grep -qvx pull_request <<< "$runs"; then green=true
+          else green=pr; fi
+          echo "green=${green}" >> "$GITHUB_OUTPUT"
+          echo "checks.yml on tree ${tree}: ${green}"
 
   static:
     needs: reuse
-    if: needs.reuse.outputs.green != 'true'
+    if: needs.reuse.outputs.green == 'false'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -275,6 +288,8 @@ jobs:
             suites: scripts/test-layout-e2e.mjs
             shard: 5/5
             timeout: 40
+        # 40.0: with a pull request's run to go by, only what it left out
+        exclude: ${{ needs.reuse.outputs.green == 'pr' && fromJSON('[{"engine":"chromium"},{"engine":"webkit","group":{"name":"sound + shell","suites":"scripts/test-audio-e2e.mjs scripts/test-shell-e2e.mjs","timeout":15}},{"engine":"webkit","group":{"name":"trainer","suites":"scripts/test-trainer-e2e.mjs","timeout":15}},{"engine":"webkit","group":{"name":"review + engine + endgames","suites":"scripts/test-review-e2e.mjs scripts/test-engine-e2e.mjs scripts/test-endgames-e2e.mjs","timeout":20}},{"engine":"webkit","group":{"name":"engine flows 1/2","suites":"scripts/test-engine-flows-e2e.mjs","shard":"1/2","timeout":20}},{"engine":"webkit","group":{"name":"engine flows 2/2","suites":"scripts/test-engine-flows-e2e.mjs","shard":"2/2","timeout":20}},{"engine":"webkit","group":{"name":"persistence","suites":"scripts/test-persist-e2e.mjs","timeout":25}},{"engine":"webkit","group":{"name":"game library","suites":"scripts/test-library-e2e.mjs","timeout":30}},{"engine":"webkit","group":{"name":"explorer + sync + repertoire","suites":"scripts/test-explorer-e2e.mjs scripts/test-sync-e2e.mjs scripts/test-repertoire-e2e.mjs scripts/test-selftest-e2e.mjs scripts/test-loops-e2e.mjs","timeout":20}}]') || fromJSON('[]') }}
         # v8-0-plan F2: the per-move cost gate reads a CDP metric, so it is
         # one Chromium job rather than a group on both engines — `include`
         # with a group no combination has adds exactly that one job

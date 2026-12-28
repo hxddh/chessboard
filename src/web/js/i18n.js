@@ -41,6 +41,7 @@ import { LANG_IDS, LANG_NAMES, FALLBACK_LANG, detectLang as detectFrom } from ".
 
   const DICT = {
     "zh-CN": {
+      "motif.drop": "几步内丢子", "motif.win": "漏掉能赢的子", "motif.missMate": "漏掉杀棋", "motif.tempo": "白丢一步",
       "motif.fork": "捉双",
       "motif.pin": "牵制",
       "motif.skewer": "串击",
@@ -91,6 +92,11 @@ import { LANG_IDS, LANG_NAMES, FALLBACK_LANG, detectLang as detectFrom } from ".
       "go.r.seventyfive": "75 回合无吃子无动兵",
       "go.r.file": "棋谱里记录的结果",
       "pz.fb.best": "最佳着！", "pz.fb.answered": "看过答案，这题不算解出", "pz.hintPiece": "提示：动亮圈里的这个子。再按一次看答案",
+      "pz.rf.w": "白", "pz.rf.b": "黑", "pz.rf.wait": "看看对方怎么应…", "pz.fb.again": "再看一遍",
+      "pz.rf.mates": "{0}走 {1} 就将死你了", "pz.rf.soon": "{0}走 {1}，几步之内就能将死你", "pz.rf.stale": "走 {1} 就逼和了",
+      "pz.rf.lost": "{0}走 {1}，你丢了{2}", "pz.rf.lostSoon": "{0}走 {1}，接下来你会丢{2}", "pz.rf.turns": "{0}走 {1}，反而占了上风",
+      "pz.rf.holds": "{0}走 {1} 就化解了", "pz.rf.less": "{0}走 {1}，优势就小多了", "pz.rf.noMate": "{0}走 {1}，还没将死", "pz.rf.plain": "{0}会走 {1}",
+      "pz.rf.drop": "你走 {0} 之后，胜率从 {1}% 掉到 {2}%。",
       "pz.fb.keepGoing": "对了，接着走",
       "pz.fb.retry": "再想想",
       "pz.fb.streak": "连对 {0} 题",
@@ -1110,8 +1116,6 @@ import { LANG_IDS, LANG_NAMES, FALLBACK_LANG, detectLang as detectFrom } from ".
       "lm.nudge.capture": "找对目标子再吃，留意有没有防守",
       "lm.nudge.safe": "换一个不会被对方白吃的格子",
       "act.practiceTheme": "接着练",
-      "pz.refuteMate1": "{0} 会被对方 {1} 一步将死",
-      "pz.refuteHang": "{0} 之后对方可以直接 {1}",
       "rt.playOn": "从这步接着下",
       "rt.playOnToast": "从这一步继续人机对练（不计等级分）",
       "rep.playLine": "按谱过招",

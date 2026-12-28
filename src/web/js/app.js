@@ -21,7 +21,8 @@ import { ChessLazy } from "./lazy-content.js";
 import { ChessPreview } from "./preview.js";
 import { TimeControl } from "./time-control.js";
 import { createOpponentsLazy } from "./opponents-lazy.js";
-import { gameOf, seedOf } from "./level.js";
+import { gameOf, puzzleOf, seedOf } from "./level.js";
+import { fitName } from "./fit-name.js";
 import { ChessPgn } from "./pgn.js";
 import { wireCopyMenu, pgnTo } from "./copy-menu.js";
 import { ChessPgnParser } from "./pgn-parser.js";
@@ -222,7 +223,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     // the whole of a puzzle session, and the opponent's reply was never said
     // (7.6). The trainer's number comes from its FEN — a puzzle starts
     // mid-game, and its history only holds the moves played since.
-    const tg = store.session.mode === "puzzle" && store.session.puzzle ? store.session.puzzle.g
+    const tg = store.session.mode === "puzzle" && store.session.puzzle ? (store.session.puzzle.demo || store.session.puzzle).g
       : store.session.mode === "learn" && store.session.learn ? store.session.learn.g : null;
     if (tg) {
       const last = tg.history().slice(-1)[0];
@@ -1298,6 +1299,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     const cutAt = hit ? hit[1].search(/[:：]/) : -1;
     const parts = !hit ? [] : [["ol-eco", hit[0]], ["ol-name", cutAt < 0 ? hit[1] : hit[1].slice(0, cutAt)], ["ol-var", cutAt < 0 ? "" : hit[1].slice(cutAt + 1).trim()]];
     el.replaceChildren(...parts.map(([c, s]) => { const n = document.createElement("span"); n.className = c; n.textContent = n.title = s; return n; }).flatMap((n) => [n, "\n"])); // the line breaks are for whoever copies it
+    fitName(el); // 40.0
   }
 
   /** localised promotion piece names — read through t() so a language switch
@@ -1358,6 +1360,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     dailyJump: (s) => dailyJump(s),
     dailyStepIsHere: (s) => dailyStepIsHere(s),
     renderPuzzleTally: () => renderPuzzleTally(), goHome: () => Shell.go("home"), playNext: () => { switchMode("ai"); requestNewGame({ again: true }); },
+    level: () => { const s = loadStats(); return s && s.rating ? puzzleOf(s.rating.r) : NaN; }, // 40.0: NaN without a rating
     // the opponent sits 300 below the placed puzzle rating: a puzzle rating runs ahead of a whole game's
     onPlaced: (r) => { const o = placeOpponent(r); runOnboarding(r); return o; }, // 34.0: and its result is a page
   });
@@ -1448,7 +1451,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   // v8-0-plan A4: the key moments and 从错误中学 live in review/moments.js, a chunk
   const Moments = createMomentsLazy({ doc: document, store, youSide, t, tf, tdot, sideName, analysisFor, sanHistory, startFen, boardMoveNo, draw, said,
     setViewIndex, writeSan, inModal, Retry, Review: ChessReview, result: () => gameResultToken(), LESSONS, lessonText, openLesson: (i) => { store.session.learnState.last = i; Shell.openTrain("course"); if (store.session.learn && store.session.learn.li !== i) startLesson(i); }, // 9.0 M2: the summary speaks as the game's opponent
-    oppName: () => { const o = store.game.opp; return OppUI.strip(o ? o.diff : store.session.difficulty, o ? o.style : store.session.personaId).name; }, momentLine: (ply, guess) => TodayUI.momentLine(ply, guess), loadStats: () => loadStats(), gameAt, playFrom: (o) => GameCtl.playFrom(o),
+    oppName: () => { const o = store.game.opp; return OppUI.strip(o ? o.diff : store.session.difficulty, o ? o.style : store.session.personaId).name; }, momentLine: (ply, guess) => TodayUI.momentLine(ply, guess), loadStats: () => loadStats(), gameAt, playFrom: (o) => GameCtl.playFrom(o), again: PuzzlesUI.Again,
     // 39.0: 「你是哪一方」, answered: the board turns to that side, and the name is not asked about again this session
     names: () => { const h = game.header(), n = (k) => (h[k] && h[k] !== "?" ? h[k] : ""); return { w: n("White"), b: n("Black") }; },
     claim: async (side, name) => {

@@ -11,6 +11,7 @@
  * @module i18n-ja
  */
   export const CHESS_I18N_JA = {
+      "motif.drop": "数手先の駒損", "motif.win": "駒得の見落とし", "motif.missMate": "詰みの見落とし", "motif.tempo": "手損",
       "motif.fork": "フォーク",
       "motif.pin": "ピン",
       "motif.skewer": "串刺し",
@@ -61,6 +62,11 @@
       "go.r.seventyfive": "75 手のあいだ駒取りもポーンの動きもなし",
       "go.r.file": "棋譜に記録された結果",
       "pz.fb.best": "最善手！", "pz.fb.answered": "答えを見たので、この問題は解いた数に入りません", "pz.hintPiece": "ヒント：丸で囲んだ駒を動かします。もう一度押すと答え",
+      "pz.rf.w": "白", "pz.rf.b": "黒", "pz.rf.wait": "相手の応手を見てみましょう…", "pz.fb.again": "もう一度見る",
+      "pz.rf.mates": "{0}に {1} と詰まされます", "pz.rf.soon": "{0}が {1} と指すと、数手で詰まされます", "pz.rf.stale": "{1} はステイルメイトです",
+      "pz.rf.lost": "{0}に {1} と指され、{2}を失いました", "pz.rf.lostSoon": "{0}に {1} と指され、このあと{2}を失います", "pz.rf.turns": "{0}が {1} と指すと、形勢は逆転します",
+      "pz.rf.holds": "{0}は {1} で受かります", "pz.rf.less": "{0}に {1} と指され、優勢の大半が消えます", "pz.rf.noMate": "{0}は {1}。まだ詰んでいません", "pz.rf.plain": "{0}は {1} と指します",
+      "pz.rf.drop": "{0} のあと、勝率は {1}% から {2}% に下がります。",
       "pz.fb.keepGoing": "正解、続けましょう",
       "pz.fb.retry": "もう一度考えよう",
       "pz.fb.streak": "{0} 問連続正解",
@@ -1077,8 +1083,6 @@
       "lm.nudge.capture": "狙う駒と守りがあるかどうかを確かめましょう",
       "lm.nudge.safe": "相手にただで取られないマスを選びましょう",
       "act.practiceTheme": "続けて練習",
-      "pz.refuteMate1": "{0} だと相手に {1} で 1 手メイトされます",
-      "pz.refuteHang": "{0} のあと相手に {1} と取られます",
       "rt.playOn": "この手から続けて指す",
       "rt.playOnToast": "この局面からエンジンと練習対局を続けます（レーティング対象外）",
       "rep.playLine": "定跡書で対局",

@@ -287,13 +287,22 @@ export function createPuzzleModes(d) {
    * from a 2295 puzzle back to a built-in one of 1900 at most. -1: none left.
    */
   function nearestIdx(list, except) {
-    const r = seenRating().r;
-    let best = -1;
-    list.forEach((p, i) => {
-      if (i === except || store.session.puzzleState.solved[p.id]) return;
-      if (best < 0 || Math.abs(puzzleRating(p).r - r) < Math.abs(puzzleRating(list[best]).r - r)) best = i;
-    });
-    return best;
+    const r = seenRating().r, was = store.session.pzSeen || (store.session.pzSeen = new Set());
+    // 40.0: and not one passed over this sitting — with only the puzzle on the
+    // board left out, 下一题 without an answer went back and forth between the
+    // two nearest. Once every one has been passed, they come round again.
+    const pick = (fresh) => {
+      let best = -1;
+      list.forEach((p, i) => {
+        if (i === except || store.session.puzzleState.solved[p.id] || (fresh && was.has(p.id))) return;
+        if (best < 0 || Math.abs(puzzleRating(p).r - r) < Math.abs(puzzleRating(list[best]).r - r)) best = i;
+      });
+      return best;
+    };
+    const next = pick(true);
+    if (next >= 0) return next;
+    for (const p of list) was.delete(p.id);
+    return pick(false);
   }
 
   /** Put group `g` on the board: startTheme's flow, over the group's bands. */
@@ -853,5 +862,5 @@ export function createPuzzleModes(d) {
     };
   }
 
-  return { lcPool, themeList, startTheme, groupList, groupCount, startGroup, goGroup, nearestIdx, rateThemes, runSolved, runMissed, runAnswer, endRun, parkRun, unparkRun, render, wire, closeThemes, startRun, finishRun, startPlacement, resumePlacement, goTheme };
+  return { groupStartIdx, lcPool, wantBand, withIndex, seenRating, themeList, startTheme, groupList, groupCount, startGroup, goGroup, nearestIdx, rateThemes, runSolved, runMissed, runAnswer, endRun, parkRun, unparkRun, render, wire, closeThemes, startRun, finishRun, startPlacement, resumePlacement, goTheme };
 }

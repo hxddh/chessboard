@@ -32,10 +32,10 @@ import { ChessReviewPass } from "../review-pass.js";
 import { ChessPgnParser } from "../pgn-parser.js";
 import { ChessTree } from "../game-tree.js";
 import { ChessSrs } from "../srs.js";
-import { ChessExplain } from "../explain.js";
+import { ChessExplain, MISTAKE_KINDS } from "../explain.js";
 import { motifOf } from "../motif.js";
 import { tdot } from "../tdot.js";
-import { phaseLetter } from "../game-misses.js";
+import { phaseLetter, MX_RULE } from "../game-misses.js";
 import { playedAt } from "../learner.js";
 import { humanEngine } from "../human-lazy.js";
 import { shown } from "../scale.js";
@@ -479,7 +479,7 @@ export function createAnalysis(d) {
     const line = pvs ? ChessExplain.lineAfter(pvs, pass.sans, i) : (pass.bests && pass.bests[i + 1] ? [pass.bests[i + 1]] : null);
     return ChessExplain.mistakeMotifOf({
       fen: pass.fens[i], played: pass.sans[i], best: pass.bests && pass.bests[i],
-      bestLine: pvs ? pvs[i] : null, line,
+      bestLine: pvs ? pvs[i] : null, line, far: pass.far && pass.far[i],
       evalBefore: pass.scalars && pass.scalars[i], evalAfter: pass.scalars && pass.scalars[i + 1],
     }, Chess);
   }
@@ -492,8 +492,8 @@ export function createAnalysis(d) {
       let m = ChessExplain.mistakeMotifOf({
         fen: c.fen, played: c.played, best: c.solution && c.solution[0], bestLine: c.pv || null, line: ref,
       }, Chess);
-      if (!m && c.solution && c.solution[0]) {
-        try { m = motifOf(c.fen, c.solution[0], Chess); } catch (_) { m = null; }
+      if ((!m || MISTAKE_KINDS.includes(m)) && c.solution && c.solution[0]) {
+        try { m = motifOf(c.fen, c.solution[0], Chess) || m; } catch (_) { /* the class stands */ }
       }
       if (m) c.motif = m;
     }
@@ -567,7 +567,7 @@ export function createAnalysis(d) {
     const f = factsOf({ side: store.session.humanColor, outcome: rec.result, scalars: an.scalars, tags: an.tags, fen: baseGame().fen(), clk: sanHistory().map((_, i) => { const s = clockAt(i); return s == null ? null : Math.round(s); }) });
     if (f && f.hi != null) { rec.hi = f.hi; rec.lo = f.lo; }
     if (f && f.clocked) rec.ck = [f.press.n, f.press.b, f.calm.n, f.calm.b];
-    if (Array.isArray(mx)) rec.mx = mx;
+    if (Array.isArray(mx)) { rec.mx = mx; rec.mv = MX_RULE; }
     saveStats(s);
     renderStats();
   }

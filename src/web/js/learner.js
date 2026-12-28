@@ -30,7 +30,7 @@
  * A chunk's (trainer/coach.js, me-page.js), not the first paint's.
  * @module learner
  */
-import { missesOf, phaseOf } from "./game-misses.js";
+import { missesOf, phaseOf, NEW_KINDS } from "./game-misses.js";
 
 /**
  * When a game was played: its PGN `Date` (local noon — trainer/today.js
@@ -58,7 +58,7 @@ export function series(list) {
   const out = [];
   (list || []).forEach((g, i) => {
     const r = g && g.an && g.side ? missesOf(g) : null;
-    if (r) out.push({ t: playedAt(g), t2: Number(g.t) || 0, i, moves: r.moves, miss: r.miss });
+    if (r) out.push({ t: playedAt(g), t2: Number(g.t) || 0, i, moves: r.moves, miss: r.miss, kinds: r.kinds });
   });
   return out.sort((a, b) => a.t - b.t || a.t2 - b.t2 || a.i - b.i);
 }
@@ -66,6 +66,7 @@ export function series(list) {
 /** One window's totals: games, the player's moves, mistakes by motif and by phase. */
 function windowOf(games) {
   const w = { games: games.length, moves: 0, motif: {}, phase: { opening: 0, middle: 0, end: 0 } };
+  w.kinds = games.every((g) => g.kinds);
   for (const g of games) {
     w.moves += g.moves;
     for (const m of g.miss) {
@@ -75,6 +76,9 @@ function windowOf(games) {
   }
   return w;
 }
+
+/** 40.0: may `motif` be counted over these windows — were all their games classed with it (game-misses.js MX_RULE)? */
+const counts = (motif, ...ws) => !NEW_KINDS.includes(motif) || ws.every((w) => w && w.kinds);
 
 /** Mistakes per 100 of the player's moves. */
 const per100 = (n, moves) => (moves ? (n * 100) / moves : 0);
@@ -114,7 +118,7 @@ export function model(list, floor) {
   const keys = [...new Set(Object.keys(recent.motif).concat(Object.keys(prior.motif)))];
   out.motifs = keys.map((k) => {
     const rn = recent.motif[k] || 0, pn = prior.motif[k] || 0;
-    const better = wentDown(prior, recent, pn, rn);
+    const better = counts(k, prior, recent) && wentDown(prior, recent, pn, rn);
     return { motif: k, recent: rn, prior: pn, rate: per100(rn, recent.moves), better, still: rn >= 2 && !better };
   }).sort((a, b) => b.recent - a.recent || b.prior - a.prior || (a.motif < b.motif ? -1 : 1));
   return out;
@@ -147,7 +151,7 @@ export function better(m, motif) {
  * @returns {{before: [number, number], after: [number, number]}|null} null below the floor
  */
 export function trend(m, motif) {
-  if (!m || !m.enough) return null;
+  if (!m || !m.enough || !counts(motif, m.prior, m.recent)) return null;
   return { before: [m.prior.games, m.prior.motif[motif] || 0], after: [m.recent.games, m.recent.motif[motif] || 0] };
 }
 
@@ -189,7 +193,7 @@ export function trends(m, motifs) {
     if (!pn && !rn) return;
     out.push({ kind, key, before: [p.games, pn], after: [r.games, rn], dir: direction([p.games, pn, p.moves], [r.games, rn, r.moves]) });
   };
-  for (const k of motifs || []) add("motif", k, p.motif[k] || 0, r.motif[k] || 0);
+  for (const k of motifs || []) if (counts(k, p, r)) add("motif", k, p.motif[k] || 0, r.motif[k] || 0);
   for (const k of ["opening", "end"]) add("phase", k, p.phase[k], r.phase[k]);
   return out;
 }
@@ -200,7 +204,7 @@ export function trends(m, motifs) {
  * @returns {{games: number, n: number}|null}
  */
 export function recentOf(m, motif) {
-  if (!m || m.recent.games < m.half) return null;
+  if (!m || m.recent.games < m.half || !counts(motif, m.recent)) return null;
   return { games: m.recent.games, n: m.recent.motif[motif] || 0 };
 }
 

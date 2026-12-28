@@ -23,6 +23,15 @@
  * @module game-misses
  */
 
+/**
+ * 40.0: the rule a game's mistakes were classed by (`mv` beside `mx` and
+ * `motifs`; none before 40.0, which had no class for what follows). A count
+ * of one of NEW_KINDS over games classed by the old rule reads low, so
+ * nothing compares or totals one across them.
+ */
+export const MX_RULE = 2;
+export const NEW_KINDS = ["drop", "win", "missMate", "tempo", "mateThreat"];
+
 /** Phase boundaries by full-move number, for the per-phase split (library.js's since 7.0). */
 export const OPENING_UNTIL = 12;
 export const MIDDLE_UNTIL = 32;
@@ -94,7 +103,7 @@ export function missesOf(g) {
   // Black's ply 0 and White's ply 1 in the same move
   const moveNo = (i) => s.moveNo + Math.floor((i + (s.first === "b" ? 1 : 0)) / 2);
   const motifAt = new Map((mx || []).map((x) => [x[0], typeof x[1] === "string" && x[1] ? x[1] : null]));
-  const out = { moves: 0, miss: [] };
+  const out = { moves: 0, miss: [], kinds: an.mv >= MX_RULE };
   const plies = tags.length || (mx ? Number(g.plies) || 0 : 0);
   for (let i = 0; i < plies; i++) {
     if (!mine(i)) continue;

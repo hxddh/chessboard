@@ -11,7 +11,7 @@ import { spawnSync } from "child_process";
 import { loadAppModules, ROOT } from "./lib/app-module.mjs";
 import { gate, positionGate, mirrorLine } from "./lib/puzzle-gate.mjs";
 import { THEMES, themeContext, verifyThemes } from "./lib/puzzle-themes.mjs";
-import { CHUNKS, lichessChunks } from "./bundle.mjs";
+import { CHUNKS, lichessChunks, build } from "./bundle.mjs";
 import {
   parseCsv, runPipeline, convert, mirrorFen, mirrorUci, mapThemes, categoryOf, THEME_MAP, themeKey, bandOf, seededRng,
   admissible, cellOf, qualityKey, createPools, selectPuzzles, encodeRow,
@@ -653,7 +653,7 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
   // the index is not in the main bundle: it rides in chunk-mined.js. Located
   // by its binding, not by how esbuild spaces it: the output is minified
   // (v8-1-plan F2), identifiers kept, and a renamed copy (LC_INDEX2) counts.
-  const bundled = fs.readFileSync(path.join(ROOT, "src/web/js/bundle.js"), "utf8");
+  const bundled = await build({ write: false, names: true }); // 40.0: the shipped one has short names
   const minedChunk = fs.readFileSync(path.join(ROOT, "src/web/js/chunk-mined.js"), "utf8");
   const LC_INDEX_DECL = /\bLC_INDEX\d*\s*=\s*\{/;
   assert(!LC_INDEX_DECL.test(bundled) && LC_INDEX_DECL.test(minedChunk), "the Lichess index is in chunk-mined.js, not in bundle.js");

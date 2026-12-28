@@ -16,6 +16,7 @@
  * first paint.
  * @module review/lesson
  */
+import { MX_RULE, NEW_KINDS } from "../game-misses.js";
 import { isMissed } from "./show-line.js";
 import { thrownEnding } from "./thrown.js";
 
@@ -164,14 +165,26 @@ export function createLesson(d) {
         out.push([L("when"), n > 1 ? L("dn", [n]) : L("d" + n)]);
       }
     }
-    const motif = ply == null ? null : Retry.mistakeMotif(ply);
+    const motif = ply == null ? null : Retry.mistakeClass(ply);
     if (motif && loadStats) {
       const now = new Date(), first = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
       let n = 0;
-      for (const g of loadStats().games || []) if (g.t >= first && Array.isArray(g.mx)) n += g.mx.filter((x) => Array.isArray(x) && x[1] === motif).length;
+      for (const g of loadStats().games || []) if (g.t >= first && Array.isArray(g.mx)) if (NEW_KINDS.includes(motif) && !(g.mv >= MX_RULE)) { n = 0; break; } else n += g.mx.filter((x) => Array.isArray(x) && x[1] === motif).length;
       if (n) out.push([L("month"), L("nth", [n])]);
     }
     return out;
+  }
+
+  /**
+   * 40.0: three more of the same kind (trainer/again.js), or null where no
+   * puzzle practises this mistake. What the line on the board shows stands in
+   * for a class the sentence did not have.
+   */
+  function practice(ply) {
+    if (ply == null || !d.again) return null;
+    const f = Retry.mistakeFacts(ply) || {}, head = kindAt(ply).head, best = (Retry.retryFacts(ply) || {}).better || f.better;
+    const cls = Retry.mistakeClass(ply) || { lost: "drop", soon: "drop", free: "win", freeMan: "win", mated: "mateThreat", missMate: "missMate" }[head];
+    return cls ? d.again.offer(cls, { mate: cls === "mateThreat" ? f.refute && f.refute.mate : best && best.mate, takes: !!best && /x/.test(best.san || "") }) : null;
   }
 
   /** The two places it draws in: over the review, and the foot of the panel. */
@@ -210,7 +223,7 @@ export function createLesson(d) {
     if (sec.dataset.lesson !== want) sec.dataset.lesson = want;
     const ply = r ? r.ply : state.main;
     const goAgain = el("go-again"), dup = !!goAgain && !goAgain.hidden && !el("go-card").hidden;
-    const key = JSON.stringify([want, dup, ply, state.extra, r && [r.verdict, r.tried, r.later], store.ui.langId, step === "end" && ledger(ply),
+    const key = JSON.stringify([want, dup, ply, state.extra, r && [r.verdict, r.tried, r.later], store.ui.langId, step === "end" && [ledger(ply), state.practised],
       ply != null && m && step !== "try" ? [kindAt(ply), Retry.shownFact(ply)] : null]);
     if (top.dataset.key === key) return on;
     top.dataset.key = key;
@@ -220,6 +233,7 @@ export function createLesson(d) {
     foot.append(quiet, cta);
     const btn = (box, id, label, fn, cls) => { const b = mk("button", cls, L(label)); b.type = "button"; b.id = "ls-" + id; b.onclick = fn; box.append(b); };
     const link = (id, label, fn) => btn(quiet, id, label, fn, "ls-link");
+    const quietBtn = (label, fn) => { const b = mk("button", "ls-link", L(label)); b.type = "button"; b.id = "ls-" + label; b.onclick = fn; return b; };
     const repaint = () => store.commit("session", "sync");
     if (!on) { link("back", "lesson", () => { state.open = true; store.session.retry = null; repaint(); }); return false; }
 
@@ -309,10 +323,20 @@ export function createLesson(d) {
       // before the mistake, played again; and 再来一盘 only where the result
       // card above does not already offer it (through 36.0 there were two)
       const own = store.session.mode === "ai";
-      if (lost) btn(cta, "redo", "redo", () => redo(lost.ply), "act-btn primary");
-      else if (!own && at != null) btn(cta, "redo", "from", () => redo(at), "act-btn primary");
-      if (own && !dup) btn(cta, "again", "again", () => goAgain.click(), "act-btn" + (lost ? "" : " primary"));
-      if (li >= 0) btn(cta, "learn", "learn", () => openLesson(li), "act-btn");
+      // 40.0: while the mistake is fresh, three of its kind — the main key, once
+      const more = practice(at), lead = !!more && state.practised !== at;
+      if (more) {
+        if (lead) top.insertBefore(mk("p", "cc-p", more.text), rows.length ? box : null);
+        const b = mk("button", "act-btn" + (lead ? " primary" : ""), more.go);
+        b.type = "button"; b.id = "ls-more"; b.onclick = () => { state.practised = at; d.again.start(more); };
+        cta.append(b);
+        if (li >= 0) quiet.insertBefore(quietBtn("learn", () => openLesson(li)), quiet.lastChild);
+      }
+      const main = lead ? "" : " primary";
+      if (lost) btn(cta, "redo", "redo", () => redo(lost.ply), "act-btn" + main);
+      else if (!own && at != null) btn(cta, "redo", "from", () => redo(at), "act-btn" + main);
+      if (own && !dup) btn(cta, "again", "again", () => goAgain.click(), "act-btn" + (lost ? "" : main));
+      if (li >= 0 && !more) btn(cta, "learn", "learn", () => openLesson(li), "act-btn");
     }
     return true;
   }
