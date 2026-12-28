@@ -319,10 +319,10 @@ export async function run() {
       "puzzleModel flips the board for Black drills");
     // input, answer arrow and the hint slot all ask the same question
     assert(/function puzzleHumanSide\(\)/.test(appSrc) &&
-      /function puzzleClick\(sq\) \{[\s\S]{0,200}g\.turn\(\) !== puzzleHumanSide\(\)/.test(appSrc) &&
+      /function puzzleClick\(sq\) \{[\s\S]{0,300}g\.turn\(\) !== puzzleHumanSide\(\)/.test(appSrc) &&
       /piece\.color === puzzleHumanSide\(\)/.test(appSrc) &&
       // 14.0 A2: the answer is the hint module's second level (puzzle-hint.js)
-      /function showPuzzleAnswer\(\) \{ Hint\.show\(\); \}/.test(appSrc) &&
+      /function showPuzzleAnswer\(\) \{ if \(Refute\.end\(store\.session\.puzzle\)\) store\.commit\("session", "draw"\); Hint\.show\(\); \}/.test(appSrc) &&
       /function show\(\) \{[\s\S]{0,200}pz\.g\.turn\(\) !== puzzleHumanSide\(\)/.test(appSrc),
       "clicks, selection and the answer arrow all read the solver's chair from the puzzle");
     // 接实战 keeps the chair — retired from the register in 7.2 and replaced by

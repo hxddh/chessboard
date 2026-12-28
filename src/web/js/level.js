@@ -30,6 +30,8 @@ const PLACED_RD = 150, SAID_RD = 200;
  * off there and then crosses over (scale.js). What a player only said of
  * themselves is no measurement, and starts as low as it did.
  */
+/** …and the puzzle level a game rating on the ladder speaks of (40.0, trainer/again.js) */
+export const puzzleOf = (r) => shown(r) + PUZZLE_AHEAD;
 export const gameOf = (puzzleR, soft) => (soft ? puzzleR - PUZZLE_AHEAD : ladderOf(puzzleR - PUZZLE_AHEAD));
 
 /**

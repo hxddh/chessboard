@@ -171,19 +171,27 @@ export function showSmall(x, Chess) {
  * come back in a search many times longer; of the 58 a second look said as
  * well, three. So: both looks, or nothing — and the four-ply loss and win
  * explain.js counts are held to the same.
+ * 40.0: and within SOON plies, and never of a single pawn. Checked against a
+ * search many times longer, 9 of 79 of these sentences were wrong, all but one
+ * of the nine about something seven plies on or more; and on games no rule was
+ * chosen by, a pawn was where the rest went wrong (docs/v40-0-plan.md §4).
  * @param {object} out explainMistake()'s record, with `better`
  * @param {{fen: string, line: string[], bestLine: string[], far: {l: string, b: string}}} x
  */
+const SOON = 6;
 export function further(out, x, Chess) {
   const words = (s) => (s || "").split(" ").filter(Boolean), mine = (b) => (b[0] === out.better.san ? b : []);
   const at = (line, bestLine) => (line.length || bestLine.length ? showLine({ fen: x.fen, played: out.played, line, bestLine }, Chess) : null);
   const l2 = words(x.far.l), b1 = mine(x.bestLine), b2 = mine(words(x.far.b));
   // of the two, the one that claims less: men before a mate, fewer before more
   const less = (p, q) => (!p || !q ? null : p.mate !== q.mate ? (p.mate ? q : p) : q.n > p.n ? p : q);
-  const bad = less(at(x.line, []), at(l2, [])), good = less(at([], b1), at([], b2));
-  out.show = bad || good;
+  const ls = [at(x.line, []), at(l2, [])], bs = [at([], b1), at([], b2)], bad = less(...ls), good = less(...bs);
   if (!bad) out.lost = null;
   if (!good) out.better.wins = null;
+  // a man counted within four plies has its sentence already; the rest is said only if it comes soon, and never of one pawn
+  const near = (w) => w.sans.length <= SOON && (w.mate || w.n > 1);
+  const soon = (s, two) => (s && (out.lost || out.better.wins || two.every(near)) ? s : null);
+  out.show = soon(bad, ls) || soon(good, bs);
   if (!out.show) out.small = showSmall({ fen: x.fen, played: out.played, line: l2, bestLine: b2 }, Chess);
   out.say = sentence(out);
 }

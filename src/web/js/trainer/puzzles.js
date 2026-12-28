@@ -44,6 +44,7 @@ import { Chess } from "../chess.js";
 import { ChessEngine } from "../engine.js";
 import { ChessMistakes as Mistakes } from "../mistakes.js";
 import { ChessOpeningTree } from "../opening-tree.js";
+import { ChessPuzzleDb } from "../puzzle-db.js";
 import { ChessPicker as Picker } from "../picker.js";
 import { ChessProgress as Progress } from "../progress.js";
 import { ChessRating } from "../rating.js";
@@ -58,6 +59,8 @@ import { createPuzzleRating } from "./puzzle-rating.js";
 import { createPuzzleHint } from "./puzzle-hint.js";
 import { createVisual } from "./visual.js";
 import { tdot } from "../tdot.js";
+import { createRefuteShow } from "./refute-show.js";
+import { createAgain } from "./again.js";
 import { createReviewEnding } from "./review-end-lazy.js";
 
 /**
@@ -85,7 +88,8 @@ export function createPuzzlesUI(d) {
   const { playerRating, puzzleRatingOf, ratePuzzleOnce, markMissed, clearMissed } = Rating;
   const { opCurrent, opTreeMove, gradeCard, seatRepSide, openingWhy, syncOpSideSeg } =
     createPuzzleOpenings({ ...d, ...Book, puzzleWrong, puzzleSolved });
-  const { verifyAlt, verifyMineAlt, judgeOffered, mineWhy, solveWhy, refuteWrong, costWords, renderPuzzleLine } = createPuzzleMine({ ...d, ...Book, puzzleScript, onSolved: () => puzzleSolved(), onWrong: (r) => puzzleWrong(r) });
+  const { verifyAlt, verifyMineAlt, judgeOffered, mineWhy, solveWhy, costWords, renderPuzzleLine } = createPuzzleMine({ ...d, ...Book, puzzleScript, onSolved: () => puzzleSolved(), onWrong: (r, v) => puzzleWrong(r, v) });
+  const Refute = createRefuteShow({ store, sync, t, tf, evalScalar: d.evalScalar, Review: d.Review, BoardView, animateReply }); // 40.0
   // v8-0-plan B1: 冲刺 / 连胜, the themes, the rating on the view (puzzle-modes.js);
   // the book and the ratings go in whole (ALL_PUZZLES, isRatedCat, savePuzzleState,
   // puzzleRating, playerRating are what it reads of them)
@@ -95,6 +99,8 @@ export function createPuzzlesUI(d) {
     saveSettings, switchMode, setSideTab, seatPuzzle, startPuzzles, puzzleHumanSide, makeVis: (k, alive) => Vis.make(k, alive),
     onPlaced: d.onPlaced, goHome: d.goHome, answerMove: (pz) => Hint.answerMove(pz),
   });
+  // 40.0: three of the same kind after a review (again.js)
+  const Again = createAgain({ doc: document, store, t, sync, Db: ChessPuzzleDb, Modes: { ...Modes }, level: d.level, seat: (cat, idx, p) => seatPuzzle(cat, idx, p), switchMode, playNext, savePuzzleState });
   // v8-2-plan T2: 看 N 步后 and 盲走收官, beside the modes above — the door
   // (trainer/visual.js); the modes themselves are chunk-visual.js
   const Vis = createVisual({
@@ -124,6 +130,8 @@ export function createPuzzlesUI(d) {
 
   const isBuiltInCat = (c) => c !== "review" && c !== "mine" && c !== "rep" && c !== "repdue";
   function startPuzzleAt(cat, idx) {
+    const here = store.session.puzzle;
+    if (Again.on() && here && here.cat === cat && here.idx === idx) { Again.reseat(); return; } // 重来 there
     if ((cat === "review" && reviewWaits(() => startPuzzleAt(cat, idx))) || (isBuiltInCat(cat) && bookWaits(() => startPuzzleAt(cat, idx)))) return; // 26.0 E / 29.0
     const list = puzzlesInCat(cat);
     if (!list.length) {
@@ -150,7 +158,8 @@ export function createPuzzlesUI(d) {
   function seatPuzzle(cat, idx, p, run) {
     if (!p) p = puzzlesInCat(cat)[idx];
     if (!p) return;
-    End.hide();
+    End.hide(); Again.moved();
+    (store.session.pzSeen || (store.session.pzSeen = new Set())).add(p.id); // 40.0: puzzle-modes.js nearestIdx
     // 19.0 S6: `shownR` is the difficulty as the puzzle started (the first answer moves it; a retry keeps it)
     const was = store.session.puzzle, shownR = was && was.p.id === p.id && was.cat === cat ? was.shownR : puzzleRatingOf(p);
     store.session.puzzle = { cat, idx, p, g: p.fen ? new Chess(p.fen) : new Chess(), stage: 0, done: false, misses: 0, usedAnswer: false, helpArrow: null, last: null, rated: false, opPath: isOpeningCat(p.cat) ? [] : null, run: run || null, shownR };
@@ -175,6 +184,7 @@ export function createPuzzlesUI(d) {
   }
 
   function startPuzzles() {
+    if (Again.on()) { Again.serve(); return; }
     // 14.0 A3: a placement closed half way comes back first
     if (!store.session.run && Modes.resumePlacement()) return;
     // v8-0-plan B1: a theme resumes as a theme (its bands load first)
@@ -205,14 +215,16 @@ export function createPuzzlesUI(d) {
       return;
     }
     const list = puzzlesInCat(cat);
-    let idx = list.findIndex((p) => !store.session.puzzleState.solved[p.id]);
+    // 40.0: a player with a rating starts near it, as in a kind or a theme — the list opens on the first lessons' diagrams
+    let idx = store.session.puzzleState.rating && Book.isRatedCat(cat) && isBuiltInCat(cat) ? Modes.groupStartIdx(list) : list.findIndex((p) => !store.session.puzzleState.solved[p.id]);
     if (idx < 0) idx = 0;
     startPuzzleAt(cat, idx);
   }
-  function stopPuzzles() { End.off(); Modes.endRun(); store.session.run = null; store.session.puzzle = null; }
+  function stopPuzzles() { End.off(); store.session.again = null; Modes.endRun(); store.session.run = null; store.session.puzzle = null; }
 
   function puzzleModel() {
-    const g = store.session.puzzle.g;
+    const demo = store.session.puzzle.demo; // 40.0: the wrong move and its answer (refute-show.js)
+    const g = demo ? demo.g : store.session.puzzle.g;
     const mark = store.session.puzzle.mark || null;
     return {
       // v8-0-plan A5: a move's ✓ or ✗ on its square, and once solved no
@@ -222,10 +234,11 @@ export function createPuzzlesUI(d) {
       flipped: store.session.puzzle.p.side === "b", // face the chair you sit in
       selected: store.game.selection ? store.game.selection.sq : null,
       legalTargets: store.game.selection ? store.game.selection.targets : [],
-      lastMove: store.session.puzzle.last,
+      lastMove: demo ? demo.last : store.session.puzzle.last,
       checkSquare: g.in_check() ? kingSquare(g, g.turn()) : null,
       mated: g.in_checkmate(),
-      hintMove: store.session.puzzle.helpArrow, shapes: Hint.shapes(store.session.puzzle),
+      hintMove: demo ? null : store.session.puzzle.helpArrow,
+      shapes: demo ? { arrows: demo.arrow ? [{ from: demo.arrow.from, to: demo.arrow.to, color: "R" }] : [], circles: [] } : Hint.shapes(store.session.puzzle),
       blind: !!store.session.puzzle.hidden, // 盲走 (v8-2-plan T2): the men are withheld
       stars: [],
       cursor: cursorSquare(),
@@ -265,6 +278,7 @@ export function createPuzzlesUI(d) {
 
   function puzzleClick(sq) {
     if (!store.session.puzzle || store.session.puzzle.done) return;
+    Refute.end(store.session.puzzle); // the player goes on: the showing is over
     const g = store.session.puzzle.g;
     if (g.game_over() || g.turn() !== puzzleHumanSide()) return;
     // 看 N 步 (v8-2-plan T2): a square is an answer, not a move on this board
@@ -290,6 +304,7 @@ export function createPuzzlesUI(d) {
 
   function puzzleMove(from, to, promotion) {
     if (store.session.puzzle.verifying) return; // the engine is still judging the last move
+    store.session.puzzle.refute = null;
     const g = store.session.puzzle.g;
     const mv = g.move({ from, to, promotion });
     if (!mv) return;
@@ -422,7 +437,7 @@ export function createPuzzlesUI(d) {
     sync();
   }
 
-  function puzzleWrong(reason) {
+  function puzzleWrong(reason, judged) {
     const pz = store.session.puzzle;
     const afterBadFen = pz.g.fen();
     // the move is taken back; its ✗ stays on the square it went to (A5)
@@ -436,13 +451,15 @@ export function createPuzzlesUI(d) {
     markMissed(pz.p.id); // a missed puzzle joins the review queue
     Audio2.playWrong();
     const base = reason || t("pz.noForcedMate");
-    // 28.0 M2: explain why the tried move fails (never spoiling the solution)
-    const why = !isOpeningCat(pz.p.cat) && bad ? refuteWrong(pz, beforeFen, bad, afterBadFen, base) : "";
     // The correction: this is the app telling you what you got wrong, which
     // in the puzzle and opening modes is the entire product. 7.7 (v7-7-plan
     // §4): on the feedback card beside the board rather than in a toast over
-    // it — a cross, 再想想, the reason, and the way to the answer.
-    pz.fb = { ok: false, head: t("pz.fb.retry"), sub: tdot(why, base) };
+    // it. 40.0: and on the board — the answer to the move, played (refute-show.js).
+    pz.fb = { ok: false, head: t("pz.fb.retry"), sub: base };
+    if (bad && !isOpeningCat(pz.p.cat)) {
+      Refute.start(pz, { fen: beforeFen, bad, after: afterBadFen, base,
+        keep: pz.p.cat === "mine" && pz.stage === 0 && bad.san === pz.p.played ? t("pz.mine.repeat") : "" }, judged);
+    }
     store.commit("session", "sync");
   }
 
@@ -468,7 +485,7 @@ export function createPuzzlesUI(d) {
     box.classList.toggle("ok", fb.ok);
     box.classList.toggle("bad", !fb.ok && !fb.seen); box.classList.toggle("seen", !!fb.seen);
     setIcon(el("puzzle-fb-ic"), fb.ok ? "check" : fb.seen ? "eye" : "x");
-    setText(el("puzzle-fb-head"), fb.head);
+    if (fb.say) writeSay(el("puzzle-fb-head"), fb.say); else setText(el("puzzle-fb-head"), fb.head);
     setText(el("puzzle-fb-sub"), fb.sub || "");
     const meta = el("puzzle-fb-meta");
     const parts = [];
@@ -481,8 +498,23 @@ export function createPuzzlesUI(d) {
     setText(meta, tdot(...parts));
     if (meta) meta.classList.toggle("up", !!(pz.rating && pz.rating.delta > 0));
     // the way to the answer, after a miss, while there is still a question
-    avail(el("puzzle-fb-hint"), !fb.ok && !fb.seen && !pz.done && !pz.helpArrow);
+    const way = !fb.ok && !fb.seen && !pz.done && !pz.helpArrow, seen = way && Refute.can(pz);
+    avail(el("puzzle-fb-hint"), way);
+    avail(el("puzzle-fb-again"), seen);
+    avail(el("puzzle-fb-acts"), way);
     Rating.paintLessonDoor(el("puzzle-fb-lesson"), !fb.ok && pz.p); // 30.0: a stubborn one → its lesson
+  }
+
+  /** 40.0: 「黑走 ♝a8 就化解了」 — a template with one move in it, drawn as the move list draws moves. */
+  function writeSay(box, f) {
+    const text = tf(f.key, [t("pz.rf." + f.side), "\u0001", f.piece ? t("piece." + f.piece) : ""]);
+    const sig = JSON.stringify([text, f.san]);
+    if (!box || box.dataset.sig === sig && box.childElementCount) return;
+    box.dataset.sig = sig;
+    const [a, b] = text.split("\u0001"), s = document.createElement("span");
+    s.className = "why-san";
+    d.writeSan(s, f.san, f.key === "pz.rf.stale" ? (f.side === "w" ? "b" : "w") : f.side);
+    box.replaceChildren(a, s, b || "");
   }
 
   /** Arrow for the correct move at the current stage. */
@@ -490,7 +522,7 @@ export function createPuzzlesUI(d) {
   const Hint = createPuzzleHint({ store, t, toast, markMissed, puzzleHumanSide: () => puzzleHumanSide(), runAnswer: () => Modes.runAnswer(),
     stored: (pz) => (SCRIPTED_CATS[pz.p.cat] ? puzzleScript(pz.p)[pz.stage] : pz.p.solution[pz.stage * 2]),
     movesLeft: (pz) => (PUZZLE_MOVES[pz.p.cat] || 1) - pz.stage });
-  function showPuzzleAnswer() { Hint.show(); }
+  function showPuzzleAnswer() { if (Refute.end(store.session.puzzle)) store.commit("session", "draw"); Hint.show(); }
   const hintLevel = () => Hint.level(store.session.puzzle);
 
   /** A right move's ✓, on the square the solver's move landed on (v8-0-plan A5). */
@@ -663,6 +695,7 @@ export function createPuzzlesUI(d) {
   const End = createReviewEnding({ store, t, sync, dailyJump, playNext, smartNext, left: () => puzzlesInCat("review").length });
 
   function nextPuzzle() {
+    if (Again.on()) { Again.next(); return; }
     // 19.0 S6: 下一题 is the panel's one way on (为你出一题 and 先清复习 were
     // two more): from a finished run's card or an empty board, the picker's
     // pick; past a puzzle, the reviews owed first (below), then more of this kind
@@ -754,6 +787,7 @@ export function createPuzzlesUI(d) {
   }
   function syncPuzzleUI() {
     paintPuzzlePanel();
+    Again.paint();
     // v8-0-plan B1: the rating, the run card and the theme row, over the rest
     if (store.session.mode === "puzzle") Modes.render();
   }
@@ -885,6 +919,7 @@ export function createPuzzlesUI(d) {
     document.getElementById("puzzle-next").onclick = () => { nextPuzzle(); };
     // the feedback card's way to the answer: the same as the chrome's 答案
     document.getElementById("puzzle-fb-hint").onclick = () => { showPuzzleAnswer(); };
+    document.getElementById("puzzle-fb-again").onclick = () => { Refute.again(store.session.puzzle); };
     const playOnEl = document.getElementById("puzzle-playon");
     if (playOnEl) playOnEl.onclick = () => { playOnFromPuzzle(); };
     const drillSrcEl = document.getElementById("puzzle-source");
@@ -937,6 +972,6 @@ export function createPuzzlesUI(d) {
     saveProgress, bookNow, loadPuzzleState, savePuzzleState, Srs, Picker,
     owedNow, ratingLabel, ratingTip, practiceLeft, puzzlesInCat, bookWaits,
     startPuzzleAt, startPuzzles, stopPuzzles, puzzleModel, puzzleHumanSide, puzzleClick,
-    showPuzzleAnswer, hintLevel, leaveTrainer, nextPuzzle, smartNext, syncPuzzleUI, closeThemes: () => Modes.closeThemes(), startPlacement, goTheme,
+    showPuzzleAnswer, hintLevel, leaveTrainer, nextPuzzle, smartNext, syncPuzzleUI, Again, closeThemes: () => Modes.closeThemes(), startPlacement, goTheme,
   };
 }

@@ -1202,6 +1202,8 @@
     .opening-line > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .ol-eco { height: var(--ctl-h-sm); padding: calc((var(--ctl-h-sm) - 0.8125rem * var(--lh-tight)) / 2) calc(4 * 40px) 0 0; line-height: var(--lh-tight); font-size: 0.8125rem; color: var(--muted); }
     .ol-name { font-size: 1.625rem; }
+    .opening-line.long > .ol-name { padding-top: calc(0.625rem * var(--lh-tight)); font-size: 1rem; } /* 40.0: fit-name.js */
+    .side-pane:has([data-card]) .opening-line.long > .ol-name { padding-top: 0; }
     .ol-var { min-height: calc(0.875rem * var(--lh-body)); margin-top: 4px; font-size: 0.875rem; line-height: var(--lh-body); color: var(--muted); }
     .opening-line[hidden] { display: none; }
     /* 7.8 §1b: blank but still taking its line, so the notation does not move */
@@ -2435,6 +2437,11 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
     .pz-end { flex: 1 0 auto; display: flex; flex-direction: column; }
     .pz-end > .ls-cta { margin-top: auto; padding-top: 16px; }
     #sec-puzzle.is-end > :not(.pz-end) { display: none !important; }
+
+    /* 40.0: three of the same kind after a review (trainer/again.js): its own page round the answer card */
+    #sec-puzzle.is-again > :not(#pz-again, #puzzle-feedback, #pz-again-foot), #sec-puzzle.is-over > #puzzle-feedback { display: none !important; }
+    .training:has(.is-again) #train-seg { display: none; }
+    #pz-again > .ls-led { margin-top: 16px; }
 
     .text-input {
       width: 100%; box-sizing: border-box;
@@ -3961,7 +3968,12 @@ span[data-icon] { display: inline-grid; place-items: center; }
 .pz-fb-sub:empty { display: none; }
 .pz-fb-meta { font-size: 0.75rem; font-weight: 400; color: var(--muted); text-align: right; white-space: nowrap; }
 .pz-fb-meta.up { color: var(--win); }
-.pz-fb > .act-btn { grid-column: 1 / -1; }
+/* 40.0: beside a small window's board the sentence has the width, the rating a line of its own */
+@media (max-width: 1200px) { .pz-fb.bad > .pz-fb-meta { grid-column: 2 / -1; grid-row: 2; text-align: left; } .pz-fb.bad > .pz-fb-txt { grid-column: 2 / -1; } }
+.pz-fb > .act-btn, .pz-fb-acts { grid-column: 1 / -1; }
+.pz-fb-acts { display: flex; gap: 8px; }
+.pz-fb-acts[hidden] { display: none; }
+.pz-fb-acts > .act-btn { flex: 1 1 0; }
 
 /* ------------------------------------------------------------------
    Lesson progress (7.7, v7-7-plan §4): one dot per task.

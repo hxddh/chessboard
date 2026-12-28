@@ -61,8 +61,9 @@ function inColumn(el, a, b, wrap) {
   el.style.left = Math.round(c.left - a.left + c.width / 2) + "px";
   const h = el.offsetHeight;
   // 37.0: over the strip, never on it — 「复盘完成 · 3 个关键时刻」 stood on your
-  // own name for its four seconds — and over the result card, whose words it is about
-  const press = [strip, ...wrap.querySelectorAll(".acts > *, :scope > .go-card, :scope > .tr-bar button"), ...document.querySelectorAll("#rep-end")].map((n) => n.getBoundingClientRect())
+  // own name for its four seconds — and over the result card, whose words it is about;
+  // 40.0: and over the review's keys (it lay on 自己找一步更好的 until it went)
+  const press = [strip, ...wrap.querySelectorAll(".acts > *, :scope > .go-card, :scope > .tr-bar button"), ...document.querySelectorAll("#rep-end, #ls-foot, #pz-again-foot")].map((n) => n.getBoundingClientRect())
     .filter((r) => r.height && r.left >= b.right && r.top > a.top + a.height / 2).map((r) => r.top);
   const y = Math.min(...press.map((t) => t - 8)) - h;
   el.style.top = Math.round(y - a.top) + "px";

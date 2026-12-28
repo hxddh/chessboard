@@ -30,7 +30,7 @@ import { PRESSURE } from "../progress-metrics.js";
 const DOORS = {
   renderMistakeList: undefined, renderWhyLine: undefined, renderRetry: undefined,
   startRetry: undefined, showAnswer: undefined, startLearn: undefined, retryClick: undefined,
-  retryModel: null, mistakeFacts: null, retryFacts: null, mistakeMotif: null, mistakeKey: null, shownLine: null, playShown: undefined, shownFact: "",
+  retryModel: null, mistakeFacts: null, retryFacts: null, mistakeMotif: null, mistakeClass: null, mistakeKey: null, shownLine: null, playShown: undefined, shownFact: "",
   writeWhy: undefined, plyLabel: "", clockNote: null, clockThought: null, learnPlies: [], mistakePlies: [],
   causeShapes: { arrows: [], circles: [] }, bankState: null, bank: undefined,
 };

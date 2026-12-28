@@ -440,6 +440,23 @@ export function retryQuick(san, ex) {
 }
 
 /**
+ * 40.0: the classes a mistake falls in when no tactic is proved by name — a
+ * man lost a few moves on, a man that could have been won, a mate missed, a move
+ * given away by a man chased (docs/v40-0-plan.md §3 has the shares).
+ */
+export const MISTAKE_KINDS = ["drop", "win", "missMate", "tempo"];
+function kindOfKey(key) {
+  if (/^ex\.(l|laterL)oss$/.test(key || "")) return "drop"; // later: said only where two looks agree (show-line.js)
+  if (/^ex\.(betterWins|laterWin)$/.test(key || "")) return "win";
+  if (/^ex\.(mate|laterMate$)/.test(key || "")) return "missMate";
+  if (/^ex\.smallChase/.test(key || "")) return "tempo";
+  return /^ex\.(allowsMate|laterMated$)/.test(key || "") ? "mateThreat" : null;
+}
+
+/** A mistake's class from its worked-out facts: the pattern it names, else what happened. */
+export const mistakeClassOf = (ex) => explainMotif(ex) || kindOfKey(explainKey(ex));
+
+/**
  * 28.0 M0: the single motif rule for every mistake — review, 本机 `mx`,
  * library diagnosis, learner model and weekly focus. Reads the same verified
  * `explainMistake` + `explainMotif` (opponent refutation first: hanging,
@@ -450,7 +467,7 @@ export function retryQuick(san, ex) {
 export function mistakeMotifOf(x, Chess) {
   if (!x || !x.fen || !x.played) return null;
   let m = null;
-  try { m = explainMotif(explainMistake(x, Chess)); } catch (_) { m = null; }
+  try { m = mistakeClassOf(explainMistake(x, Chess)); } catch (_) { m = null; } // 40.0: no pattern proved, but what happened is a class too
   if (m) return m;
   const hasLine = Array.isArray(x.line) ? x.line.length > 0 : typeof x.line === "string" && !!x.line.trim();
   if (!hasLine && x.best) {
@@ -531,5 +548,5 @@ function hasReason(p, i, Chess) {
 export const ChessExplain = {
   facts,
   MATERIAL_ONLY, explainMistake, explainParts, explainText, explainKey, hasReason, explainMotif,
-  mistakeMotifOf, causeShapes, figurine, retryQuick, lineAfter, LOSS_PLIES,
+  mistakeMotifOf, mistakeClassOf, causeShapes, figurine, retryQuick, lineAfter, LOSS_PLIES,
 };

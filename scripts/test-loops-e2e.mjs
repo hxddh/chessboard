@@ -77,17 +77,18 @@ const script = (page, replies) => page.evaluate((rs) => {
   window.__chess.engine.analyze = async (fen) => ({ cp: 0, mate: null, turn: fen.split(" ")[1], best: null, pv: [] });
   window.__chess.engine.bestMove = async () => { const m = rs[k++]; return m ? { from: m.slice(0, 2), to: m.slice(2, 4) } : null; };
 }, replies);
-async function sq(page, s) {
-  const p = await page.evaluate((n) => {
-    const r = document.getElementById("board").getBoundingClientRect(), flip = window.__chess.flipped();
+async function sq(page, s, side) {
+  const p = await page.evaluate(([n, side]) => {
+    const r = document.getElementById("board").getBoundingClientRect(), flip = side ? side === "b" : window.__chess.flipped();
     let f = n.charCodeAt(0) - 97, k = 8 - Number(n[1]);
     if (flip) { f = 7 - f; k = 7 - k; }
     return { x: r.left + (f + 0.5) * r.width / 8, y: r.top + (k + 0.5) * r.height / 8 };
-  }, s);
+  }, [s, side || null]);
   await page.mouse.click(p.x, p.y);
   await page.waitForTimeout(100);
 }
-const move = async (page, m) => { await sq(page, m.slice(0, 2)); await sq(page, m.slice(2, 4)); };
+/** `side`: the chair of a puzzle's solver, where the board is not the game's */
+const move = async (page, m, side) => { await sq(page, m.slice(0, 2), side); await sq(page, m.slice(2, 4), side); };
 const text = (page, id) => page.evaluate((i) => { const n = document.getElementById(i); return n && n.offsetParent ? n.textContent.trim() : ""; }, id);
 const until = async (fn, ms = 6000) => { for (let i = 0; i < ms / 100; i++) { const v = await fn(); if (v) return v; await new Promise((r) => setTimeout(r, 100)); } return null; };
 const saved = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("chess.save") || "{}"));
@@ -148,6 +149,120 @@ await scenario("重犯：重看一盘旧棋不算今天又犯", async () => {
   const old = await review(NOW - 60 * DAY, learned), now = await review(NOW - 60000, learned);
   assert(old.mines.list[0].seen && old.ps.missed[m.id].s === 3, "两个月前的棋重新分析：学会的错还是学会的", JSON.stringify(old.ps.missed));
   assert(now.ps.missed[m.id].s === 0 && now.ps.missed[m.id].due <= Date.now(), "刚下的棋里又犯：今天就再问", JSON.stringify(now.ps.missed));
+});
+
+// 40.0: the last page of a review → three puzzles of the kind → back to the same page
+await scenario("复盘讲完接着练三道，练完回到那盘", async () => {
+  const LOST = { id: "bk", t: NOW - 60000, diff: "easy", style: "off", color: "b", result: "loss", moves: 4, pgn: MATED, ending: "" };
+  const { ctx, page, errs } = await open({ view: "me", humanColor: "b" }, { keys: { "chess.stats": { v: 2, rating: STATS.rating, games: [LOST] } } });
+  await page.evaluate(() => {
+    const E = window.__chess.engine;
+    E.isReady = () => true; E.init = async () => true; E.bestMove = async () => null;
+    E.analyze = async (fen) => { const lost = fen.includes("/2n2n2/"), turn = fen.split(" ")[1];
+      return lost ? { cp: null, mate: turn === "w" ? 1 : -1, turn, best: turn === "w" ? "h5f7" : null, pv: turn === "w" ? ["h5f7"] : [] } : { cp: 0, mate: null, turn, best: fen.includes("Q") && turn === "b" ? "g7g6" : null, pv: fen.includes("Q") && turn === "b" ? ["g7g6"] : [] }; };
+  });
+  await page.click("#lib-open");
+  await page.click("#lib-list button.pick-item[data-loc]");
+  await page.waitForTimeout(500);
+  if (await page.isVisible("#confirm-ok")) await page.click("#confirm-ok");
+  await page.waitForTimeout(400);
+  // every moment a toast and the review's keys are both up: does the one lie on the other?
+  await page.evaluate(() => { const w = window.__toast = { both: 0, over: 0 }, box = (n) => n && n.getBoundingClientRect();
+    setInterval(() => { const n = document.getElementById("toast"), a = box(n), b = box(document.getElementById("ls-foot"));
+      if (!a || !b || !a.height || !b.height || !n.textContent || getComputedStyle(n).opacity < 0.9) return;
+      w.both++; if (a.bottom > b.top + 1 && a.top < b.bottom - 1 && a.right > b.left && a.left < b.right) w.over++; }, 50); });
+  await page.evaluate(() => document.getElementById("an-run").click());
+  assert(await until(() => page.$("#ls-show"), 15000), "这盘有一课");
+  await page.waitForTimeout(1200);
+  const tw = await page.evaluate(() => window.__toast);
+  assert(tw.both > 0 && !tw.over, "提示条和复盘的按钮同时在时，不压着按钮", tw);
+  await page.click("#ls-show");
+  await until(() => page.$("#ls-go"));
+  await page.click("#ls-go");
+  const more = await until(() => page.$("#ls-more"));
+  assert(!!more && /接着练 3 道/.test(await more.textContent()) && await more.evaluate((n) => n.classList.contains("primary")), "课的最后一页，主按钮是「接着练 3 道」", await text(page, "ls-foot"));
+  if (!more) { await ctx.close(); return; }
+  const before = await text(page, "ls"), cat = await page.evaluate(() => (JSON.parse(localStorage.getItem("chess.puzzles") || "{}")).cat);
+  await more.click();
+  const ready = () => until(async () => (await page.$("#pz-again-next")) && page.evaluate(() => window.__chess.puzzle()), 10000);
+  const seen = [await ready()];
+  assert(/第 1 道，共 3 道/.test(await text(page, "pz-again")) && /将死/.test(await text(page, "pz-again")) && !await page.isVisible("#puzzle-task") && !await page.isVisible("#pz-hero"), "练的是杀棋（丢的就是一步杀），别的都收起来", await text(page, "pz-again"));
+  // the first one: solved; the other two: passed over
+  const g = new nctx.Chess(seen[0]), m = g.moves({ verbose: true }).find((x) => { g.move(x); const y = g.in_checkmate(); g.undo(); return y; });
+  assert(!!m, "第一道是一步杀", seen[0]);
+  if (m) { await move(page, m.from + m.to, g.turn()); if (m.promotion) await page.click(`#promo-bg button[data-p="${m.promotion}"]`).catch(() => {}); }
+  await until(async () => /下一道/.test(await text(page, "pz-again-foot")));
+  assert(/下一道/.test(await text(page, "pz-again-foot")), "做对了，按钮变成「下一道」", await text(page, "pz-again-foot"));
+  for (let i = 0; i < 2; i++) { const was = seen[seen.length - 1]; await page.keyboard.press("n"); seen.push(await until(async () => { const f = await page.evaluate(() => window.__chess.puzzle()); return f && f !== was && f !== g.fen() && !seen.includes(f) ? f : null; }, 8000)); await page.waitForTimeout(200); }
+  assert(new Set(seen).size === 3 && !seen.includes(null), "三道各不相同", seen);
+  await page.keyboard.press("n");
+  await until(async () => /练完/.test(await text(page, "pz-again")));
+  const end = await text(page, "pz-again");
+  assert(/3 道练完了/.test(end) && /做对 1 道，错 0 道/.test(end) && /跳过了 2 道/.test(end) && /练过 1 道，对 1 道/.test(end), "练完说做对几道、这个月练过几道", end);
+  const st = await page.evaluate(() => JSON.parse(localStorage.getItem("chess.puzzles")));
+  assert(st.cat === cat || !/^theme:m1$/.test(st.cat), "谜题原来停在哪一类，练完还是那一类", st.cat);
+  await page.click("#pz-again-back");
+  await until(() => page.$("#ls-more"));
+  assert(await text(page, "ls") !== "" && (await text(page, "ls")).slice(0, 8) === before.slice(0, 8), "「回到那盘」回到这课的最后一页", await text(page, "ls"));
+  assert(!await page.evaluate(() => document.getElementById("ls-more").classList.contains("primary")), "练过了，就不再是主按钮");
+  assert(!errs.length, "没有报错", errs);
+  await ctx.close();
+});
+
+// 40.0: a wrong answer is answered on the board, and 下一题 without answering walks on
+await scenario("谜题答错看对方怎么应；下一题不在两道之间来回", async () => {
+  const { ctx, page, errs } = await open({ mode: "puzzle", view: "train" }, { keys: { "chess.puzzles": { v: 1, solved: {}, missed: {}, cat: "m1", rating: { r: 1500, rd: 120, vol: 0.06 } } } });
+  const at = () => page.evaluate(() => window.__chess.puzzle());
+  await until(at, 10000);
+  assert(await at() !== "6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1", "1500 分的人，第一道不是入门的底线杀", await at());
+  const seen = [await at()];
+  for (let i = 0; i < 6; i++) {
+    await page.keyboard.press("n");
+    await page.waitForTimeout(350);
+    seen.push(await at());
+  }
+  assert(new Set(seen).size === seen.length, "连按六次下一题，七道各不相同", seen);
+  await page.evaluate(() => {
+    const E = window.__chess.engine, kid = (f) => window.__reply(f);
+    E.isReady = () => true; E.init = async () => true;
+    E.analyze = async (f) => { const b = kid(f), turn = f.split(" ")[1]; return { cp: turn === "w" ? 40 : -40, mate: null, turn, best: b, pv: b ? [b] : [], lines: [] }; };
+  }).catch(() => {});
+  // the reply: any quiet legal move, worked out here
+  const table = {}, f0 = await at(), g = new nctx.Chess(f0), side = g.turn();
+  const uci = (m) => m.from + m.to + (m.promotion || "");
+  const wrong = g.moves({ verbose: true }).filter((m) => !/[x+#=]/.test(m.san) && m.piece !== "k").find((m) => { g.move(m); const r = g.moves({ verbose: true }).find((y) => !/[x+#=]/.test(y.san)); if (r) table[g.fen()] = [uci(r), r.san]; g.undo(); return !!r; });
+  await page.evaluate((tb) => { window.__reply = (f) => (tb[f] || [null])[0]; }, table);
+  await move(page, uci(wrong), side);
+  const card = async () => (await page.evaluate(() => { const n = document.getElementById("puzzle-feedback"); return n.offsetParent ? n.innerText.replace(/\s+/g, " ") : ""; }));
+  const said = await until(async () => { const c = await card(); return /走 /.test(c) && /就|反而|优势/.test(c) ? c : null; }, 9000);
+  assert(said && said.startsWith(side === "w" ? "黑走" : "白走"), "卡片说对方怎么应", said || await card());
+  assert(await at() === f0, "题目还是原来的局面", await at());
+  await until(() => page.isVisible("#puzzle-fb-again"));
+  assert(await page.isVisible("#puzzle-fb-again") && await page.isVisible("#puzzle-fb-hint"), "两个按钮：再看一遍、看提示");
+  // a click on the board in the middle of the showing is the next try, not lost
+  await page.click("#puzzle-fb-again");
+  await page.waitForTimeout(150);
+  await move(page, uci(wrong), side);
+  await page.waitForTimeout(400);
+  assert(!!(await until(async () => /走 /.test(await card()))), "演示到一半就走下一步，也算数", await card());
+  assert(!errs.length, "没有报错", errs);
+  await ctx.close();
+});
+
+// 40.0: a name wider than the small window's column goes down a size; the box does not
+await scenario("小窗口：长的开局名放得下，这一栏高度不变", async () => {
+  const seen = {};
+  for (const langId of ["zh-CN", "en", "ja"]) {
+    const { ctx, page, errs } = await open({ mode: "pvp", langId }, { vp: { width: 1024, height: 612 } });
+    for (const m of ["d2d4", "g8f6", "c2c4", "e7e6", "g1f3", "f8b4"]) await move(page, m);
+    await until(async () => /E11/.test(await text(page, "opening-line")));
+    await page.waitForTimeout(400);
+    seen[langId] = await page.evaluate(() => { const e = document.getElementById("opening-line"), n = e.querySelector(".ol-name"); return { name: n.textContent, long: e.classList.contains("long"), cut: n.scrollWidth > n.clientWidth, h: n.offsetHeight, w: n.clientWidth }; });
+    assert(!seen[langId].cut && seen[langId].name, langId + "：开局名没有被截断", seen[langId]);
+    assert(!errs.length, "没有报错", errs);
+    await ctx.close();
+  }
+  assert(seen.ja.long && !seen["zh-CN"].long && new Set(Object.values(seen).map((x) => x.h)).size === 1, "放不下的才缩小，高度都一样", seen);
 });
 
 await scenario("库里的棋：认得你，残局能重下", async () => {

@@ -370,10 +370,10 @@ export function createMoments(d) {
    */
   const LESSON_OF = { fork: "fork", pin: "pin", skewer: "skewer", discovered: "discovery", discoveredAttack: "discovery",
     double: "discovery", hanging: "defend", backRank: "backrank", mateThreat: "mate", removeDefender: "remove",
-    overload: "overload", deflection: "deflect", decoy: "decoy", promotion: "promotion", loss: "defend" };
+    overload: "overload", deflection: "deflect", decoy: "decoy", promotion: "promotion", loss: "defend", missMate: "mate" };
   /** …and, where the reason names no motif, the kind of sentence it is */
   const KIND_OF = (key) => !key ? null : /^ex\.allowsMate/.test(key) ? "mateThreat" : /^ex\.(hanging|hangingCheap|threatHanging|threatCheap)$/.test(key) ? "hanging"
-    : /^ex\.(loss|motifLoss)$/.test(key) ? "loss" : null;
+    : /^ex\.(loss|motifLoss)$/.test(key) ? "loss" : /^ex\.mate/.test(key) ? "missMate" : null;
   /** The course that teaches the mistake at `ply`, and the motif it is of; li −1: none does */
   function courseOf(ply) {
     const motif = Retry.mistakeMotif(ply) || KIND_OF(Retry.mistakeKey(ply));

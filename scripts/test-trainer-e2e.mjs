@@ -400,7 +400,9 @@ const hasMateIn = (g, n) => {
   });
   await h.move(loose.from, loose.to);
   fb = await h.feedback();
+  // (no engine on this page: the sentence the rules alone can prove; with one, scripts/test-loops-e2e.mjs)
   assert(/不能强制将死 —— 白方可用/.test(fb), "d: pz.refuted 说白方化解", fb);
+  assert(!fb.includes(p2.solution[0]), "d: …不泄露答案", fb);
 
   // def, Black: a move that leaves White's mate on
   const p3 = lcById("F0037");
@@ -460,16 +462,17 @@ async function solveCurrent(page, h) {
   // A run is seeded by Date.now(), so without this every CI run drew its own
   // puzzles — and one draw in a few dozen opened with a promotion (CI on
   // 045dd84: the picker stayed open and the streak scored 0). Pinned to a
-  // seed whose first puzzle is exactly that one, mn-203-137-66 (…fxe8=Q+):
+  // seed whose first puzzle is one, mn-201-71-32 (f8=Q#; 40.0: hand-made
+  // puzzles have ratings of their own, so the same seed drew another):
   // the first pick is made before any Lichess band has arrived, so it
   // depends on the seed and the local book only, and the promotion path is
   // taken on every run, not by luck.
-  await page.clock.setFixedTime(1790596830270);
+  await page.clock.setFixedTime(1790596831306);
   await openPzMore(page); await page.click('#pz-modes button[data-run="streak"]');
   await page.waitForTimeout(600);
   const occ0 = await h.occupied();
   const first = POOL.find((q) => squaresOf(q.fen) === occ0 || mirror(squaresOf(q.fen)) === occ0);
-  assert(first && first.id === "mn-203-137-66", "a: 固定种子，第一题是要升变的那道", first && first.id);
+  assert(first && first.id === "mn-201-71-32", "a: 固定种子，第一题是要升变的那道", first && first.id);
   assert(await h.shown("#pz-run"), "a: 连胜的卡片出现");
   assert(/答错一题即结束/.test(await h.text("#pz-run-head")), "a: 卡片写着连胜的规则", await h.text("#pz-run-head"));
   assert(!(await h.shown("#pz-groups-sec")) && !(await h.shown("#pz-hero")), "a: 练习的选题（为你出一题、按类做题）让位");

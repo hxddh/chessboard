@@ -9,12 +9,8 @@
  */
 import { Chess } from "../chess.js";
 import { ChessEngine } from "../engine.js";
-import { ChessExplain } from "../explain.js";
 import { ChessMistakes as Mistakes } from "../mistakes.js";
 import { lineMotif, mateMotif } from "../motif.js";
-import { tdot } from "../tdot.js";
-
-const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
 
 /**
  * @param {object} d app.js's bag, the book (puzzle-book.js) and the trainer's puzzleScript
@@ -65,7 +61,7 @@ export function createPuzzleMine(d) {
     if (store.session.puzzle !== pz || pz.done) return null;
     const cpBest = evalScalar(eBest), cpAlt = evalScalar(eAlt);
     if (cpBest == null || cpAlt == null) return null;
-    const v = Mistakes.judgeAlt(cpBest, cpAlt, side, Review);
+    const v = Object.assign(Mistakes.judgeAlt(cpBest, cpAlt, side, Review), { eval: eAlt }); // 40.0: refute-show.js reads the answer off it
     if (v.ok && opts && opts.remember) {
       p.alts = Array.isArray(p.alts) ? p.alts : [];
       if (!p.alts.includes(mv.san)) { p.alts.push(mv.san); saveMines(); }
@@ -85,7 +81,7 @@ export function createPuzzleMine(d) {
       if (store.session.puzzle !== pz || pz.done) return;
       if (!v) { puzzleUnjudged(); return; }
       if (v.ok) { toast(tf("pz.mine.alsoFine", [mv.san, v.to, v.from])); onSolved(); return; }
-      onWrong(wrongWords(v));
+      onWrong(wrongWords(v), v);
     });
   }
   /** 25.1: verifyAlt could not judge the move — taken back, and not counted as a miss */
@@ -118,45 +114,6 @@ export function createPuzzleMine(d) {
     if (!m) return "";
     const label = t("motif." + m);
     return label && (!name || !name.includes(label)) ? label : "";
-  }
-  /** 28.0 M2: instant 1-ply check for a wrong puzzle move (mate-in-1 or hung piece). */
-  function quickRefute(bad, afterBadFen) {
-    if (!bad || !afterBadFen) return "";
-    let after;
-    try { after = new Chess(afterBadFen); } catch (_) { return ""; }
-    const replies = after.moves({ verbose: true });
-    for (const m of replies) {
-      const p = new Chess(afterBadFen);
-      p.move(m);
-      if (p.in_checkmate()) return tf("pz.refuteMate1", [bad.san, m.san]);
-    }
-    if (bad.piece !== "k") {
-      for (const m of replies) {
-        if (m.to !== bad.to || !m.captured) continue;
-        const p = new Chess(afterBadFen);
-        p.move(m);
-        const rec = p.moves({ verbose: true }).some((r) => r.to === bad.to && r.captured);
-        if (!rec || VAL[m.piece] < VAL[bad.piece]) return tf("pz.refuteHang", [bad.san, m.san]);
-      }
-    }
-    return "";
-  }
-  /** 28.0 M2: explain why a wrong puzzle move fails without spoiling the answer. */
-  function refuteWrong(pz, beforeFen, bad, afterBadFen, baseReason) {
-    if (!pz || !bad || !beforeFen || !afterBadFen) return "";
-    const fast = quickRefute(bad, afterBadFen);
-    if (fast) return fast;
-    if (!ChessEngine || !ChessEngine.isReady()) return "";
-    const m0 = pz.misses;
-    ChessEngine.analyze(afterBadFen, 150).then((r) => {
-      if (store.session.puzzle !== pz || pz.done || pz.misses !== m0 || !pz.fb || pz.fb.ok) return;
-      const line = r && r.pv && r.pv.length ? r.pv : (r && r.best ? [r.best] : []);
-      if (!line.length) return;
-      const ex = ChessExplain.explainMistake({ fen: beforeFen, played: bad.san, best: null, line }, Chess);
-      const why = ex ? ChessExplain.explainText(ex, t) : "";
-      if (why) { pz.fb.sub = tdot(why, baseReason); sync(); }
-    }, () => {});
-    return "";
   }
   /** 27.0 (W1): what a move offered instead cost — the win chance, or the mate it let go, never a mate score in pawns */
   const costWords = (v) => (v.mate ? t("rt.mate") : tf("rt.cost", [v.from, v.to]));
@@ -236,6 +193,6 @@ export function createPuzzleMine(d) {
   }
 
   return {
-    verifyAlt, verifyMineAlt, judgeOffered, mineWhy, solveWhy, refuteWrong, costWords, renderPuzzleLine,
+    verifyAlt, verifyMineAlt, judgeOffered, mineWhy, solveWhy, costWords, renderPuzzleLine,
   };
 }

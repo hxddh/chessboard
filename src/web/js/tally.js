@@ -86,7 +86,7 @@ function attempts(table) {
 function motifAttempts(st) {
   const out = attempts((st && st.mtally) || {}), th = attempts((st && st.themes) || {});
   for (const [m, k] of [["hanging", "hanging"], ["backRank", "backRank"], ["discoveredAttack", "discoveredAttack"],
-    ["promotion", "promotion"], ["mateThreat", "def"]]) if (th[k]) out[m] = (out[m] || 0) + th[k];
+    ["promotion", "promotion"], ["mateThreat", "def"], ["drop", "fork"], ["win", "hanging"], ["missMate", "m2"]]) if (th[k]) out[m] = (out[m] || 0) + th[k];
   return out;
 }
 
