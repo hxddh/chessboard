@@ -1126,23 +1126,25 @@ if (hasTab && REAL.length) {
       localStorage.setItem("chess.mines", JSON.stringify({ v: 1, list: [{ id: "mine:t5", cat: "mine",
         fen: "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1", solution: ["Nf3"], played: "e4", loss: 350, ply: 44, t: d.getTime() }] }));
       localStorage.setItem("chess.puzzles", JSON.stringify({ v: 1, idv: 2, solved: {}, missed: { "mine:t5": { s: 0, n: 1, due: 0, ivl: 0 } }, cat: "m1" }));
+      // 41.0: …of a game that is there: with none played this is a first week, whose one thing is not listed
+      localStorage.setItem("chess.stats", JSON.stringify({ v: 2, games: [{ id: "y", t: d.getTime(), diff: "easy", style: "off", color: "w", result: "loss", moves: 2, pgn: "1. e4 e5 *", ending: "" }] }));
     });
     const h = await todayHero(pg);
-    assert(h.title === "再走一次昨天那步棋" && /昨天那局第 23 步的失误/.test(h.meta) && h.steps.length >= 1 && h.steps.length <= 2,
-      "T2 / T5:到期的错题排在第一,写明是昨天那局第 23 步;连主卡在内最多三项", JSON.stringify(h));
+    assert(h.title === "再走一次昨天那步棋" && /昨天那局第 23 步的失误/.test(h.meta) && h.steps.length >= 2 && h.steps.length <= 3,
+      "T2 / T5:到期的错题排在第一,写明是昨天那局第 23 步;最多三件", JSON.stringify(h));
     const dots = await pg.evaluate(() => [...document.querySelectorAll("#daily-plan .daily-dot")].map((x) => x.textContent));
-    // 22.0 A2: before it starts the card's title is step 1, so the list begins at 2
-    assert(dots.length >= 1 && dots.join() === dots.map((_, i) => String(i + 2)).join(), "T5 / 22.0 A2:课表的圆点写序号(主卡标题是第 1 项,清单从 2 起),不像单选框", JSON.stringify(dots));
+    // 41.0: the list is the day's three, whole, the current one among them (it began at 2 before)
+    assert(dots.length >= 2 && dots.join() === dots.map((_, i) => String(i + 1)).join(), "T5 / 41.0:三件事写序号,从 1 起,不像单选框", JSON.stringify(dots));
     await ctx.close();
   }
-  // N. 26.0 F (review-24.0 L5 / N16): one rule for 今天 — the goals met, the
-  // plan is extra and says no 「先」; and one next lesson — the plan's, the
+  // N. 26.0 F (review-24.0 L5 / N16): one rule for 今天 — 41.0: the plan is the
+  // goal, and there is no other beside it; and one next lesson — the plan's, the
   // 继续 card's and the one 训练 · 课程 opens are the same. Red before: 「先清复习
   // 1 题」 beside 「今天的目标完成了」, and 课程 reopened the finished 第 3 课.
   const homeAndCourse = async (pg) => {
     const h = await todayHero(pg);
     const home = await pg.evaluate(() => ({
-      note: document.getElementById("today-prog-note").hidden ? "" : document.getElementById("today-prog-note").textContent,
+      tally: document.getElementById("today-streak").textContent,
       text: document.getElementById("page-home").textContent,
       card: document.querySelector('#today-cont .today-c[data-seg="course"] b').textContent.trim(),
       plan: document.getElementById("daily-plan").textContent + " " + document.getElementById("today-hero-meta").textContent }));
@@ -1161,8 +1163,8 @@ if (hasTab && REAL.length) {
         rhist: [1, 2, 3, 4, 5].map((i) => ({ t: now - i * 1000, r: 1500 })) }));
     });
     const { h, home, last } = await homeAndCourse(pg);
-    assert(home.note === "今天的目标完成了。" && h.title === "到期的复习还有 1 题" && /今天的目标已完成，这是加练/.test(h.meta) && !/先清复习/.test(home.text),
-      "26.0 F (L5):目标完成时,主卡不再同时说「先清复习」——到期的复习是加练", JSON.stringify({ h, note: home.note }));
+    assert(new RegExp("^0/" + h.steps.length).test(home.tally) && h.title === "先清复习 1 题" && !h.steps.some((x) => x.done) && !/目标|加练/.test(home.text),
+      "26.0 F (L5) / 41.0:今天只有一本账——列出来的几件事就是目标,没有另一套说「完成了」", JSON.stringify({ h, tally: home.tally }));
     assert(/第 4 课/.test(home.card) && /第 4 课/.test(home.plan) && last === 3,
       "26.0 F (L5):今天推荐的课、继续卡上的课、课程页打开的课是同一课(第 4 课)", JSON.stringify({ card: home.card, plan: home.plan, last }));
     await ctx.close();
@@ -1191,6 +1193,8 @@ if (hasTab && REAL.length) {
       mode: "pvp", langId: "zh-CN", sideTab: "play", soundOn: false, appearance: "dark", boardId: "wood" }));
     localStorage.setItem("chess.panelOpen", "1");
     localStorage.setItem("chess.puzzles", JSON.stringify({ v: 1, idv: 2, solved: {}, missed: { "w-hangq": { s: 0, n: 1 } }, cat: "m1" }));
+    // 41.0: past the first week, whose one road is not listed
+    localStorage.setItem("chess.stats", JSON.stringify({ v: 2, games: [{ id: "y", t: Date.now() - 2 * 864e5, diff: "easy", style: "off", color: "w", result: "loss", moves: 2, pgn: "1. e4 e5 *", ending: "" }] }));
   });
   const pg = await ctx2.newPage();
   pg.on("pageerror", (e) => errs.push(e.message));
@@ -1200,10 +1204,10 @@ if (hasTab && REAL.length) {
 
   // 9.0 S1: the plan is 今天's hero card; its go button (#today-go) starts it
   const h0 = await todayHero(pg);
-  assert(h0.view === "home" && h0.go === "开始" && h0.steps.length >= 1 && !h0.steps.some((x) => x.cur || x.done),
-    "开工前:今天的主卡片按钮是「开始」,课表里没有哪一步算开始了", JSON.stringify(h0));
-  assert(/^先清复习 1 题$/.test(h0.title) && /到期的复习/.test(h0.meta) && /今天第 1 项，共 \d 项/.test(h0.meta) && h0.steps.every((x) => x.what !== h0.title),
-    "第一步永远是欠账(主卡片说它;22.0 A2:课表不把它再说一遍)", JSON.stringify(h0));
+  assert(h0.view === "home" && h0.go === "开始" && h0.steps.length >= 2 && h0.steps[0].cur && !h0.steps.some((x) => x.done),
+    "开工前:今天的主卡片按钮是「开始」,三件事里第一件是当前这件,一件都没算做完", JSON.stringify(h0));
+  assert(/^先清复习 1 题$/.test(h0.title) && /到期的复习/.test(h0.meta) && h0.steps[0].what === "复习 1 题",
+    "第一步永远是欠账(41.0:主卡片说要做什么,列表里是同一件)", JSON.stringify(h0));
   await pg.click("#today-go");
   await pg.waitForTimeout(700);
   const st1 = await pg.evaluate(() => ({
@@ -1226,7 +1230,7 @@ if (hasTab && REAL.length) {
   await pg.waitForTimeout(600);
   const h2 = await todayHero(pg);
   const step2 = h2.title;
-  assert(/今天第 2 项，共 \d 项/.test(h2.meta) && h2.go === "接着做" && h2.steps[0].done && h2.steps[1].cur && !/复习/.test(step2),
+  assert(h2.go === "接着做" && h2.steps[0].done && h2.steps[1].cur && !/复习/.test(step2),
     "清完欠账,课表自己走到第二步(今天的按钮成了「接着做」)", JSON.stringify(h2));
   await pg.click('#rail button[data-view="train"]');
   await pg.waitForTimeout(400);
@@ -1761,7 +1765,7 @@ if (hasTab && REAL.length) {
   await tapP("d2"); await tapP("d6"); // w-hangq: Rxd6
   await pg.waitForTimeout(600);
   const h2 = await todayHero(pg);
-  assert(/今天第 2 项，共 \d 项/.test(h2.meta) && !/复习/.test(h2.title), "#88: 解掉那 1 题，课表离开复习这一步", JSON.stringify(h2));
+  assert(h2.go === "接着做" && /学一节新课/.test(h2.title), "#88: 解掉那 1 题，课表离开复习这一步", JSON.stringify(h2));
   // a reload does not bring the retired ids back
   await pg.reload();
   await pg.waitForTimeout(1200);

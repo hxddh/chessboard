@@ -1912,8 +1912,8 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
       appearance: none; border: 0; background: transparent;
       font: inherit; color: inherit; text-align: left; width: 100%;
       display: grid; grid-template-columns: 16px minmax(0, 1fr) auto;
-      align-items: center; gap: 8px;
-      padding: 4px 8px; border-radius: var(--radius-sm);
+      align-items: center; gap: 12px;
+      padding: 8px; border-radius: var(--radius-sm);
     }
     button.daily-row {
       cursor: pointer;
@@ -1921,7 +1921,7 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
     }
     button.daily-row:hover { background: var(--btn-ghost); }
     .daily-txt { display: grid; gap: 2px; min-width: 0; }
-    .daily-what, .daily-why { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .daily-what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* (the reason takes a second line: 41.0) */
     .daily-what { font-size: 0.875rem; color: var(--text); }
     .daily-why { font-size: 0.75rem; color: var(--muted); }
     /* the state, before the words: numbered = to come, ringed = next, filled
@@ -1938,7 +1938,9 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
     .daily-step.current .daily-dot { border-color: var(--accent); box-shadow: inset 0 0 0 3px var(--accent-soft); }
     .daily-step.done .daily-dot { background: var(--text); border-color: var(--text); color: var(--bg); }
     .daily-arrow { color: var(--faint); font-size: 1rem; display: grid; }
-    .daily-step.done .daily-what { color: var(--muted); text-decoration: line-through; }
+    /* 41.0: how much of the step is done, at the end of its line */
+    .daily-n { font-size: 0.75rem; color: var(--muted); }
+    .daily-step.done .daily-what { color: var(--muted); }
     .daily-step.current .daily-what { font-weight: 600; }
     #more-row {
       position: absolute; top: 36px; right: 0; z-index: 5;
@@ -4471,7 +4473,7 @@ span[data-icon] { display: inline-grid; place-items: center; }
 }
 #today-hero-meta { max-width: 28em; font-size: 1rem; line-height: var(--lh-prose); }
 .today-hero .daily-plan {
-  margin: 16px -8px 0;
+  margin: 8px -8px 0;
 }
 .today-acts {
   display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 32px;
@@ -4483,27 +4485,8 @@ span[data-icon] { display: inline-grid; place-items: center; }
 .today-progress .side-h {
   margin: 0;
 }
-/* 18.0 T: three rows, each a word, a count and a 4px bar, where 10.1 drew
-   three rings — 80px doughnuts in a card twice as wide, small numbers in
-   the middle of a lot of nothing. The bar is the ring's --p, unrolled. */
-.today-rings {
-  display: flex; gap: 40px; margin-top: 8px;
-}
-.today-ring {
-  --p: 0; display: grid; gap: 4px;
-}
-/* 12.0 F: the bar draws to its value rather than appearing at it — --p is
-   a registered number, so the gradient can be transitioned (reduced
-   motion stops it with every other transition) */
+/* a registered number, so a bar's gradient can be transitioned to its value */
 @property --p { syntax: "<number>"; inherits: false; initial-value: 0; }
-.today-ring { transition: --p calc(var(--dur-slow) * 2) var(--ease); }
-.today-ring b {
-  grid-row: 1; font-size: 1.625rem; line-height: var(--lh-tight);
-}
-.today-ring.done b { color: var(--success); }
-.today-ring span {
-  font-size: 0.8125rem; color: var(--muted);
-}
 .today-path { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding-top: 24px; border-top: 1px solid var(--line); }
 .today-path[hidden] { display: none; }
 .today-path > .side-h { margin: 0; }

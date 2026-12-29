@@ -85,7 +85,7 @@ export function createPuzzlesUI(d) {
     reviewWaits, reviewBank, puzzlesInCat, bookWaits, paintBookList,
   } = Book;
   const Rating = createPuzzleRating({ ...d, ...Book, Modes: { rateThemes: (p, score, r) => Modes.rateThemes(p, score, r) } });
-  const { playerRating, puzzleRatingOf, ratePuzzleOnce, markMissed, clearMissed } = Rating;
+  const { playerRating, seenRating, puzzleRatingOf, ratePuzzleOnce, markMissed, clearMissed } = Rating;
   const { opCurrent, opTreeMove, gradeCard, seatRepSide, openingWhy, syncOpSideSeg } =
     createPuzzleOpenings({ ...d, ...Book, puzzleWrong, puzzleSolved });
   const { verifyAlt, verifyMineAlt, judgeOffered, mineWhy, solveWhy, costWords, renderPuzzleLine } = createPuzzleMine({ ...d, ...Book, puzzleScript, onSolved: () => puzzleSolved(), onWrong: (r, v) => puzzleWrong(r, v) });
@@ -216,7 +216,7 @@ export function createPuzzlesUI(d) {
     }
     const list = puzzlesInCat(cat);
     // 40.0: a player with a rating starts near it, as in a kind or a theme — the list opens on the first lessons' diagrams
-    let idx = store.session.puzzleState.rating && Book.isRatedCat(cat) && isBuiltInCat(cat) ? Modes.groupStartIdx(list) : list.findIndex((p) => !store.session.puzzleState.solved[p.id]);
+    let idx = (store.session.puzzleState.rating || Number.isFinite(d.level())) && Book.isRatedCat(cat) && isBuiltInCat(cat) ? Modes.groupStartIdx(list) : list.findIndex((p) => !store.session.puzzleState.solved[p.id]);
     if (idx < 0) idx = 0;
     startPuzzleAt(cat, idx);
   }

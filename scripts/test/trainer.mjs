@@ -720,7 +720,8 @@ export async function run() {
     assert(/return \(held \? heldMode\(store\) : store\.session\.mode\) === "ai" && youSide\(store, held\) && \(!store\.game\.imported \|\| store\.game\.recordedId != null\) \? store\.session\.humanColor : null;/.test(stateSrc) &&
            // 40.1: asked once, before the first search, of the game behind 训练 —
            // asked at the end, a walk to a puzzle made it nobody's game
-           /const mine = youSide\(store, true\), own = ownSide\(store, true\);\s*const g = baseGame\(\);/.test(appSrc) &&
+           /* 41.0: …or of the filed game it was handed, whose player its record names */
+           /const mine = off \? off\.rec\.color : youSide\(store, true\), own = off \? off\.rec\.color : ownSide\(store, true\);\s*const g = off \? off\.base : baseGame\(\);/.test(appSrc) &&
            /const hasYou = !!own;/.test(appSrc) &&
            /hasYou \? withMotifs\(Mistakes\.candidatesFrom\(pass, own, Chess, rev\)\) : \[\]/.test(appSrc) &&
            /const pass = \{ fens, sans: h, tags, bests, scalars, pvs, losses: plyLosses\(fens, scalars\) \}/.test(appSrc),
@@ -987,10 +988,10 @@ export async function run() {
     assert(PL.plan({ owed: 0, mineUnsolved: 0, weakCat: null, lessonNext: 3, opUnsolved: true, playedToday: false })
       .steps.map((x) => x.kind).join(",") === "lesson,game", "没欠账时:前进→对局,课程在时开局线让位");
     // 31.0 §3.3: the plan says about how long it takes
-    assert(PL.minutes(full.steps) === 3 + 4 + PL.minutes([{ kind: "game" }]) && PL.minutes([{ kind: "lesson", i: 3 }, { kind: "game" }]) === 15
+    assert(PL.minutes(full.steps) === PL.reviewDose(5) + 4 + PL.minutes([{ kind: "game" }]) && PL.minutes([{ kind: "lesson", i: 3 }, { kind: "game" }]) === 15
       && PL.minutes([{ kind: "repdue", n: 5 }]) === 3 && PL.minutes([]) === 0
-      && /Planner\.minutes\(steps\.slice\(at\)\)/.test(fs.readFileSync(path.join(root, "src/web/js/trainer/today.js"), "utf8")),
-      "31.0 §3.3 今天的训练旁标预计用时：复习 3 题 + 错题 2 道 + 一盘棋；课 + 对局 = 15；没事做是 0", PL.minutes(full.steps));
+      && /Planner\.minutes\(\[step\.at \?/.test(fs.readFileSync(path.join(root, "src/web/js/trainer/today.js"), "utf8")),
+      "31.0 §3.3 今天的训练旁标预计用时（41.0：标题那一件的）：复习 4 题 + 错题 2 道 + 一盘棋；课 + 对局 = 15；没事做是 0", PL.minutes(full.steps));
     // 18.0 R3: a placement says where the course picks up
     {
       const C = ["board", "squares", "ladder", "x", "mg-plan", "y"].map((id) => ({ id }));
@@ -1088,9 +1089,9 @@ export async function run() {
         "26.0 F:今天的计划按同一本账判断一步做完没有(" + JSON.stringify(snap.byCat) + ")");
       // 今天
       const td = T.today(st, ls, games, now);
-      assert(td.lesson === 2 && td.puzzle === 8 && td.game === 1 && td.done === true,
-        "26.0 F:今天 = 课 1 + 残局 1、题 = 定级的 6 + 两次首答、局 1——目标齐了(" + JSON.stringify(td) + ")");
-      assert(T.today(st, ls, games, now + DAY).done === false && T.today(st, ls, games, now + DAY).puzzle === 0, "26.0 F:第二天从零数起");
+      assert(td.lesson === 2 && td.puzzle === 8 && td.game === 1,
+        "26.0 F:今天 = 课 1 + 残局 1、题 = 定级的 6 + 两次首答、局 1(" + JSON.stringify(td) + ")");
+      assert(T.today(st, ls, games, now + DAY).game === 0 && T.today(st, ls, games, now + DAY).puzzle === 0, "26.0 F:第二天从零数起");
       // 定级
       const pl = T.placement(st);
       assert(pl && pl.r === 1450 && pl.rated && T.placement({ placed: { r: 1450 }, rhist: [] }).rated === false && T.placement({}) === null,
@@ -1105,14 +1106,15 @@ export async function run() {
         if (/rhist\)?\s*:\s*\[\]\)\.filter\(/.test(src)) own.push(f + ": rhist.filter");
       }
       assert(own.length === 0, "26.0 F:已解、首答、今天的题各屏都读 tally.js,没有自己数的(" + (own.join(" / ") || "none") + ")");
-      // …and 今天's one rule: goals met, the plan is extra (no 「先」 beside 「目标完成了」)
+      // …and 今天's one rule (41.0): the day is done when its plan is — no second goal of so many of each beside it
       const today = fs.readFileSync(path.join(root, "src/web/js/trainer/today.js"), "utf8");
-      assert(/const goalsMet = \(\) => Tally\.today\(/.test(today) && /tf\(met \? "daily\.reviewMore" : "daily\.review"/.test(today) &&
-        /met && !run \? t\("daily\.extra"\)/.test(today) && /counts = \(now\) => Tally\.today\(/.test(fs.readFileSync(path.join(root, "src/web/js/today-page.js"), "utf8")),
-        "26.0 F (L5):目标完成由同一本账判断,圈下的「完成了」和主卡的「加练」同时成立");
+      assert(/p\.fin = true;[\s\S]{0,200}Progress\.recordSession\(/.test(today) && (today.match(/recordSession\(/g) || []).length === 1 && T.TODAY_GOALS === undefined &&
+        !/TODAY_GOALS|Tally\.today\(/.test(fs.readFileSync(path.join(root, "src/web/js/today-page.js"), "utf8")),
+        "41.0:今天的计划做完就是今天完成,连续天数只由它记;另外那套「课 1 题 5 局 1」没有了");
     }
-    // T5: the repertoire's due moves come after the weakness, before the library
-    const rp = PL.plan({ owed: 2, repDue: 9, libQueued: 4, lessonNext: 3, playedToday: false });
+    // T5: the repertoire's due moves come after the debt, before the library
+    const rp = PL.plan({ owed: 2, repDue: 9, libQueued: 4, lessonNext: 3, playedToday: false, repDay: true });
+    assert(PL.plan({ owed: 2, repDue: 9, libQueued: 4, lessonNext: 3, playedToday: false }).steps[1].kind === "lesson", "41.0:…三天里排一次,另外两天让给课和弱项");
     assert(rp.steps.map((x) => x.kind).join(",") === "review,repdue,game" && rp.steps[1].n === PL.DOSE.rep,
       "T5:开局书到期的着在欠账之后、棋谱库之前,剂量封顶", JSON.stringify(rp.steps));
     {
@@ -1315,7 +1317,7 @@ export async function run() {
     // T1: placed on the first run — the game against the chosen opponent first
     const placed = PL.plan({ owed: 0, mineUnsolved: 0, lessonNext: 0, opUnsolved: true, playedToday: false, placed: true });
     assert(placed.steps.map((x) => x.kind).join(",") === "game,lesson", "T1:定级之后,第一件事是和配好的对手下一盘", JSON.stringify(placed.steps));
-    assert(full.steps[0].n === PL.DOSE.review && full.steps[1].n === 2 && PL.plan({ owed: 5, mineUnsolved: 4, weakCat: "def", playedToday: true }).steps[2].cat === "def",
+    assert(full.steps[0].n === 4 && full.steps[0].of === 5 && PL.reviewDose(2) === 2 && PL.reviewDose(3) === 3 && PL.reviewDose(11) === 9 && PL.reviewDose(60) === PL.REVIEW_MAX && full.steps[1].n === 2 && PL.plan({ owed: 5, mineUnsolved: 0, weakCat: "def", playedToday: true }).steps[1].cat === "def",
       "剂量封顶,弱项带着它的类别");
     const lean = PL.plan({ owed: 0, mineUnsolved: 0, weakCat: null, lessonNext: -1, opUnsolved: true, playedToday: true });
     assert(lean.steps.map((x) => x.kind).join(",") === "op", "没欠账、课上完、今天下过棋:只剩背谱");
@@ -1369,9 +1371,9 @@ export async function run() {
       "复习队列自己清空也算完成 — SRS 毕业不是没练");
     // one clean solve does not graduate (SRS wants two), so owed barely moves
     // during honest work: the dose counts answers, not graduations
-    assert(PL.stepDone({ kind: "review", n: 3 }, before, after({ owed: 3, byCat: { def: 12, mine: 3 } })),
-      "答满剂量就算完成 — 欠账数不动是 SRS 的事,不是没练");
-    assert(!PL.stepDone({ kind: "review", n: 3 }, before, after({ owed: 1, byCat: { def: 11, mine: 2 } })),
+    assert(PL.stepDone({ kind: "review", n: 3 }, before, after({ owed: 3, reviewed: 3 })) && !PL.stepDone({ kind: "review", n: 3 }, before, after({ owed: 3, byCat: { def: 12, mine: 3 } })),
+      "答满剂量就算完成(41.0:只数复习的答案,新题不顶复习) — 欠账数不动是 SRS 的事,不是没练");
+    assert(!PL.stepDone({ kind: "review", n: 3 }, before, after({ owed: 1, reviewed: 1 })),
       "只答了一题欠着三题的剂量,还没完");
     assert(PL.stepDone({ kind: "weak", cat: "def", n: 2 }, before, after({ byCat: { def: 12, mine: 2 } })),
       "弱项按类内答题数记,不问对错 — 练了就是练了");

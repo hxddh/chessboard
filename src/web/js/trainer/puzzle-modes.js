@@ -157,12 +157,7 @@ export function createPuzzleModes(d) {
   }
   // v9-0-plan S6: a provisional rating says 暂定 in words, not 「1104?」
   const ratingText = (r) => (ChessRating.isProvisional(r) ? tf("rating.prov", [Math.round(r.r)]) : String(Math.round(r.r)));
-  /**
-   * The player's rating for showing: the trainer's (idle days charged) once
-   * there is one, else a fresh one that is NOT filed — a view must not write
-   * a rating nobody has earned (7.3 B1: a rote drill leaves `rating` unset).
-   */
-  const seenRating = () => (store.session.puzzleState.rating ? playerRating() : ChessRating.newRating());
+  const seenRating = d.seenRating; // (puzzle-rating.js, 41.0: from your games before the first answer)
 
   /**
    * The first answer to a puzzle moves the rating of every theme it belongs

@@ -26,7 +26,7 @@ export function createIO(d) {
     Chess, ChessDialog, ChessEditor, ChessTree, ChessHost, ChessPgnParser, ChessPgn, ChessLibrary, tdot, sideName,
     doc, t, tf, Persist, game, store, gameLoad, gameLoadPgn, sanHistory, startFen, headerPairs, baseGame, toast,
     confirmNative, saveSettings, saveGame, OppUI, invalidateEngine, maybeEngineTurn, tcTag, resetClocks,
-    loadLearnState, Mistakes, loadMines, Progress, loadPuzzleState, restoreAnalysis, statsCache, renderStats,
+    loadLearnState, Mistakes, loadMines, Progress, loadPuzzleState, restoreAnalysis, History, renderStats,
     LibraryUI, RepUI, loadAchSeen, syncAutoFlip, gameResultToken, clearEndingFlags, adoptHeaderResult,
     stopEditor, moveCount, Shell, switchMode, appGameOver, setViewIndex, analyzeGame, SCAN_BUDGET,
   } = d;
@@ -481,8 +481,10 @@ export function createIO(d) {
   // once its chunk is up; the header holds 400 a side) and its cards' schedules
   async function learningBag() {
     await RepUI.ready();
+    await LibraryUI.ready();
     const bag = {};
     for (const k of Learning.LEARNING_KEYS) bag[k] = Persist.get(k);
+    bag.stats = JSON.stringify(History.load()); // 41.0: every game, not the ones the record holds
     bag.repertoire = RepUI.bag(bag.repertoire);
     return bag;
   }
@@ -501,7 +503,8 @@ export function createIO(d) {
     try { doc = JSON.parse(text); } catch (_) { doc = null; }
     if (!Learning.isLearningDoc(doc)) { toast(t("msg.learning.badFile"), "fix"); return; }
     const merged = Learning.merge(await learningBag(), doc, Mistakes.MAX_MINES);
-    for (const [k, v] of Object.entries(merged)) Persist.setJson(k, v);
+    for (const [k, v] of Object.entries(merged)) if (k !== "stats") Persist.setJson(k, v);
+    if (merged.stats) History.save(merged.stats);
     // the in-memory copies re-read what was just written — the same loaders
     // startup uses, so an imported book is served exactly like a saved one
     if (merged.mines) store.session.mines = loadMines();
@@ -510,7 +513,6 @@ export function createIO(d) {
     if (merged.progress) store.session.progress = Progress.coerce(Persist.read("progress", (v) => v).value);
     if (merged.achievements) store.session.achSeen = loadAchSeen();
     if (merged.repertoire) RepUI.reload();
-    if (merged.stats) statsCache.v = null;
     renderStats();
     store.commit("session", "sync");
     toast(tf("msg.learning.imported", [store.session.mines.length]));
@@ -572,6 +574,9 @@ export function createIO(d) {
     // writes as recover() does after a restore; the flush still runs.
     Persist.freeze();
     await Persist.flushMirror();
+    // 41.0: …and the games into IndexedDB. With no native file there is no flush to
+    // wait with, and the reload came before two thousand of them were in
+    await Persist.bulkSettled();
     toast(t("msg.allData.imported"));
     // every module holds a copy of what it read at startup; a reload is the
     // one way to make all of them read the new profile

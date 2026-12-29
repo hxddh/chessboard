@@ -339,7 +339,7 @@ export async function run() {
     // and the analysis has to actually carry the engine's choice
     // v8-0-plan B2: kept by the pass itself (review-pass.js runPass), which analyzeGame files
     assert(/bests\[i\] = e && typeof e\.best/.test(fnOf("runPass")), "the analyser keeps the engine's own move");
-    assert(/analysis = \{ sig, scalars, tags, pvs, bests,/.test(appSrc), "…and files it with the rest");
+    assert(/const an = \{ sig, scalars, tags, pvs, bests,/.test(appSrc) && /if \(!off\) store\.session\.analysis = an;/.test(appSrc), "…and files it with the rest");
   }
 
   // 29.0 M1/M3: [%eval] parsing, cloud-eval quiet-ply skipping, knight arrow geometry, wheel debounce, tip cleaner.

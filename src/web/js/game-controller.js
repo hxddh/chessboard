@@ -336,8 +336,8 @@ export function createGameController(d) {
     store.session.match = matchAfter(store.session.match, matchKey(store.game.from, store.game.opp), rec.color, result, id); // 37.0
     // v8-0-plan B4: every rated game moves the rating (a late one is saved by OppUI); the card repaints after this task
     if (!rec.unrated) OppUI.file(s, rec, (f, late) => { store.session.filed = f; if (late) store.commit("game", "action"); else queueMicrotask(() => store.commit("game", "action")); });
+    if (store.ui.autoReview !== false) rec.due = 1; // 41.0: a review is owed, until it has run (review/analysis.js resumeReview)
     s.games.push(rec);
-    if (s.games.length > 500) s.games = s.games.slice(-500);
     saveStats(s);
     renderStats();
     checkNewAchievements();

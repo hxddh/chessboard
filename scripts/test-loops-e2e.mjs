@@ -536,6 +536,185 @@ await scenario("存档里有坏的对局记录：跳过它，别的照常", asyn
   await ctx.close();
 });
 
+// --- 41.0：天天用、长期用，也不丢不乱（docs/v41-0-plan.md） -----------------
+
+const counts = (page) => page.evaluate(() => ({ stats: JSON.parse(localStorage.getItem("chess.stats") || '{"games":[]}').games.length,
+  ids: new Set(window.__chess.libDb() ? window.__chess.libDb().all().filter((e) => /^loc:/.test(e.id)).map((e) => e.id) : []).size }));
+/** A finished game each, no two alike in the archive: the ids say which are there. */
+const LONG = ["1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. Ba4 Nf6 5. O-O Be7 6. Re1 b5 7. Bb3 d6 8. c3 O-O 9. h3 Nb8 10. d4 Nbd7", "1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5 Be7 5. e3 O-O 6. Nf3 Nbd7 7. Rc1 c6 8. Bd3 dxc4 9. Bxc4 Nd5 10. Bxe7 Qxe7"];
+const archive = (n) => ({ v: 2, rating: STATS.rating, games: Array.from({ length: n }, (_, i) => ({ id: "h" + i, t: NOW - (n - i) * 36e5, diff: "steady", style: "off", color: i % 2 ? "w" : "b",
+  result: i % 3 ? "win" : "loss", moves: 20, pgn: LONG[i % 2] + " *", ending: "resigned", tc: "-", acc: 60 + i % 30, acpl: 50, mx: [[8, "fork"]] })) });
+const hidden = (page, id) => page.evaluate((i) => document.getElementById(i).click(), id);
+const swap = async (page) => { const ms = [];
+  for (const v of ["home", "me", "train", "play", "me", "home"]) {
+    ms.push(await page.evaluate(async (v) => { const t = performance.now(); document.querySelector('[data-view="' + v + '"]').click(); await new Promise((r) => requestAnimationFrame(() => setTimeout(r))); return Math.round(performance.now() - t); }, v));
+    await page.waitForTimeout(400);
+  }
+  return ms; };
+const TMP = path.join(HERE, "..", "node_modules", ".cache");
+async function pull(page, id, name) {
+  const [dl] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), hidden(page, id)]);
+  const file = path.join(TMP, name); fs.mkdirSync(TMP, { recursive: true }); await dl.saveAs(file); return file;
+}
+async function push(page, file) {
+  const [chooser] = await Promise.all([page.waitForEvent("filechooser"), hidden(page, "backup-import")]);
+  await chooser.setFiles(file);
+  await page.waitForSelector("#confirm-ok", { state: "visible", timeout: 20000 });
+  await page.click("#confirm-ok");
+}
+
+await scenario("今天三件事：做完打勾，重开还在，都做完就是今天完成", async () => {
+  const see = (page) => page.evaluate(() => ({ h: document.getElementById("today-hero-title").textContent, go: document.getElementById("today-go").textContent, tally: document.getElementById("today-streak").textContent,
+    skip: !!document.getElementById("today-skip").offsetParent, rows: [...document.querySelectorAll("#daily-plan .daily-step")].map((x) => x.className.replace("daily-step", "").trim() + ":" + x.textContent) }));
+  const { ctx, page, errs } = await open({ view: "home" }, { keys: { "chess.stats": { v: 2, rating: STATS.rating, games: archive(3).games.map((g, i) => Object.assign(g, { t: NOW - (4 - i) * DAY, mx: undefined })) }, "chess.learn": { v: 1, done: {}, last: 0 } } });
+  const a = await see(page);
+  assert(a.rows.length === 2 && /^current:1学一节新课/.test(a.rows[0]) && /^:2来一盘/.test(a.rows[1]) && /^0\/2/.test(a.tally) && a.skip, "开始前：课和一盘棋，0/2", a);
+  await page.click("#today-skip");
+  await page.waitForTimeout(200);
+  await page.reload();
+  await page.waitForTimeout(1200);
+  const b = await see(page);
+  assert(/^current:1来一盘/.test(b.rows[0]), "「换一件事」的顺序，重开还在", b);
+  // both done, by the counters the plan reads: a lesson's date, a game filed
+  const both = (lesson, game) => page.evaluate(([lesson, game]) => {
+    if (lesson) { const l = JSON.parse(localStorage.getItem("chess.learn")); l.done.howtomove = Date.now(); localStorage.setItem("chess.learn", JSON.stringify(l)); }
+    if (game) { const s = JSON.parse(localStorage.getItem("chess.stats")); s.games.push(Object.assign({}, s.games[0], { id: "new", t: Date.now() })); localStorage.setItem("chess.stats", JSON.stringify(s)); }
+  }, [lesson, game]).then(() => page.reload()).then(() => page.waitForTimeout(1200));
+  await both(false, true);
+  const c = await see(page);
+  assert(/^done:来一盘/.test(c.rows[0]) && !/没下过/.test(c.rows[0]) && /^current:2学一节新课/.test(c.rows[1]) && /^1\/2/.test(c.tally), "下了一盘：它打勾，写着对手，当前换成课", c);
+  await both(true, false);
+  const e = await see(page);
+  assert(e.h === "今天做完了" && e.go === "再来一盘" && !e.skip && /^2\/2/.test(e.tally) && e.rows.every((r) => /^done/.test(r)), "都做完：「今天做完了」，按钮「再来一盘」", e);
+  const days = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("chess.progress")).days || {}).length);
+  assert(days === 1, "今天记进连续天数，只记一次", days);
+  assert(!errs.length, "没有报错", errs);
+  await ctx.close();
+});
+
+await scenario("两千盘：一盘不少，换页不慢，备份能带走", async () => {
+  const N = 2000, all = (c) => c.stats <= 520 && c.ids === N;
+  const { ctx, page, errs } = await open({ view: "me" }, { keys: { "chess.stats": archive(N) } });
+  assert(await until(async () => all(await counts(page)), 60000), "旧存档升级：最新的约 500 盘在战绩里，两千盘都在库里", await counts(page));
+  assert(/2,?000/.test(await text(page, "lib-open")), "「我的」数的是两千盘", await text(page, "lib-open"));
+  const ms = await swap(page);
+  assert(Math.max(...ms) < 200, "换页都在 0.2 秒内", ms);
+  await page.reload();
+  assert(await until(async () => all(await counts(page)), 20000), "重开还是两千盘", await counts(page));
+  const whole = await pull(page, "alldata-export", "loops-all.json"), learnt = await pull(page, "learning-export", "loops-learning.json");
+  assert(JSON.parse(fs.readFileSync(learnt, "utf8")).data.stats.games.length === N, "学习档案里也是两千盘");
+  assert(!errs.length, "没有报错", errs);
+  await ctx.close();
+  for (const [file, say] of [[whole, "全部数据导进空档案"], [learnt, "学习档案合并进空档案"]]) {
+    const o = await open({ view: "me" }, {});
+    await push(o.page, file);
+    await o.page.waitForTimeout(2500);
+    assert(await until(async () => all(await counts(o.page).catch(() => ({}))), 60000), say + "：两千盘都回来", await counts(o.page));
+    await o.page.reload();
+    assert(await until(async () => all(await counts(o.page)), 20000), say + "：重开还在", await counts(o.page));
+    assert(!o.errs.length, say + "：没有报错", o.errs);
+    await o.ctx.close();
+  }
+});
+
+await scenario("最老的一盘，复盘也还在；清除战绩一盘不留", async () => {
+  const st = archive(700);
+  Object.assign(st.games[0], { pgn: MATED, color: "b", moves: 4, acc: null, mx: undefined });
+  const { ctx, page, errs } = await open({ view: "me", humanColor: "b" }, { keys: { "chess.stats": st } });
+  await until(async () => (await counts(page)).stats <= 520, 60000);
+  await judge(page, 5, ["e2e4", "f1c4", "d1h5", "h5f7"]);
+  // the oldest is on the list's last page
+  const oldest = async () => {
+    await goTo(page, "me");
+    await until(async () => (await counts(page)).ids === 700, 20000);
+    await page.click("#lib-open");
+    for (let i = 0; i < 8 && !(await page.$('#lib-list button.pick-item[data-loc="h0"]')); i++) { await page.click("#lib-more"); await page.waitForTimeout(150); }
+    await page.click('#lib-list button.pick-item[data-loc="h0"]');
+    await page.waitForTimeout(500);
+    if (await page.isVisible("#confirm-ok")) await page.click("#confirm-ok");
+    await page.waitForTimeout(500);
+  };
+  await oldest();
+  await page.evaluate(() => document.getElementById("an-run").click());
+  assert(await until(() => page.isVisible("#ls-show"), 15000), "最老的一盘照样能复盘");
+  await page.waitForTimeout(800);
+  // …twenty-five reviews later the short list has let it go
+  await page.evaluate(() => { localStorage.removeItem("chess.analyses"); localStorage.removeItem("chess.save"); });
+  await page.reload();
+  await page.waitForTimeout(900);
+  assert(!(await page.evaluate(() => localStorage.getItem("chess.analyses"))), "短名单里没有它了");
+  await oldest();
+  assert(await until(() => page.isVisible("#ls-show"), 5000), "复盘跟着那盘棋：不用再跑，打开就有短课");
+  await goTo(page, "settings").catch(() => {});
+  await hidden(page, "stats-clear");
+  await page.waitForTimeout(500);
+  if (await page.isVisible("#confirm-ok")) await page.click("#confirm-ok");
+  await page.waitForTimeout(1500);
+  await page.reload();
+  await page.waitForTimeout(2500);
+  const c = await counts(page);
+  assert(c.stats === 0 && c.ids === 0, "清除战绩：老的那些也一起清掉，重开不会回来", c);
+  assert(!errs.length, "没有报错", errs);
+  await ctx.close();
+});
+
+await scenario("复盘没跑完就关掉：下次打开接着跑完", async () => {
+  const due = Object.assign({}, FOOL, { due: 1 });
+  const owed = (page) => page.evaluate(() => { const s = JSON.parse(localStorage.getItem("chess.stats")), g = s.games.find((x) => x.id === "bk") || {};
+    return { acc: g.acc, due: g.due, mines: (JSON.parse(localStorage.getItem("chess.mines") || "{}").list || []).length, from: ((JSON.parse(localStorage.getItem("chess.mines") || "{}").list || [])[0] || {}).src }; });
+  const start = (set, games) => open(Object.assign({ view: "home", humanColor: "b" }, set), { keys: { "chess.stats": { v: 2, rating: STATS.rating, games } } });
+  {
+    const { ctx, page, errs } = await start({ autoReview: true }, [due]);
+    await judge(page, 20, ["e2e4", "f1c4", "d1h5", "h5f7"]);
+    await page.evaluate(() => { const b = [...document.querySelectorAll("#engine-fault button")].find((x) => /重试/.test(x.textContent)); if (b) b.click(); });
+    assert(await until(async () => (await owed(page)).acc != null, 30000), "停在「今天」不动，那盘自己补完", await owed(page));
+    await page.waitForTimeout(600);
+    const o = await owed(page);
+    assert(!o.due && o.mines === 1, "欠的那次清了，错题也进了题库", o);
+    assert(await page.evaluate(() => document.getElementById("app").getAttribute("data-view")) === "home", "人还在原来那一页");
+    await goTo(page, "me");
+    await page.waitForTimeout(400);
+    await page.click("#lib-open");
+    await page.click("#lib-list button.pick-item[data-loc]");
+    await page.waitForTimeout(500);
+    if (await page.isVisible("#confirm-ok")) await page.click("#confirm-ok");
+    assert(await until(() => page.isVisible("#ls-show")), "打开那盘就有短课");
+    assert(!errs.length, "没有报错", errs);
+    await ctx.close();
+  }
+  for (const [say, set, games] of [["自动复盘关着", { autoReview: false }, [due]], ["不欠的旧棋", { autoReview: true }, [FOOL]]]) {
+    const { ctx, page } = await start(set, games);
+    await judge(page, 5, ["e2e4", "f1c4", "d1h5", "h5f7"]);
+    await page.waitForTimeout(7000);
+    assert((await owed(page)).acc == null, say + "：不去动它", await owed(page));
+    await ctx.close();
+  }
+  { // it gives way: a game begun meanwhile has the engine
+    const { ctx, page, errs } = await start({ autoReview: true }, [due]);
+    await judge(page, 1500, ["e2e4", "f1c4", "d1h5", "h5f7"]);
+    await goTo(page, "play");
+    await move(page, "e7e5").catch(() => {});
+    await page.waitForTimeout(5500);
+    assert(!errs.length, "正在下棋时让路，没有报错", errs);
+    await ctx.close();
+  }
+});
+
+await scenario("没选过水平：谜题从你的对局水平起步", async () => {
+  for (const [r, lo, hi] of [[700, 600, 1000], [1400, 1450, 1750]]) {
+    const { ctx, page, errs } = await open({ view: "train", mode: "puzzle" }, { keys: { "chess.stats": Object.assign(archive(30), { rating: { r, rd: 60, vol: 0.06 } }) } });
+    const said = async () => Number((/谜题等级分\D*(\d+)/.exec(await page.evaluate(() => document.body.innerText)) || [])[1]);
+    assert(await until(async () => { const n = await said(); return n >= lo && n <= hi; }), `对局 ${r}：谜题等级分在 ${lo}–${hi}，不再是 1500`, await said());
+    assert(!errs.length, "没有报错", errs);
+    await ctx.close();
+  }
+  const own = { v: 1, idv: 2, solved: {}, rating: { r: 1320, rd: 120, vol: 0.06 }, ratedAt: NOW };
+  const { ctx, page } = await open({ view: "train", mode: "puzzle" }, { keys: { "chess.stats": Object.assign(archive(30), { rating: { r: 700, rd: 60, vol: 0.06 } }), "chess.puzzles": own } });
+  await page.waitForTimeout(800);
+  assert(/谜题等级分\D*1320/.test(await page.evaluate(() => document.body.innerText)), "已经做过题的人，自己的分不动");
+  await ctx.close();
+});
+
 await browser.close();
 server.close();
 console.log(failed ? `\n${failed} 项失败` : "\n全部通过");

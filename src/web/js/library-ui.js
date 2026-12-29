@@ -964,6 +964,9 @@ export function createLibraryUI(d) {
     diagView: () => (libDb ? libDb.diagView() : { games: store.session.library, note: "" }),
     diagAll: () => (libDb ? libDb.diagAll() : store.session.library),
     reclaimLibrary, renderLibList, renderLibrary, runLibraryPass, saveLibrary,
+    // 41.0: a review kept with its game, and asked for again (library-page.js)
+    keepReview: (...a) => libDbReady.then((c) => !!c && c.keepReview(...a)),
+    reviewOf: (...a) => (libDb ? libDb.reviewOf(...a) : null),
     // v8-0-plan C1: the query API (library-query.js), over imported + 本机
     // games, once the chunk is in — the seam C3's explorer reads
     ready: () => libAsk(),

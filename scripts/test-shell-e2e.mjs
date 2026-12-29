@@ -481,17 +481,20 @@ const state = (page) => page.evaluate(() => {
     "11.0 U1：下棋、谜题、今天三屏的说明文字 " + total + " 字（10.1.0 是 " + BASE_101 + "，目标减 40%）" + JSON.stringify(counts) + " " + JSON.stringify(said));
 }
 
-// --- 今天 · 进度圈: just above the 900px breakpoint the card is narrowest (Codex on #115)
+// --- 今天 · 三件事 (41.0; three rings before): just above the 900px breakpoint the card is narrowest (Codex on #115)
 {
   const { ctx, page, errs } = await open({ view: "home" }, { width: 920, height: 800 });
+  await page.evaluate(() => localStorage.setItem("chess.stats", JSON.stringify({ v: 2, games: [{ id: "a", t: Date.now() - 2 * 864e5, diff: "easy", style: "off", color: "w", result: "win", moves: 2, pgn: "1. e4 e5 *", ending: "" }] })));
+  await page.reload();
+  await page.waitForTimeout(900);
   const r = await page.evaluate(() => {
-    const rs = [...document.querySelectorAll("#today-rings .today-ring")].map((e) => e.getBoundingClientRect());
+    const rs = [...document.querySelectorAll("#daily-plan .daily-step")].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect());
     // 18.0 T: rows now, one under another — overlap is in both directions
     const hit = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
     return { n: rs.length, overlap: rs.some((x, i) => rs.some((y, j) => j < i && hit(x, y))), w: rs.map((x) => Math.round(x.width)) };
   });
-  assert(r.n === 3 && !r.overlap, "今天：920 宽时三项进度不重叠（" + r.w.join("/") + "）");
-  assert(errs.length === 0, "今天 · 进度圈：没有页面异常 " + errs.join(" / "));
+  assert(r.n >= 2 && r.n <= 3 && !r.overlap, "今天：920 宽时今天的几件事不重叠（" + r.w.join("/") + "）");
+  assert(errs.length === 0, "今天 · 三件事：没有页面异常 " + errs.join(" / "));
   await ctx.close();
 }
 
@@ -535,8 +538,7 @@ const state = (page) => page.evaluate(() => {
       // a pixel of outline, the hero's bigger ones a finer pen (1.2 from 37 px)
       pens: [document.querySelector("#today-cont .today-c .mini-sq img"), document.querySelector("#today-hero-board .mini-sq img")]
         .map((i) => { const m = i && /stroke-width%3D%22([\d.]+)%22/.exec(i.src); return m ? Number(m[1]) : null; }),
-      rings: [...document.querySelectorAll("#today-rings .today-ring")].map((r) => r.dataset.k + ":" + r.querySelector("b").textContent),
-      note: vis(document.getElementById("today-prog-note")) ? txt("today-prog-note") : "",
+      plan: vis(document.getElementById("daily-plan")) ? document.querySelectorAll("#daily-plan .daily-step").length : 0,
       cont: [...document.querySelectorAll("#today-cont .today-c")].filter(vis)
         .map((c) => c.dataset.seg + ":" + c.querySelector("b").textContent.trim() + ":" + c.querySelectorAll(".mini-sq").length),
     };
@@ -549,10 +551,8 @@ const state = (page) => page.evaluate(() => {
   }
   assert(!!today.head && !!today.date && !!today.hero && !!today.go && today.heroBoard === 64 && today.newGame === "新对局",
     "S1: 今天页有问候、日期,主卡是一句话 + 一块小棋盘 + 按钮,旁边是「新对局」(" + JSON.stringify(today) + ")");
-  // v11-0-plan U1: the rings say what is left; no sentence repeats them
   assert(today.pens[0] >= 2 && today.pens[1] >= 1.2 && today.pens[1] < today.pens[0], "12.0 S: 小棋盘的棋子描边随格子变粗：卡片的小格比主卡的大格粗（卡片 " + today.pens[0] + "、主卡 " + today.pens[1] + "）");
-  assert(today.rings.join() === "lesson:0/1,puzzle:0/5,game:0/1" && !today.note,
-    "S1: 今天的三项进度:课 0/1、题 0/5、局 0/1,圈里就是还差多少,下面不再用一句话复述(" + today.rings.join() + " · " + today.note + ")");
+  assert(today.plan === 2, "41.0: 下过一盘、今天还没下:今天是两件事(课和一盘棋),就是今天的目标(" + today.plan + ")");
   assert(today.cont.length === 3 && today.cont.map((c) => c.split(":")[0]).join() === "course,endgame,classic"
     && today.cont.every((c) => c.split(":")[1] && c.split(":")[2] === "64") && /第 1 课/.test(today.cont[0]),
     "S1: 「继续」三张卡 课程 / 残局 / 名局,各有名字和棋盘;课程停在第 1 课(" + JSON.stringify(today.cont) + ")");
@@ -1331,8 +1331,8 @@ for (const v of ["home", "me", "settings"]) {
         nums: [...document.querySelectorAll(".today-ratings b.num")].filter(vis).length,
       };
     });
-    assert(today22.plan.length >= 1 && !today22.plan[0].includes(today22.title) && today22.plan.some((x) => /第 51 课/.test(x)),
-      "22.0 A2 今天：清单不把主卡的标题再说一遍，「学一节新课」写明是第 51 课(" + JSON.stringify([today22.title, today22.plan]) + ")");
+    assert(today22.plan.length >= 2 && today22.plan[0].startsWith("1" + today22.title) && today22.plan.some((x) => /第 51 课/.test(x)),
+      "41.0 今天：几件事从 1 数起，主卡说的是第 1 件（22.0 A2：清单从 2 起）；「学一节新课」写明是第 51 课(" + JSON.stringify([today22.title, today22.plan]) + ")");
     assert(today22.contHead === "从这里开始", "22.0 A2 今天：三张卡都没开始过时，这一栏不叫「继续」(" + today22.contHead + ")");
     assert(today22.nums === 1 && today22.level === levelText(seedOf({ r: 1675 }), (_, v) => "约 " + v.join("–")) && /定级/.test(today22.note),
       "22.0 B1 / 32.0 今天：只有一个水平；还没下过棋时用定级的结果（谜题 1675 换到对局的尺子上，说成一段），并写明是暂定(" + JSON.stringify([today22.level, today22.note, today22.nums]) + ")");

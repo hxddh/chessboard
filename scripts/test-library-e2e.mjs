@@ -341,7 +341,9 @@ async function openFilters(page) {
       /B20/.test(focus.rows[2]) && /得分 48%/.test(focus.rows[2]) && /0\/10/.test(focus.rows[0]),
       "T3:今天页有本周重点 —— 捉双 10 题、残局 5 个局面、B20 的开局线,各带来由与进度", JSON.stringify(focus.rows));
     assert(Array.isArray(focus.kept) && focus.kept.length === 3, "T3:这一周的重点存下来了,不随每次画面重排");
-    assert(/捉双/.test(focus.hero), "T3:接下来的第一件事就是本周重点的第一项", focus.hero);
+    // 41.0: no lesson for two days, so the course's turn comes first and the focus is the next of the day's things
+    const day = await page.evaluate(() => [...document.querySelectorAll("#daily-plan .daily-what")].map((x) => x.textContent));
+    assert(/学一节新课/.test(day[0]) && /捉双/.test(day[1]), "T3 / 41.0:本周重点的第一项排进今天,和课轮着来", JSON.stringify(day));
     await page.click('#today-focus button[data-focus="1"]');
     await page.waitForTimeout(800);
     const eg = await page.evaluate(() => ({ view: document.getElementById("app").getAttribute("data-view"),

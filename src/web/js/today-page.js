@@ -21,13 +21,11 @@
  */
 import { paintMini, measureMinis } from "./mini-board.js";
 import { ChessProgressMetrics as Metrics } from "./progress-metrics.js";
-import { ChessProgress } from "./progress.js";
 import { ChessPlanner } from "./planner.js";
 import { levelText } from "./level.js";
 import { shown } from "./scale.js";
 import { ChessTally as Tally } from "./tally.js";
 
-const TODAY_GOALS = Tally.TODAY_GOALS;
 const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 const RECENT = 4;
 
@@ -44,9 +42,6 @@ export function createTodayPage(d) {
   const put = (node, s) => { if (node && node.textContent !== s) node.textContent = s; };
   const mini = (node, fen, last) => paintMini(node, fen || START, { last, pieceSrc, set: store.ui.pieceSet });
 
-  /** What was done today: lessons and endgames finished, first answers, games (26.0 F: the one ledger's, tally.js). */
-  const counts = (now) => Tally.today(store.session.puzzleState, store.session.learnState, loadStats().games, now);
-
   function renderHead(now) {
     const h = new Date(now).getHours();
     put($("home-h"), t(h < 5 || h >= 18 ? "today.evening" : h < 12 ? "today.morning" : "today.afternoon"));
@@ -57,29 +52,6 @@ export function createTodayPage(d) {
     put($("today-date"), date);
   }
 
-  function renderProgress(now) {
-    const c = counts(now), done = c.done;
-    for (const ring of doc.querySelectorAll("#today-rings .today-ring")) {
-      const k = ring.dataset.k;
-      const goal = TODAY_GOALS[k];
-      const n = Math.min(c[k], goal);
-      // 18.0 R6: past the goal it reads the count alone — 「2/1」 read as a mistake
-      put(ring.querySelector("b"), c[k] > goal ? String(c[k]) : c[k] + "/" + goal);
-      ring.style.setProperty("--p", String(Math.round((n / goal) * 100)));
-      ring.classList.toggle("done", c[k] >= goal);
-    }
-    // v11-0-plan U1: the rings already say what is left (「题 2/5」); the line
-    // under them said it again in a sentence. It speaks only when the day is done
-    // — and then the plan's card calls itself extra (trainer/today.js goalsMet)
-    const note = $("today-prog-note");
-    if (note) { note.hidden = !done; if (done) put(note, t("today.allDone")); }
-    const run = ChessProgress.streak(ChessProgress.coerce(store.session.progress), now);
-    const streak = $("today-streak");
-    if (streak) {
-      streak.hidden = run < 2;
-      if (run >= 2) put(streak, tf("daily.streak", [run]));
-    }
-  }
   /** A classic's position some way in, for its card (the start is the same forty times). */
   const classicFen = new Map();
   function fenOfClassic(i) {
@@ -274,7 +246,6 @@ export function createTodayPage(d) {
     measureMinis(doc.querySelectorAll(".mini-board"));
     const now = Date.now();
     renderHead(now);
-    renderProgress(now);
     renderContinue();
     renderPath();
     renderGames();
@@ -316,5 +287,5 @@ export function createTodayPage(d) {
     };
   }
 
-  return { render, wire, counts };
+  return { render, wire };
 }

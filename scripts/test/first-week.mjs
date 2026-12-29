@@ -31,7 +31,7 @@ export async function run() {
     const sig = { first: { i: 3, left: 8 }, fresh: true };
     const kinds = (s) => P.plan(s).steps.map((x) => x.kind).join();
     assert(kinds(sig) === "lesson" && P.plan(sig).steps[0].i === 3 && P.plan(sig).steps[0].toGame === 8 && kinds({ first: { i: -1, left: 0 } }) === "game" &&
-      kinds({ first: { i: 3, left: 8 }, owed: 2 }) === "review,lesson" && kinds({ first: { i: 3, left: 8 }, repDue: 4, lessonNext: 3 }).startsWith("rep"), "32.0: its day is the next lesson, with how far the game is; at the end, the game — what is owed first either way, and an opening book is no beginner's");
+      kinds({ first: { i: 3, left: 8 }, owed: 2 }) === "review,lesson" && kinds({ first: { i: 3, left: 8 }, repDue: 4, repDay: true, lessonNext: 3 }).startsWith("rep"), "32.0: its day is the next lesson, with how far the game is; at the end, the game — what is owed first either way, and an opening book is no beginner's");
   }
 
   // --- the one thing ----------------------------------------------------------

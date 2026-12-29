@@ -248,6 +248,8 @@ function mergeProgress(cur, inc) {
   const c = obj(cur), i = obj(inc);
   const out = maxCounters(c, i);
   if (Array.isArray(c.days) || Array.isArray(i.days)) out.days = [...new Set(arr(c.days).concat(arr(i.days)))].sort();
+  // 41.0: 今天's plan is this machine's day, not a counter to merge
+  if (c.plan) out.plan = c.plan; else delete out.plan;
   return out;
 }
 
