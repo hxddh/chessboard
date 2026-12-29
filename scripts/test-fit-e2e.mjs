@@ -45,8 +45,9 @@ const SIZES = [[1440, 900], [1100, 700], [1024, 700], [760, 600], [600, 900]];
 const LANGS = process.argv[2] ? [process.argv[2]] : ["zh-CN", "en", "ja"];
 /** How many ways a key may be drawn, over every screen. */
 const LOOKS_MAX = 8;
-/** 字号: 标准, or 大 / 特大 with FIT_TEXT=l|xl — the same walk (docs/v42-0-plan.md §5). */
-const TEXT = process.env.FIT_TEXT || "";
+/** 字号: 标准 and 大, the same walk twice; FIT_TEXT=m|s|l walks one of them. */
+const TEXTS = process.env.FIT_TEXT ? [process.env.FIT_TEXT] : ["m", "l"];
+let TEXT = TEXTS[0];
 
 const DAY = 864e5, NOW = Date.now(), WAVE = [0, 14, 6, 22, 31, 18, 40, 52, 44, 61, 70, 58, 77, 90];
 const PGN = '[Event "?"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d4 exd4 6. cxd4 Bb4+ 7. Nc3 Nxe4 8. O-O Bxc3 1/2-1/2';
@@ -90,6 +91,7 @@ function scan() {
   /** What a rectangle has left once everything that clips it has. */
   const clip = (e, r) => {
     let l = r.left, t = r.top, x = r.right, b = r.bottom, cut = null;
+    if (css(e).overflowX !== "visible") { const q = e.getBoundingClientRect(); l = Math.max(l, q.left); x = Math.min(x, q.right); } // its own 「…」
     let free = css(e).position === "absolute"; // placed by an ancestor further out: what is between does not clip it
     for (const a of up(e)) {
       const s = css(a), q = a.getBoundingClientRect();
@@ -268,10 +270,13 @@ async function endings(lang) {
   await c.ctx.close();
 }
 
-await Promise.all(LANGS.flatMap((l) => [pages(l), endings(l)]).map((p) => p.catch((e) => assert(false, "走不下去：" + (e.stack || e)))));
-
-for (const [k, ids] of LOOKS) console.log("  键：" + k + "  ← " + ids.slice(0, 8).join(" ") + (ids.length > 8 ? " …" : ""));
-assert(LOOKS.size <= LOOKS_MAX, `全站的键一共 ${LOOKS.size} 种画法（≤${LOOKS_MAX}）`);
+for (TEXT of TEXTS) {
+  LOOKS.clear();
+  console.log("字号 " + TEXT);
+  await Promise.all(LANGS.flatMap((l) => [pages(l), endings(l)]).map((p) => p.catch((e) => assert(false, "走不下去：" + (e.stack || e)))));
+  for (const [k, ids] of LOOKS) console.log("  键：" + k + "  ← " + ids.slice(0, 8).join(" ") + (ids.length > 8 ? " …" : ""));
+  assert(LOOKS.size <= LOOKS_MAX, `全站的键一共 ${LOOKS.size} 种画法（≤${LOOKS_MAX}）`);
+}
 
 await browser.close();
 server.close();

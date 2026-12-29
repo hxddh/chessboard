@@ -220,7 +220,7 @@ async function bootLibrary(d) {
     const t0 = performance.now();
     const all = allGames();
     for (const g of all) {
-      if (g.src === "local" && (!g.opp || g.oppLang !== store.ui.langId)) { g.opp = d.opponentOf(g) + "\n" + t("diff." + g.diff); g.oppLang = store.ui.langId; }
+      if (g.src === "local" && (!g.opp || g.oppLang !== store.ui.langId)) { g.opp = tdot(d.opponentOf(g), t("diff." + g.diff)); g.oppLang = store.ui.langId; }
     }
     // v8-1-plan F3: "passes through this position" needs the index, which
     // comes with the entries — until then it finds nothing and says so

@@ -9,8 +9,11 @@
  * keeps its state and its rules; an entry is there when that one is.
  * @module tool-menu
  */
-const FILES = ["explorer-open", "pgn-copy", "pgn-download"]; // 15.0 S2
-const AFTER = ["play-from", "retry-here", "an-run", "opt-live", "opt-engine-arrows", "an-deep", "btn-new"];
+const FILES = ["more-explorer-open", "more-pgn-copy", "more-pgn-download"]; // 15.0 S2
+const AFTER = ["more-play-from", "more-retry-here", "more-an-run", "more-opt-live", "more-opt-engine-arrows", "more-an-deep", "more-btn-new"];
+
+/** The control an entry stands for: its own id without the 「more-」. */
+const of = (id) => id.slice(5);
 
 /** @param {object} d {doc, el, t} */
 export function createToolMenu(d) {
@@ -25,22 +28,22 @@ export function createToolMenu(d) {
     el("sec-moves").classList.toggle("folded", s.after);
     el("tool-row").classList.toggle("live", s.live);
     // …where they stand as words; before a move ⋯ is the whole row
-    for (const id of FILES) { const m = el("more-" + id); if (m) m.hidden = !(((s.live || s.after) && !el(id).hidden) || (id === "explorer-open" && s.empty)); }
+    for (const id of FILES) { const m = el(id); if (m) m.hidden = !(((s.live || s.after) && !el(of(id)).hidden) || (id === "more-explorer-open" && s.empty)); }
     let any = false;
     for (const id of AFTER) {
-      const m = el("more-" + id), of = el(id);
-      if (!m || !of) continue;
-      m.hidden = !s.after || of.hidden || (id === "an-deep" && el("an-more").hidden);
+      const m = el(id), key = el(of(id));
+      if (!m || !key) continue;
+      m.hidden = !s.after || key.hidden || (id === "more-an-deep" && el("an-more").hidden);
       if (m.hidden) continue;
       any = true;
-      if (id === "an-run" && m.textContent !== of.textContent) m.textContent = of.textContent;
-      if (of.hasAttribute("aria-pressed")) m.setAttribute("aria-pressed", of.getAttribute("aria-pressed"));
+      if (id === "more-an-run" && m.textContent !== key.textContent) m.textContent = key.textContent;
+      if (key.hasAttribute("aria-pressed")) m.setAttribute("aria-pressed", key.getAttribute("aria-pressed"));
     }
     el("more-sep").hidden = !any;
   }
 
   function wire() {
-    for (const id of FILES.concat(AFTER)) { const m = el("more-" + id); if (m) m.onclick = () => el(id).click(); }
+    for (const id of FILES.concat(AFTER)) { const m = el(id); if (m) m.onclick = () => el(of(id)).click(); }
     const b = btn();
     b.onclick = () => {
       const show = row().hidden;

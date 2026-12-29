@@ -1947,7 +1947,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
       return tdot(t("st.editing"), t(reason || "st.editingReady"));
     }
     if (store.session.mode === "learn") {
-      if (store.session.study) return t("study.head");
+      if (store.session.study) return t("train.read");
       if (!store.session.learn) return t("st.learn");
       if (store.session.learn.done) return t("st.lessonDone");
       // Where the lesson is, not what it is called. The full task text used to

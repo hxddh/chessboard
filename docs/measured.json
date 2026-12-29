@@ -22,8 +22,131 @@
       "dE": 16,
       "distinct": 10
     },
-    "beforeRef": null,
-    "before": null,
+    "beforeRef": "107838a",
+    "before": {
+      "marks": {
+        "wood": {
+          "last": {
+            "cl": 43.9,
+            "cd": 44.7,
+            "dE": 16
+          },
+          "sel": {
+            "cl": 42.3,
+            "cd": 42.4,
+            "dE": 13.7
+          },
+          "check": {
+            "cl": 47.2,
+            "cd": 55.1,
+            "dE": 10.9
+          },
+          "hint": {
+            "cl": 26.3,
+            "cd": 24.3,
+            "dE": 11.4
+          },
+          "arrow": {
+            "cl": 26.3,
+            "cd": 24.3,
+            "dE": 11.4
+          }
+        },
+        "night": {
+          "last": {
+            "cl": 45.2,
+            "cd": 51.3,
+            "dE": 13.7
+          },
+          "sel": {
+            "cl": 34.7,
+            "cd": 38.4,
+            "dE": 11.6
+          },
+          "check": {
+            "cl": 46.5,
+            "cd": 45.8,
+            "dE": 12.8
+          },
+          "hint": {
+            "cl": 42.6,
+            "cd": 42.9,
+            "dE": 12.7
+          },
+          "arrow": {
+            "cl": 42.6,
+            "cd": 42.9,
+            "dE": 12.7
+          }
+        },
+        "day": {
+          "last": {
+            "cl": 46.5,
+            "cd": 51.6,
+            "dE": 12.5
+          },
+          "sel": {
+            "cl": 44.8,
+            "cd": 48.1,
+            "dE": 10.8
+          },
+          "check": {
+            "cl": 49.9,
+            "cd": 60.6,
+            "dE": 9.2
+          },
+          "hint": {
+            "cl": 33.2,
+            "cd": 28.5,
+            "dE": 10.2
+          },
+          "arrow": {
+            "cl": 33.2,
+            "cd": 28.5,
+            "dE": 10.2
+          }
+        },
+        "notebook": {
+          "last": {
+            "cl": 26.4,
+            "cd": 33.7,
+            "dE": 14.6
+          },
+          "sel": {
+            "cl": 30,
+            "cd": 35.3,
+            "dE": 12.1
+          },
+          "check": {
+            "cl": 49.7,
+            "cd": 48.3,
+            "dE": 10.9
+          },
+          "hint": {
+            "cl": 49.9,
+            "cd": 49.5,
+            "dE": 8
+          },
+          "arrow": {
+            "cl": 49.9,
+            "cd": 49.5,
+            "dE": 8
+          }
+        }
+      },
+      "distinct": {
+        "min": 6.4,
+        "pair": "wood/day",
+        "pairs": {
+          "wood/night": 30.3,
+          "wood/day": 6.4,
+          "wood/notebook": 28.7,
+          "night/day": 29.1,
+          "night/notebook": 22.6,
+          "day/notebook": 28.8
+        }
+      }
+    },
     "after": {
       "marks": {
         "wood": {
@@ -43,14 +166,14 @@
             "dE": 12
           },
           "hint": {
-            "cl": 29.5,
-            "cd": 26,
-            "dE": 11.3
+            "cl": 14.6,
+            "cd": 13.2,
+            "dE": 8.7
           },
           "arrow": {
-            "cl": 29.5,
-            "cd": 26,
-            "dE": 11.3
+            "cl": 14.6,
+            "cd": 13.2,
+            "dE": 8.7
           }
         },
         "green": {
@@ -70,14 +193,14 @@
             "dE": 13
           },
           "hint": {
-            "cl": 36.1,
-            "cd": 35.9,
-            "dE": 13.3
+            "cl": 15.7,
+            "cd": 17.9,
+            "dE": 8.7
           },
           "arrow": {
-            "cl": 36.1,
-            "cd": 35.9,
-            "dE": 13.3
+            "cl": 15.7,
+            "cd": 17.9,
+            "dE": 8.7
           }
         },
         "blue": {
@@ -97,14 +220,14 @@
             "dE": 12.6
           },
           "hint": {
-            "cl": 46.7,
-            "cd": 44.3,
-            "dE": 10.5
+            "cl": 15.9,
+            "cd": 17.3,
+            "dE": 8.2
           },
           "arrow": {
-            "cl": 46.7,
-            "cd": 44.3,
-            "dE": 10.5
+            "cl": 15.9,
+            "cd": 17.3,
+            "dE": 8.2
           }
         }
       },
@@ -3305,26 +3428,51 @@
       "check": 52,
       "hint": 52
     },
-    "beforeRef": null,
-    "before": null,
+    "beforeRef": "e94abfe",
+    "before": {
+      "wood": {
+        "last": 43.9,
+        "sel": 56.9,
+        "check": 47.2,
+        "hint": 26.3
+      },
+      "night": {
+        "last": 45.2,
+        "sel": 34.7,
+        "check": 46.5,
+        "hint": 42.6
+      },
+      "day": {
+        "last": 46.5,
+        "sel": 57.2,
+        "check": 53.7,
+        "hint": 33.2
+      },
+      "notebook": {
+        "last": 26.4,
+        "sel": 30,
+        "check": 49.7,
+        "hint": 68
+      }
+    },
     "after": {
       "wood": {
         "last": 33.8,
         "sel": 19.2,
         "check": 39.1,
-        "hint": 29.5
+        "hint": 14.6
       },
       "green": {
         "last": 29.1,
         "sel": 36.1,
         "check": 41.1,
-        "hint": 36.1
+        "hint": 15.7
       },
       "blue": {
         "last": 24.6,
         "sel": 33,
         "check": 40.6,
-        "hint": 46.7
+        "hint": 15.9
       }
     }
   },
@@ -3343,8 +3491,97 @@
       "green": 10,
       "blue": 10
     },
-    "beforeRef": null,
-    "before": null,
+    "beforeRef": "e94abfe",
+    "before": {
+      "wood": {
+        "marks": {
+          "last": {
+            "dE": 16,
+            "dH": 4.2
+          },
+          "sel": {
+            "dE": 12.2,
+            "dH": 1.8
+          },
+          "check": {
+            "dE": 10.9,
+            "dH": 0
+          },
+          "hint": {
+            "dE": 11.4,
+            "dH": 1.6
+          }
+        },
+        "sep": 10.9,
+        "sepPair": "last/sel on dark"
+      },
+      "night": {
+        "marks": {
+          "last": {
+            "dE": 13.7,
+            "dH": 0
+          },
+          "sel": {
+            "dE": 11.6,
+            "dH": 0.5
+          },
+          "check": {
+            "dE": 12.8,
+            "dH": 1.8
+          },
+          "hint": {
+            "dE": 12.7,
+            "dH": 0
+          }
+        },
+        "sep": 13,
+        "sepPair": "last/sel on dark"
+      },
+      "day": {
+        "marks": {
+          "last": {
+            "dE": 12.5,
+            "dH": 4.6
+          },
+          "sel": {
+            "dE": 9.8,
+            "dH": 2.8
+          },
+          "check": {
+            "dE": 8.8,
+            "dH": 1.8
+          },
+          "hint": {
+            "dE": 10.2,
+            "dH": 0.4
+          }
+        },
+        "sep": 10.1,
+        "sepPair": "last/sel on dark"
+      },
+      "notebook": {
+        "marks": {
+          "last": {
+            "dE": 14.6,
+            "dH": 0
+          },
+          "sel": {
+            "dE": 12.1,
+            "dH": 0.3
+          },
+          "check": {
+            "dE": 10.9,
+            "dH": 1.5
+          },
+          "hint": {
+            "dE": 7.7,
+            "dH": 0.6
+          }
+        },
+        "sep": 11,
+        "sepPair": "last/sel on dark"
+      }
+    },
     "after": {
       "wood": {
         "marks": {
@@ -3361,8 +3598,8 @@
             "dH": 1.8
           },
           "hint": {
-            "dE": 11.3,
-            "dH": 0
+            "dE": 8.7,
+            "dH": 1.7
           }
         },
         "sep": 15.6,
@@ -3383,7 +3620,7 @@
             "dH": 2.8
           },
           "hint": {
-            "dE": 13.3,
+            "dE": 8.7,
             "dH": 1.3
           }
         },
@@ -3405,8 +3642,8 @@
             "dH": 1.3
           },
           "hint": {
-            "dE": 10.5,
-            "dH": 0.9
+            "dE": 8.2,
+            "dH": 1.1
           }
         },
         "sep": 13.7,

@@ -382,7 +382,7 @@
       /* v8-0-plan A3: over the dark square this was C* 55.1, past the check
          ceiling the light square had always met; a deeper red, 51.8 */
       --sq-check: rgba(215, 55, 45, var(--mark-mid));
-      --sq-hint: rgba(24, 84, 92, .76);
+      --sq-hint: rgba(24, 84, 92, var(--mark-strong));
       --sq-star: rgba(255, 219, 38, var(--mark-strong));
       --sq-star-edge: rgba(120, 80, 0, var(--mark-mid));
       --sq-flash: rgba(0, 115, 36, var(--mark-mid));
@@ -397,7 +397,7 @@
       --shape-y: rgba(232, 143, 0, var(--mark-strong));
       /* 7.8 §2: the engine lines on the board — line 1 is the hint's own colour
          (the review's mistake arrow draws the same move), 2 and 3 a step lighter */
-      --engine-arrow: rgba(24, 84, 92, .76);
+      --engine-arrow: rgba(24, 84, 92, var(--mark-strong));
       --engine-arrow-alt: rgba(24, 84, 92, .4);
     }
     [data-board="green"] {
@@ -416,7 +416,7 @@
       --sq-sel: rgba(140, 115, 0, var(--mark-mid));
       --sq-last: rgba(220, 205, 40, var(--mark-soft));
       --sq-check: rgba(235, 80, 20, var(--mark-mid));
-      --sq-hint: rgba(24, 84, 92, .76);
+      --sq-hint: rgba(24, 84, 92, var(--mark-strong));
       --sq-star: rgba(217, 144, 0, var(--mark-strong));
       --sq-star-edge: rgba(60, 38, 0, var(--mark-mid));
       --sq-flash: rgba(0, 110, 60, var(--mark-mid));
@@ -431,7 +431,7 @@
       --shape-y: rgba(232, 143, 0, var(--mark-strong));
       /* 7.8 §2: the engine lines on the board — line 1 is the hint's own colour
          (the review's mistake arrow draws the same move), 2 and 3 a step lighter */
-      --engine-arrow: rgba(24, 84, 92, .76);
+      --engine-arrow: rgba(24, 84, 92, var(--mark-strong));
       --engine-arrow-alt: rgba(24, 84, 92, .4);
     }
     [data-board="blue"] {
@@ -449,7 +449,7 @@
       --sq-sel: rgba(55, 110, 0, var(--mark-mid));
       --sq-last: rgba(150, 200, 30, var(--mark-soft));
       --sq-check: rgba(240, 50, 40, var(--mark-mid));
-      --sq-hint: rgba(24, 84, 92, .76);
+      --sq-hint: rgba(24, 84, 92, var(--mark-strong));
       --sq-star: rgba(166, 110, 0, var(--mark-strong));
       --sq-star-edge: rgba(60, 40, 0, var(--mark-mid));
       --sq-flash: rgba(10, 150, 80, var(--mark-mid));
@@ -464,7 +464,7 @@
       --shape-y: rgba(232, 143, 0, var(--mark-strong));
       /* 7.8 §2: the engine lines on the board — line 1 is the hint's own colour
          (the review's mistake arrow draws the same move), 2 and 3 a step lighter */
-      --engine-arrow: rgba(24, 84, 92, .76);
+      --engine-arrow: rgba(24, 84, 92, var(--mark-strong));
       --engine-arrow-alt: rgba(24, 84, 92, .4);
     }
     /* 33.0: the same oak in a dark room — a full-strength ivory square is the
@@ -1997,7 +1997,7 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
     #sec-puzzle > .lt-lead:not([hidden]) { margin-bottom: 4px; }
     #sec-puzzle > .lt-lead[hidden] + #puzzle-task { padding-right: calc(2 * 48px); }
     /* 我的开局书's side is chosen over the line it is a side of */
-    #row-op-side:not([hidden]) ~ .lt-lead:not([hidden]), #row-op-side:not([hidden]) ~ .lt-lead[hidden] + #puzzle-task.pz-group { margin-top: 20px; }
+    #row-op-side:not([hidden]) ~ .lt-lead:not([hidden]), #row-op-side:not([hidden]) ~ .lt-lead[hidden] + #puzzle-task.pz-group { margin-top: 16px; }
     #row-op-side:not([hidden]) ~ .lt-lead[hidden] + #puzzle-task { padding-right: 0; }
     .lt-sub { margin: 0; font-size: 0.875rem; line-height: var(--lh-body); color: var(--muted); }
     #sec-puzzle > .lt-sub { margin-top: 8px; }
@@ -3811,7 +3811,7 @@ span[data-icon] { display: inline-grid; place-items: center; }
 /* 42.0: in a drawer or a sheet the row keeps the drawer's own margin; the drawer lies
    over the board, so it may be as wide as its words (「Classics」, 「15+10」 were cut) */
 @media (max-width: 820px) {
-  .side { width: max(var(--side-w), 312px); }
+  .side { width: max(var(--side-w), 19.5rem); }
   .tool-row { top: 12px; right: 24px; }
   #more-row { top: 48px; right: 24px; }
   .folded:is(:not([data-lesson]), [data-lesson="clean"]) > .move-list { margin-top: 24px; }
@@ -3927,6 +3927,7 @@ span[data-icon] { display: inline-grid; place-items: center; }
 }
 .go-close:hover { background: var(--btn-ghost); color: var(--text); }
 .go-acts { flex: none; display: flex; gap: 8px; }
+html[data-text="l"] .go-acts > .act-btn { padding-inline: 8px; }
 /* in the strip's place the button is the strip's size, clear of the files' letters */
 .go-card .go-acts > .act-btn { min-height: var(--ctl-h-sm); }
 /* 33.0: beside the board the ending is the column's own heading and foot —
@@ -4223,6 +4224,8 @@ span[data-icon] { display: inline-grid; place-items: center; }
    was cut in every window under 1440. A size down there keeps all five apart. */
 @media (max-width: 1420px) { .train-seg:lang(en) { gap: 2px; } .train-seg:lang(en) > button { font-size: 0.8125rem; padding-inline: 0; } }
 @media (max-width: 1340px) { .train-seg:lang(en) > button { font-size: 0.75rem; } }
+/* 42.0: 字号 · 大 — the words grow, the column does not */
+@media (max-width: 1799px) { html[data-text="l"] .train-seg:lang(en) { gap: 0; } html[data-text="l"] .train-seg:lang(en) > button { font-size: 0.75rem; padding-inline: 0; } }
 .train-seg.has-thumb::before {
   height: 2px; border-radius: 0; background: var(--accent);
   transform: translate(var(--thumb-x), calc(var(--thumb-y) + var(--thumb-h) - 1px));

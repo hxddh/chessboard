@@ -39,32 +39,32 @@ const W = {
   en: {
     who: "Which side were you?", whoP: "Then the review is about the one move worth remembering.", whoNone: "Neither: show the full report", wWon: "White won", bWon: "Black won", drew: "Draw", ready: "Review ready", picking: "Choosing the move…", eye: "One thing from this game · move {0}", ask: "Move {0} · {1} to play", askH: "Find a better move", found: "Found it", answer: "The answer",
     hanging: "Your {0} had no defender when you played {1}", cheap: "{1} let a {2} take your {0}", mated: "{1} let them mate", missMate: "There was a mate here; you played {1}",
-    motif: "{1} missed a {2}", lost: "{1} lost material", free: "You could win material here; you played {1}", plain: "You played {1}; there was a better move",
+    motif: "{1} missed this: {2}", lost: "{1} lost material", free: "You could win material here; you played {1}", plain: "You played {1}; there was a better move",
     many: "About {0}% of players at your level play it too.",
-    win: "Your winning chance went from {0}% to {1}%.", ok: "{0} is right", okBest: "The engine prefers {0}.", best: "The move here is {0}", next: "What probably follows", later: "You will be asked this position again in a few days.",
+    win: "Your win chance went from {0}% to {1}%.", ok: "{0} is right", okBest: "The engine prefers {0}.", best: "The move here is {0}", next: "What probably follows", later: "You will be asked this position again in a few days.",
     find: "Find a better move", show: "Show the answer", same: "One more like it", more: "One more", wrap: "What to take away", skip: "Skip to the end", report: "Full report", back: "Back", lesson: "Back to the lesson",
-    done: "That is the lesson from this game", clean: "No big mistakes in this game", cleanP: "No move cost you much of your winning chance.", again: "Play again", redo: "Play it again from there", from: "Play again from before it", threwWin: "At move {0} the ending was still won ({1}%); it got away.", threwDraw: "At move {0} the ending still held ({1}%); then it was lost.", learn: "Take the lesson", end: "Final position", step: "Step {0} of 3",
+    done: "That is the lesson from this game", clean: "No big mistakes in this game", cleanP: "No move cost you much of your win chance.", again: "Play again", redo: "Play it again from there", from: "Play again from before it", threwWin: "At move {0} the ending was still won ({1}%); it got away.", threwDraw: "At move {0} the ending still held ({1}%); then it was lost.", learn: "Take the lesson", end: "Final position", step: "Step {0} of 3",
     book: "Added to review", bookN: "{0} from this game", when: "Asked again", d0: "Ready today", d1: "Tomorrow", dn: "In {0} days", month: "Same mistake this month", nth: "{0}",
-    soon: "{1} lost a {0} a few moves later", will: "After {1} you lose a {0}", freeMan: "You could win a {0} here; you played {1}", chance: "There was a {2} here; you played {1}",
+    soon: "{1} lost a {0} a few moves later", will: "After {1} you lose a {0}", freeMan: "You could win a {0} here; you played {1}", chance: "There was a chance here ({2}); you played {1}",
     dev: "{1}, with pieces still at home", king: "{1} left your king less safe", pawn: "{1} left you a weak pawn", perp: "{1} let them check forever", stuck: "{1} cost you the right to castle", chased: "After {1} your {0} is chased away", chase: "You could chase their {0} away; you played {1}", see: "See their moves", seeMissed: "See what you missed", seeBetter: "Show the better move",
     rForce: "Before you move: look at every check and capture they have", rFork: "Before you move: can one move hit two of your pieces?", rLine: "Before you move: is a piece in line with your king or queen?", rReveal: "Before you move: what opens up if a piece of theirs steps aside?",
     rDev: "In the opening: which piece is still at home?", rKing: "Before you push a pawn by your king: is the king still safe?", rPawn: "Before you push a pawn: it cannot come back",
     rCheap: "Before you move: can a cheaper piece take one of yours?", rHang: "Before you move: what is undefended?", rMate: "Before you move: can they mate you?", rMiss: "Look at checks first", rCastle: "Before you castle: can one check drive your king out?", rChased: "Before you move: can a cheaper piece chase one of yours away?", rChase: "On your turn: can a cheaper piece chase one of theirs away?", rFree: "On your turn: can you win material?", rAny: "Before you move: what is their best reply?",
   },
   ja: {
-    who: "あなたはどちら？", whoP: "選ぶと、覚えておくべき一手だけを取り上げます。", whoNone: "どちらでもない。詳しいレポートへ", wWon: "白の勝ち", bWon: "黒の勝ち", drew: "引き分け", ready: "検討が終わりました", picking: "一手を選んでいます…", eye: "この対局の要点はひとつ · {0} 手目", ask: "{0} 手目 · {1}の番", askH: "もっと良い手を探す", found: "正解", answer: "答え",
+    who: "あなたはどちら？", whoP: "選ぶと、覚えておくべき一手だけを取り上げます。", whoNone: "どちらでもない。詳しいレポートへ", wWon: "白の勝ち", bWon: "黒の勝ち", drew: "引き分け", ready: "振り返りが終わりました", picking: "一手を選んでいます…", eye: "この対局の要点はひとつ · {0} 手目", ask: "{0} 手目 · {1}の番", askH: "もっと良い手を探す", found: "正解", answer: "答え",
     hanging: "{0}に守りがないまま {1} と指した", cheap: "{1} で{0}を{2}に取られる", mated: "{1} で相手に詰みを許した", missMate: "ここで詰みがあったが {1} と指した",
     motif: "{1} で{2}を見落とした", lost: "{1} で駒を失った", free: "駒得できたのに {1} と指した", plain: "{1} と指したが、もっと良い手があった",
     many: "同じくらいの実力の人も、約 {0}% がこう指します。",
     win: "この手で勝率が {0}% から {1}% に下がりました。", ok: "{0} で正解", okBest: "エンジンの第一候補は {0} です。", best: "ここは {0}", next: "この後の進行", later: "数日後にこの局面をもう一度出題します。",
     find: "もっと良い手を探す", show: "答えを見る", same: "同じミスをもうひとつ", more: "もうひとつ見る", wrap: "まとめへ", skip: "最後へ", report: "詳しいレポート", back: "戻る", lesson: "レッスンに戻る",
-    done: "この対局のレッスンは終わりです", clean: "大きなミスはありません", cleanP: "勝率を大きく下げた手はありませんでした。", again: "もう一局", redo: "そこから指し直す", from: "この手の前から指し直す", threwWin: "{0} 手目の終盤はまだ勝ち（勝率 {1}%）でしたが、勝ちきれませんでした。", threwDraw: "{0} 手目の終盤はまだ守れていました（勝率 {1}%）が、負けました。", learn: "この課を学ぶ", end: "終局図へ", step: "3 段階中 {0}",
+    done: "この対局のレッスンは終わりです", clean: "大きなミスはありません", cleanP: "勝率を大きく下げた手はありませんでした。", again: "もう一局", redo: "そこから指し直す", from: "この手の前から指し直す", threwWin: "{0} 手目の終盤はまだ勝ち（勝率 {1}%）でしたが、勝ちきれませんでした。", threwDraw: "{0} 手目の終盤はまだ守れていました（勝率 {1}%）が、負けました。", learn: "このレッスンを学ぶ", end: "終局図へ", step: "3 段階中 {0}",
     book: "復習に追加", bookN: "この対局から {0} 問", when: "次の出題", d0: "今日できます", d1: "明日", dn: "{0} 日後", month: "今月の同じミス", nth: "{0} 回目",
     soon: "{1} の数手後に{0}を失った", will: "{1} のあと{0}を失う", freeMan: "ここで{0}を取れたが {1} と指した", chance: "ここに{2}の機会があったが {1} と指した",
-    dev: "{1} と指したが、まだ出ていない駒がある", king: "{1} でキングが危なくなった", pawn: "{1} で弱いポーンが残った", perp: "{1} で相手に永久王手を許した", stuck: "{1} でキャスリングできなくなった", chased: "{1} のあと{0}がすぐ追い払われる", chase: "相手の{0}を追い払えたが {1} と指した", see: "相手の指し手を見る", seeMissed: "逃した手順を見る", seeBetter: "より良い手順を見る",
-    rForce: "指す前に見る：相手の王手と駒取りをすべて", rFork: "指す前に見る：一手で二つの駒を狙われないか", rLine: "指す前に見る：駒がキングやクイーンと一直線に並んでいないか", rReveal: "指す前に見る：相手の駒が動くと後ろから何が利くか",
+    dev: "{1} と指したが、まだ出ていない駒がある", king: "{1} でキングが危なくなった", pawn: "{1} で弱いポーンが残った", perp: "{1} で相手に永久チェックを許した", stuck: "{1} でキャスリングできなくなった", chased: "{1} のあと{0}がすぐ追い払われる", chase: "相手の{0}を追い払えたが {1} と指した", see: "相手の指し手を見る", seeMissed: "逃した手順を見る", seeBetter: "より良い手順を見る",
+    rForce: "指す前に見る：相手のチェックと駒取りをすべて", rFork: "指す前に見る：一手で二つの駒を狙われないか", rLine: "指す前に見る：駒がキングやクイーンと一直線に並んでいないか", rReveal: "指す前に見る：相手の駒が動くと後ろから何が利くか",
     rDev: "序盤で考える：まだ出ていない駒はどれか", rKing: "キングの前のポーンを突く前に：キングは安全か", rPawn: "ポーンを突く前に：ポーンは戻れない",
-    rCheap: "指す前に見る：安い駒に取られる駒はないか", rHang: "指す前に見る：守りのない駒はどれか", rMate: "指す前に見る：詰まされないか", rMiss: "まず王手から見る", rCastle: "キャスリング前に見る：王手でキングが追い出されないか", rChased: "指す前に見る：安い駒に追い払われる駒はないか", rChase: "自分の番で見る：安い駒で相手の駒を追い払えるか", rFree: "自分の番で見る：駒得できるか", rAny: "指す前に見る：相手の最善の応手",
+    rCheap: "指す前に見る：安い駒に取られる駒はないか", rHang: "指す前に見る：守りのない駒はどれか", rMate: "指す前に見る：詰まされないか", rMiss: "まずチェックから見る", rCastle: "キャスリング前に見る：チェックでキングが追い出されないか", rChased: "指す前に見る：安い駒に追い払われる駒はないか", rChase: "自分の番で見る：安い駒で相手の駒を追い払えるか", rFree: "自分の番で見る：駒得できるか", rAny: "指す前に見る：相手の最善の応手",
   },
 };
 /**
@@ -76,10 +76,10 @@ const W = {
 const BARE = {
   "zh-CN": { tail: /；更好的是 \{\d\}$/, end: "。", "ex.better": "", "ex.betterMotif": "这一步有{1}", "ex.betterWins": "能赢下对方一个{1}", "ex.betterHanging": "吃掉没有保护住的{1}", "ex.betterCheap": "{2}吃{1}，净赚子力",
     "ex.posOpposition": "占住对王：对方先走，只能让路", "ex.posOwnPasser": "造出一个 {1} 线通路兵", "ex.posOutpost": "马进 {1} 前哨，对方的兵赶不走它", "ex.posOpenFile": "车占住没有兵的 {1} 线", "ex.posSeventh": "车进到对方的第二横线" },
-  en: { tail: /; better was \{\d\}$/, end: ".", "ex.better": "", "ex.betterMotif": "It is a {1}", "ex.betterWins": "It wins a {1}", "ex.betterHanging": "It wins the loose {1}", "ex.betterCheap": "The {2} takes the {1} and wins material",
+  en: { tail: /; better was \{\d\}$/, end: ".", "ex.better": "", "ex.betterMotif": "The idea: {1}", "ex.betterWins": "It wins a {1}", "ex.betterHanging": "It wins the loose {1}", "ex.betterCheap": "The {2} takes the {1} and wins material",
     "ex.posOpposition": "It takes the opposition: the other side must move and give way", "ex.posOwnPasser": "It makes a passed pawn on the {1}-file", "ex.posOutpost": "The knight reaches {1}, where no pawn can chase it away", "ex.posOpenFile": "The rook takes the open {1}-file", "ex.posSeventh": "The rook reaches the seventh rank" },
   ja: { tail: /。\{\d\} が良かった$/, end: "。", "ex.better": "", "ex.betterMotif": "ここに{1}があります", "ex.betterWins": "{1}を得られます", "ex.betterHanging": "守られていない{1}を取れます", "ex.betterCheap": "{2}が{1}を取り、駒得になります",
-    "ex.posOpposition": "オポジションを取れます。相手は動いて道を譲るしかありません", "ex.posOwnPasser": "{1} ファイルにパスポーンを作れます", "ex.posOutpost": "ナイトが {1} の拠点に入り、相手のポーンでは追い払えません", "ex.posOpenFile": "ルークがポーンのない {1} 筋を押さえます", "ex.posSeventh": "ルークが相手の 2 段目に入ります" },
+    "ex.posOpposition": "オポジションを取れます。相手は動いて道を譲るしかありません", "ex.posOwnPasser": "{1} ファイルにパスポーンを作れます", "ex.posOutpost": "ナイトが {1} の拠点に入り、相手のポーンでは追い払えません", "ex.posOpenFile": "ルークがポーンのない {1} ファイルを押さえます", "ex.posSeventh": "ルークが相手の 2 段目に入ります" },
 };
 /** From this share up a mistake is one its player's level makes, and the lesson says so (38.0). */
 const MANY = 15;
@@ -141,7 +141,7 @@ export function createLesson(d) {
     node.append(fill(parts[0]), s, fill(parts[1] || ""));
     return node;
   };
-  const bare = (key) => { const B = BARE[store.ui.langId] || BARE.en, s = B[key] != null ? B[key] : /^ex\.pos/.test(key) ? t(key).replace(B.tail, "") : null; return s && s + B.end; };
+  const bare = (key) => { const B = BARE[store.ui.langId] || BARE.en, own = B[key]; return own ? own + B.end : own == null && /^ex\.pos/.test(key) ? t(key).replace(B.tail, B.end) : null; };
   const state = { a: null, open: true, end: false, main: null, extra: false };
 
   const shown = (r) => !!r && !!r.verdict && r.verdict !== "checking" && (r.verdict !== "wrong" || r.shown);

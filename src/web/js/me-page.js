@@ -268,7 +268,6 @@ export function createMePage(d) {
    * reviews owed with tomorrow's share (6.0, v6-plan Q3.1 / Q3.3 — the 做题战绩
    * heading's line, before 19.0 S3 took the rows under it away).
    */
-  let pzCurve = null; // drawn once both columns stand: drawn first, it was drawn for the width of one
   function renderPzRating() {
     const head = byId("me-pz-head"), meta = byId("rating-meta"), rcv = byId("trend-rating");
     const st = store.session.puzzleState || {};
@@ -283,8 +282,8 @@ export function createMePage(d) {
     setBig(meta, tdot(...parts));
     meta.title = hist.length ? ratingTip() : "";
     rcv.hidden = hist.length < 2;
-    pzCurve = rcv.hidden ? null : () => drawRatingTrend(rcv, hist.map((h) => h.r));
-    return !head.hidden;
+    // drawn by the caller once both columns stand: drawn here, it was drawn for the width of one
+    return { shown: !head.hidden, curve: () => { if (!rcv.hidden) drawRatingTrend(rcv, hist.map((h) => h.r)); } };
   }
 
   function renderGrowth() {
@@ -308,8 +307,8 @@ export function createMePage(d) {
       setBig(byId("me-rating-meta"), levelText(stats.rating || series[series.length - 1], tf));
       if (series.length >= 2) drawRatingTrend(byId("me-rating"), series.map((p) => shown(p.r)));
     }
-    rs.hidden = !pz && !showRating;
-    if (pzCurve) pzCurve();
+    rs.hidden = !pz.shown && !showRating;
+    pz.curve();
     // the calendar and its streak
     const grid = Metrics.heatGrid(activity(stats), Date.now(), Metrics.HEAT_WEEKS);
     const cs = byId("sec-cal"), cal = byId("me-cal");
