@@ -45,6 +45,7 @@ export function estimateRating(p) {
  * @param {object} d app.js's bag, the book (puzzle-book.js) and the trainer's `Modes` forwarder
  */
 export function createPuzzleRating(d) {
+  const START_RD = 250; // (surer than nothing at all, 350; not as sure as a placement)
   const {
     store, tf, motifKeyOf, Modes, saveProgress, bookNow, isRatedCat,
     savePuzzleState, Bank,
@@ -55,9 +56,25 @@ export function createPuzzleRating(d) {
   // answer to a puzzle only — a solve after a miss has already been counted as
   // the miss. Hand-written puzzles start from their derived tier, so the first
   // few answers already say something; the lichess import carries its own.
+  /**
+   * 41.0: where a puzzle rating starts when nobody said — from the games, if
+   * there are any (level.js puzzleOf), else from the middle. Until the first
+   * rated answer it follows them; a placement or a level picked at the door is
+   * the player's own word and stays. A player of 700 was handed 1500's puzzles.
+   * @returns {object|null} null once the rating is its own
+   */
+  function startOf(st) {
+    // (no rating at all — an old file with a history and none — is nobody's yet)
+    const own = st.rating && (st.ratedAt || st.placed || (st.rhist || []).length || (!st.rating.seed && !(st.rating.r === ChessRating.DEFAULT.r && st.rating.rd >= ChessRating.DEFAULT.rd)));
+    if (own) return null;
+    const g = d.level ? d.level() : NaN;
+    if (!Number.isFinite(g)) return st.rating ? null : ChessRating.newRating();
+    return { r: Math.round(Math.max(600, Math.min(2000, g))), rd: START_RD, vol: ChessRating.DEFAULT.vol, seed: 1 };
+  }
   function playerRating() {
     const st = store.session.puzzleState;
-    if (!st.rating) st.rating = ChessRating.newRating();
+    const from = startOf(st);
+    if (from) st.rating = from;
     settleIdleRating(st);
     return st.rating;
   }
@@ -92,6 +109,8 @@ export function createPuzzleRating(d) {
     if (next !== st.rating) st.rating = next;
     savePuzzleState();
   }
+  /** For showing, and not filed: a view must not write a rating nobody has earned (7.3 B1). */
+  const seenRating = () => (store.session.puzzleState.rating ? playerRating() : startOf(store.session.puzzleState) || ChessRating.newRating());
   function puzzleRating(p) {
     const st = store.session.puzzleState;
     if (!st.pr) st.pr = {};
@@ -223,7 +242,7 @@ export function createPuzzleRating(d) {
   }
 
   return {
-    playerRating, puzzleRating, puzzleRatingOf, ratePuzzleOnce, ratingLabel, ratingTip,
+    playerRating, seenRating, puzzleRating, puzzleRatingOf, ratePuzzleOnce, ratingLabel, ratingTip,
     markMissed, clearMissed, paintLessonDoor,
   };
 }

@@ -29,24 +29,32 @@ export function createTodayUI(d) {
   } = d;
   const START = "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1";
 
-  /** The counters the planner judges completion on (planner.js snap/stepDone). */
-  function dailySnapSrc() {
-    const st = store.session.puzzleState;
+  /**
+   * The counters the planner judges completion on (planner.js snap/stepDone),
+   * for the day `key`. `need`: the kinds of step still open — a day's plan is
+   * asked about on every commit, and what no open step reads is not counted.
+   */
+  function dailySnapSrc(key, need) {
+    const st = store.session.puzzleState, from = new Date(key + "T00:00:00").getTime();
+    const wants = (...k) => !need || k.some((x) => need.has(x));
     return {
-      owed: owedNow(), reviewed: Number(st.rv) || 0,
+      owed: wants("review") ? owedNow() : 0, reviewed: Number(st.rv) || 0,
       // 26.0 F: the first answers and the solves are the one ledger's (tally.js)
       byCat: Tally.attempts(st.tally), byMotif: Tally.motifAttempts(st),
-      lessonsDone: Object.keys(store.session.learnState.done || {}).length,
-      repDue: rep.due(),
-      focus: Object.fromEntries(focusItems().map((it) => [Planner.focusKey(it), it.at])),
+      lessonsDone: lessonsDone(),
+      repDue: wants("repdue") ? rep.due() : 0,
+      focus: wants("focus") ? Object.fromEntries(focusItems().map((it) => [Planner.focusKey(it), it.at])) : {},
       // 27.0 (R3): off the ids, so a sitting begun before chunk-mined.js does
       // not snapshot 0 and call the opening step done when the lines arrive
       opSolved: Tally.opSolved(st),
-      // stats parse deferred: only the game step reads it, and snap() copies
-      games: loadStats().games.length,
-      libAnalysed: store.session.library.filter((g) => g.an).length,
+      // 41.0: that day's, not all there are — a history at its limit does not
+      // grow. A game brought in from another site was brought in that day (`t`)
+      games: wants("game") ? loadStats().games.filter((g) => g.t >= from).length +
+        store.session.library.filter((g) => g.side && g.t >= from && libPlayedAt(g) >= from).length : 0,
+      libAnalysed: wants("lib") ? store.session.library.filter((g) => g.an).length : 0,
     };
   }
+  const lessonsDone = () => Object.keys(store.session.learnState.done || {}).length;
 
   /**
    * The day a library game was played, as a Progress day key.
@@ -114,6 +122,9 @@ export function createTodayUI(d) {
       weakMotif: (Picker.weakestMotif(st, Object.keys(st.mtally || {})) || {}).motif || null,
       first: first ? { i: Planner.firstWeek(LESSONS, done) < 0 ? -1 : next, left: LESSONS.filter((L) => Planner.FIRST_WEEK.includes(L.id) && !done[L.id]).length } : null,
       lessonNext: next,
+      // 41.0: a lesson yesterday or today, and the weakness goes first (planner.js plan)
+      lessonDue: Date.now() - new Date(Math.max(0, ...Object.values(done).map((x) => (typeof x === "number" ? x : 0)))).setHours(0, 0, 0, 0) >= 2 * 864e5,
+      repDay: Math.round(new Date(today + "T12:00:00").getTime() / 864e5) % 3 === 0,
       opUnsolved: ALL_PUZZLES.some((p) => p.cat === "op" && !st.solved[p.id]),
       // 7.1: a game played on another site today is still a game played
       // today. Until now this read `stats` alone, so someone who imported
@@ -127,12 +138,73 @@ export function createTodayUI(d) {
   }
 
   /**
-   * 26.0 F (review-24.0 L5 / N16): one rule for 今天 — once the day's goals
-   * are met (tally.js today, the rings' own count), the day is done and the
-   * plan is what more there is: no step says 「先」 and the hero says it is
-   * extra, instead of 「先清复习」 beside 「今天的目标完成了」.
+   * 41.0: 今天's plan — the day's three things, and the day's goal. Through
+   * 40.1 the card had a plan (a sitting's, forgotten when the app closed) and
+   * beside it a goal of its own, 课 1 · 题 5 · 局 1, which the plan did not add
+   * up to: everything it asked for could be done and the day not be.
+   *
+   * It is worked out afresh until something is begun (what it reads — the
+   * library, the coach — arrives after the first frame), and kept from then
+   * on: with the progress record (`plan`, optional), so closing the app keeps
+   * the ticks. `before` is the counters at that moment, so a thing done
+   * without pressing 开始 is ticked too. A step says itself when it is done
+   * (`ok`); the current one is the first that does not.
+   *
+   * `road`: a first week's plan, the next lesson alone. It is not a day's
+   * three: finishing it opens the next one.
    */
-  const goalsMet = () => Tally.today(store.session.puzzleState, store.session.learnState, loadStats().games, Date.now()).done;
+  const DAY = { calm: null };
+  function keep(p) {
+    delete p.work;
+    DAY.calm = null;
+    if (!p.road) { store.session.progress.plan = p; saveProgress(); }
+    return p;
+  }
+  function dayPlan() {
+    const now = Date.now(), key = Progress.dayKey(now), on = store.session.daily;
+    // a sitting that runs past midnight is finished as the day it began
+    if (on && (on.d === key || new Date(now).getHours() < 4)) return on;
+    store.session.daily = null;
+    const was = store.session.progress && store.session.progress.plan;
+    if (was && was.d === key && Array.isArray(was.steps) && was.steps.length && was.before) return was;
+    const c = Tally.today(store.session.puzzleState, store.session.learnState, loadStats().games, now);
+    const work = [c.lesson, c.puzzle, c.game].join(), calm = DAY.calm && DAY.calm.d === key ? DAY.calm : null;
+    if (calm && calm.work !== work && calm.steps.length) {
+      if (!calm.road) return keep(calm);
+      tick(calm); // (a first week's lesson finished without 开始 is the day's too)
+    } else if (calm && store.ui.view !== "home") return calm;
+    const sig = dailySignals();
+    DAY.calm = { d: key, work, steps: Planner.plan(sig).steps, before: Planner.snap(dailySnapSrc(key)), i: 0, road: !!(sig.first || sig.fresh) };
+    return DAY.calm;
+  }
+  /** Nothing is left that this step could be done with: it is done. */
+  function spent(step) {
+    const st = store.session.puzzleState;
+    if (step.kind === "mine") return !store.session.mines.some((m) => !st.solved[m.id] && !st.missed[m.id]);
+    if (step.kind === "weak") { const l = ALL_PUZZLES.filter((p) => p.cat === step.cat); return l.length > 0 && l.every((p) => st.solved[p.id]); }
+    return false;
+  }
+  /** Tick what has been earned; true when that finished the day's plan. */
+  function tick(p) {
+    if (p.fin || !p.steps.length) return false;
+    const after = Planner.snap(dailySnapSrc(p.d, new Set(p.steps.filter((s) => !s.ok).map((s) => s.kind))));
+    let was = false;
+    for (const s of p.steps) {
+      if (s.ok) continue;
+      s.at = Math.min(s.n || 1, Planner.stepAt(s, p.before, after));
+      if (Planner.stepDone(s, p.before, after) || (s.via != null && lessonsDone() > s.via) || spent(s)) s.ok = was = true;
+    }
+    p.i = p.steps.findIndex((s) => !s.ok);
+    if (p.i >= 0) { if (was && !p.road) saveProgress(); return false; }
+    p.i = p.steps.length;
+    p.fin = true;
+    if (store.session.daily === p) store.session.daily = null;
+    Progress.recordSession(store.session.progress, new Date(p.d + "T12:00:00").getTime());
+    saveProgress();
+    const run = Progress.streak(store.session.progress, Date.now());
+    toast(tdot(t("daily.done"), run >= 2 && tf("daily.streak", [run])));
+    return true;
+  }
   /** The first thing due, when it is a mistake of your own: 34.0 names the card after it — 「再走一次昨天那步棋」. */
   function ownFirst() {
     const p = puzzlesInCat("review")[0];
@@ -144,9 +216,11 @@ export function createTodayUI(d) {
     const days = Math.round((day(Date.now()) - day(src ? libPlayedAt(src) : p.t || Date.now())) / 864e5);
     return days <= 0 ? t("daily.when.today") : days === 1 ? t("daily.when.yesterday") : tf("daily.when.days", [days]);
   }
-  function dailyStepLabel(step, met) {
-    if (step.kind === "review" && !met && ownFirst()) return tf("daily.again", [ownWhen(ownFirst())]);
-    if (step.kind === "review") return tf(met ? "daily.reviewMore" : "daily.review", [step.n]);
+  /** `row`: in the list of the three; else as the card's title. */
+  function dailyStepLabel(step, row) {
+    // 41.0: the card names one thing only when it is one thing
+    if (step.kind === "review" && !row && step.n === 1 && ownFirst()) return tf("daily.again", [ownWhen(ownFirst())]);
+    if (step.kind === "review") return tf(row ? "daily.reviewN" : "daily.review", [step.n]);
     if (step.kind === "mine") return tf("daily.mine", [step.n]);
     if (step.kind === "weak") return tf("daily.weak", [t("pz.cat." + step.cat)]);
     if (step.kind === "motif") return tf("daily.motif", [t("motif." + step.motif)]);
@@ -154,7 +228,7 @@ export function createTodayUI(d) {
     if (step.kind === "op") return t("daily.op");
     if (step.kind === "lib") return tf("daily.lib", [step.n]);
     if (step.kind === "repdue") return tf("daily.repdue", [step.n]);
-    if (step.kind === "focus") return coach() ? COACH.real.focusLabel(step.item) : "";
+    if (step.kind === "focus") return coach() ? COACH.real.focusLabel(Object.assign({}, step.item, { n: step.n })) : t("focus.h"); // 41.0: today's share of it, not the week
     return t(step.first ? "daily.first" : "daily.game");
   }
 
@@ -164,10 +238,17 @@ export function createTodayUI(d) {
    * (T2) — 「昨天那局第 23 步的失误」 — dated by the game where the library
    * knows it, else by when the drill was banked.
    */
-  function dailyStepWhy(step) {
-    const first = step.kind === "review" ? ownFirst() : null;
-    if (first) return tdot(tf("daily.why.mineFrom", [ownWhen(first), Math.floor(first.ply / 2) + 1]), step.n > 1 && tf("pz.countN", [step.n]));
+  function dailyStepWhy(step, row) {
+    if (step.kind === "review") {
+      const first = ownFirst(), from = first && !step.ok && tf("daily.why.mineFrom", [ownWhen(first), Math.floor(first.ply / 2) + 1]);
+      if (row) return from || t("daily.why.review");
+      return tdot(from, step.of > step.n ? tf("daily.dose", [step.of, step.n]) : !from && t("daily.why.review"));
+    }
     if (step.kind === "focus") return tdot(t("focus.h"), coach() ? COACH.real.focusWhy(step.item) : "");
+    if (step.kind === "game" && !step.first && !step.ok) {
+      const last = loadStats().games.at(-1);
+      if (last) return tf("daily.lastOpp", [d.opponentOf(last)]);
+    }
     // 27.0 §5.3: from the games — how often lately (learner.js weakest)
     if (step.kind === "motif" && step.seen) return tf("lm.why", step.seen);
     // 22.0 A2: which lesson — 「课程的下一课」 named nothing
@@ -180,73 +261,49 @@ export function createTodayUI(d) {
   }
 
   /**
-   * 今天的训练 — advance earned steps, then dress the button.
-   *
-   * Steps are judged on counter deltas (planner.js), so this is safe to run
-   * on every session/game commit: nothing here mutates the sources it reads,
-   * and an inactive sitting costs one streak lookup.
+   * The day's three under the card's button: a tick or a number, the step,
+   * why it is there, and how much of it is done.
    */
-  /** The plan as a list under the button: each step, and why it is there.
-      planner.js has always chosen in a fixed, explainable order; until 5.1
-      nothing on screen explained it (audit, work package C). */
-  function renderDailyPlan(steps, current, met) {
-    const ol = document.getElementById("daily-plan");
-    if (!ol) return;
+  function renderDailyPlan(p) {
+    const ol = document.getElementById("daily-plan"), steps = p && !p.road ? p.steps : [], on = steps.length > 1;
+    const run = Progress.streak(store.session.progress, Date.now()), head = el("today-streak");
+    setText(head, tdot(on && steps.filter((s) => s.ok).length + "/" + steps.length, run >= 2 && tf("daily.streak", [run])));
+    ol.closest("section").hidden = !on && run < 2;
     // T5: one thing is the card's title already — a list of one repeats it
-    ol.hidden = steps.length < 2;
-    // 7.7 (v7-7-plan §1i): the step you would go to next — the current one,
-    // or the first before the plan has begun — is a control of its own. It
-    // is rebuilt only when the plan or the language changed: this runs on
-    // every commit, and a button rebuilt under the pointer loses the click
-    // on WebKit (7.6).
-    const go = current < 0 ? 0 : current;
-    // the label and the why both feed the signature: the why names a game
-    const labels = steps.map((s) => JSON.stringify([dailyStepLabel(s, met), dailyStepWhy(s)]));
-    const sig = current + "|" + labels.join("\u0001") + "|" + store.ui.langId;
+    ol.hidden = !on;
+    // rebuilt only when something in it changed: this runs on every commit,
+    // and a button rebuilt under the pointer loses the click on WebKit (7.6)
+    const rows = steps.map((s) => [dailyStepLabel(s, 1), dailyStepWhy(s, 1), Planner.COUNTED.includes(s.kind) ? (s.ok ? s.n : s.at || 0) + "/" + s.n : "", s.ok ? 1 : 0]);
+    const sig = JSON.stringify([rows, p && p.i, store.ui.langId]);
     if (ol.dataset.sig === sig) return;
     ol.dataset.sig = sig;
-    ol.replaceChildren();
-    steps.forEach((step, i) => {
-      // 22.0 A2: before the session starts the card's own title is step 1;
-      // the list is what comes after it, not the title said again
-      if (current < 0 && i === 0) return;
-      const li = document.createElement("li");
-      li.className = "daily-step" + (i < current ? " done" : i === current ? " current" : "");
-      const row = document.createElement(i === go ? "button" : "div");
+    const span = (cls, text, title) => {
+      const x = document.createElement("span");
+      x.className = cls;
+      x.textContent = text;
+      if (title) x.title = text;
+      return x;
+    };
+    ol.replaceChildren(...rows.map(([what, why, count, ok], i) => {
+      const li = document.createElement("li"), here = i === p.i, row = document.createElement(here ? "button" : "div");
+      li.className = "daily-step" + (ok ? " done" : here ? " current" : "");
       row.className = "daily-row";
-      if (i === go) {
+      if (here) {
+        li.setAttribute("aria-current", "step");
         row.type = "button";
         row.dataset.daily = "go";
-        row.onclick = () => el("today-go").click();
+        // the three are listed under a game still being played, too: this is the step, not the game
+        row.onclick = () => { store.session.todayPlanFirst = true; el("today-go").click(); };
       }
-      const dot = document.createElement("span");
-      dot.className = "daily-dot";
+      const dot = span("daily-dot", ok ? "" : String(i + 1));
       dot.setAttribute("aria-hidden", "true");
-      if (i < current) dot.appendChild(Icons.icon("check"));
-      else dot.textContent = String(i + 1);
-      // 7.4 §5: the step, then why — two lines, see .daily-step
-      const txt = document.createElement("span");
-      txt.className = "daily-txt";
-      const what = document.createElement("span");
-      what.className = "daily-what";
-      what.textContent = dailyStepLabel(step, met);
-      what.title = what.textContent;
-      const why = document.createElement("span");
-      why.className = "daily-why";
-      why.textContent = dailyStepWhy(step);
-      why.title = why.textContent;
-      txt.append(what, why);
-      row.append(dot, txt);
-      if (i === go) {
-        const arrow = document.createElement("span");
-        arrow.className = "daily-arrow";
-        arrow.setAttribute("aria-hidden", "true");
-        arrow.appendChild(Icons.icon("chevron-right"));
-        row.appendChild(arrow);
-      }
+      if (ok) dot.appendChild(Icons.icon("check"));
+      const txt = span("daily-txt", "");
+      txt.append(span("daily-what", what, 1), span("daily-why", why, 1));
+      row.append(dot, txt, span("daily-n num", count));
       li.appendChild(row);
-      ol.appendChild(li);
-    });
+      return li;
+    }));
   }
 
   /** 9.0 S1: the game still being played, for the card — null when there is none. */
@@ -264,6 +321,7 @@ export function createTodayUI(d) {
    * game, an opening line or the library's pass.
    */
   function stepFen(step) {
+    if (step.kind === "focus") return step.item.kind === "motif" ? stepFen({ kind: "motif", motif: step.item.motif }) : null;
     const fenOf = (p) => (p && p.fen) || null;
     if (step.kind === "review") return fenOf(puzzlesInCat("review").find((p) => p.fen));
     if (step.kind === "repdue") return fenOf(puzzlesInCat("repdue")[0]);
@@ -274,91 +332,62 @@ export function createTodayUI(d) {
     return null;
   }
 
-  /** The plan as it would start now: the steps, turned by 换一件事. */
-  function planNow() {
-    const steps = Planner.plan(dailySignals()).steps;
-    const k = steps.length ? (store.session.todayTurn || 0) % steps.length : 0;
-    return steps.slice(k).concat(steps.slice(0, k));
-  }
-
   /**
    * 今天's hero card (9.0 S1): the one thing to do next, on a board — the
-   * game still being played, else the plan's step (planner.js: the review
-   * debt, your own blunder, the weakest kind, the next lesson, a game). Its
-   * button starts the plan there, or goes on with it; 换一件事 offers the
-   * next one. Advancing earned steps is judged on counter deltas
-   * (planner.js), so this is safe on every session and game commit.
+   * game still being played, else the first of the day's three that is not
+   * done. Its button starts there; 换一件事 puts that one last. Ticking is
+   * judged on counter deltas (planner.js), so this is safe on every session
+   * and game commit.
    */
   function syncDailyUI() {
     const title = el("today-hero-title"), meta = el("today-hero-meta"), go = el("today-go"), board = el("today-hero-board");
     if (!title || !go) return;
-    const d = store.session.daily;
-    if (d) {
-      let after = Planner.snap(dailySnapSrc());
-      while (d.i < d.steps.length && Planner.stepDone(d.steps[d.i], d.before, after)) {
-        d.i++;
-        d.before = after;
-        after = Planner.snap(dailySnapSrc());
-      }
-      if (d.i >= d.steps.length) {
-        store.session.daily = null;
-        Progress.recordSession(store.session.progress, Date.now());
-        saveProgress();
-        const run = Progress.streak(store.session.progress, Date.now());
-        toast(tdot(t("daily.done"), run >= 2 && tf("daily.streak", [run])));
-      }
-    }
+    let p = dayPlan();
+    if (p !== DAY.calm && tick(p) && p.road) p = dayPlan(); // the road goes on
     // the card is drawn only where it is seen: a game commit lands on every
     // move, and the live game's last move is a walk of its history (perf-e2e)
     if (store.ui.view !== "home") return;
     measureMinis(document.querySelectorAll(".mini-board"));
     if (coach()) COACH.real.renderFocus();
-    const live = !store.session.todayPlanFirst ? liveGame() : null;
-    const run = store.session.daily;
-    const steps = run ? run.steps : planNow();
-    const at = run ? run.i : 0;
+    const live = !store.session.todayPlanFirst ? liveGame() : null, step = p.steps[p.i];
     const paint = (fen, last, flip) => paintMini(board, fen || START, { last, flip, pieceSrc, set: store.ui.pieceSet });
     if (live) {
       setText(title, live.title);
       setText(meta, live.meta);
       setText(go, t("today.goGame"));
       paint(live.fen, live.last, live.flip);
-      renderDailyPlan([], -1);
-    } else if (!steps.length) {
-      setText(title, t("daily.rest"));
-      setText(meta, "");
-      setText(go, t("train.puzzle"));
+    } else if (!step) {
+      // 41.0: the three are done, and the day is — or there was nothing to ask for
+      setText(title, t(p.fin ? "daily.fin" : "daily.rest"));
+      setText(meta, p.fin ? t(p.steps.length > 2 ? "daily.finAll" : "daily.finMeta") : "");
+      setText(go, t(p.fin ? "go.again" : "train.puzzle"));
       paint(START);
-      renderDailyPlan([], -1);
     } else {
-      const met = goalsMet();
-      setText(title, dailyStepLabel(steps[at], met));
-      // a sitting under way keeps its 第 N 项; one not begun after the goals is extra
-      setText(meta, tdot(dailyStepWhy(steps[at]), met && !run ? t("daily.extra") : steps.length > 1 && tf("daily.of", [at + 1, steps.length])));
-      // 31.0 §3.3: and about how long what is left of it takes — a figure
-      // beside the line, not more of the sentence (`.num`, as a count is)
-      const mins = Planner.minutes(steps.slice(at));
-      if (mins > 0) {
-        const m = document.createElement("span");
-        m.className = "num daily-min";
-        m.textContent = tf("daily.minutes", [mins]);
-        meta.append(" · ", m);
-      }
-      setText(go, t(run ? "today.goOn" : "today.go"));
-      paint(stepFen(steps[at]));
-      renderDailyPlan(steps, run ? at : -1, met);
+      setText(title, dailyStepLabel(step));
+      // 31.0 §3.3: and about how long it takes — a figure beside the line, not
+      // more of the sentence (`.num`, as a count is). 41.0: this one thing's
+      const m = document.createElement("span");
+      m.className = "num daily-min";
+      m.textContent = tf("daily.minutes", [Planner.minutes([step.at ? Object.assign({}, step, { n: step.n - step.at }) : step])]);
+      setText(meta, dailyStepWhy(step));
+      meta.append(" · ", m);
+      setText(go, t(store.session.daily || p.i || p.steps.some((s) => s.ok) ? "today.goOn" : "today.go"));
+      paint(stepFen(step));
     }
-    avail(el("today-skip"), !!live || steps.length > 1);
+    renderDailyPlan(p);
+    avail(el("today-skip"), !!live || p.steps.filter((s) => !s.ok).length > 1);
   }
 
-  /** 换一件事: from the game to the plan, or the plan's next step to the front. */
+  /** 换一件事: from the game to the plan, or the current step to the end of the three. */
   function skipToday() {
     if (!store.session.todayPlanFirst && liveGame()) store.session.todayPlanFirst = true;
-    else if (store.session.daily) {
-      const d = store.session.daily;
-      // the step goes to the end of the sitting, not out of it
-      if (d.i < d.steps.length - 1) d.steps.push(d.steps.splice(d.i, 1)[0]);
-    } else store.session.todayTurn = (store.session.todayTurn || 0) + 1;
+    else {
+      const p = dayPlan();
+      if (p === DAY.calm) keep(p);
+      p.steps.push(...p.steps.splice(p.i, 1));
+      p.i = p.steps.findIndex((s) => !s.ok);
+      if (!p.road) saveProgress();
+    }
     syncDailyUI();
   }
 
@@ -395,6 +424,11 @@ export function createTodayUI(d) {
       return true;
     }
     if (step.kind === "repdue") { rep.start(); return true; }
+    if (step.kind === "focus" && step.item.kind === "motif") {
+      const m = { kind: "motif", motif: step.item.motif }, ok = dailyJump(m);
+      if (m.via != null) step.via = m.via;
+      return ok;
+    }
     if (step.kind === "focus") return coach() ? COACH.real.focusJump(step.item) : false;
     if (step.kind === "game") {
       if (step.first) d.firstOpponent(); // 32.0: the first whole game is against the first rung
@@ -439,7 +473,7 @@ export function createTodayUI(d) {
       if (theme && d.goTheme) { d.goTheme(theme); return true; }
       const lid = MOTIF_LESSON[step.motif];
       const li = lid ? LESSONS.findIndex((L) => L.id === lid) : -1;
-      if (li >= 0) return dailyJump({ kind: "lesson", i: li });
+      if (li >= 0) { step.via = lessonsDone(); return dailyJump({ kind: "lesson", i: li }); } // 41.0: and that lesson is the step
       toast(t("daily.motifDone")); return false;
     }
     // the puzzle steps: pick the category, then enter (or re-enter) the mode
@@ -456,13 +490,16 @@ export function createTodayUI(d) {
     el("today-go").onclick = () => {
       const live = !store.session.todayPlanFirst ? liveGame() : null;
       if (live) { Shell.go("play"); return; }
+      const p = dayPlan();
+      if (p.fin) { d.playNext(); return; }
+      if (!p.steps.length) { Shell.openTrain("puzzle"); return; }
       if (!store.session.daily) {
-        const steps = planNow();
-        if (!steps.length) { Shell.openTrain("puzzle"); return; }
-        store.session.daily = { steps, i: 0, before: Planner.snap(dailySnapSrc()) };
-        toast(tf("daily.begin", [steps.length]));
+        if (p.steps.length > 1 && !p.steps.some((s) => s.ok)) toast(tf("daily.begin", [p.steps.length]));
+        store.session.daily = p === DAY.calm ? keep(p) : p;
       }
-      dailyJump(store.session.daily.steps[store.session.daily.i]);
+      const step = p.steps[p.i];
+      // nothing left about that motif: it is not one of the day's things
+      if (!dailyJump(step) && (step.kind === "motif" || (step.kind === "focus" && COACH.real))) { p.steps.splice(p.i, 1); if (!p.road) saveProgress(); }
       store.commit("session", "sync");
     };
     el("today-skip").onclick = skipToday;

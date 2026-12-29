@@ -189,7 +189,7 @@ function recFromGame(game, serialize) {
  * id the history has is a duplicate and left alone; the rest go in by their
  * time, and the history keeps its newest `cap` (app.js recordOutcome).
  * `added` counts only the records the cap left in — 8.1 M2 review P3: a
- * record older than the 500 kept is gone again at once, and was reported
+ * record older than the ones kept is gone again at once, and was reported
  * added.
  * @returns {{games: object[], added: number, dup: number, changed: boolean}}
  */

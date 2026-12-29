@@ -1980,12 +1980,10 @@ for (const appearance of ["light", "dark"]) {
     const today = await page.evaluate(() => ({ view: document.getElementById("app").getAttribute("data-view"),
       title: document.getElementById("today-hero-title").textContent }));
     assert(today.view === "home" && today.title === "来一盘", "T1 「去今天」:今天的第一件事是和配好的对手下一盘", JSON.stringify(today));
-    // 14.0 A1: the placement set a rating, it answered no puzzle of the day —
-    // 题 read 1/5 here while 已解 said 0
-    const ring = await page.evaluate(() => (document.querySelector('#today-rings .today-ring[data-k="puzzle"] b') || {}).textContent);
-    // 24.0 (review-23.0 W6): the six placement answers are answers — 题 read
-    // 0/5 after six of them. (已解 counts the right ones; this run got none.)
-    assert(ring === "6", "24.0 W6 定级之后:今天的「题」算上定级的六次作答", ring);
+    // 41.0: the day is its plan's things, the game and a lesson; the six answers are none of them (a ring of
+    // 题 0/5 counted them before, scripts/test/trainer.mjs still holds the tally to it)
+    const plan = await page.evaluate(() => [...document.querySelectorAll("#daily-plan .daily-step")].map((x) => x.className.replace("daily-step", "").trim() + ":" + x.querySelector(".daily-what").textContent));
+    assert(plan.length === 2 && plan[0] === "current:来一盘" && !/done/.test(plan.join()), "41.0 定级之后:今天是一盘棋和一节课,都还没做", JSON.stringify(plan));
     await page.click("#today-go");
     await page.waitForTimeout(600);
     const play = await page.evaluate(() => ({ view: document.getElementById("app").getAttribute("data-view"),

@@ -1827,6 +1827,10 @@ if (scenario()) {
   // that is the receipt), so the sample receipt is 今天的训练 — 「这一节共 N
   // 步」 or 「没有欠账」, either one an ok-tier message.
   // 9.0 S1: the plan's button is 今天's primary (#today-go), on that page
+  // 41.0: a plan of one thing has nothing to count and says nothing: a game already played makes it a plan of several
+  await page.evaluate(() => localStorage.setItem("chess.stats", JSON.stringify({ v: 2, games: [{ id: "a", t: Date.now() - 2 * 864e5, diff: "easy", style: "off", color: "w", result: "win", moves: 2, pgn: "1. e4 e5 *", ending: "" }] })));
+  await page.reload();
+  await settle(page);
   await page.click('.rail-btn[data-view="home"]');
   await settle(page);
   const ok = await page.evaluate(async () => {
@@ -4998,7 +5002,7 @@ async function todayChecks(tag, page) {
     const home = document.getElementById("page-home");
     const vis = (e) => !!e.offsetParent && e.getClientRects().length;
     const cut = (e) => e.scrollWidth > e.clientWidth + 1;
-    const texts = [...home.querySelectorAll("h1, h2, p, b, small, .today-ring span, .today-res, .today-d, .setting-k, li")]
+    const texts = [...home.querySelectorAll("h1, h2, p, b, small, .daily-what, .daily-why, .daily-n, .today-res, .today-d, .setting-k, li")]
       .filter((e) => vis(e) && e.textContent.trim() && getComputedStyle(e).display !== "inline");
     const btns = [...home.querySelectorAll(".act-btn, .tool-txt")].filter(vis);
     const cards = [...home.querySelectorAll("#today-cont .today-c")].filter(vis);
@@ -5011,7 +5015,7 @@ async function todayChecks(tag, page) {
       cards: cards.length, cardH: [...new Set(cards.map((c) => Math.round(c.getBoundingClientRect().height)))],
       boards: boards.length, square: boards.every((b) => Math.abs(b.width - b.height) <= 1 && b.width >= 48),
       drawn: [...home.querySelectorAll(".mini-board")].filter(vis).every((b) => b.querySelectorAll(".mini-sq").length === 64 && b.querySelector("img")),
-      rings: [...home.querySelectorAll(".today-ring")].filter(vis).length,
+      rows: [...home.querySelectorAll("#daily-plan .daily-step")].filter(vis).length, tally: (document.getElementById("today-streak") || {}).textContent || "",
       games: home.querySelectorAll("#today-games li").length,
       ratings: ["today-r-game"].map((id) => document.getElementById(id).textContent.trim()),
       hero: document.getElementById("today-hero-title").textContent.trim(), go: document.getElementById("today-go").textContent.trim(),
@@ -5021,8 +5025,8 @@ async function todayChecks(tag, page) {
   assert(r.btnBad.length === 0, tag + ": 今天页的按钮一行、字在框里" + (r.btnBad.length ? " — " + r.btnBad.join(", ") : ""));
   assert(r.cards === 3 && r.cardH.length === 1, tag + ": 继续的三张卡都在、一样高 (" + r.cards + "; " + r.cardH.join(", ") + ")");
   assert(r.boards === 4 && r.square && r.drawn, tag + ": 主卡与三张卡的小棋盘方正、摆着棋子 (" + r.boards + ")");
-  assert(r.rings === 3 && r.games >= 1 && r.games <= 4 && r.ratings.every(Boolean),
-    tag + ": 三个进度环、最近对局 " + r.games + " 局、两个等级分 (" + r.ratings.join(" / ") + ")");
+  assert(r.rows >= 2 && r.rows <= 4 && /^0\/\d/.test(r.tally.trim()) && r.games >= 1 && r.games <= 4 && r.ratings.every(Boolean),
+    tag + ": 今天的几件事（41.0：" + r.rows + " 件，" + r.tally + "）、最近对局 " + r.games + " 局、两个等级分 (" + r.ratings.join(" / ") + ")");
   assert(r.hero && r.go, tag + ": 主卡说了接下来做什么,按钮有字 (「" + r.hero + "」·「" + r.go + "」)");
 }
 

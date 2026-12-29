@@ -444,6 +444,7 @@ function createLibraryStore(o) {
     const r = Object.assign({}, g);
     const k = pk.get(g.id);
     if (k) r.pk = k;
+    if (g.src === "local") delete r.an; // library-page.js localDiag's view of `rec` and `rev`
     return r;
   }
   /** An entry from a record: the index goes beside it, never inside it. */
@@ -653,23 +654,27 @@ function createLibraryStore(o) {
   /**
    * Replace every imported game with the ones in `texts` (shard name → the
    * text shardText wrote) — a restore from the native store or from an
-   * exported profile. The 本机 games are left: they are derived from the
-   * play history, which the restore brings back on its own key.
+   * exported profile. 41.0: and the 本机 games, which `fromLoc` makes of what
+   * the shard says of them — an older file says nothing, and theirs are made
+   * from the play history the restore brings back on its own key.
    */
-  async function restoreShards(texts) {
-    const incoming = [];
+  async function restoreShards(texts, fromLoc) {
+    const incoming = [], mine = [];
     for (const text of Object.values(texts || {})) {
       let v = null;
       try { v = JSON.parse(text); } catch (_) { v = null; }
       if (v && Array.isArray(v.games)) for (const g of v.games) if (g && typeof g.id === "string") incoming.push(g);
+      if (v && fromLoc) mine.push(...await fromLoc(v));
     }
     halt();
     return withLock(async () => {
-      const old = games.map((g) => g.id);
+      const old = games.concat(fromLoc ? local : []).map((g) => g.id);
       // one transaction: never a moment with the old games gone and the new
       // ones not yet in
-      await withSum(incoming, old, (m) => backend.replace(old, incoming, m));
-      for (const id of old) pk.delete(id);
+      const all = incoming.concat(mine);
+      await withSum(all, old, (m) => backend.replace(old, all.map(recordOf), m));
+      for (const g of games) pk.delete(g.id);
+      if (fromLoc) local = mine;
       games = incoming.slice().sort(newestFirst);
       return incoming.length;
     });

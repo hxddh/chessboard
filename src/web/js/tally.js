@@ -17,7 +17,8 @@
  *             so a miss and then the answer shown is 错 1, not 错 2.
  *   今天      today(...): lessons and endgames finished today, first answers
  *             today (the rating history's stamps; a placement's entry counts
- *             the answers it took), games filed today — against TODAY_GOALS.
+ *             the answers it took), games filed today (41.0: the day's goal is
+ *             its plan, trainer/today.js dayPlan — not a number of each).
  *   定级      placement(st): the rating the placement set, while it is the
  *             only thing the puzzle rating stands on.
  *   成就      achSummary(...): the badges' counters, from the counts above.
@@ -27,9 +28,6 @@
  * the same numbers back.
  * @module tally
  */
-
-/** Today's goals: one lesson, five puzzles, one game — a sitting, not a quota. */
-export const TODAY_GOALS = { lesson: 1, puzzle: 5, game: 1 };
 
 const solvedOf = (st) => (st && st.solved) || {};
 
@@ -97,7 +95,7 @@ function dayStart(now) {
 }
 
 /**
- * What was done today, and whether the day's goals are met.
+ * What was done today.
  * @param {object} st puzzle state  @param {object} ls learn state
  * @param {Array<{t:number}>} games the filed games  @param {number} now
  */
@@ -112,9 +110,7 @@ function today(st, ls, games, now) {
     // 34.0: and the reviews — three done from 「先清复习 3 题」 read 题 0/5
     + (st && st.rvd && Number(st.rvd.t) >= from ? Number(st.rvd.n) || 0 : 0);
   const game = (games || []).filter((g) => Number(g.t) >= from).length;
-  const c = { lesson, puzzle, game };
-  c.done = Object.keys(TODAY_GOALS).every((k) => c[k] >= TODAY_GOALS[k]);
-  return c;
+  return { lesson, puzzle, game };
 }
 
 /**
@@ -173,4 +169,4 @@ export function badges(list, s, seen) {
   return out;
 }
 
-export const ChessTally = { TODAY_GOALS, solvedIn, opSolved, progressIn, solvedTotal, first, attempts, motifAttempts, dayStart, today, placement };
+export const ChessTally = { solvedIn, opSolved, progressIn, solvedTotal, first, attempts, motifAttempts, dayStart, today, placement };

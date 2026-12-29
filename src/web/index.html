@@ -736,22 +736,16 @@
               <h2 class="side-h" id="today-hero-h" data-i18n="today.next">接下来</h2>
               <p class="today-hero-title" id="today-hero-title"></p>
               <p class="today-meta" id="today-hero-meta"></p>
-              <ol class="daily-plan" id="daily-plan" aria-label="这一节的步骤" data-i18n-aria="daily.planAria" hidden></ol>
               <div class="today-acts">
                 <button type="button" class="act-btn primary" id="today-go"></button>
                 <button type="button" class="tool-txt" id="today-skip" data-i18n="today.skip">换一件事</button>
               </div>
-              <section class="today-progress" aria-labelledby="today-prog-h">
+              <section class="today-progress" aria-labelledby="today-prog-h" hidden>
                 <div class="side-h-row">
                   <h2 class="side-h" id="today-prog-h" data-i18n="today.today">今天</h2>
-                  <span class="side-h-meta" id="today-streak" hidden></span>
+                  <span class="side-h-meta num" id="today-streak"></span>
                 </div>
-                <div class="today-rings" id="today-rings">
-                  <div class="today-ring" data-k="lesson"><b class="num"></b><span data-i18n="today.ringLesson">课</span></div>
-                  <div class="today-ring" data-k="puzzle"><b class="num"></b><span data-i18n="today.ringPuzzle">题</span></div>
-                  <div class="today-ring" data-k="game"><b class="num"></b><span data-i18n="today.ringGame">局</span></div>
-                </div>
-                <p class="today-meta" id="today-prog-note"></p>
+                <ol class="daily-plan" id="daily-plan" aria-label="今天的三件事" data-i18n-aria="daily.planAria" hidden></ol>
               </section>
             </div>
           </section>

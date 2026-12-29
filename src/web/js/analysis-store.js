@@ -112,4 +112,26 @@ export function put(list, fen, sans, an, now) {
   return out;
 }
 
-export const ChessAnalysisStore = { MAX_ANALYSES, MAX_CHARS, keyOf, load, dump, find, put, methodOf };
+/** Is `an` worth keeping over `old`, for the same line? put()'s rule. */
+export function better(old, an) {
+  if (!old) return true;
+  return methodOf(an) !== methodOf(old) ? methodOf(an) > methodOf(old) : (an.budget || 0) >= (old.budget || 0);
+}
+
+/**
+ * 41.0: what stays of a review for good, with the game (library-page.js: the
+ * entry's `rev`). Everything the review page shows, but the engine's lines
+ * only where a move was marked: whole, a review is 10–20 KB, and the newest
+ * MAX_ANALYSES are still whole here; this is ~3 KB, for every game there is.
+ */
+export function slim(an) {
+  const out = {}, tags = an.tags || [];
+  for (const k of ["scalars", "tags", "bests", "seconds", "grades", "acc", "budget", "v", "ph", "one", "far", "same", "deep"]) if (an[k] !== undefined) out[k] = an[k];
+  if (Array.isArray(an.pvs)) {
+    const at = (i) => tags[i] || i === an.one;
+    out.pvs = an.pvs.map((x, i) => (typeof x === "string" && (at(i) || (i && at(i - 1))) ? x.split(" ").slice(0, 10).join(" ") : null));
+  }
+  return out;
+}
+
+export const ChessAnalysisStore = { better, slim, MAX_ANALYSES, MAX_CHARS, keyOf, load, dump, find, put, methodOf };

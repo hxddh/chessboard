@@ -32,6 +32,8 @@ import { LibraryQuery } from "./library-query.js";
 import { LibraryDb } from "./library-db.js";
 import { LibraryLocal } from "./library-local.js";
 import { createDiagCharts } from "./diag-charts.js";
+import { ChessAnalysisStore } from "./analysis-store.js";
+import { HISTORY_MAX, markOf } from "./history.js";
 import { runNativeSelftest } from "./selftest-native.js";
 
 /**
@@ -426,7 +428,9 @@ async function bootLibrary(d) {
 
   // --- load, recover --------------------------------------------------------
   try { await st.load(); } catch (_) { mode = "memory"; st = makeStore(LibraryDb.memoryBackend()); await st.load(); }
-  if (Number(header.n) > st.games.length) {
+  const archived = () => st.local.filter((e) => e.arch && e.rec).length;
+  const short = () => Number(header.n) > st.games.length || (Number(header.loc) || 0) > archived();
+  if (short()) {
     // the store holds fewer games than the header counted: the WebView's
     // data went and localStorage's did not (or a restore could not write).
     // The native store has the shards.
@@ -435,6 +439,7 @@ async function bootLibrary(d) {
     for (const text of Object.values(texts || {})) {
       const v = readHeader(text);
       if (v && Array.isArray(v.games)) back.push(...v.games);
+      if (v) back.push(...entriesOf(v));
     }
     if (back.length) {
       const had = st.games.length;
@@ -452,13 +457,16 @@ async function bootLibrary(d) {
    * shown as it is and held: the shards stay as they are on disk, the header
    * keeps its count, and imports and passes are refused.
    */
-  let held = mode === "memory" && Number(header.n) > st.games.length;
+  let held = mode === "memory" && short();
   if (held) {
     warnOnce("lib.unreadable");
     store.session.libUnreadable = true;
   }
   store.session.library = st.games.filter((g) => g && g.id && typeof g.sans === "string" && g.plies > 0);
   for (const g of store.session.library) sigs.set(g.id, sigOf(g));
+  // 41.0: the older games join the play history (history.js) — before syncLocal below asks it which there are
+  if (mode === "idb") d.History.ready();
+  d.History.adopt(st.local.filter((e) => e.arch && e.rec).map((e) => e.rec));
   // a name typed while the games were still loading claimed the list the
   // page had then; claim the stored one too
   const namesThen = JSON.stringify(Array.isArray(header.names) ? header.names : []);
@@ -468,6 +476,14 @@ async function bootLibrary(d) {
   let groups = null;
   function shardGroups() {
     const m = new Map();
+    // 41.0: and the games played here, as their record and their review
+    for (const e of st.local) {
+      if (!e.rec) continue;
+      const k = "loc:" + st.shardOf(e.id);
+      let a = m.get(k);
+      if (!a) m.set(k, (a = []));
+      a.push(e);
+    }
     for (const g of store.session.library) {
       const k = st.shardOf(g.id);
       let a = m.get(k);
@@ -482,18 +498,21 @@ async function bootLibrary(d) {
     return m;
   }
 
+  let locN = Number(header.loc) || 0;   // …as the header last said
   /** The header: names and counts only — the games are in the store. */
   function writeHeader() {
     const names = store.session.libNames;
     // a profile that never had a library is not given one
-    if (Persist.get("library") == null && !store.session.library.length && !names.length && !claimAsked) return true;
+    if (Persist.get("library") == null && !store.session.library.length && !names.length && !claimAsked && !archived()) return true;
     // held (P2-1): the count as found, with the names
     if (held) return Persist.setJson("library", Object.assign({}, header, { names, claimAsked: claimAsked || undefined }));
+    // 41.0: how many games of the history are only here (`arch`, history.js)
+    const loc = (locN = archived()) || undefined;
     // `sum` (v8-1-plan F3): the store's summary is this library's. Until
     // syncSummary has answered, the id the header came with stays (M4 评审
     // P2-2: a save in between dropped it, and the next launch waited for the
     // entries for nothing). Without IndexedDB there is no summary to name.
-    return Persist.setJson("library", { v: 1, names, n: store.session.library.length, claimAsked: claimAsked || undefined,
+    return Persist.setJson("library", { v: 1, names, n: store.session.library.length, loc, claimAsked: claimAsked || undefined,
       sum: mode !== "idb" ? undefined : st.sumId() || (typeof header.sum === "string" ? header.sum : undefined) });
   }
 
@@ -572,8 +591,9 @@ async function bootLibrary(d) {
 
   // --- 本机: the play history as library entries ---------------------------
   /** "1-0" etc. from the player's colour and outcome. */
-  const boardResult = (rec) => (rec.result === "draw" ? "1/2-1/2"
-    : (rec.result === "win") === (rec.color !== "b") ? "1-0" : "0-1");
+  function boardResult(rec) {
+    return rec.result === "draw" ? "1/2-1/2" : (rec.result === "win") === (rec.color !== "b") ? "1-0" : "0-1";
+  }
   function localEntry(rec) {
     const e = { id: "loc:" + rec.id, src: "local", ref: rec.id, t: rec.t || 0, diff: rec.diff || "",
       side: rec.color === "b" ? "b" : "w", outcome: rec.result, result: boardResult(rec),
@@ -583,6 +603,8 @@ async function bootLibrary(d) {
       e.date = dt.getFullYear() + "." + two(dt.getMonth() + 1) + "." + two(dt.getDate());
     }
     if (typeof rec.acc === "number") e.acc = rec.acc;
+    e.rec = rec;
+    e.mark = markOf(rec);
     // v8-1-plan T5: the clock it was played on, so the speed filter finds it
     if (typeof rec.tc === "string" && rec.tc) e.tc = rec.tc;
     let game = null;
@@ -602,11 +624,84 @@ async function bootLibrary(d) {
     return e;
   }
   /**
+   * 41.0: a 本机 game in its native shard, `loc: [{r, v, a}]` — its record, its
+   * review (analysis-store.js slim) and whether the history leaves it to the
+   * library. Beside `games`, where an earlier version does not look. The
+   * entry is made again from the record.
+   */
+  const packLocal = (e) => ({ r: e.rec, v: e.rev, a: e.arch ? 1 : undefined });
+  function entriesOf(shard) {
+    const out = [];
+    for (const x of Array.isArray(shard.loc) ? shard.loc : []) {
+      const r = x && x.r;
+      if (!r || typeof r.id !== "string" || typeof r.pgn !== "string" || !Number.isFinite(r.t)) continue;
+      const e = localEntry(r);
+      if (x.v && Array.isArray(x.v.scalars) && Array.isArray(x.v.tags)) e.rev = x.v;
+      if (x.a) e.arch = 1;
+      out.push(e);
+    }
+    return out;
+  }
+  /** These 本机 entries changed: into the store, and their shards owed to the mirror first (save()'s order). */
+  async function saveLocal(list, gone) {
+    const ids = list.map((e) => e.id).concat(gone || []);
+    if (!ids.length || frozen || held) return;
+    groups = null;
+    Persist.touchBulk([...new Set(ids.map(st.shardOf))]);
+    if (gone && gone.length) await st.drop(gone);
+    await st.save(list);
+  }
+  /**
+   * 41.0: a review, kept with its game for good (review/analysis.js files
+   * every one here; analysis-store.js has the newest whole).
+   * @param {string} fen the start  @param {string[]} sans  @param {object} an  @param {string} [id] the record's
+   */
+  async function keepReview(fen, sans, an, id) {
+    await Promise.resolve(localBusy && localBusy.p);
+    const e = entryOfLine(fen, sans, id);
+    if (!e || !ChessAnalysisStore.better(e.rev, an)) return false;
+    e.rev = ChessAnalysisStore.slim(an);
+    try { await saveLocal([e]); } catch (_) { return false; }
+    return true;
+  }
+  function entryOfLine(fen, sans, id) {
+    const text = sans.join(" "), same = (e) => e.sans === text && (e.fen || LibraryLocal.START_FEN) === fen;
+    return (id && st.local.find((e) => e.ref === id && same(e))) || st.local.find(same) || null;
+  }
+  /** The kept review of this line, or null. */
+  function reviewOf(fen, sans) {
+    const text = sans.join(" "), e = st.local.find((x) => x.rev && x.sans === text && (x.fen || LibraryLocal.START_FEN) === fen);
+    return e ? e.rev : null;
+  }
+  /** The oldest games out of the stats record, once the store has them (history.js). */
+  async function moveOld() {
+    const recs = mode === "idb" && !frozen && !held ? d.History.over() : [];
+    if (!recs.length) return;
+    const ids = new Set(recs.map((r) => "loc:" + r.id)), list = st.local.filter((e) => ids.has(e.id));
+    for (const e of list) e.arch = 1;
+    try { await saveLocal(list); } catch (_) { for (const e of list) delete e.arch; return; }
+    // the header's count first: a history short of what it says is read back from the shards
+    writeHeader();
+    d.History.moved(list.map((e) => e.rec));
+  }
+  /** Reviews made before 41.0, or before the library was in: to their games. */
+  function adoptReviews() {
+    const kept = Array.isArray(store.session.analysesKept) ? store.session.analysesKept
+      : ChessAnalysisStore.load(readHeader(Persist.get("analyses")));
+    const out = [];
+    for (const k of kept) {
+      const e = entryOfLine(k.fen, k.sans.split(" "));
+      if (e && !e.rev) { e.rev = ChessAnalysisStore.slim(k.an); out.push(e); }
+    }
+    return out;
+  }
+
+  /**
    * Bring the 本机 entries in step with the play history: new games added
    * (parsed and indexed once, then stored), finished analyses picked up,
    * games the history no longer has dropped. A slice at a time.
    */
-  let localBusy = null;
+  let localBusy = null, adopted = false;
   function syncLocal() {
     if (localBusy) { localBusy.again = true; return localBusy.p; }
     const run = { again: false };
@@ -623,10 +718,17 @@ async function bootLibrary(d) {
           const id = "loc:" + rec.id;
           recOf.set(id, rec);
           let e = have.get(id);
-          if (!e || e.pgnLen !== rec.pgn.length || e.acc !== (typeof rec.acc === "number" ? rec.acc : undefined) || (e.tc || "") !== (rec.tc || "")) {
+          if (!e || e.pgnLen !== rec.pgn.length) {
             e = localEntry(rec);
+            if (d.History.isOld(rec.id)) e.arch = 1;
             put.push(e);
-          }
+          } else if (e.mark !== markOf(rec) || !e.rec) {
+            // 41.0: the same moves, with something new said of them
+            e = Object.assign({}, e, { rec, mark: markOf(rec) });
+            if (typeof rec.acc === "number") e.acc = rec.acc; else delete e.acc;
+            if (typeof rec.tc === "string" && rec.tc) e.tc = rec.tc; else delete e.tc;
+            put.push(e);
+          } else e.rec = rec;
           next.push(e);
           if (Date.now() - t0 > SLICE) { await d.pause(); t0 = Date.now(); }
         }
@@ -634,8 +736,12 @@ async function bootLibrary(d) {
         st.local = next;
         localRec.clear();
         for (const [id, rec] of recOf) localRec.set(id, rec);
+        d.History.forget(gone.map((id) => id.slice(4)));
         if (!frozen) {
-          try { if (gone.length) await st.drop(gone); await st.save(put); } catch (_) { /* derived: rebuilt next launch */ }
+          if (!adopted) { adopted = true; for (const e of adoptReviews()) if (!put.includes(e)) put.push(e); }
+          try { await saveLocal(put, gone); } catch (_) { /* the stats record has them; again next launch */ }
+          await moveOld();
+          if (locN !== archived()) writeHeader();
         }
       } while (run.again);
       localBusy = null;
@@ -648,10 +754,10 @@ async function bootLibrary(d) {
   }
 
   /** LibraryQuery.ecoOfFens over the ECO table, once it has arrived (undefined before). */
-  const ecoOfFens = (fens) => {
+  function ecoOfFens(fens) {
     const tab = typeof window !== "undefined" ? window.ECO_BY_KEY : null;
     return tab ? LibraryQuery.ecoOfFens(fens, tab) : undefined;
-  };
+  }
   /**
    * Every game's opening, filled in where it is missing — imported and 本机,
    * claimed or not, so the search can find them by opening. A slice at a
@@ -831,11 +937,9 @@ async function bootLibrary(d) {
    * Records read back from an export (recFromGame) into the play history:
    * one whose id the history has is a duplicate and left alone, as a
    * re-imported archive game is (Library.addGames); the rest go in by their
-   * time, under the history's own cap (app.js recordOutcome keeps 500).
+   * time, under the history's own cap (history.js HISTORY_MAX).
    * Then they become 本机 entries the usual way (syncLocal).
    */
-  /** app.js recordOutcome keeps this many records of play. */
-  const HISTORY_MAX = 500;
   function restoreLocal(recs) {
     if (!recs.length) return { added: 0, dup: 0 };
     const stats = d.loadStats();
@@ -915,7 +1019,7 @@ async function bootLibrary(d) {
     for (const e of st.local) {
       const fen = e.fen || LibraryLocal.START_FEN;
       const k = kept.find((x) => x && x.fen === fen && x.sans === e.sans && x.an);
-      e.an = LibraryLocal.localAnalysis(e, localRec.get(e.id), k ? k.an : null);
+      e.an = LibraryLocal.localAnalysis(e, localRec.get(e.id), k ? k.an : e.rev || null); // 41.0: every one that has been reviewed
       if (!e.an) continue;
       if (e.an.scalars) d.fillLosses(e);
       out.push(e);
@@ -1014,18 +1118,20 @@ async function bootLibrary(d) {
     // persist.js's port (BULK)
     // held: null — unknown, so they stay owed and the manifest keeps them
     // (M5 review P2-1)
-    shardNames: () => (held ? null : Object.keys(shardMap())),
+    shardNames: () => (held ? null : [...new Set(Object.keys(shardMap()).concat(st.local.filter((e) => e.rec).map((e) => st.shardOf(e.id))))]),
+    keepReview,
+    reviewOf,
     shardText: (name) => {
       if (held) return null;
       // grouped once per library state, not once per shard asked for
-      if (!groups || groups.list !== store.session.library) {
+      if (!groups || groups.list !== store.session.library || groups.local !== st.local) {
         // v8-1-plan F3: timed for a test's probe (persist.js timed); part of its "shardText"
         const probe = globalThis.__persistProbe, t = probe ? performance.now() : 0;
-        groups = { list: store.session.library, m: shardGroups() };
+        groups = { list: store.session.library, local: st.local, m: shardGroups() };
         if (probe) probe("shardGroups", performance.now() - t);
       }
-      const g = groups.m.get(name);
-      return g ? JSON.stringify({ v: 1, games: g }) : null;
+      const g = groups.m.get(name), loc = groups.m.get("loc:" + name);
+      return g || loc ? JSON.stringify({ v: 1, games: g || [], loc: loc && loc.map(packLocal) }) : null;
     },
     // 导入全部数据 (M5 review P3-4): the page reloads onto the restored games;
     // until then the pass stops, the index stops and nothing is saved
@@ -1035,7 +1141,8 @@ async function bootLibrary(d) {
       if (store.session.libRun) store.session.libRun.abort = true;
       // a save already queued lands before the replace, not after it
       await chain.catch(() => {});
-      await st.restoreShards(texts);
+      // (a breath between two shards: ten thousand games are seconds of reading)
+      await st.restoreShards(texts, async (v) => { await d.pause(); return entriesOf(v); });
     },
     clear: () => {
       store.session.library = [];

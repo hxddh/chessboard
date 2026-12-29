@@ -37,6 +37,7 @@ import { createRepertoireUI } from "./repertoire-ui.js";
 import { createSettingsUI } from "./settings-ui.js";
 import { createTrainerContent } from "./trainer/content.js";
 import { createLessonsUI } from "./trainer/lessons-lazy.js";
+import { createHistory } from "./history.js";
 import { createTrainBar } from "./trainer/train-bar.js";
 import { createNotices, TOAST_MS } from "./notices.js";
 import { createPuzzlesUI } from "./trainer/puzzles.js";
@@ -240,6 +241,14 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
 
   /** a game restored from the save that was already filed — see recordedId */
   const RESTORED_AND_FILED = "restored";
+
+  /**
+   * The stats record, parsed once (6.0) and kept whole (41.0, history.js):
+   * every writer goes through saveStats(), so the cache can never hold a value
+   * that storage does not.
+   */
+  const History = createHistory({ Persist });
+  const loadStats = History.load, saveStats = History.save;
 
   /** The live game — single source of truth (chess.js keeps full history). */
   const game = new Chess();
@@ -1410,7 +1419,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   const Analysis = createAnalysis({
     store, game, Persist, t, tf, toast, sync, sanHistory, baseGame, bootEngine, saveSettings,
     setAnalyzeUI: () => setAnalyzeUI(), stopLiveAnalysis,
-    LibraryUI: { adoptBoardAnalysis: (...args) => LibraryUI.adoptBoardAnalysis(...args) },
+    LibraryUI: { adoptBoardAnalysis: (...args) => LibraryUI.adoptBoardAnalysis(...args), keepReview: (...args) => LibraryUI.keepReview(...args), reviewOf: (...args) => LibraryUI.reviewOf(...args) },
     boardDrillSource, saveMines, savePuzzleState, saveProgress,
     naturalGameOver, ruleTerminated, loadStats, saveStats, renderStats, earlyNote: () => TodayUI.earlyNote(), reasons: () => Retry.ensure(),
   });
@@ -1513,28 +1522,6 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   function newRecordId() { return Date.now().toString(36) + "-" + (_recSeq++).toString(36); }
 
   /**
-   * The stats record, parsed once.
-   *
-   * 6.0: this used to re-parse the whole blob — up to 500 games, each with its
-   * PGN — on every call, and one renderStats() called it five or six times
-   * down its chain (v6-plan D11). Every writer goes through saveStats(), so
-   * the cache can never hold a value that storage does not.
-   */
-  const statsCache = { v: null };
-  function saveStats(s) { statsCache.v = s; Persist.setJson("stats", s); }
-  function loadStats() {
-    if (!statsCache.v) statsCache.v = readStats();
-    return statsCache.v;
-  }
-  function readStats() {
-    // the v1 → v2 unpacking of `sig` happens in persist.js, with the shape
-    const s = Persist.read("stats").value;
-    if (!s || s.v !== 2 || !Array.isArray(s.games)) return { v: 2, games: [] };
-    s.games = s.games.filter((g) => g && typeof g === "object" && Number.isFinite(g.t)); // 40.1: one broken record does not take the page with it
-    return s;
-  }
-
-  /**
    * The game on the board, as a drill source (7.2, A2) — or nothing.
    *
    * Nothing for the RESTORED_AND_FILED sentinel: that game *was* filed, but
@@ -1587,9 +1574,8 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   // --- game history ---
   //
   // Every finished engine game has been stored with its full movetext since
-  // 1.4 (the `sig` field, which also ties an analysis to the game it measured),
-  // and up to 500 of them are kept — but until 1.8 there was no way to open
-  // one. The whole feature is therefore a reader over data that was already
+  // 1.4 (the `sig` field, which also ties an analysis to the game it measured)
+  // — but until 1.8 there was no way to open one. The whole feature is therefore a reader over data that was already
   // there: pick a game, put it back on the board, and every existing tool
   // (分析 / 回顾报告 / 导出 PGN / 存档槽) works on it unchanged.
 
@@ -1655,7 +1641,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     SCAN_BUDGET, evalScalar, importPgnText: (text, label, prompt) => importPgnText(text, label, prompt), invalidateEngine, judgeColours,
     leaveTrainer, plyLosses, sansOf, saveGame, saveMines, saveProgress, savePuzzleState,
     saveSettings, setSideTab, setViewIndex, stopLiveAnalysis, withMotifs, recallAnalysis,
-    renderRecordEntry, loadStats, saveStats, copyText: (text, okMsg) => copyText(text, okMsg),
+    renderRecordEntry, loadStats, saveStats, History, copyText: (text, okMsg) => copyText(text, okMsg),
     exportText: (name, text, mime, title, recent) => exportText(name, text, mime, title, recent), loadHistoryRecord: (rec) => loadHistoryRecord(rec),
     boardFen: () => viewGame().fen(), onLibraryLoaded: () => { renderStats(); sync(); }, renderDiag: () => { if (MePage.real) MePage.real.renderDiag(); },
   });
@@ -1672,7 +1658,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   // v8-0-plan F4: 今天的训练 and the puzzle tally (trainer/today.js)
   const TodayUI = createTodayUI({
     ALL_PUZZLES, Icons, LESSONS, LIB_MIN_GAMES, Library, Picker, Planner, Progress, avail,
-    bookNow, el, loadStats, motifKeyOf, owedNow, puzzlesInCat, firstOpponent,
+    bookNow, el, loadStats, motifKeyOf, owedNow, puzzlesInCat, firstOpponent, opponentOf, playNext: () => GameCtl.playNext(),
     runLibraryPass, sanHistory, saveLearnState, saveProgress, savePuzzleState,
     saveSettings, setSideTab, setText, startLesson, startPuzzleAt, startPuzzles, store, switchMode,
     sync, t, tf, toast, lessonText, pieceSrc: (k, px) => BoardView.pieceSrc(k, px), game, isOver: () => appGameOver(), isLive: () => isLive(),
@@ -1810,6 +1796,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   /** The load itself — see `loadLibraryEntry` for why it is split out. */
   async function loadHistoryRecord(rec) {
     if (!rec) return false;
+    await LibraryUI.ready(); // 41.0: an older game's review is the library's
     const ok = await importPgnText(historyPgn(rec), t("hist.title"),
       { msg: t("dlg.loadHist"), title: t("dlg.loadHistTitle"), ok: t("dlg.loadHistOk") });
     if (!ok) return false;
@@ -3792,7 +3779,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     if (!(await confirmNative(t("dlg.clearStats"), t("dlg.clearStatsTitle"),
       { ok: t("act.clear"), cancel: t("act.cancel"), danger: true }))) return;
     // or every page goes on drawing the cached copy (B5), the result card its rating and advice (Codex #89)
-    Persist.remove("stats"); statsCache.v = null; store.session.filed = null;
+    await LibraryUI.ready(); History.clear(); store.session.filed = null; // 41.0: the older games are the library store's: with it here, they go too
     renderStats(); renderAchievements(); renderRecordEntry(); store.commit("game", "action");
     toast(t("msg.stats.cleared"));
   };
@@ -4066,7 +4053,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   const IO = createIOLazy({
     doc: document, t, tf, sideName, Persist, game, store, gameLoad, gameLoadPgn, sanHistory, startFen, headerPairs, baseGame, toast,
     confirmNative, saveSettings, saveGame, OppUI, invalidateEngine, maybeEngineTurn, tcTag, resetClocks,
-    loadLearnState, Mistakes, loadMines, Progress, loadPuzzleState, restoreAnalysis, statsCache, renderStats,
+    loadLearnState, Mistakes, loadMines, Progress, loadPuzzleState, restoreAnalysis, History, renderStats,
     LibraryUI, RepUI, loadAchSeen, syncAutoFlip, gameResultToken, clearEndingFlags, adoptHeaderResult,
     stopEditor, moveCount, Shell, switchMode, appGameOver,
     setViewIndex, analyzeGame, SCAN_BUDGET, // 30.0: a chessboard: link's position, and its review
@@ -4388,6 +4375,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     applyLanguage(); // 15.0 P: it renders the stats, badges and record entry and syncs; the boot did all four again
     saveSettings();
     if (!resumed) saveGame();
+    Analysis.resumeReview(); // 41.0: the review the app was closed over
     // Every reader has run by now — including the lazy ones: loadStats() is
     // cached and first runs inside renderStats() above, so a check placed
     // right after tryLoadSave() ran before the stats record had been read and

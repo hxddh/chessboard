@@ -9,28 +9,20 @@
  * these fifteen minutes be" stayed the player's homework. This module is
  * that reading, in a fixed and explainable order:
  *
- *   1. review — debts first, always. Unfinished business beats novelty
- *      (the picker's own first rule, applied to the session).
- *   2. mine   — your own blunders next: the highest-value content the app
- *      holds, and the whole point of banking them.
- *   3. weak   — two puzzles in the tally's worst category; since 27.0 §5.3
- *      first the motif the player's recent games still miss (learner.js).
- *   4. lib    — analyse what the library still owes. 7.1 added it because
- *      the library is where steps 2 and 3 get their content from: an
- *      imported archive nobody ever presses 分析 on is a folder, not a
- *      coach. It is the one step that asks for time rather than answers.
- *   5. lesson / opening — forward motion: the next unfinished lesson, or an
- *      unsolved opening line when the course is done.
- *   6. game   — play, if today has had none. Training that never becomes a
- *      game is the opening-trainer mistake all over again. 35.0: always the
- *      last of the three then, whatever else is owed.
+ *   1. review — debts first, always: most of what is due (reviewDose).
+ *   2. one step forward: the next lesson (an opening line when the course is
+ *      done), or the weakness — your own unsolved blunders, else this week's
+ *      focus, else the motif the games or the puzzles still miss, else the
+ *      weakest kind. They take turns by the day the last lesson was finished;
+ *      over DEBT_HIGH it is the lesson. Every third day a repertoire with
+ *      moves due comes first; the library's unread games come after both.
+ *   3. game   — always the last of the three, if today has had none (35.0).
  *
- * v10-0-plan T5: the sitting is at most `MAX_STEPS` of these, taken in the
- * order above with the repertoire's due moves (`repdue`) between the
- * weakness and the library — what is owed before what is new — and a
+ * v10-0-plan T5: the sitting is at most `MAX_STEPS` of these, and a
  * brand-new profile (`fresh`: nothing played, solved or learnt yet) is
  * given the first lesson alone, not a list of things it has no reason to
- * know about yet.
+ * know about yet. 41.0: the sitting is the day's goal too (trainer/today.js
+ * dayPlan) — one list, not a plan beside a different set of numbers.
  *
  * A step only exists when its source has something to serve (P3 in time:
  * an inapplicable step is not listed). The plan never grabs the wheel —
@@ -43,6 +35,13 @@
 
 /** How much of each thing one sitting asks for. */
 const DOSE = { review: 3, mine: 2, weak: 2, rep: 5, focusOne: 1 };
+/** 41.0: the most reviews one sitting asks for, and the debt over which nothing new is added to it. */
+const REVIEW_MAX = 15, DEBT_HIGH = 8;
+/**
+ * 41.0: most of what is owed, within reason. It was three whatever the debt,
+ * and three a day is less than a game and a few puzzles add: the debt only grew.
+ */
+const reviewDose = (owed) => Math.min(owed, Math.max(DOSE.review, Math.min(REVIEW_MAX, Math.ceil(owed * 0.8))));
 
 /** v10-0-plan T5: a sitting is a short list — three things, each one line. */
 const MAX_STEPS = 3;
@@ -88,6 +87,8 @@ function isFirst(puzzleState, games, library, done) {
  *   libQueued: number,     // imported games still waiting to be analysed (7.1)
  *   lessonNext: number,    // index of first unfinished lesson, or -1
  *   opUnsolved: boolean,   // any unsolved opening line (either chair)
+ *   lessonDue: boolean,    // no lesson finished today or yesterday (41.0)
+ *   repDay: boolean,       // the repertoire's day of three (41.0)
  *   playedToday: boolean,  // a game was played today, here or elsewhere
  *   repDue: number,        // repertoire moves due today (T5)
  *   fresh: boolean,        // nothing played, solved or learnt yet (T5)
@@ -109,40 +110,37 @@ function plan(sig) {
       .concat(sig.first.i >= 0 ? { kind: "lesson", i: sig.first.i, toGame: sig.first.left } : { kind: "game", first: true }) };
   }
   if (sig.fresh && sig.lessonNext >= 0) return { steps: [{ kind: "lesson", i: sig.lessonNext }] };
-  const steps = [];
-  if (sig.owed > 0) steps.push({ kind: "review", n: Math.min(sig.owed, DOSE.review) });
-  if (sig.mineUnsolved > 0) steps.push({ kind: "mine", n: Math.min(sig.mineUnsolved, DOSE.mine) });
-  // the weak step repeats what review/mine already cover only when the weak
-  // category is a real third thing — a session of three copies of one idea
-  // is one idea, not a session
+  const debt = sig.owed > 0 ? [{ kind: "review", n: reviewDose(sig.owed), of: sig.owed }] : [];
+  // one thing about weakness, whichever says it best
+  const weak = [];
+  if (sig.mineUnsolved > 0) weak.push({ kind: "mine", n: Math.min(sig.mineUnsolved, DOSE.mine) });
   // v10-0-plan T3: this week's focus is the sharpest statement of all — what
-  // the player's own games say, made into a week's work — and takes the
-  // weakness step's place; a sitting does a dose of it, not the whole week
-  if (sig.focus) steps.push({ kind: "focus", item: sig.focus, n: Math.min(DOSE[sig.focus.kind === "motif" ? "weak" : "focusOne"], sig.focus.n - (sig.focus.at || 0)) });
+  // the player's own games say, made into a week's work; a sitting does a dose
+  // of it, not the whole week, and (41.0) says the dose
+  else if (sig.focus) weak.push({ kind: "focus", item: sig.focus, n: Math.min(DOSE[sig.focus.kind === "motif" ? "weak" : "focusOne"], sig.focus.n - (sig.focus.at || 0)) });
   // 27.0 §5.3: first what the player's recent games still miss and are not
   // missing less (learner.js weakest) — a fork missed three months ago no
   // longer weighs what yesterday's does; the puzzle record and the all-time
   // diagnosis below speak only while the games are too few to say it
-  else if (sig.gameMotif) steps.push({ kind: "motif", motif: sig.gameMotif.motif, n: DOSE.weak, from: "games", seen: [sig.gameMotif.games, sig.gameMotif.n] });
-  // 5.2: a motif the player keeps missing is the sharper statement of the
-  // same weakness — it replaces the shelf step rather than joining it, so
-  // the sitting still says one thing about weakness
-  else if (sig.weakMotif) steps.push({ kind: "motif", motif: sig.weakMotif, n: DOSE.weak });
-  // 7.1: failing that, what the player's OWN GAMES say catches them. The
-  // puzzle tally only knows the puzzles they have attempted here, so someone
-  // who imported an archive and has answered nothing yet — the exact person
-  // the library is for — used to get no weakness step at all. A diagnosis
-  // drawn from twenty real games is the better evidence anyway; it is second
-  // only because the tally measures answers this app watched.
-  else if (sig.libMotif) steps.push({ kind: "motif", motif: sig.libMotif, n: DOSE.weak, from: "lib" });
-  else if (sig.weakCat && sig.weakCat !== "mine") steps.push({ kind: "weak", cat: sig.weakCat, n: DOSE.weak });
-  if (sig.repDue > 0) steps.push({ kind: "repdue", n: Math.min(sig.repDue, DOSE.rep) });
-  if (sig.libQueued > 0) steps.push({ kind: "lib", n: sig.libQueued });
-  if (sig.lessonNext >= 0) steps.push({ kind: "lesson", i: sig.lessonNext });
-  else if (sig.opUnsolved) steps.push({ kind: "op" });
-  // 35.0: a day without a game has one in it. With reviews, a focus and a book
-  // of one's own the three places were gone before the game was reached —
-  // under a goal, on the same page, that asks for one
+  else if (sig.gameMotif) weak.push({ kind: "motif", motif: sig.gameMotif.motif, n: DOSE.weak, from: "games", seen: [sig.gameMotif.games, sig.gameMotif.n] });
+  // 5.2: a motif the player keeps missing is the sharper statement of the same weakness
+  else if (sig.weakMotif) weak.push({ kind: "motif", motif: sig.weakMotif, n: DOSE.weak });
+  // 7.1: failing that, what the player's OWN GAMES say catches them (the
+  // library's diagnosis: somebody who imported an archive and has answered nothing yet)
+  else if (sig.libMotif) weak.push({ kind: "motif", motif: sig.libMotif, n: DOSE.weak, from: "lib" });
+  else if (sig.weakCat && sig.weakCat !== "mine") weak.push({ kind: "weak", cat: sig.weakCat, n: DOSE.weak });
+  // the course, or the openings once it is done
+  const course = sig.lessonNext >= 0 ? [{ kind: "lesson", i: sig.lessonNext }] : sig.opUnsolved ? [{ kind: "op" }] : [];
+  // 41.0: the two take turns. In the order this list had until then (debt,
+  // weakness, … the lesson last) somebody who did all three things every day
+  // was given 4 lessons in 60 days, under a goal of one a day. And over
+  // DEBT_HIGH the course goes first: a lesson adds nothing to what is owed
+  const forward = sig.lessonDue || sig.owed > DEBT_HIGH ? course.concat(weak) : weak.concat(course);
+  // one's own opening book: every third day it comes before both
+  const book = sig.repDue > 0 ? [{ kind: "repdue", n: Math.min(sig.repDue, DOSE.rep) }] : [];
+  const lib = sig.libQueued > 0 ? [{ kind: "lib", n: sig.libQueued }] : [];
+  const steps = debt.concat(sig.repDay ? book.concat(forward) : forward.slice(0, 1).concat(book, forward.slice(1)), lib);
+  // 35.0: a day without a game has one in it
   if (!sig.playedToday) return { steps: steps.slice(0, MAX_STEPS - 1).concat({ kind: "game" }) };
   return { steps: steps.slice(0, MAX_STEPS) };
 }
@@ -158,7 +156,7 @@ function plan(sig) {
  *   byMotif: {motif: attempts}, // lifetime motif tally attempts (5.2)
  *   lessonsDone: number,
  *   opSolved: number,           // solved opening drills, both chairs
- *   games: number,              // recorded games
+ *   games: number,              // games filed today
  * }
  */
 function snap(src) {
@@ -176,40 +174,47 @@ function snap(src) {
 }
 
 /**
- * Has this step been earned since `before`?
- *
- * Deliberately generous where the sources move on their own: the review
- * queue can shrink below the dose because SRS graduated something — an
- * empty queue completes the step regardless of how it emptied. Every rule
- * is a counter delta, so abandoning the session mid-step costs nothing and
- * fakes nothing.
+ * How much of a step has been done since `before`, out of `step.n` (1 where a
+ * step has no count). Every rule is a counter delta, so abandoning a step
+ * midway costs nothing and fakes nothing — and, since 41.0, `before` is the
+ * day's own start, so what was done without pressing 开始 counts too.
  */
-function stepDone(step, before, after) {
-  const dcat = (c) => (after.byCat[c] || 0) - (before.byCat[c] || 0);
-  const dall = (s) => Object.values(s.byCat).reduce((n, x) => n + x, 0);
+function stepAt(step, before, after) {
+  const d = (x, y) => Math.max(0, (Number(y) || 0) - (Number(x) || 0)), of = (o, k) => (o || {})[k];
   switch (step.kind) {
     // one clean solve does not graduate a puzzle (SRS wants two), so `owed`
     // barely moves during honest work: the dose is counted in answers. 34.0:
     // in review answers of their own (puzzleState.rv) — the tallies take a
-    // puzzle's first answer only, which a review never is, and 「先清复习 3 题」
-    // stood through seven right ones. An emptied queue completes it regardless.
-    case "review": return after.owed === 0 || Math.max(dall(after) - dall(before), (after.reviewed || 0) - (before.reviewed || 0)) >= step.n; // a drill's first solve is in both
-    case "mine": return dcat("mine") >= step.n;
-    case "weak": return dcat(step.cat) >= step.n;
-    case "motif": return ((after.byMotif || {})[step.motif] || 0) - ((before.byMotif || {})[step.motif] || 0) >= step.n;
-    case "lesson": return after.lessonsDone > before.lessonsDone;
-    case "op": return after.opSolved > before.opSolved;
+    // puzzle's first answer only, which a review never is. 41.0: and in
+    // nothing else — a new puzzle solved is not a review
+    case "review": return d(before.reviewed, after.reviewed);
+    case "mine": return d(of(before.byCat, "mine"), of(after.byCat, "mine"));
+    case "weak": return d(of(before.byCat, step.cat), of(after.byCat, step.cat));
+    case "motif": return d(of(before.byMotif, step.motif), of(after.byMotif, step.motif));
+    case "lesson": return d(before.lessonsDone, after.lessonsDone);
+    case "op": return d(before.opSolved, after.opSolved);
+    case "focus": { const k = focusKey(step.item); return d(of(before.focus, k), of(after.focus, k)); }
     // the due moves are graded one by one; the step is done when the dose
     // has gone out of the queue, or the queue is empty
-    case "focus": { const k = focusKey(step.item); return ((after.focus || {})[k] || 0) - ((before.focus || {})[k] || 0) >= step.n; }
-    case "repdue": return after.repDue === 0 || before.repDue - after.repDue >= step.n;
-    case "game": return after.games > before.games;
+    case "repdue": return d(after.repDue, before.repDue);
+    case "game": return d(before.games, after.games);
     // one analysed game completes it: the pass runs for as long as the player
     // leaves it running, and a step that only ticks when the whole queue is
     // empty would stay unfinished for an hour
-    case "lib": return after.libAnalysed > before.libAnalysed;
-    default: return false;
+    case "lib": return d(before.libAnalysed, after.libAnalysed);
+    default: return 0;
   }
+}
+/** The steps that ask for a number of things; the others ask for one. */
+const COUNTED = ["review", "mine", "weak", "motif", "focus", "repdue"];
+/**
+ * Has this step been earned since `before`? Generous where the sources move
+ * on their own: a queue that is empty completes its step however it emptied.
+ */
+function stepDone(step, before, after) {
+  if (step.kind === "review" && after.owed === 0) return true;
+  if (step.kind === "repdue" && !after.repDue) return true;
+  return stepAt(step, before, after) >= (COUNTED.includes(step.kind) ? step.n || 1 : 1);
 }
 
 /**
@@ -291,4 +296,4 @@ function nextLesson(lessons, ls, placedR, first) {
   return i < 0 ? lessons.findIndex((L) => !done[L.id]) : i;
 }
 
-export const ChessPlanner = { DOSE, MAX_STEPS, plan, snap, stepDone, focusKey, lessonFrom, nextLesson, minutes, FIRST_WEEK, firstWeek, isFirst };
+export const ChessPlanner = { DOSE, REVIEW_MAX, DEBT_HIGH, reviewDose, MAX_STEPS, plan, snap, stepAt, stepDone, COUNTED, focusKey, lessonFrom, nextLesson, minutes, FIRST_WEEK, firstWeek, isFirst };
