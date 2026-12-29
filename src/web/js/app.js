@@ -2869,7 +2869,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     store.subscribe("game", syncSettingsUI);
     store.subscribe("ui", syncSettingsUI);
     store.subscribe("ui", draw);
-    store.subscribe("ui", setPrimaryAction); // 42.0: 看复盘 is the filled one while the panel is shut
+    store.subscribe("ui", () => { if (cardShown()) setPrimaryAction(); }); // 42.0: 看复盘 is the filled one while the panel is shut
   }
 
   /**
