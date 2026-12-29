@@ -1619,6 +1619,16 @@ await scenario("自动复盘", async () => {
   const lastRec = (page) => page.evaluate(() => { const s = JSON.parse(localStorage.getItem("chess.stats") || "null"); return s && s.games.length ? s.games[s.games.length - 1] : null; });
   const busy = (page) => page.evaluate(() => /停/.test(document.getElementById("an-run").textContent || ""));
   {
+    // 42.0: nobody is at the board to read the bar: the toast says it
+    const { ctx, page, errs } = await openPage({ mode: "ai", difficulty: "beginner", humanColor: "w" }, { "chess.save": scholarSave() });
+    await page.waitForTimeout(800);
+    await clickMove(page, "h5", "f7");
+    await page.click('#rail button[data-view="home"]');
+    const said = await until(() => page.evaluate(() => window.__toasts.find((x) => /复盘完成/.test(x)) || null), 30000);
+    assert(!!said && !errs.length, "42.0：复盘跑完时人在别的页，提示照说「复盘完成」（" + said + "）", errs.join(" / "));
+    await ctx.close();
+  }
+  {
     const { ctx, page, errs } = await openPage({ mode: "ai", difficulty: "beginner", humanColor: "w" }, { "chess.save": scholarSave() });
     await page.waitForTimeout(800);
     await clickMove(page, "h5", "f7"); // Qxf7#
@@ -1630,7 +1640,7 @@ await scenario("自动复盘", async () => {
     await page.waitForTimeout(300);
     const bar = await page.evaluate(() => ({ reason: document.getElementById("go-reason").textContent, btn: !!document.getElementById("go-analyse").offsetParent, label: document.getElementById("go-analyse").textContent.trim(),
       view: document.getElementById("eval-curve").getAttribute("aria-valuenow"), toasts: window.__toasts.slice() }));
-    assert(/已复盘/.test(bar.reason) && bar.btn && bar.label === "完整报告" /* nothing to stop at in it; 「看复盘」 where there is */ && bar.toasts.some((x) => /复盘完成/.test(x)),
+    assert(/已复盘/.test(bar.reason) && bar.btn && bar.label === "完整报告" /* nothing to stop at in it; 「看复盘」 where there is */ && !bar.toasts.some((x) => /复盘完成/.test(x)), // 42.0: the bar says it, so no toast over it; from another page it is said (next)
       "27.0 §5.1：结果出来时，终局条上写着「已复盘」，按钮成了「完整报告」（" + bar.reason + "）", JSON.stringify(bar));
     const go0 = await page.evaluate(() => window.__go);
     await page.click("#go-analyse");
