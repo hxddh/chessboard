@@ -478,7 +478,7 @@ const PLACEMENT = STUDY.split(" ")[0];
   await page.waitForTimeout(800);
   const rows = await page.evaluate(() =>
     Array.from(document.querySelectorAll("#lib-list .hist-row")).map((r) => r.textContent.replace(/\s+/g, " ").trim()));
-  assert(rows.length === 1 && /胜/.test(rows[0]) && /新手/.test(rows[0]),
+  assert(rows.length === 1 && /胜/.test(rows[0]) && /皮普/.test(rows[0]), // 42.0: the opponent by name — 新手's is 皮普
     `对局历史里就是这一行(「${(rows[0] || "").slice(0, 40)}」)`);
   assert(errs.length === 0, `全程没有页面异常${errs.length ? " — " + errs[0] : ""}`);
   await ctx.close();

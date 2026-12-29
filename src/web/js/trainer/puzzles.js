@@ -259,10 +259,11 @@ export function createPuzzlesUI(d) {
       const eco = /^([A-E]\d\d) (.+)$/.exec(name); // 「C50 意大利开局」: the code is the small line
       return { eye: eco ? eco[1] : "", title: eco ? eco[2] : name, sub: rest };
     }
-    const no = / #(\d+)$/.exec(name), what = no ? name.slice(0, no.index) : name;
+    const no = / #(\w+)$/.exec(name), what = no ? name.slice(0, no.index) : name;
+    const nth = !no ? "" : /^\d/.test(no[1]) ? tf("pz.no", [no[1]]) : "#" + no[1]; // 「#F0037」: a name, not a count
     const short = rest.length <= 14; // 「白先」, 「黑先，两步内将死」: part of the name
-    if (short) return { eye: no ? tf("pz.no", [no[1]]) : "", title: tail ? tdot(what, tail) : what, sub: "" };
-    return { eye: no ? tf("pz.no", [no[1]]) : "", title: what, sub: rest };
+    if (short) return { eye: nth, title: tail ? tdot(what, tail) : what, sub: "" };
+    return { eye: nth, title: what, sub: rest };
   }
   function puzzleGoalText() {
     // an opening drill is titled by the line the board is on (7.6)

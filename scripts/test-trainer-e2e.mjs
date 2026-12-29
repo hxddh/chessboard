@@ -281,8 +281,9 @@ const hasMateIn = (g, n) => {
   assert(await fresh.page.evaluate(() => document.getElementById("pz-rating-curve").hidden && /^\d 题后出曲线$/.test(document.getElementById("pz-rating-soon").textContent)),
     "12.0 C: 不到三个点时不画一条平线，写「n 题后出曲线」");
   // 12.0 F: 「一步杀 #1 · 白先」, not 「一步杀 #1 · 白先，一步内将死」
-  const goal = await hf.text("#puzzle-task") || "";
-  assert(/^一步杀 #\d+ · 白先( · |$)/.test(goal) && !/步内将死/.test(goal), "12.0 F: 题面不把「一步杀」说两遍", goal);
+  // 42.0: the number is the small line over it — 「第 1 题」 / 「一步杀 · 白先」
+  const goal = await hf.text("#puzzle-task") || "", nth = await hf.text("#puzzle-eye") || "";
+  assert(/^一步杀 · 白先( · |$)/.test(goal) && /^第 \d+ 题$/.test(nth) && !/步内将死/.test(goal), "12.0 F: 题面不把「一步杀」说两遍", nth + " / " + goal);
   // …shown, not filed: a rating is written by an answer, never by the view
   // (test-library-e2e: a rote drill must leave `rating` unset)
   // v11-0-plan U3: two layers — the rating and the reviews on top, the kinds
@@ -411,7 +412,7 @@ const hasMateIn = (g, n) => {
   await page.click('#theme-list button[data-theme="def"]');
   await page.waitForTimeout(600);
   assert(await pick("F0037"), "d: 黑方的防守题在列表里");
-  assert(/白方下一步就要将死你/.test(await h.text("#puzzle-task")), "d: 黑方防守题的题面说白方要杀", await h.text("#puzzle-task"));
+  assert(await h.shown("#puzzle-sub") && /白方下一步就要将死你/.test(await h.text("#puzzle-sub")), "d: 黑方防守题的题面说白方要杀", await h.text("#puzzle-sub"));
   const g3 = new Chess(p3.fen);
   const careless = g3.moves({ verbose: true }).find((m) => { g3.move(m); const x = !g3.game_over() && !!mateInOne(g3); g3.undo(); return x; });
   await h.move(careless.from, careless.to);
@@ -515,7 +516,7 @@ async function solveCurrent(page, h) {
   await page.evaluate(() => document.activeElement && document.activeElement.blur());
   await page.keyboard.press("r");
   await page.waitForTimeout(300);
-  assert(!/暂无题目/.test(await h.text("#puzzle-task")) && /^[23]:\d\d$/.test(await h.text("#pz-run-clock") || ""),
+  assert(!/暂无谜题/.test(await h.text("#puzzle-task")) && /^[23]:\d\d$/.test(await h.text("#pz-run-clock") || ""),
     "a: 冲刺里按 R 不会把题弄丢", await h.text("#puzzle-task"));
   for (let i = 0; i < 3; i++) { await page.click("#btn-hint"); await page.waitForTimeout(1200); }
   assert(/失误 3\/3/.test(await h.text("#pz-run-strikes")) && /失误用完了/.test(await h.text("#pz-run-head")), "a: 三次失误出局", await h.text("#pz-run-head"));

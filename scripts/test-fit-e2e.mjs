@@ -234,7 +234,7 @@ async function pages(lang) {
   for (const seg of ["course", "puzzle", "opening", "endgame", "classic"]) { await press(`[data-seg="${seg}"]`); await page.waitForTimeout(700); await at("训练 · " + seg); }
   await press('[data-cmode="guess"]'); await page.waitForTimeout(500); await at("训练 · 猜着");
   await press('[data-seg="puzzle"]'); await page.waitForTimeout(400);
-  await press("#pz-themes-open"); await page.waitForTimeout(400); await at("题目主题"); await esc();
+  await press("#pz-themes-open"); await page.waitForTimeout(400); await at("谜题主题"); await esc();
   await go("play"); await page.waitForTimeout(200); await at("下棋 · 还没开始");
   await page.keyboard.press("n"); await page.waitForTimeout(300); await at("新对局"); await esc();
   await page.keyboard.press("?"); await page.waitForTimeout(200); await at("快捷键"); await esc();

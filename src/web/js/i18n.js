@@ -800,7 +800,7 @@ import { LANG_IDS, LANG_NAMES, FALLBACK_LANG, detectLang as detectFrom } from ".
       "pal.none": "没有找到",
       "pal.hint": "↑↓ 选择 · 回车打开 · Esc 关闭",
       "pal.paste": "粘贴 PGN",
-      "pal.exportPgn": "导出棋谱",
+      "pal.exportPgn": "导出 PGN",
       "pal.flip": "翻转棋盘",
       "pal.kind.action": "动作",
       "pal.kind.go": "去处",

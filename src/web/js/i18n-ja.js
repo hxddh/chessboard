@@ -768,7 +768,7 @@
       "pal.none": "見つかりません",
       "pal.hint": "↑↓ で選択 · Enter で開く · Esc で閉じる",
       "pal.paste": "PGN を貼り付け",
-      "pal.exportPgn": "棋譜を書き出す",
+      "pal.exportPgn": "PGN を書き出す",
       "pal.flip": "盤を反転",
       "pal.kind.action": "操作",
       "pal.kind.go": "移動",
