@@ -4183,7 +4183,7 @@ if (scenario()) {
       // own heading row (its progress count) may — no card, no banner
       const between = [...document.querySelectorAll("#pane-play *")].filter((e) => {
         const r = e.getBoundingClientRect();
-        return r.height > 0 && e.checkVisibility() && r.top >= top - 1 && r.top < end - 1 && e !== sec && !e.closest(".side-h-row");
+        return r.height > 0 && e.checkVisibility() && r.top >= top - 1 && r.top < end - 1 && e !== sec && !e.closest(".side-h-row") && !e.matches(".lt-lead"); // 42.0: the title's own small line
       }).map((e) => e.id || e.className || e.tagName);
       return { daily, between, seg: !!seg.offsetParent, gap: end - top };
     }, mode);

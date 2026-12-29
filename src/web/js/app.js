@@ -2756,8 +2756,8 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
       avail(rvKey, optional);
       rvKey.setAttribute("aria-pressed", optional && store.ui.reviewOpen ? "true" : "false");
     }
-    // 42.0: a finished game of yours keeps its result, its moves and two keys — the rest is in ⋯ (a pass you started shows itself)
-    ToolMenu.sync({ live, empty: !h.length, after: !modal && over && hasGame && !store.game.imported && !store.session.analysisBoard && !store.session.editor && !(store.session.analyzing && !store.session.autoPass) });
+    // 42.0: a finished game of yours keeps its result, its moves and two keys — the rest is in ⋯ (a pass you started shows itself; the result put away with ✕, the tools are back)
+    ToolMenu.sync({ live, empty: !h.length, after: !modal && over && hasGame && !store.session.goDismissed && !store.game.imported && !store.session.analysisBoard && !store.session.editor && !(store.session.analyzing && !store.session.autoPass) });
     setPrimaryAction();
     collapseEmptyGroups();
   }
