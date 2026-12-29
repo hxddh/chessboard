@@ -30,6 +30,7 @@ import { settle } from "./lib/settle.mjs";
 import { OPERA, playOpera, analyseOpera, scriptOpera, neither } from "./lib/opera-fixture.mjs";
 import { Chess } from "../src/web/js/chess.js";
 import { ChessReview } from "../src/web/js/review.js";
+import { press } from "./lib/press.mjs";
 
 /** 34.0: a game you sat in opens on its short lesson; the whole report is behind 看完整报告. */
 async function toReport(pg) {
@@ -79,7 +80,7 @@ async function setLive(pg, on) {
   // during an engine game the review's group waits behind its 复盘 key (7.7 §3)
   if (!(await pg.isVisible("#opt-live")) && (await pg.isVisible("#review-open"))) { await pg.click("#review-open"); await settle(pg); }
   const now = await pg.getAttribute("#opt-live", "aria-pressed");
-  if ((now === "true") !== on) await pg.click("#review-actions #opt-live");
+  if ((now === "true") !== on) await press(pg, "opt-live");
   await settle(pg);
 }
 /**
@@ -103,8 +104,8 @@ async function toGuessList(pg) {
 }
 /** 9.0 S2: 精析 is in 分析's ⋯ menu (details#an-more). */
 async function clickDeep(pg) {
-  if (!(await pg.$eval("#an-more", (d) => d.open))) await pg.click("#an-more > summary");
-  await pg.click("#an-deep");
+  if ((await pg.isVisible("#an-more")) && !(await pg.$eval("#an-more", (d) => d.open))) await pg.click("#an-more > summary");
+  await press(pg, "an-deep");
 }
 const assert = (cond, msg) => {
   if (cond) console.log("ok:", msg);
@@ -171,7 +172,7 @@ await page.evaluate(() => {
     return { cp: turn === "w" ? cpWhite : -cpWhite, mate: null, turn, best: "d1h5", pv: ["d1h5"] };
   };
 });
-await page.click("#an-run");
+await press(page, "an-run");
 await page.waitForTimeout(2500);
 
 const end = await bar();
@@ -373,7 +374,7 @@ assert(start.text !== end.text, "the bar reads the position the board is standin
       return { cp: turn === "w" ? w : -w, mate: null, turn, best: "d1h5", pv: ["d1h5"] };
     };
   });
-  await page.click("#an-run");
+  await press(page, "an-run");
   await page.waitForTimeout(2500);
   // to the latest move: at ply 0 there is deliberately no current cell (the
   // list scrolls to the top instead), so "which move is boxed" is only a
@@ -714,7 +715,7 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
         lines: [line(60, "e2e4"), line(20, "d2d4"), line(-10, "g1f3")] };
     };
   });
-  await pg.click("#an-run");
+  await press(pg, "an-run");
   await pg.waitForTimeout(2500);
   assert((await pg.evaluate(() => window.__mpv.every((n) => n === 3) && window.__mpv.length > 0)),
     "设置里的 3 到了引擎手上,每一个局面都问了三条线 (" +
@@ -993,7 +994,7 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
       };
     });
     await neither(pgC, 1500); // the second page has the first one's review of this game
-    await pgC.click("#an-run");
+    await press(pgC, "an-run");
     await neither(pgC, 20000);
     await pgC.waitForTimeout(1000);
     await pgC.click("#rep-start");
@@ -1065,7 +1066,7 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
         return { cp: turn === "w" ? cp : -cp, mate: null, turn, best: "e2e4", pv: ["e2e4"] };
       };
     });
-    await pgC.click("#an-run");
+    await press(pgC, "an-run");
     await pgC.waitForTimeout(4000);
     await neither(pgC, 8000);
     const g = await pgC.evaluate(() => {
@@ -1250,7 +1251,7 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
         pv: start ? ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4"] : [] };
     };
   });
-  await pgH.click("#an-run");
+  await press(pgH, "an-run");
   await pgH.waitForTimeout(1500);
   await pgH.click("#rep-start");
   await pgH.waitForTimeout(300);
@@ -1276,7 +1277,7 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
   // --- (c) 7.8 §2：持续分析的着法也是按钮了。引擎每 30ms 换一次主变，按住
   // 第 1 条线的第 2 步 600ms：那颗按钮不许被换掉、改写或挪动，松开钉住那条线
   if (await pgH.evaluate(() => /停止/.test(document.getElementById("an-run").textContent))) {
-    await pgH.click("#an-run");
+    await press(pgH, "an-run");
     await pgH.waitForTimeout(1500);
   }
   await pgH.evaluate(() => {

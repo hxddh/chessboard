@@ -33,6 +33,7 @@ import { seedLibrary } from "./lib/library-view.mjs";
 import { read as readMeasured, record } from "./measurements.mjs";
 // the app's own rules engine, for reading an export back the way a reader would
 import { Chess } from "../src/web/js/chess.js";
+import { press } from "./lib/press.mjs";
 
 const MIME = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript" };
 const server = http.createServer((req, res) => {
@@ -1824,7 +1825,7 @@ const snapshot = (page) => page.evaluate((keys) => Object.fromEntries(keys.map((
   const off0 = await read();
   assert(await page.isVisible("#opt-live") && off0.pressed === "false",
     `S2 × 30.0 持续分析是复盘工具条上的开关，默认关(${JSON.stringify(off0)})`);
-  await page.click("#opt-live");
+  await press(page, "opt-live");
   await page.waitForTimeout(300);
   const on = await read();
   assert(on.pressed === "true" && on.saved === true, `S2 打开持续分析：开关按下、存进设置(${JSON.stringify(on)})`);
@@ -1834,7 +1835,7 @@ const snapshot = (page) => page.evaluate((keys) => Object.fromEntries(keys.map((
   await toAdvanced();
   const on2 = await read();
   assert(on2.pressed === "true" && on2.saved === true, `S2 重新载入之后持续分析还开着(${JSON.stringify(on2)})`);
-  await page.click("#opt-live");
+  await press(page, "opt-live");
   await page.waitForTimeout(300);
   await page.reload();
   await page.waitForTimeout(1200);

@@ -414,7 +414,7 @@ async function playRow(page, san) {
   await page.waitForTimeout(700);
   const st = await page.evaluate(() => ({
     cat: JSON.parse(localStorage.getItem("chess.puzzles")).cat,
-    task: document.getElementById("puzzle-task").textContent, prog: document.getElementById("puzzle-progress").textContent,
+    task: ["puzzle-eye", "puzzle-task", "puzzle-sub"].map((i) => document.getElementById(i)).filter((n) => !n.hidden).map((n) => n.textContent.trim()).join(" · "), prog: document.getElementById("puzzle-progress").textContent,
     // 9.0 S3 × 30.0: no category row — 训练 · 开局 is the segment lit for a book drill
     tab: document.querySelector('#train-seg button[data-seg="opening"]').getAttribute("aria-pressed") === "true"
       && document.getElementById("app").dataset.view === "train",

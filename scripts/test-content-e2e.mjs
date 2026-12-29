@@ -283,7 +283,7 @@ for (const les of LESSONS) {
   await page.waitForTimeout(700);
   const landed = await page.evaluate(() => ({
     mode: document.getElementById("app").getAttribute("data-mode"),
-    goal: document.getElementById("puzzle-task").textContent || "",
+    goal: ["puzzle-eye", "puzzle-task", "puzzle-sub"].map((i) => document.getElementById(i)).filter((n) => !n.hidden).map((n) => n.textContent.trim()).join(" · "),
     fen: window.__chess.puzzle(),
   }));
   // 10.0 M0: the goal line no longer names the motif (it gave the answer
@@ -542,7 +542,7 @@ if (hasTab && REAL.length) {
   await page.waitForTimeout(500);
   assert(openedReal, `从列表里点开${REAL[0].name}`);
 
-  const goal = await page.evaluate(() => document.getElementById("puzzle-task").textContent || "");
+  const goal = await page.evaluate(() => ["puzzle-eye", "puzzle-task", "puzzle-sub"].map((i) => document.getElementById(i)).filter((n) => !n.hidden).map((n) => n.textContent.trim()).join(" · "));
   assert(/满盘\s*\d+\s*个子/.test(goal) && /净得\s*\d+\s*分/.test(goal), "题面写明子数与净得", goal.trim());
   assert(!/\{\d\}/.test(goal), "题面没有漏翻的占位符");
 
@@ -795,7 +795,7 @@ if (hasTab && REAL.length) {
   const g2 = new Chess(); g2.move(first.line[0]);
   assert(await occ() === mirror(squaresOf(g2.fen())),
     "执黑开题:棋盘翻转,白方第一着已经走出", `期望镜像 ${first.line[0]}`);
-  const taskB = await pg.evaluate(() => document.getElementById("puzzle-task").textContent || "");
+  const taskB = await pg.evaluate(() => ["puzzle-eye", "puzzle-task", "puzzle-sub"].map((i) => document.getElementById(i)).filter((n) => !n.hidden).map((n) => n.textContent.trim()).join(" · "));
   assert(/执黑/.test(taskB), "题面写明这是执黑练习", taskB.trim());
 
   // a wrong reply is taken back, with the coach naming why
@@ -990,7 +990,7 @@ if (hasTab && REAL.length) {
   const seg = await pg.evaluate(() => ({ active: document.getElementById("pz-review").classList.contains("active"),
     tile: !!document.querySelector('#pz-groups button[data-group="mine"]') }));
   assert(seg.active && !seg.tile, "有错题时做的是「复习」里的错题（复习亮着，没有单独的「我的错题」）", JSON.stringify(seg));
-  const goal = await pg.evaluate(() => document.getElementById("puzzle-task").textContent || "");
+  const goal = await pg.evaluate(() => ["puzzle-eye", "puzzle-task", "puzzle-sub"].map((i) => document.getElementById(i)).filter((n) => !n.hidden).map((n) => n.textContent.trim()).join(" · "));
   // 27.0 (review-26.0 W8): no 「当时亏 3.5 分」 — pawns, on the card that says a rating's 分
   assert(/e4/.test(goal) && /更强/.test(goal) && !/3\.5|亏/.test(goal),
     "题面写明实战走了 e4，不再写「当时亏 3.5 分」", goal.trim());
@@ -1240,7 +1240,8 @@ if (hasTab && REAL.length) {
   assert(await pg.evaluate(() => document.getElementById("puzzle-next").classList.contains("primary")),
     "解出之后「下一题」是那个醒目的按钮");
   await pg.click("#puzzle-next");
-  await pg.waitForTimeout(900);
+  // (its page is a chunk of its own: waited for, not timed)
+  await pg.waitForFunction(() => { const b = document.getElementById("pz-end-go"); return !!b && !!b.offsetParent; }, null, { timeout: 10000 }).catch(() => {});
   // 34.0: the review's last page stands between, and its one main button is the plan's next step
   assert(await pg.evaluate(() => { const b = document.getElementById("pz-end-go"); return !!b && !!b.offsetParent && b.classList.contains("primary"); }),
     "34.0 复习这一步做完:先是收尾页,主按钮去计划的下一步");

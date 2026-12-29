@@ -29,6 +29,7 @@ import { launchBrowser, ENGINE } from "./e2e-browser.mjs";
 import { CBURNETT_PIECE_SVGS } from "../src/web/js/pieces-cburnett.js";
 import { Chess } from "../src/web/js/chess.js";
 import { settle } from "./lib/settle.mjs";
+import { press } from "./lib/press.mjs";
 
 const MIME = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript" };
 const server = http.createServer((req, res) => {
@@ -960,7 +961,7 @@ for (const f of "abcdefgh") for (let r = 1; r <= 8; r++) SQUARES.push(f + r);
     return c ? c.textContent.trim() : "";
   });
   assert(lit === "e5", `复盘箭头真的在走(高亮着法「${lit}」)`);
-  await page.click("#retry-here");
+  await press(page, "retry-here");
   await settle(page);
   const ask = await page.evaluate(() => document.getElementById("confirm-message").textContent.trim());
   // 6.0: the moves after the cut are kept as a variation, not dropped (v6-plan Q2.3)

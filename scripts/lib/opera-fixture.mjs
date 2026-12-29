@@ -10,6 +10,7 @@
  * @module opera-fixture
  */
 import { Chess } from "../../src/web/js/chess.js";
+import { press } from "./press.mjs";
 
 export const OPERA = ("e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5 b5 Nxb5 cxb5 " +
   "Bxb5+ Nbd7 O-O-O Rd8 Rxd7 Rxd7 Rd1 Qe6 Bxd7+ Nxd7 Qb8+ Nxb8 Rd8#").split(" ");
@@ -99,7 +100,7 @@ export async function neither(page, ms) {
 /** Script the engine with the table and run 分析; resolves once the report is up. */
 export async function analyseOpera(page) {
   await scriptOpera(page);
-  await page.click("#an-run");
+  await press(page, "an-run");
   await page.waitForFunction(() => !document.getElementById("report-card").hidden, null, { timeout: 20000 });
   await neither(page, 3000);
   await page.waitForTimeout(400);

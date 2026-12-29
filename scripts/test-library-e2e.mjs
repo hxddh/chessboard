@@ -354,7 +354,7 @@ async function openFilters(page) {
     await page.click('#today-focus button[data-focus="2"]');
     await page.waitForTimeout(800);
     const op = await page.evaluate(() => ({ mode: JSON.parse(localStorage.getItem("chess.settings") || "{}").mode,
-      cat: JSON.parse(localStorage.getItem("chess.puzzles") || "{}").cat, task: document.getElementById("puzzle-task").textContent }));
+      cat: JSON.parse(localStorage.getItem("chess.puzzles") || "{}").cat, task: ["puzzle-eye", "puzzle-task", "puzzle-sub"].map((i) => document.getElementById(i)).filter((n) => !n.hidden).map((n) => n.textContent.trim()).join(" · ") }));
     assert(op.mode === "puzzle" && op.cat === "op" && /B2\d/.test(op.task), "T3:点开局那一项,练的是 B2x 的开局线", JSON.stringify(op));
     assert(errs.length === 0, "没有 JS 异常", errs.join(" / "));
     await ctx.close();
@@ -899,7 +899,7 @@ async function openFilters(page) {
     // 9.0 S3 × 30.0: no category row; 训练 · 开局 is the lit segment while a book line is on the board
     tabShown: (document.querySelector('#train-seg button[data-seg="opening"]') || { getAttribute: () => null }).getAttribute("aria-pressed") === "true"
       && document.getElementById("app").dataset.view === "train",
-    task: (document.getElementById("puzzle-task") || {}).textContent || "",
+    task: ["puzzle-eye", "puzzle-task", "puzzle-sub"].map((i) => document.getElementById(i)).filter((n) => !n.hidden).map((n) => n.textContent.trim()).join(" · "),
   }));
   assert(started.cat === "rep" && started.tabShown, "「开始背」把你放在开局书那一档",
     JSON.stringify(started));
@@ -969,7 +969,7 @@ async function openFilters(page) {
   const rated = await page.evaluate(() => {
     const st = JSON.parse(localStorage.getItem("chess.puzzles"));
     return { hist: (st.rhist || []).length, rating: st.rating ? Math.round(st.rating.r) : null,
-      task: (document.getElementById("puzzle-task") || {}).textContent || "" };
+      task: ["puzzle-eye", "puzzle-task", "puzzle-sub"].map((i) => document.getElementById(i)).filter((n) => !n.hidden).map((n) => n.textContent.trim()).join(" · ") };
   });
   assert(rated.hist === 0 && rated.rating === null,
     "背对一条开局书的线，评级一动不动 —— 背谱的「难度」是线有多长，不是战术水平",
@@ -1059,7 +1059,7 @@ async function openFilters(page) {
   const seated = await page.evaluate(() => {
     const st = JSON.parse(localStorage.getItem("chess.puzzles"));
     return { cat: st.cat, side: st.opSide,
-      task: (document.getElementById("puzzle-task") || {}).textContent || "" };
+      task: ["puzzle-eye", "puzzle-task", "puzzle-sub"].map((i) => document.getElementById(i)).filter((n) => !n.hidden).map((n) => n.textContent.trim()).join(" · ") };
   });
   assert(seated.cat === "rep" && seated.side === "b",
     "只有执黑那本时，自动坐到执黑那把椅子上", JSON.stringify(seated));
@@ -2373,8 +2373,9 @@ function tenThousand() {
       loc: !!row.querySelector("[data-loc]"), tag: (row.querySelector(".pick-tag") || {}).textContent || "",
       pgn: !!row.querySelector("[data-loc-pgn]"), text: row.textContent })),
   }));
-  assert(label === "全部 4 局" && r.open && r.src === "local" && r.rows.length === 2 && r.rows.every((x) => x.loc && x.tag === "本机" && x.pgn),
-    `C1 「全部 N 局」打开的是棋谱库，来源切到本机，每行标「本机」、能复制 PGN(${label}; ${JSON.stringify(r.rows.map((x) => x.tag))})`);
+  assert(label === "全部 4 局" && r.open && r.src === "local" && r.rows.length === 2 && r.rows.every((x) => x.loc && !x.tag && x.pgn && /^(胜|负|和) · [^·]+ · 执[白黑]/.test(x.text)) &&
+    new Set(r.rows.map((x) => x.text.split(" · ")[1])).size === 2,
+    `C1 「全部 N 局」打开的是棋谱库，来源切到本机，每行写着对手的名字（42.0：不再标「本机」）、能复制 PGN(${label}; ${JSON.stringify(r.rows.map((x) => x.text.slice(0, 24)))})`);
   // all sources: the two imported games and the two local ones, one list
   await page.click('#lib-src-seg [data-lsrc="all"]');
   const all = await page.$$eval("#lib-list .hist-row", (rows) => rows.length);
@@ -2682,8 +2683,8 @@ let t5Export = "";
     `T5 …来源仍是「本机」，导入的两局还是导入的，没有一局变成导入的副本(本机 ${view.local.length}，导入 ${view.imported.join()})`);
   await page.evaluate(() => window.__chess.libDb().openList(null, { src: "local" }));
   await page.waitForTimeout(500);
-  const tags = await page.$$eval("#lib-list .hist-row", (rows) => rows.map((r) => (r.querySelector(".pick-tag") || {}).textContent || ""));
-  assert(tags.length === 21 && tags.every((x) => x === "本机"), `T5 列表里每一局都标「本机」(${tags.length})`);
+  const tags = await page.$$eval("#lib-list .hist-row", (rows) => rows.map((r) => ({ loc: !!r.querySelector("[data-loc]"), tag: !!r.querySelector(".pick-tag"), text: r.textContent })));
+  assert(tags.length === 21 && tags.every((x) => x.loc && !x.tag && /^(胜|负|和) · [^·]+ · 执[白黑]/.test(x.text)), `T5 列表里每一局都是本机棋，写着对手的名字(${tags.length})`);
   await page.click("#lib-list-close");
   await importFile(page, t5Export);
   await page.waitForTimeout(600);

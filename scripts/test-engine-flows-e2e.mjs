@@ -89,6 +89,7 @@ import { GAMES } from "./fixtures/corpus.mjs";
 import { read as readMeasured, record, RECORDING } from "./measurements.mjs";
 import { loadAppModules } from "./lib/app-module.mjs";
 import { makeScenarioGate } from "./e2e-shard.mjs";
+import { press } from "./lib/press.mjs";
 
 // 9.0 M2: the mistakes list is in the review's second layer, 「完整报告」,
 // which starts folded
@@ -302,7 +303,7 @@ async function setLive(page, on = true) {
   if (from !== "play") await page.click('#rail button[data-view="play"]');
   // during an engine game the review's group waits behind its 复盘 key (7.7 §3)
   if (!(await page.isVisible("#opt-live")) && (await page.isVisible("#review-open"))) await page.click("#review-open");
-  if ((await page.getAttribute("#opt-live", "aria-pressed")) !== String(on)) await page.click("#opt-live");
+  if ((await page.getAttribute("#opt-live", "aria-pressed")) !== String(on)) await press(page, "opt-live");
   const pressed = await page.getAttribute("#opt-live", "aria-pressed");
   if (from !== "play") await page.click(`#rail button[data-view="${from}"]`);
   await page.waitForTimeout(200);
@@ -311,7 +312,7 @@ async function setLive(page, on = true) {
 
 /** 9.0 S2: 精析 is in 分析's ⋯ menu (details#an-more): open it first. */
 async function showDeep(page) {
-  if (!(await page.evaluate(() => document.getElementById("an-more").open))) await page.click("#an-more > summary");
+  if ((await page.isVisible("#an-more")) && !(await page.evaluate(() => document.getElementById("an-more").open))) await page.click("#an-more > summary");
 }
 
 /** 分析 is running: its button has become the stop control. */
@@ -550,7 +551,7 @@ await scenario("报告卡晚到", async () => {
   await page.route(/chunk-reportcard\.js/, async (route) => { held.asked++; await new Promise((r) => { held.go = r; }); await route.continue(); });
   await openPgn(page, TRAP);
   assert(held.asked === 0, "报告卡晚到：没分析就不去取报告卡", held.asked);
-  await page.click("#an-run");
+  await press(page, "an-run");
   assert(await until(() => held.asked, 3000, 50) && await anBusy(page), "报告卡晚到：分析一开始就去取，不等它结束", held.asked);
   await until(async () => !(await anBusy(page)), 60000);
   const before = (await readAn(page)).acc;
@@ -788,7 +789,7 @@ await scenario("分析中锁棋谱", async () => {
   const { ctx, page, errs } = await openPage({ mode: "pvp" });
   await openPgn(page, TRAP);
   const busy = () => page.evaluate(() => /停/.test(document.getElementById("an-run").textContent || ""));
-  await page.click("#an-run");
+  await press(page, "an-run");
   await until(busy, 3000, 50);
   await until(async () => !(await busy()), 60000);
   await neither(page, 6000);
@@ -804,7 +805,7 @@ await scenario("分析中锁棋谱", async () => {
   const before = await state();
   const kDeep = await page.evaluate(() => window.__toasts.length);
   await showDeep(page);
-  await page.click("#an-deep");
+  await press(page, "an-deep");
   await until(busy, 3000, 50);
   // a couple of plies in, like the 7.5 walkthrough's 「停止 3/7」
   await until(() => page.evaluate(() => /停止 [3-9]/.test(document.getElementById("an-run").textContent || "")), 20000, 50);
@@ -1049,7 +1050,7 @@ await scenario("多主变", async () => {
   assert(live.length === 1, "多主变：持续分析时棋盘上有第一条线的引擎箭头", JSON.stringify(live));
   // 「显示引擎箭头」 off: no engine arrow at all
   // 30.0 心智减法: the toggle is the review toolbar's 箭头, beside 实时引擎
-  await page.click("#review-actions #opt-engine-arrows");
+  await press(page, "opt-engine-arrows");
   await page.waitForTimeout(300);
   const offArrows = await page.evaluate(() => window.__chess.shapes().arrows.filter((a) => a.color === "E" || a.color === "e"));
   assert(offArrows.length === 0, "多主变：关掉「显示引擎箭头」，棋盘上就没有引擎箭头", JSON.stringify(offArrows));
