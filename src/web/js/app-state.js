@@ -160,6 +160,8 @@ export function initialState() {
       drawOfferPending: false,
       /** 7.7 §4: the ending whose result card was put away with ✕ */
       goDismissed: null, goAch: null,
+      /** 42.0: the analysis whose full report is up in place of the result (review/lesson.js) */
+      reportOf: null,
       goAnnounced: null,
       /** 7.7 §4: puzzles solved clean in a row, this sitting */
       pzStreak: 0,

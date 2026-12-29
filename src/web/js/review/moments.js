@@ -113,7 +113,7 @@ export function createMoments(d) {
     // 40.1: one that arrived while 训练 was up is still new when the game is back
     if (a !== v.forA && !inModal()) {
       const fresh = !!a && !!v.forA !== !!a;
-      Object.assign(v, { forA: a, at: 0, whyOpen: null, lines: null });
+      Object.assign(v, { forA: a, at: 0, whyOpen: null, lines: null, told: new Set() });
       // 22.0 A1: a review that has just arrived opens on its first key
       // moment. The board stood on the last move while the card spoke of
       // move 7 — two positions on one screen. Only from the end of the game:
@@ -123,7 +123,7 @@ export function createMoments(d) {
       // 32.0: on the one the review is about — the costliest, not the earliest
       const lead = asks(a) ? null : oneOf(list) || list[0];
       if (lead) v.at = list.indexOf(lead);
-      if (fresh && over && lead && store.game.viewIndex === sanHistory().length && !store.session.analyzing && !store.session.retry) {
+      if (fresh && over && lead && d.panelOpen() && store.game.viewIndex === sanHistory().length && !store.session.analyzing && !store.session.retry) {
         setViewIndex(lead.ply + 1);
         // 23.0 (review-22.0 §3.1-11): said, not only shown — to a screen
         // reader the board otherwise just moved under them
@@ -144,6 +144,8 @@ export function createMoments(d) {
     const at = v.at;
     // 39.0: a game brought in is over, whether its file says how it ended or not
     const over = result() !== "*" || store.game.imported;
+    const rt = store.session.retry;
+    if (rt && v.told && rt.verdict && rt.verdict !== "checking" && (rt.verdict !== "wrong" || rt.shown)) v.told.add(rt.ply);
     if (asks(a)) {
       Lesson.who(a, d.names(), (side, name) => {
         d.claim(side, name).then(() => { const m = oneOf(momentsOf(a)); if (m) setViewIndex(m.ply + 1); store.commit("session", "sync"); });
@@ -163,7 +165,7 @@ export function createMoments(d) {
     if (!box) return;
     box.hidden = !list.length;
     const sec = document.getElementById("sec-moves"); // styles.css: the opening is one line over the card
-    if (list.length) sec.dataset.card = "1"; else delete sec.dataset.card;
+    if (list.length) sec.dataset.card = here >= 0 || list[at].ply + 1 === store.game.viewIndex ? "here" : "1"; else delete sec.dataset.card;
     if (!list.length) { box.dataset.key = ""; setKmShapes(null); return; }
     const m = list[at];
     // 14.0 B: 再试一次 is for your own moves — the opponent's are not yours to replay
@@ -178,7 +180,9 @@ export function createMoments(d) {
     // 25.4: a good move — an only move, a brilliancy, or the opponent's
     // mistake cashed (review-grade.js keyMoments `good`)
     const good0 = !!m.good;
-    const whyOpen = v.whyOpen == null ? good0 || !canRetry : v.whyOpen;
+    // 42.0: …and a move the lesson has already told you the answer to: 再走一次 beside it, no question
+    const known = !!v.told && v.told.has(m.ply);
+    const whyOpen = v.whyOpen == null ? good0 || !canRetry || known : v.whyOpen;
     const ex = whyOpen ? Retry.mistakeFacts(m.ply) : null;
     const sh = whyOpen && !good0 && ex && !store.session.retry && Retry.causeShapes ? Retry.causeShapes(m.ply) : null;
     setKmShapes(sh && (sh.arrows.length || sh.circles.length) ? { vi: m.ply + 1, arrows: sh.arrows, circles: sh.circles } : null);
@@ -196,7 +200,7 @@ export function createMoments(d) {
     // again and again while the card under them turns
     // 35.0: a game files one drill by itself; any other ? / ?? of yours is filed from here
     const bank = !good0 && !store.session.retry && you() && m.side === you() ? Retry.bankState(m.ply) : null;
-    const key = JSON.stringify([list.map((x) => [x.ply, x.grade, x.swing]), at, whyOpen, canRetry, store.ui.langId, !!ex, long, show && show.kind, fact, bank]);
+    const key = JSON.stringify([list.map((x) => [x.ply, x.grade, x.swing]), at, whyOpen, canRetry, store.ui.langId, !!ex, long, show && show.kind, fact, bank, known]);
     const pos = box.querySelector(".km-pos");
     if (pos) pos.textContent = (at + 1) + " / " + list.length;
     const prev = box.querySelector(".km-prev"), next = box.querySelector(".km-next");
@@ -251,7 +255,7 @@ export function createMoments(d) {
       return b;
     };
     // 21.0 T1: 再试一次 first, and the card's main action
-    const retry = act("retry", "rv.retry", () => Retry.startRetry(m.ply));
+    const retry = act("retry", known ? "rt.again" : "rv.retry", () => Retry.startRetry(m.ply));
     retry.hidden = !canRetry;
     // 27.0 (W9): the main action only where there is a mistake to put right —
     // a best / only move or a brilliancy can be found again, not 「再试」 first
@@ -259,7 +263,7 @@ export function createMoments(d) {
     const whyBtn = act("why", "rv.km.why", () => { v.whyOpen = !whyOpen; render(); if (v.whyOpen && said) said(why.textContent); });
     whyBtn.setAttribute("aria-expanded", whyOpen ? "true" : "false");
     // 19.0 T2: no reason in words, no 为什么 — it only said the win chance again
-    whyBtn.hidden = !good0 && !Retry.mistakeFacts(m.ply);
+    whyBtn.hidden = known || (!good0 && !Retry.mistakeFacts(m.ply));
     if (show) act("show", show.kind === "better" ? "rv.show.goBetter" : show.kind === "missed" || show.kind === "chase" ? "rv.show.goMissed" : "rv.show.go", () => Retry.playShown(m.ply));
     act("lines", "rv.km.lines", () => {
       // the position before the move: the review's lines and their arrows
@@ -269,12 +273,7 @@ export function createMoments(d) {
       const pv = document.getElementById("pv-line");
       if (pv && !pv.hidden && pv.scrollIntoView) pv.scrollIntoView({ block: "nearest" });
     });
-    if (bank) {
-      const b = act("bank", bank === "have" ? "rv.bankDup" : "rv.bank", () => Retry.bank(m.ply));
-      b.disabled = bank === "have";
-    }
-    card.appendChild(acts);
-
+    if (bank && bank !== "have") act("bank", "rv.bank", () => Retry.bank(m.ply)); // 42.0: one already there is the lesson's to say
     const why = document.createElement("p");
     why.className = "km-why";
     why.hidden = !whyOpen;
@@ -306,6 +305,7 @@ export function createMoments(d) {
       p.textContent = fact;
       card.appendChild(p);
     }
+    card.appendChild(acts); // 42.0: what it was, then what to do about it
     body.appendChild(card);
   }
 
@@ -349,7 +349,7 @@ export function createMoments(d) {
     if (ai) {
       const who = !lib && oppName ? oppName() : "";
       const ending = endingNote(a);
-      if (ending) return tdot(who, ending);
+      if (ending) return ending; // 42.0: about you, and in nobody's voice: 「托莫 · 你认输时…」 read as theirs
       if (!m) return own(tf("rv.sum.clean", [who]));
       // 18.0 R4: …and when you won it back, the sentence says so — through
       // 17.0 a won game's summary ended on 「局面就到了我这边」

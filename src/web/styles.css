@@ -382,7 +382,7 @@
       /* v8-0-plan A3: over the dark square this was C* 55.1, past the check
          ceiling the light square had always met; a deeper red, 51.8 */
       --sq-check: rgba(215, 55, 45, var(--mark-mid));
-      --sq-hint: rgba(5, 165, 255, var(--mark-mid));
+      --sq-hint: rgba(24, 84, 92, .76);
       --sq-star: rgba(255, 219, 38, var(--mark-strong));
       --sq-star-edge: rgba(120, 80, 0, var(--mark-mid));
       --sq-flash: rgba(0, 115, 36, var(--mark-mid));
@@ -397,8 +397,8 @@
       --shape-y: rgba(232, 143, 0, var(--mark-strong));
       /* 7.8 §2: the engine lines on the board — line 1 is the hint's own colour
          (the review's mistake arrow draws the same move), 2 and 3 a step lighter */
-      --engine-arrow: rgba(5, 165, 255, var(--mark-mid));
-      --engine-arrow-alt: rgba(5, 165, 255, var(--mark-soft));
+      --engine-arrow: rgba(24, 84, 92, .76);
+      --engine-arrow-alt: rgba(24, 84, 92, .4);
     }
     [data-board="green"] {
       /* 7.x 夜's board was a grey teal (#bed4c9 / #66907f), nearly grey. A
@@ -416,7 +416,7 @@
       --sq-sel: rgba(140, 115, 0, var(--mark-mid));
       --sq-last: rgba(220, 205, 40, var(--mark-soft));
       --sq-check: rgba(235, 80, 20, var(--mark-mid));
-      --sq-hint: rgba(0, 95, 225, var(--mark-mid));
+      --sq-hint: rgba(24, 84, 92, .76);
       --sq-star: rgba(217, 144, 0, var(--mark-strong));
       --sq-star-edge: rgba(60, 38, 0, var(--mark-mid));
       --sq-flash: rgba(0, 110, 60, var(--mark-mid));
@@ -431,8 +431,8 @@
       --shape-y: rgba(232, 143, 0, var(--mark-strong));
       /* 7.8 §2: the engine lines on the board — line 1 is the hint's own colour
          (the review's mistake arrow draws the same move), 2 and 3 a step lighter */
-      --engine-arrow: rgba(0, 95, 225, var(--mark-mid));
-      --engine-arrow-alt: rgba(0, 95, 225, var(--mark-soft));
+      --engine-arrow: rgba(24, 84, 92, .76);
+      --engine-arrow-alt: rgba(24, 84, 92, .4);
     }
     [data-board="blue"] {
       /* 7.x 纸's blue-grey board, a step warmer and lighter (#e8ecf3 /
@@ -449,7 +449,7 @@
       --sq-sel: rgba(55, 110, 0, var(--mark-mid));
       --sq-last: rgba(150, 200, 30, var(--mark-soft));
       --sq-check: rgba(240, 50, 40, var(--mark-mid));
-      --sq-hint: rgba(255, 150, 0, var(--mark-mid));
+      --sq-hint: rgba(24, 84, 92, .76);
       --sq-star: rgba(166, 110, 0, var(--mark-strong));
       --sq-star-edge: rgba(60, 40, 0, var(--mark-mid));
       --sq-flash: rgba(10, 150, 80, var(--mark-mid));
@@ -464,8 +464,8 @@
       --shape-y: rgba(232, 143, 0, var(--mark-strong));
       /* 7.8 §2: the engine lines on the board — line 1 is the hint's own colour
          (the review's mistake arrow draws the same move), 2 and 3 a step lighter */
-      --engine-arrow: rgba(255, 150, 0, var(--mark-mid));
-      --engine-arrow-alt: rgba(255, 150, 0, var(--mark-soft));
+      --engine-arrow: rgba(24, 84, 92, .76);
+      --engine-arrow-alt: rgba(24, 84, 92, .4);
     }
     /* 33.0: the same oak in a dark room — a full-strength ivory square is the
        brightest thing on a near-black page. Held to the wood board's own
@@ -1019,18 +1019,16 @@
         #app:is(.panel-open, .is-wide) .pstrip { left: calc(100% + var(--gap)); right: auto; width: var(--col); }
         #app:is(.panel-open, .is-wide) .pstrip.at-top { bottom: auto; top: calc(-1 * var(--ext)); padding-right: 48px; }
         #app:is(.panel-open, .is-wide) .pstrip.at-bottom { top: auto; bottom: calc(-1 * var(--ext)); }
-        /* a column is half the board's width: what a player has taken goes on a
-           line of its own under the name, so neither pushes the other out */
-        #app:is(.panel-open, .is-wide) .pstrip { display: grid; grid-template: 1fr auto / 36px minmax(0, 1fr) auto auto; column-gap: 12px; align-items: center; }
-        #app:is(.panel-open, .is-wide) .pstrip > .ps-av { grid-area: 1 / 1 / 3 / 2; }
-        #app:is(.panel-open, .is-wide) .pstrip > .ps-who { grid-area: 1 / 2 / 3 / 3; height: auto; }
-        #app:is(.panel-open, .is-wide) .pstrip:has(> .taken:not(:empty)) > .ps-who { grid-row: 1; }
+        /* 42.0: what a player has taken follows the name on its line. Through 41.0
+           it had a line of its own under it, and the name jumped up at the first
+           capture; the level, then the men, give way when the line is short */
+        #app:is(.panel-open, .is-wide) .pstrip { gap: 12px; }
+        #app:is(.panel-open, .is-wide) .pstrip > .ps-who { flex: 0 1 auto; min-width: 0; }
         #app:is(.panel-open, .is-wide) .ps-level { flex-shrink: 100; }
-        #app:is(.panel-open, .is-wide) .pstrip > .taken { grid-area: 2 / 2; height: 16px; }
-        #app:is(.panel-open, .is-wide) .pstrip .taken-p { width: 16px; height: 16px; }
-        #app:is(.panel-open, .is-wide) .pstrip .taken-p + .taken-p:not(.new-kind) { margin-left: -8px; }
-        #app:is(.panel-open, .is-wide) .pstrip > .ps-result { grid-area: 1 / 3 / 3 / 4; }
-        #app:is(.panel-open, .is-wide) .pstrip > .ps-clock { grid-area: 1 / 4 / 3 / 5; }
+        #app:is(.panel-open, .is-wide) .pstrip > .taken { flex: 0 1 auto; min-width: 0; overflow: hidden; height: 20px; }
+        #app:is(.panel-open, .is-wide) .pstrip > .ps-result { margin-left: auto; }
+        #app:is(.panel-open, .is-wide) .pstrip > .ps-result ~ .ps-clock { margin-left: 0; }
+        #app:is(.panel-open, .is-wide) .pstrip > .ps-clock { margin-left: auto; }
       }
     }
     /* a lesson with no sparring partner has nobody on the other side; the
@@ -1134,12 +1132,14 @@
     .taken:empty { display: none; }
     .taken-p {
       width: 20px; height: 20px; display: block;
-      /* Black men are a black silhouette and vanish on the dark themes, the
-         white ones on the light themes. A hairline halo in the theme's own
-         ink keeps both readable on all four without a plate behind them. */
-      filter: drop-shadow(0 0 1px color-mix(in srgb, var(--text) 70%, transparent));
+      /* 42.0: one silhouette in the theme's own grey, whoever's man it was — a
+         black man is a black shape on a dark ground, and the halo that had
+         told it apart read as a smudge at this size. The row's side says whose. */
+      filter: var(--taken-ink);
     }
-    .taken-p + .taken-p { margin-left: -10px; }
+    :root { --taken-ink: brightness(0) opacity(.62); }
+    [data-theme="dark"] { --taken-ink: brightness(0) invert(.74); }
+    .taken-p + .taken-p { margin-left: -9px; }
     .taken-p.new-kind { margin-left: 2px; }
     .taken-p svg, .taken-p img { width: 100%; height: 100%; display: block; }
     .taken-diff {
@@ -1950,6 +1950,14 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
     }
     #more-row[hidden] { display: none; }
     #more-row > .act-btn { justify-content: flex-start; border-color: transparent; border-radius: var(--radius-sm); }
+    #more-row > hr { width: auto; margin: 4px 12px; border: 0; border-top: 1px solid var(--line); }
+    #more-row > .act-btn[aria-pressed="true"]::after { content: "✓"; margin-left: auto; padding-left: 16px; }
+    /* 42.0: a finished game of yours — these are in ⋯ (tool-menu.js) */
+    .folded > .tool-row > :is(#explorer-open, #pgn-copy, #pgn-download),
+    .folded > #review-actions > :is(.act-k, .link-row), .folded > #game-actions,
+    .folded > #review-actions:not(:has(> :is(#engine-state, #live-line):not([hidden]))),
+    .folded > #line-row > :is(#retry-here, #play-from),
+    .folded > #line-row:not(:has(> #back-main:not([hidden]))) { display: none; }
     .hint {
       margin: 12px 0 0;
       font-size: 0.75rem; color: var(--muted); line-height: var(--lh-body);
@@ -3029,7 +3037,7 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
        screen. Held and dragged sideways it scrubs the game; a vertical
        swipe still scrolls the panel. */
     #eval-curve {
-      display: block; width: 100%; height: 120px; border-radius: 0; background: transparent; touch-action: pan-y;
+      display: block; width: 100%; height: 88px; border-radius: 0; background: transparent; touch-action: pan-y;
     }
     /* 7.8 §2: what the pointer is over on the curve — move and score — above
        the curve at the pointer's x. Not interactive: it must never be what
@@ -3070,8 +3078,9 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
 
     /* 9.0 M2: the review's first line — the game in one sentence */
     .rv-summary {
-      margin: 0 0 4px; font-size: 1rem; line-height: var(--lh-body); color: var(--text);
+      margin: 0 0 4px; font-size: 0.875rem; line-height: var(--lh-body); color: var(--muted);
     }
+    .rv-rate { margin: 0 0 12px; font-size: 0.875rem; line-height: var(--lh-body); color: var(--muted); }
     /* 9.0 M2: the second layer — accuracies, grades, 从错误中学 and every
        ? / ??, folded under one quiet heading, shut until asked for */
     .rv-full { margin-top: 12px; }
@@ -3105,6 +3114,16 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
     @media (max-height: 720px) { #sec-moves[data-lesson="end"] > .move-list { display: none; } }
     .ls-foot[hidden] { display: none; }
     [data-lesson="report"] > .ls-foot { order: -1; margin: 0; padding: 0; }
+    #ls-back::before { content: "‹"; margin-right: 8px; }
+    /* 42.0: the opening is in 全部数据's company, not between the way back and the sentence; and the moves keep four rows */
+    #app .side-pane:has(#sec-moves[data-lesson="report"]) #opening-line { display: none; }
+    /* …and the engine's line on the very move the card is about waits for 看引擎线 */
+    #sec-moves[data-lesson="report"][data-card="here"] :is(#pv-line, #human-line) { display: none; }
+    #app:has(.go-card:not([hidden])) .side-pane:has(.folded) #opening-line { display: none; }
+    [data-lesson="report"] > .move-list { min-height: calc(4 * var(--row-h)); }
+    /* 42.0: nothing for the lesson to stop at — the result's own page is all there is (review/lesson.js) */
+    #sec-moves[data-lesson="clean"] > #eval-wrap, #sec-moves[data-lesson="clean"] > .ls-foot { display: none; }
+    #sec-moves#sec-moves[data-lesson="clean"] > .tool-row { display: flex; }
     .side-pane:has([data-lesson]:not([data-lesson="report"])) #opening-line { display: none; }
     /* 39.0: over the report's card the opening is one line — three of them, and
        the gap under them, were what kept 再试一次 out of a small window */
@@ -3203,9 +3222,11 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
     /* 39.0: one key across the card; the rest are words under it */
     .km-acts .pv-act { margin-left: 0; padding: 0; border: 0; background: none; color: var(--muted); white-space: nowrap; }
     .km-acts .pv-act:hover { color: var(--text); }
-    /* 21.0 T1: 再试一次 is the card's main action — the accent, filled, the way
-       .tool-btn.primary is everywhere else */
-    .km-acts .pv-act.primary { flex: 1 0 100%; min-height: var(--ctl-h-lg); border-radius: var(--radius-full); font-size: 1rem; color: var(--on-accent); background: var(--accent); }
+    /* 21.0 T1: 再试一次 is the card's main action; 42.0: outlined — the filled
+       key of a finished game is the one that goes on, and there is one */
+    .km-acts { align-items: center; }
+    .km-acts .pv-act.primary { height: var(--ctl-h); padding: 0 16px; border: 1px solid var(--btn-edge); border-radius: var(--radius-full); color: var(--text); }
+    .km-acts .pv-act.primary:hover { background: var(--btn-ghost); }
     /* 10.1 F5: the coach's reasons are paragraphs — the prose leading */
     .km-why { margin: 8px 0 0; color: var(--muted); line-height: var(--lh-prose); }
     .km-coach { color: var(--text); }
@@ -3287,7 +3308,8 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
            column: the number stands at the gauge's foot, in the row of the file
            letters, whoever is ahead — the fill and the sign say that */
         #app:is(.panel-open, .is-wide) .eval-gauge { left: calc(100% + 4px); }
-        #app:is(.panel-open, .is-wide) .eval-gauge .eval-bar-text { left: auto; right: -8px; transform: none; bottom: auto; top: calc(100% + 2px); }
+        /* 42.0: …from the gauge's own edge out: right-aligned, 「+12.4」 lay under the board's corner */
+        #app:is(.panel-open, .is-wide) .eval-gauge .eval-bar-text { left: 0; right: auto; transform: none; bottom: auto; top: calc(100% + 2px); }
       }
     }
     @media (prefers-reduced-motion: reduce) {
@@ -3847,8 +3869,6 @@ span[data-icon] { display: inline-grid; place-items: center; }
   margin: 0; font-size: 1rem; font-weight: 600; line-height: var(--lh-tight); color: var(--text);
 }
 .go-sub { font-size: 0.75rem; line-height: var(--lh-tight); color: var(--muted); }
-/* v8-0-plan B4: your engine-game rating, after the reason */
-.go-rating:not([hidden])::before { content: " · "; }
 .go-say { display: none; }
 /* an achievement the ending unlocked: a quiet pill, not a toast */
 .go-ach {
@@ -3892,9 +3912,7 @@ span[data-icon] { display: inline-grid; place-items: center; }
     #app:is(.panel-open, .is-wide) .go-card > .go-mark { display: none; }
     #app:is(.panel-open, .is-wide) .go-txt { flex: none; height: auto; display: grid; justify-content: stretch; }
     #app:is(.panel-open, .is-wide) .go-card .go-sub { display: contents; }
-    #app:is(.panel-open, .is-wide) .go-card .go-rating:not([hidden])::before { content: none; }
-    #app:is(.panel-open, .is-wide) .go-card .go-rating { order: 1; margin: 4px 0 0; font-size: 0.8125rem; line-height: var(--lh-body); color: var(--muted); }
-    #app:is(.panel-open, .is-wide) .go-card .go-reason { order: -1; height: var(--ctl-h-sm); padding: calc((var(--ctl-h-sm) - 0.8125rem * var(--lh-tight)) / 2) calc(4 * 40px) 0 0; line-height: var(--lh-tight); font-size: 0.8125rem; white-space: nowrap; }
+    #app:is(.panel-open, .is-wide) .go-card .go-reason { order: -1; height: var(--ctl-h-sm); padding: calc((var(--ctl-h-sm) - 0.8125rem * var(--lh-tight)) / 2) 40px 0 0; line-height: var(--lh-tight); font-size: 0.8125rem; white-space: nowrap; }
     #app:is(.panel-open, .is-wide) .go-card .go-result { font-size: 2.875rem; }
     #app:is(.panel-open, .is-wide) .go-say:not([hidden]) { display: block; margin: 8px 0 0; font-size: 0.875rem; line-height: var(--lh-prose); color: var(--muted); }
     #app:is(.panel-open, .is-wide) .go-ach { align-self: flex-start; margin-top: 12px; }

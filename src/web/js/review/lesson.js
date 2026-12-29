@@ -27,7 +27,7 @@ const W = {
     motif: "你走了 {1}，漏看了{2}", lost: "你走了 {1}，丢了子", free: "这里能赢子，你走了 {1}", plain: "你走了 {1}，这里有更好的走法",
     many: "和你水平相近的人，约 {0}% 也会这样走。",
     win: "这一步让你的胜率从 {0}% 掉到 {1}%。", ok: "{0} 走对了", okBest: "引擎更想走 {0}。", best: "这里该走 {0}", next: "接下来大概是", later: "隔几天会再问你一次这个局面。",
-    find: "自己找一步更好的", show: "直接看答案", same: "再看一处同样的错", more: "再看一处", wrap: "这盘学到什么", skip: "跳到最后", report: "完整报告", lesson: "回到短课",
+    find: "自己找一步更好的", show: "直接看答案", same: "再看一处同样的错", more: "再看一处", wrap: "这盘学到什么", skip: "跳到最后", report: "完整报告", back: "返回", lesson: "回到短课",
     done: "这盘的课上完了", clean: "这盘没有大失误", cleanP: "没有哪一步让胜率明显下滑。", again: "再来一盘", redo: "从那里重下", from: "从这一步前重下", threwWin: "第 {0} 回合时残局还赢着（胜率 {1}%），后来没赢下来。", threwDraw: "第 {0} 回合时残局还守得住（胜率 {1}%），后来输了。", learn: "去学这一课", end: "回到终局", step: "第 {0} 步，共 3 步",
     book: "放进复习", bookN: "{0} 道，都来自这盘", when: "什么时候再考", d0: "今天就能做", d1: "明天", dn: "{0} 天后", month: "这个月同样的错", nth: "第 {0} 次",
     soon: "你走了 {1}，几步之后丢了{0}", will: "你走了 {1}，接下来会丢{0}", freeMan: "这里能赢{0}，你走了 {1}", chance: "这里有{2}的机会，你走了 {1}",
@@ -42,7 +42,7 @@ const W = {
     motif: "{1} missed a {2}", lost: "{1} lost material", free: "You could win material here; you played {1}", plain: "You played {1}; there was a better move",
     many: "About {0}% of players at your level play it too.",
     win: "Your winning chance went from {0}% to {1}%.", ok: "{0} is right", okBest: "The engine prefers {0}.", best: "The move here is {0}", next: "What probably follows", later: "You will be asked this position again in a few days.",
-    find: "Find a better move", show: "Show the answer", same: "One more like it", more: "One more", wrap: "What to take away", skip: "Skip to the end", report: "Full report", lesson: "Back to the lesson",
+    find: "Find a better move", show: "Show the answer", same: "One more like it", more: "One more", wrap: "What to take away", skip: "Skip to the end", report: "Full report", back: "Back", lesson: "Back to the lesson",
     done: "That is the lesson from this game", clean: "No big mistakes in this game", cleanP: "No move cost you much of your winning chance.", again: "Play again", redo: "Play it again from there", from: "Play again from before it", threwWin: "At move {0} the ending was still won ({1}%); it got away.", threwDraw: "At move {0} the ending still held ({1}%); then it was lost.", learn: "Take the lesson", end: "Final position", step: "Step {0} of 3",
     book: "Added to review", bookN: "{0} from this game", when: "Asked again", d0: "Ready today", d1: "Tomorrow", dn: "In {0} days", month: "Same mistake this month", nth: "{0}",
     soon: "{1} lost a {0} a few moves later", will: "After {1} you lose a {0}", freeMan: "You could win a {0} here; you played {1}", chance: "There was a {2} here; you played {1}",
@@ -57,7 +57,7 @@ const W = {
     motif: "{1} で{2}を見落とした", lost: "{1} で駒を失った", free: "駒得できたのに {1} と指した", plain: "{1} と指したが、もっと良い手があった",
     many: "同じくらいの実力の人も、約 {0}% がこう指します。",
     win: "この手で勝率が {0}% から {1}% に下がりました。", ok: "{0} で正解", okBest: "エンジンの第一候補は {0} です。", best: "ここは {0}", next: "この後の進行", later: "数日後にこの局面をもう一度出題します。",
-    find: "もっと良い手を探す", show: "答えを見る", same: "同じミスをもうひとつ", more: "もうひとつ見る", wrap: "まとめへ", skip: "最後へ", report: "詳しいレポート", lesson: "レッスンに戻る",
+    find: "もっと良い手を探す", show: "答えを見る", same: "同じミスをもうひとつ", more: "もうひとつ見る", wrap: "まとめへ", skip: "最後へ", report: "詳しいレポート", back: "戻る", lesson: "レッスンに戻る",
     done: "この対局のレッスンは終わりです", clean: "大きなミスはありません", cleanP: "勝率を大きく下げた手はありませんでした。", again: "もう一局", redo: "そこから指し直す", from: "この手の前から指し直す", threwWin: "{0} 手目の終盤はまだ勝ち（勝率 {1}%）でしたが、勝ちきれませんでした。", threwDraw: "{0} 手目の終盤はまだ守れていました（勝率 {1}%）が、負けました。", learn: "この課を学ぶ", end: "終局図へ", step: "3 段階中 {0}",
     book: "復習に追加", bookN: "この対局から {0} 問", when: "次の出題", d0: "今日できます", d1: "明日", dn: "{0} 日後", month: "今月の同じミス", nth: "{0} 回目",
     soon: "{1} の数手後に{0}を失った", will: "{1} のあと{0}を失う", freeMan: "ここで{0}を取れたが {1} と指した", chance: "ここに{2}の機会があったが {1} と指した",
@@ -66,6 +66,20 @@ const W = {
     rDev: "序盤で考える：まだ出ていない駒はどれか", rKing: "キングの前のポーンを突く前に：キングは安全か", rPawn: "ポーンを突く前に：ポーンは戻れない",
     rCheap: "指す前に見る：安い駒に取られる駒はないか", rHang: "指す前に見る：守りのない駒はどれか", rMate: "指す前に見る：詰まされないか", rMiss: "まず王手から見る", rCastle: "キャスリング前に見る：王手でキングが追い出されないか", rChased: "指す前に見る：安い駒に追い払われる駒はないか", rChase: "自分の番で見る：安い駒で相手の駒を追い払えるか", rFree: "自分の番で見る：駒得できるか", rAny: "指す前に見る：相手の最善の応手",
   },
+};
+/**
+ * 42.0: the reason where the headline above it is the better move already.
+ * 「这里该走 Qxh8」 stood over 「更好的是 Qxh8，吃掉没有保护住的车」: the move
+ * twice in two lines. These are the same reasons without it; one that only
+ * ends on it loses that half.
+ */
+const BARE = {
+  "zh-CN": { tail: /；更好的是 \{\d\}$/, end: "。", "ex.better": "", "ex.betterMotif": "这一步有{1}", "ex.betterWins": "能赢下对方一个{1}", "ex.betterHanging": "吃掉没有保护住的{1}", "ex.betterCheap": "{2}吃{1}，净赚子力",
+    "ex.posOpposition": "占住对王：对方先走，只能让路", "ex.posOwnPasser": "造出一个 {1} 线通路兵", "ex.posOutpost": "马进 {1} 前哨，对方的兵赶不走它", "ex.posOpenFile": "车占住没有兵的 {1} 线", "ex.posSeventh": "车进到对方的第二横线" },
+  en: { tail: /; better was \{\d\}$/, end: ".", "ex.better": "", "ex.betterMotif": "It is a {1}", "ex.betterWins": "It wins a {1}", "ex.betterHanging": "It wins the loose {1}", "ex.betterCheap": "The {2} takes the {1} and wins material",
+    "ex.posOpposition": "It takes the opposition: the other side must move and give way", "ex.posOwnPasser": "It makes a passed pawn on the {1}-file", "ex.posOutpost": "The knight reaches {1}, where no pawn can chase it away", "ex.posOpenFile": "The rook takes the open {1}-file", "ex.posSeventh": "The rook reaches the seventh rank" },
+  ja: { tail: /。\{\d\} が良かった$/, end: "。", "ex.better": "", "ex.betterMotif": "ここに{1}があります", "ex.betterWins": "{1}を得られます", "ex.betterHanging": "守られていない{1}を取れます", "ex.betterCheap": "{2}が{1}を取り、駒得になります",
+    "ex.posOpposition": "オポジションを取れます。相手は動いて道を譲るしかありません", "ex.posOwnPasser": "{1} ファイルにパスポーンを作れます", "ex.posOutpost": "ナイトが {1} の拠点に入り、相手のポーンでは追い払えません", "ex.posOpenFile": "ルークがポーンのない {1} 筋を押さえます", "ex.posSeventh": "ルークが相手の 2 段目に入ります" },
 };
 /** From this share up a mistake is one its player's level makes, and the lesson says so (38.0). */
 const MANY = 15;
@@ -127,6 +141,7 @@ export function createLesson(d) {
     node.append(fill(parts[0]), s, fill(parts[1] || ""));
     return node;
   };
+  const bare = (key) => { const B = BARE[store.ui.langId] || BARE.en, s = B[key] != null ? B[key] : /^ex\.pos/.test(key) ? t(key).replace(B.tail, "") : null; return s && s + B.end; };
   const state = { a: null, open: true, end: false, main: null, extra: false };
 
   const shown = (r) => !!r && !!r.verdict && r.verdict !== "checking" && (r.verdict !== "wrong" || r.shown);
@@ -216,19 +231,22 @@ export function createLesson(d) {
     // 40.1: once the game is on the board: read while 训练 is up, the review has no moment of yours, and the lesson never came
     if (a !== state.a) Object.assign(state, { a, open: true, end: false, main: m ? m.ply : null, extra: false });
     const r = store.session.retry;
+    // 42.0: asked for from the result page of a clean game (app.js go-analyse)
+    if (store.session.reportOf === a) state.open = false;
     // 从错误中学 is the report's own run
     const on = state.open && !(r && r.run);
-    const step = !m || state.end ? "end" : !r ? "ask0" : shown(r) ? "told" : "try";
+    const goAgain = el("go-again"), card = !!goAgain && !el("go-card").hidden, dup = card && !goAgain.hidden;
+    // 42.0: a clean game has one page, the result's own (game-end.js clean)
+    const step = !m && card && store.session.mode === "ai" ? "clean" : !m || state.end ? "end" : !r ? "ask0" : shown(r) ? "told" : "try";
     const [top, foot] = boxes();
     const sec = el("sec-moves"), want = on ? step : "report";
     if (sec.dataset.lesson !== want) sec.dataset.lesson = want;
     const ply = r ? r.ply : state.main;
-    const goAgain = el("go-again"), dup = !!goAgain && !goAgain.hidden && !el("go-card").hidden;
     const key = JSON.stringify([want, dup, ply, state.extra, r && [r.verdict, r.tried, r.later], store.ui.langId, step === "end" && [ledger(ply), state.practised],
       ply != null && m && step !== "try" ? [kindAt(ply), Retry.shownFact(ply)] : null]);
     if (top.dataset.key === key) return on;
     top.dataset.key = key;
-    top.hidden = !on; foot.hidden = false;
+    top.hidden = !on || step === "clean"; foot.hidden = on && step === "clean";
     top.replaceChildren(); foot.replaceChildren();
     const quiet = mk("div", "ls-quiet"), cta = mk("div", "ls-cta");
     foot.append(quiet, cta);
@@ -236,7 +254,11 @@ export function createLesson(d) {
     const link = (id, label, fn) => btn(quiet, id, label, fn, "ls-link");
     const quietBtn = (label, fn) => { const b = mk("button", "ls-link", L(label)); b.type = "button"; b.id = "ls-" + label; b.onclick = fn; return b; };
     const repaint = () => store.commit("session", "sync");
-    if (!on) { link("back", "lesson", () => { state.open = true; store.session.retry = null; repaint(); }); return false; }
+    if (!on) {
+      link("back", m ? "lesson" : "back", () => { const live = store.session.reportOf === a; state.open = true; store.session.retry = store.session.reportOf = null; if (live) setViewIndex(sanHistory().length); repaint(); });
+      return false;
+    }
+    if (step === "clean") return true;
 
     if (m) {
       const n = step === "end" ? 3 : step === "told" ? 2 : state.extra ? 2 : 1;
@@ -255,8 +277,10 @@ export function createLesson(d) {
       if (fact) p(fact);
       else link("see", s.kind === "better" ? "seeBetter" : isMissed(s) ? "seeMissed" : "see", () => Retry.playShown(ply));
     };
-    const why = () => { const f = Retry.mistakeFacts(ply); if (f) Retry.writeWhy(p(), f, ply); };
-    link("report", "report", () => { state.open = false; repaint(); });
+    /** the reason; `said`: the headline is the better move already, and the sentence goes on from it (42.0) */
+    const why = (said) => { const f = Retry.mistakeFacts(ply); if (!f) return; if (said && (f.better || {}).san === said) { const key1 = Retry.mistakeKey(ply), say = bare(key1); if (say !== "") Retry.writeWhy(p(), say ? Object.assign({}, f, { say: false }) : f, ply, say ? (k) => (k === key1 ? say : t(k)) : undefined); } else Retry.writeWhy(p(), f, ply); };
+    // 42.0: beside 看错过了什么 and 跳到最后 the answer had a third way out; the report's is on the first page and the last
+    if (step !== "told") link("report", "report", () => { state.open = false; store.session.retry = null; repaint(); });
     const finish = () => { state.end = true; store.session.retry = null; setViewIndex((state.main == null ? sanHistory().length - 1 : state.main) + 1); };
 
     if (step === "ask0") {
@@ -288,7 +312,7 @@ export function createLesson(d) {
       eye(L(right ? "found" : "answer"));
       withSan(head(), right ? "ok" : "best", [], 0, right ? r.tried : best, r.side);
       if (right && r.tried !== best) withSan(p(), "okBest", [], 0, best, r.side);
-      if (!right || r.tried === best) why();
+      if (!right || r.tried === best) why(best);
       if (nothing(ply)) p(t("ex.none"));
       const pv = (a.pvs && a.pvs[ply] || "").split(" ").filter(Boolean).slice(0, 5);
       if (pv.length > 1 && pv[0] === best) {

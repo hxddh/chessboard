@@ -123,7 +123,7 @@
           <span class="go-mark num" id="go-mark"></span>
           <div class="go-txt">
             <p class="go-result" id="go-result"></p>
-            <p class="go-sub"><span class="go-reason" id="go-reason"></span><span class="go-rating num" id="go-rating" hidden></span></p>
+            <p class="go-sub"><span class="go-reason" id="go-reason"></span></p>
             <!-- v8-0-plan B4: the persona's line (the wide column shows it;
                  the bar carries it as its tooltip) -->
             <p class="go-say" id="go-say" hidden></p>
@@ -491,6 +491,8 @@
             <summary data-i18n="rv.full">完整报告</summary>
             <!-- 7.7 §5: one card. The two accuracies are the headline, once —
                  they used to be a line above the report and a row inside it. -->
+            <!-- 42.0: your level after this game and the match so far; on the result page they stood between the result and the moves -->
+            <p class="rv-rate num" id="go-rating" hidden></p>
             <div class="report-card" id="report-card" hidden>
               <div class="acc-hero" id="acc-line" hidden title="按每一步的胜率变化换算，与在线平台的「准确率」同一口径" data-i18n-title="tip.accuracy"></div>
               <div class="review" id="review-body" hidden></div>
@@ -682,9 +684,18 @@
         <div class="link-row fit-row" id="more-row" hidden>
           <!-- 9.0 S2: five places on the row; the rest are here -->
           <!-- 15.0 S2: mid-game the file tools leave the tool row; here they are words -->
-          <button type="button" class="act-btn" id="more-pgn-copy" data-i18n="act.copyPgn" hidden>复制 PGN</button>
-          <button type="button" class="act-btn" id="more-pgn-download" data-i18n="pal.exportPgn" hidden>导出 PGN</button>
+          <!-- 42.0: after a game of yours, what the page no longer lays out (tool-menu.js) -->
+          <button type="button" class="act-btn" id="more-btn-new" data-i18n="chrome.new" hidden>新对局</button>
+          <button type="button" class="act-btn" id="more-retry-here" data-i18n="act.retryHere" hidden>从这里续下</button>
+          <button type="button" class="act-btn" id="more-play-from" data-i18n="act.playFrom" hidden>选对手接着下</button>
+          <button type="button" class="act-btn" id="more-an-run" hidden></button>
+          <button type="button" class="act-btn" id="more-an-deep" data-i18n="act.deep" hidden>精细复盘</button>
+          <button type="button" class="act-btn" id="more-opt-live" aria-pressed="false" data-i18n="act.live" hidden>实时引擎</button>
+          <button type="button" class="act-btn" id="more-opt-engine-arrows" aria-pressed="false" data-i18n="act.arrows" hidden>箭头</button>
+          <hr id="more-sep" hidden>
           <button type="button" class="act-btn" id="more-explorer-open" data-i18n="xp.title" hidden>开局浏览器</button>
+          <button type="button" class="act-btn" id="more-pgn-copy" data-i18n="act.copyPgn" hidden>复制棋谱</button>
+          <button type="button" class="act-btn" id="more-pgn-download" data-i18n="pal.exportPgn" hidden>导出棋谱</button>
           <button type="button" class="act-btn" id="editor-open" title="摆出任意局面再开始对局" data-i18n-title="tip.editor.open" data-i18n="act.editorLong">编辑局面</button>
           <button type="button" class="act-btn" id="report-export" title="把复盘结论存成一张图" data-i18n-title="tip.reportExport" data-i18n="act.reportExport">导出复盘图</button>
           <button type="button" class="act-btn" id="report-md" title="把复盘存成 Markdown：结论、每步评分、错着原因与训练棋谱" data-i18n-title="tip.reportMd" data-i18n="act.reportMd">导出复盘文字</button>

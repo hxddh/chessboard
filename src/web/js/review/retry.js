@@ -141,10 +141,10 @@ export function createRetry(d) {
     return Math.floor(spent / 60) + ":" + String(spent % 60).padStart(2, "0");
   }
 
-  /** The sentence into `node`, moves drawn the way the move list draws them; `i`: the ply, for the clock. */
-  function writeWhy(node, ex, i) {
+  /** The sentence into `node`, moves drawn the way the move list draws them; `i`: the ply, for the clock; `say`: other words for its keys (lesson.js). */
+  function writeWhy(node, ex, i, say = t) {
     node.replaceChildren();
-    for (const p of ChessExplain.explainParts(ex, t)) {
+    for (const p of ChessExplain.explainParts(ex, say)) {
       if (typeof p === "string") { node.appendChild(document.createTextNode(p)); continue; }
       const s = document.createElement("span");
       s.className = "why-san";

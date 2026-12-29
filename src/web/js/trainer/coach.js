@@ -105,8 +105,9 @@ export function createCoach(d) {
    * the loop made visible on day one: the drills are queued for today, and
    * at five a first lean, said to be a thin sample.
    */
-  function earlyNote() {
+  function earlyNote(leanOnly) {
     const e = earlyNow();
+    if (e.games === 1 && leanOnly) return ""; // 42.0: the lesson on the board says when its own drill is due
     if (e.games === 1) return e.mines ? earlyWhy(e) : "";
     if (e.games === Focus.EARLY_LEAN && e.lean) return tf("early.lean", [t("motif." + e.lean), e.games, LIB_MIN_GAMES]);
     return "";

@@ -64,6 +64,20 @@ export function createGameEnd(d) {
     return { token, winner, reason, why, loser, sig: sanHistory().length + "|" + game.fen() + "|" + token };
   }
 
+  /** 42.0: reviewed, with the panel shut: nothing else on the screen says how it ended, so the result stays wherever the board is. */
+  const beside = () => !d.panelOpen() && reviewed();
+  /** Whether the result stands: at the end of the game, not put away, and the full report not up in its place (42.0). */
+  function cardShown(end = gameEnding()) {
+    const a = analysisFor();
+    return !!end && store.session.goDismissed !== end.sig && (isLive() || beside()) && !(a && store.session.reportOf === a);
+  }
+  /** 42.0: reviewed, and it is a game of yours or one this app reviewed by itself. */
+  const reviewed = () => { const auto = store.session.autoDone; return !!analysisFor() && (!store.game.imported || (!!auto && auto.sig === game.pgn())); };
+  /** …with nothing in it the review would stop at: the result page says so, and is the review's last page too. */
+  const clean = () => reviewed() && store.session.mode === "ai" && d.keyMoment() == null;
+  /** …and the panel it would be read in is shut: 看复盘 is the next step. */
+  const waits = () => reviewed() && !d.panelOpen() && !clean();
+
   /**
    * The result (7.7, v7-7-plan §4): the result, how it came about, and what
    * to do next — 复盘这局 filled while the game is not analysed, 再来一盘
@@ -84,7 +98,7 @@ export function createGameEnd(d) {
     // not over — every new game, undo, or load of an unfinished one passes
     // through that — both are forgotten.
     if (!end) { store.session.goDismissed = null; store.session.goAnnounced = null; store.session.goAch = null; }
-    const show = !!end && store.session.goDismissed !== end.sig && isLive();
+    const show = cardShown(end);
     card.hidden = !show;
     // v8-0-plan B4: the engine's draw offer lapses at an ending; the persona's
     // line and the rating line are the card's (opponents-ui.js)
@@ -102,8 +116,9 @@ export function createGameEnd(d) {
     // the bar stands where the bottom player's strip was: a loaded game's
     // name for that chair stays on the bar, before the reason (14.0 A1)
     // 27.0 §5.1: the automatic review's outcome, once it is in (「复盘完成 · 3 个关键时刻」)
-    const auto = store.session.autoDone, reviewed = !!auto && auto.sig === game.pgn();
-    setText(el("go-reason"), tdot(coveredName(), end.reason, reviewed && auto.say));
+    // 42.0: 「已复盘」; what it found is the review's to say
+    const done = reviewed();
+    setText(el("go-reason"), tdot(coveredName(), end.reason, done && t("go.reviewed")));
     // the persona's line has no room in the bar: it is the bar's tooltip
     const say = el("go-say");
     card.title = say && !say.hidden ? say.textContent : "";
@@ -114,7 +129,8 @@ export function createGameEnd(d) {
     // ending but no moves, and analyzeGame() refuses an empty history — the
     // review row's 分析 already asks for one (Codex on #82)
     const canAnalyse = !engineDown && sanHistory().length > 0 && !analysisFor() && !store.session.analyzing;
-    avail(el("go-analyse"), canAnalyse || reviewed);
+    avail(el("go-analyse"), canAnalyse || done);
+    setText(el("go-analyse"), t(!done ? "go.analyse" : clean() ? "rv.report" : "go.see"));
     // v8-0-plan §5: a finished game from the library or a file is a record,
     // and 再来一盘 of a game you did not play is not a rematch
     avail(el("go-again"), !store.game.imported);
@@ -164,5 +180,5 @@ export function createGameEnd(d) {
     })).filter((b) => !!b.sq);
   }
 
-  return { gameEnding, renderGameOverCard, resultBadges, takeAch };
+  return { cardShown, clean, waits, gameEnding, renderGameOverCard, resultBadges, takeAch };
 }

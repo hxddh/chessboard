@@ -392,7 +392,10 @@ export function createAnalysis(d) {
       // 25.4: the first game's review and the fifth say where the loop has got to
       hasYou && earlyNote ? earlyNote() : "");
     if (off) { toast(tdot(t("msg.analysis.owed"), mined ? tf("msg.mined", [mined]) : "", again ? tf("msg.again", [again]) : "")); return; }
-    toast(done);
+    // 42.0: the result page and the lesson say it where the game is on the board; the toast is for anywhere else
+    const early = hasYou && earlyNote ? earlyNote(true) : "";
+    if (!auto || !ownSide(store) || document.querySelector("#app.page-on")) toast(done);
+    else if (early) toast(early);
     if (auto && !owing.on) resumeReview(1e3); // 41.0: and one the game before never got
     // 27.0 §5.1: the result bar says it too, and its 复盘这局 opens what is there
     if (auto) { store.session.autoDone = { sig, say }; sync(); return; }

@@ -67,6 +67,7 @@ import { createSpeakLazy } from "./speak-lazy.js";
 import { createMomentsLazy } from "./review/moments-lazy.js";
 import { createExplorerLazy } from "./explorer/lazy.js";
 import { createGameEnd } from "./game-end.js";
+import { createToolMenu } from "./tool-menu.js";
 import { createMaterialStrip } from "./material-strip.js";
 import { createGameController } from "./game-controller.js";
 import { createIOLazy } from "./io-lazy.js";
@@ -258,7 +259,6 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   const store = createStore(initialState());
   /** sparring personality — persona.js IDS (in the opponents chunk); "off" is plain engine play */
   const PERSONA_IDS = ["off", "greedy", "principled", "attacker"];
-  const FOLDED = ["explorer-open", "pgn-copy", "pgn-download"]; // 15.0 S2: the file tools mid-game live in ⋯
   store.ui.langId = I18n.getLang();
 
   Audio2.init(() => store.ui.soundOn);
@@ -1085,7 +1085,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     // game-controller.js is created further down (v8-1-plan F3): late bindings go in as forwarders
     invalidateEngine: () => invalidateEngine(), forgetFileResult: () => forgetFileResult(), playEnding, recordOutcome: (result, ending) => recordOutcome(result, ending),
     plies: () => sanHistory().length, fen: () => game.fen(), verboseHistory: () => game.history({ verbose: true }), setUp: () => !!startFen(),
-    openingName: () => (openingFor(Infinity) || [])[1] || "",
+    clean: () => GameEnd.clean(), openingName: () => (openingFor(Infinity) || [])[1] || "",
   });
 
   // 26.0 G: whose turn it is — the engine's search, the coach's hold and the trigger (turn.js)
@@ -1433,7 +1433,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     setAnalyzeUI: () => setAnalyzeUI(), stopLiveAnalysis,
     LibraryUI: { adoptBoardAnalysis: (...args) => LibraryUI.adoptBoardAnalysis(...args), keepReview: (...args) => LibraryUI.keepReview(...args), reviewOf: (...args) => LibraryUI.reviewOf(...args) },
     boardDrillSource, saveMines, savePuzzleState, saveProgress,
-    naturalGameOver, ruleTerminated, loadStats, saveStats, renderStats, earlyNote: () => TodayUI.earlyNote(), reasons: () => Retry.ensure(),
+    naturalGameOver, ruleTerminated, loadStats, saveStats, renderStats, earlyNote: (lean) => TodayUI.earlyNote(lean), reasons: () => Retry.ensure(),
   });
   const {
     evalScalar, analysisFor, SCAN_BUDGET, analyzeGame, recallAnalysis, restoreAnalysis, plyLosses, withMotifs,
@@ -1474,7 +1474,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     setViewIndex, writeSan, inModal, Retry, Review: ChessReview, result: () => gameResultToken(), LESSONS, lessonText, openLesson: (i) => { store.session.learnState.last = i; Shell.openTrain("course"); if (store.session.learn && store.session.learn.li !== i) startLesson(i); }, // 9.0 M2: the summary speaks as the game's opponent
     oppName: () => { const o = store.game.opp; return OppUI.strip(o ? o.diff : store.session.difficulty, o ? o.style : store.session.personaId).name; }, momentLine: (ply, guess) => TodayUI.momentLine(ply, guess), loadStats: () => loadStats(), gameAt, playFrom: (o) => GameCtl.playFrom(o), again: PuzzlesUI.Again,
     // 39.0: 「你是哪一方」, answered: the board turns to that side, and the name is not asked about again this session
-    names: () => { const h = game.header(), n = (k) => (h[k] && h[k] !== "?" ? h[k] : ""); return { w: n("White"), b: n("Black") }; },
+    panelOpen: () => isPanelOpen(), names: () => { const h = game.header(), n = (k) => (h[k] && h[k] !== "?" ? h[k] : ""); return { w: n("White"), b: n("Black") }; },
     claim: async (side, name) => {
       store.game.side = side || ""; // "": neither
       if (name) (store.session.youNames = store.session.youNames || []).push(name);
@@ -1509,9 +1509,10 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   const GameEnd = createGameEnd({
     store, t, tf, sideName, game, el, setText, avail, toast, sanHistory, analysisFor, Icons, stripPeople, appEl,
     appGameOver, resultFromFile: () => resultFromFile(), gameResultToken: () => gameResultToken(), timeoutIsDraw, autoDrawReason, isLive, kingSquare, onMainline,
-    onEnding: (end, show) => { OppUI.syncOffer(!!end); if (show) OppUI.paintCard(end); }, bottomSide: () => (BoardView.screenCell("a1").row ? "w" : "b"),
+    keyMoment: () => Analysis.keyMoment(), panelOpen: () => isPanelOpen(), onEnding: (end, show) => { OppUI.syncOffer(!!end); if (show) OppUI.paintCard(end); }, bottomSide: () => (BoardView.screenCell("a1").row ? "w" : "b"),
   });
-  const { gameEnding, renderGameOverCard, resultBadges } = GameEnd;
+  const { gameEnding, renderGameOverCard, resultBadges, cardShown } = GameEnd;
+  const ToolMenu = createToolMenu({ doc: document, el, t });
   // 14.0 E: the captured pieces beside the names are material-strip.js
   const { render: renderMaterial } = createMaterialStrip({ doc: document, store, viewGame, verboseHistory, baseGame, pieceSrc: (k, px) => BoardView.pieceSrc(k, px) });
 
@@ -2680,8 +2681,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     // check uses: moves played, or a position someone set up on purpose.
     // v11-0-plan P: while the result card stands with 再来一盘, that is the
     // one way on — the panel's 新局 was the same action a second time
-    const end = !modal && over && isLive() ? gameEnding() : null;
-    const again = !!end && store.session.goDismissed !== end.sig && !store.game.imported;
+    const again = !modal && over && cardShown() && !store.game.imported;
     avail(el("btn-new"), !modal && (h.length > 0 || !!startFen()) && !again && !(isLive() && h.length > 0 && !over)); // 15.0 S2: not mid-game (N, menu, ⌘K)
 
     // Hint is the one control that stays put while it is busy: it is in the
@@ -2711,8 +2711,6 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
 
     const live = !modal && isLive() && h.length > 0 && !over;
     appEl.classList.toggle("training", store.session.mode === "learn" || store.session.mode === "puzzle");
-    if (el("tool-row")) el("tool-row").classList.toggle("live", live); // 15.0 S2: mid-game the file tools fold into ⋯
-    for (const id of FOLDED) { const m = el("more-" + id); if (m) m.hidden = !(live || (id === "explorer-open" && !h.length)); } // …where they stand as words; before a move ⋯ is the whole row
     avail(el("btn-resign"), live);
     // Claim: it exists exactly when a rule says it may be claimed. It used to
     // sit greyed with a tooltip explaining which rule would have to hold.
@@ -2758,6 +2756,8 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
       avail(rvKey, optional);
       rvKey.setAttribute("aria-pressed", optional && store.ui.reviewOpen ? "true" : "false");
     }
+    // 42.0: a finished game of yours keeps its result, its moves and two keys — the rest is in ⋯ (a pass you started shows itself)
+    ToolMenu.sync({ live, empty: !h.length, after: !modal && over && hasGame && !store.game.imported && !store.session.analysisBoard && !store.session.editor && !(store.session.analyzing && !store.session.autoPass) });
     setPrimaryAction();
     collapseEmptyGroups();
   }
@@ -2799,10 +2799,9 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   function setPrimaryAction() {
     const over = isLive() && appGameOver();
     const unanalysed = !analysisFor() && !store.session.analyzing;
-    const end = gameEnding();
-    const card = !!end && store.session.goDismissed !== end.sig && isLive();
+    const card = cardShown();
     const engineDown = !ChessEngine || !!store.session.engineDown;
-    const wants = card ? (unanalysed && !engineDown ? "go-analyse" : "go-again")
+    const wants = card ? ((unanalysed && !engineDown) || GameEnd.waits() ? "go-analyse" : "go-again")
       : over && unanalysed ? "an-run" : store.session.sideWait ? "idle-go" : null;
     for (const b of document.querySelectorAll(".act-btn.primary")) {
       // not this function's: the pages' fills (7.9 §4a), the trainers' bar (15.0 S3), the lesson's one key (39.0)
@@ -2870,6 +2869,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     store.subscribe("game", syncSettingsUI);
     store.subscribe("ui", syncSettingsUI);
     store.subscribe("ui", draw);
+    store.subscribe("ui", setPrimaryAction); // 42.0: 看复盘 is the filled one while the panel is shut
   }
 
   /**
@@ -3289,6 +3289,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     }
     // the status pill and the chrome's own padding both read "is the panel open"
     store.commit("ui", "panel");
+    setAnalyzeUI(); // 42.0: the result card answers to it, and the lesson to the card
     requestAnimationFrame(() => { BoardView.resizeCanvas(); draw(); });
   }
   function togglePanel() { setPanelOpen(!isPanelOpen()); }
@@ -3406,32 +3407,8 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   document.getElementById("toggle-panel").onclick = togglePanel;
   // 7.9 §1b equal action cells; v8-0-plan A2 the play view stretches with its window
   watchPlayLayout({ app: appEl, view: appEl.querySelector(".stage"), side: el("side"), grip: el("sheet-grip"), close: () => setPanelOpen(false), list: el("move-list"), strip: el("move-strip") });
-  for (const id of FOLDED) { const m = el("more-" + id); if (m) m.onclick = () => el(id).click(); } // 15.0 S2: ⋯'s copies of the file tools
   TrainBar.wire();
-  const moreBtn = document.getElementById("more-tools");
-  if (moreBtn) {
-    moreBtn.onclick = () => {
-      const row = document.getElementById("more-row");
-      if (!row) return;
-      const show = row.hidden;
-      row.hidden = !show;
-      moreBtn.setAttribute("aria-expanded", show ? "true" : "false");
-      // the key moves with the state, so a language switch re-renders the
-      // label that matches what the disclosure is actually doing. 7.9 §1d:
-      // on the label and the name, not on the button — writing the button's
-      // text threw its icon away and left 「收起」 in a 36px square.
-      const key = show ? "act.less" : "act.more";
-      const lbl = moreBtn.querySelector(".tool-lbl");
-      if (lbl) { lbl.setAttribute("data-i18n", key); lbl.textContent = t(key); }
-      moreBtn.setAttribute("data-i18n-aria", key);
-      moreBtn.setAttribute("aria-label", t(key));
-    };
-    // 33.0: it opens over the column, so it shuts as a menu does — on a choice, a click elsewhere, Escape
-    const shut = (ev) => { const row = el("more-row"); if (!row.hidden && !moreBtn.contains(ev.target) && (ev.type === "click" || !row.contains(ev.target))) moreBtn.click(); };
-    document.addEventListener("pointerdown", shut);
-    el("more-row").addEventListener("click", shut);
-    el("more-row").addEventListener("keydown", (ev) => { if (ev.key === "Escape") { moreBtn.click(); moreBtn.focus(); } });
-  }
+  ToolMenu.wire();
   document.getElementById("scrim").onclick = () => setPanelOpen(false);
 
   const mlEl = document.getElementById("move-list");
@@ -3747,8 +3724,9 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   // the result card (7.7 §4)
   // v11-0-plan U2: one click to the moment that mattered — the review opens on
   // the player's worst move, unless they have moved the cursor meanwhile
-  document.getElementById("go-analyse").onclick = () => { (analysisFor() ? Promise.resolve() : analyzeGame(SCAN_BUDGET)).then(() => { // 27.0 §5.1: reviewed already, it opens
+  document.getElementById("go-analyse").onclick = () => { if (analysisFor() && !isPanelOpen()) setPanelOpen(true); (analysisFor() ? Promise.resolve() : analyzeGame(SCAN_BUDGET)).then(() => { // 27.0 §5.1: reviewed already, it opens
     const k = Analysis.keyMoment();
+    if (k == null && GameEnd.clean()) { store.session.reportOf = analysisFor(); store.commit("session", "sync"); } // 42.0: no mistake to step to: the report itself
     if (k != null && store.game.viewIndex === sanHistory().length) { store.ui.reviewOpen = true; setViewIndex(k); }
   }); };
   // v7-8-plan §4: the new-game dialog, the last choices in it — with the
