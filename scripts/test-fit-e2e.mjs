@@ -190,6 +190,24 @@ const browser = await launchBrowser();
 console.log("引擎:", ENGINE);
 const LOOKS = new Map();
 
+/**
+ * The page has followed the window: it is that wide, the board's area is
+ * measured (play-layout.js writes --pv-w a frame later), and nothing has moved
+ * for four frames. On a busy WebKit runner 220 ms was sometimes before that,
+ * and the whole panel was read where the last window had it. Not a judgement:
+ * a page that never settles is scanned as it stands after five seconds.
+ */
+const still = (page, w) => page.evaluate(async (w) => {
+  const app = document.getElementById("app"), view = document.querySelector(".stage");
+  const at = () => ["board", "side", "rail", "sec-moves"].map((id) => { const e = document.getElementById(id), r = e && e.getBoundingClientRect(); return r ? [r.left, r.top, r.width, r.height].map(Math.round).join() : ""; }).join("|");
+  let last = "", same = 0;
+  for (const end = performance.now() + 5000; same < 4 && performance.now() < end;) {
+    await new Promise((r) => requestAnimationFrame(r));
+    const ok = innerWidth === w && (!view.clientWidth || parseInt(app.style.getPropertyValue("--pv-w"), 10) === view.clientWidth), now = at();
+    same = ok && now === last ? same + 1 : 0; last = now;
+  }
+}, w);
+
 async function open(lang, seed, settings, { engine = true } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: lang, reducedMotion: "reduce" });
   await ctx.addInitScript(({ lang, seed, settings, text }) => {
@@ -210,6 +228,7 @@ async function open(lang, seed, settings, { engine = true } = {}) {
     for (const [w, h] of sizes) {
       await page.setViewportSize({ width: w, height: h });
       await page.waitForTimeout(220);
+      await still(page, w);
       const r = await page.evaluate(scan);
       for (const f of r.faults) bad.push(`${w}×${h} ${f}`);
       for (const k of Object.keys(r.looks)) LOOKS.set(k, [...new Set([...(LOOKS.get(k) || []), ...r.looks[k].map((n) => n.split("「")[0])])]);
