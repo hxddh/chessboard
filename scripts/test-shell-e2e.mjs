@@ -552,7 +552,7 @@ const state = (page) => page.evaluate(() => {
   assert(!!today.head && !!today.date && !!today.hero && !!today.go && today.heroBoard === 64 && today.newGame === "新对局",
     "S1: 今天页有问候、日期,主卡是一句话 + 一块小棋盘 + 按钮,旁边是「新对局」(" + JSON.stringify(today) + ")");
   assert(today.pens[0] >= 2 && today.pens[1] >= 1.2 && today.pens[1] < today.pens[0], "12.0 S: 小棋盘的棋子描边随格子变粗：卡片的小格比主卡的大格粗（卡片 " + today.pens[0] + "、主卡 " + today.pens[1] + "）");
-  assert(today.plan === 0, "41.0: 新档案的今天只有一件事,主卡说了,不再列一张只有一行的表(" + today.plan + ")");
+  assert(today.plan === 2, "41.0: 下过一盘、今天还没下:今天是两件事(课和一盘棋),就是今天的目标(" + today.plan + ")");
   assert(today.cont.length === 3 && today.cont.map((c) => c.split(":")[0]).join() === "course,endgame,classic"
     && today.cont.every((c) => c.split(":")[1] && c.split(":")[2] === "64") && /第 1 课/.test(today.cont[0]),
     "S1: 「继续」三张卡 课程 / 残局 / 名局,各有名字和棋盘;课程停在第 1 课(" + JSON.stringify(today.cont) + ")");

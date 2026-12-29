@@ -563,6 +563,35 @@ async function push(page, file) {
   await page.click("#confirm-ok");
 }
 
+await scenario("今天三件事：做完打勾，重开还在，都做完就是今天完成", async () => {
+  const see = (page) => page.evaluate(() => ({ h: document.getElementById("today-hero-title").textContent, go: document.getElementById("today-go").textContent, tally: document.getElementById("today-streak").textContent,
+    skip: !!document.getElementById("today-skip").offsetParent, rows: [...document.querySelectorAll("#daily-plan .daily-step")].map((x) => x.className.replace("daily-step", "").trim() + ":" + x.textContent) }));
+  const { ctx, page, errs } = await open({ view: "home" }, { keys: { "chess.stats": { v: 2, rating: STATS.rating, games: archive(3).games.map((g, i) => Object.assign(g, { t: NOW - (4 - i) * DAY, mx: undefined })) }, "chess.learn": { v: 1, done: {}, last: 0 } } });
+  const a = await see(page);
+  assert(a.rows.length === 2 && /^current:1学一节新课/.test(a.rows[0]) && /^:2来一盘/.test(a.rows[1]) && /^0\/2/.test(a.tally) && a.skip, "开始前：课和一盘棋，0/2", a);
+  await page.click("#today-skip");
+  await page.waitForTimeout(200);
+  await page.reload();
+  await page.waitForTimeout(1200);
+  const b = await see(page);
+  assert(/^current:1来一盘/.test(b.rows[0]), "「换一件事」的顺序，重开还在", b);
+  // both done, by the counters the plan reads: a lesson's date, a game filed
+  const both = (lesson, game) => page.evaluate(([lesson, game]) => {
+    if (lesson) { const l = JSON.parse(localStorage.getItem("chess.learn")); l.done.howtomove = Date.now(); localStorage.setItem("chess.learn", JSON.stringify(l)); }
+    if (game) { const s = JSON.parse(localStorage.getItem("chess.stats")); s.games.push(Object.assign({}, s.games[0], { id: "new", t: Date.now() })); localStorage.setItem("chess.stats", JSON.stringify(s)); }
+  }, [lesson, game]).then(() => page.reload()).then(() => page.waitForTimeout(1200));
+  await both(false, true);
+  const c = await see(page);
+  assert(/^done:来一盘/.test(c.rows[0]) && !/没下过/.test(c.rows[0]) && /^current:2学一节新课/.test(c.rows[1]) && /^1\/2/.test(c.tally), "下了一盘：它打勾，写着对手，当前换成课", c);
+  await both(true, false);
+  const e = await see(page);
+  assert(e.h === "今天做完了" && e.go === "再来一盘" && !e.skip && /^2\/2/.test(e.tally) && e.rows.every((r) => /^done/.test(r)), "都做完：「今天做完了」，按钮「再来一盘」", e);
+  const days = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("chess.progress")).days || {}).length);
+  assert(days === 1, "今天记进连续天数，只记一次", days);
+  assert(!errs.length, "没有报错", errs);
+  await ctx.close();
+});
+
 await scenario("两千盘：一盘不少，换页不慢，备份能带走", async () => {
   const N = 2000, all = (c) => c.stats <= 520 && c.ids === N;
   const { ctx, page, errs } = await open({ view: "me" }, { keys: { "chess.stats": archive(N) } });

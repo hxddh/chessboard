@@ -1193,6 +1193,8 @@ if (hasTab && REAL.length) {
       mode: "pvp", langId: "zh-CN", sideTab: "play", soundOn: false, appearance: "dark", boardId: "wood" }));
     localStorage.setItem("chess.panelOpen", "1");
     localStorage.setItem("chess.puzzles", JSON.stringify({ v: 1, idv: 2, solved: {}, missed: { "w-hangq": { s: 0, n: 1 } }, cat: "m1" }));
+    // 41.0: past the first week, whose one road is not listed
+    localStorage.setItem("chess.stats", JSON.stringify({ v: 2, games: [{ id: "y", t: Date.now() - 2 * 864e5, diff: "easy", style: "off", color: "w", result: "loss", moves: 2, pgn: "1. e4 e5 *", ending: "" }] }));
   });
   const pg = await ctx2.newPage();
   pg.on("pageerror", (e) => errs.push(e.message));
@@ -1763,7 +1765,7 @@ if (hasTab && REAL.length) {
   await tapP("d2"); await tapP("d6"); // w-hangq: Rxd6
   await pg.waitForTimeout(600);
   const h2 = await todayHero(pg);
-  assert(/今天第 2 项，共 \d 项/.test(h2.meta) && !/复习/.test(h2.title), "#88: 解掉那 1 题，课表离开复习这一步", JSON.stringify(h2));
+  assert(h2.go === "接着做" && /学一节新课/.test(h2.title), "#88: 解掉那 1 题，课表离开复习这一步", JSON.stringify(h2));
   // a reload does not bring the retired ids back
   await pg.reload();
   await pg.waitForTimeout(1200);

@@ -245,9 +245,9 @@ export function createTodayUI(d) {
       return tdot(from, step.of > step.n ? tf("daily.dose", [step.of, step.n]) : !from && t("daily.why.review"));
     }
     if (step.kind === "focus") return tdot(t("focus.h"), coach() ? COACH.real.focusWhy(step.item) : "");
-    if (step.kind === "game" && !step.first && !step.ok) {
+    if (step.kind === "game" && !step.first) {
       const last = loadStats().games.at(-1);
-      if (last) return tf("daily.lastOpp", [d.opponentOf(last)]);
+      if (last) return step.ok ? d.opponentOf(last) : tf("daily.lastOpp", [d.opponentOf(last)]); // done: who it was
     }
     // 27.0 §5.3: from the games — how often lately (learner.js weakest)
     if (step.kind === "motif" && step.seen) return tf("lm.why", step.seen);
