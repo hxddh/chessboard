@@ -2424,7 +2424,7 @@ await scenario("一件事", async () => {
   assert(/^走到这里，你丢了 后/.test(told || ""), "一件事：「看对方怎么走」走完，说出丢了什么（" + told + "）");
   await page.keyboard.press("Escape");
   await page.waitForTimeout(300);
-  await page.evaluate(() => { const b = [...document.querySelectorAll("#rv-km button")].find((x) => x.textContent.trim() === "再试一次"); if (b) b.click(); });
+  await page.click('#rv-km [data-act="retry"]'); // (its word depends on whether it was asked before)
   await page.waitForTimeout(500);
   await clickMove(page, "g5", "f6");
   const later = await until(() => page.evaluate(() => /隔几天会再问你一次/.test(document.body.innerText)), 15000);
