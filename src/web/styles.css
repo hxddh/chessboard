@@ -1027,7 +1027,7 @@
         #app:is(.panel-open, .is-wide) .ps-level { flex-shrink: 100; }
         #app:is(.panel-open, .is-wide) .pstrip > .taken { flex: 0 1 auto; min-width: 0; overflow: hidden; height: 20px; }
         #app:is(.panel-open, .is-wide) .pstrip > .ps-result { margin-left: auto; }
-        #app:is(.panel-open, .is-wide) .pstrip > .ps-result ~ .ps-clock { margin-left: 0; }
+        #app:is(.panel-open, .is-wide) .pstrip > .ps-result:not([hidden]) ~ .ps-clock { margin-left: 0; }
         #app:is(.panel-open, .is-wide) .pstrip > .ps-clock { margin-left: auto; }
       }
     }

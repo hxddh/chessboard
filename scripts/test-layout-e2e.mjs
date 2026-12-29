@@ -4214,10 +4214,13 @@ if (scenario()) {
 if (scenario()) {
   const gaps = (page) => page.evaluate(() => {
     const kids = [...document.getElementById("sec-puzzle").children]
-      .filter((e) => e.getClientRects().length && e.getBoundingClientRect().height > 0);
+      .filter((e) => e.getClientRects().length && e.getBoundingClientRect().height > 0 && getComputedStyle(e).position !== "absolute");
     const out = [];
+    // 42.0: the small line over the title and the one under it are the title's own (4px), not blocks
+    const head = ["puzzle-eye", "puzzle-task", "puzzle-sub"];
     for (let i = 1; i < kids.length; i++) {
       const g = kids[i].getBoundingClientRect().top - kids[i - 1].getBoundingClientRect().bottom;
+      if (head.includes(kids[i].id) && head.includes(kids[i - 1].id) && Math.abs(g - 4) <= 0.5) continue;
       out.push({ g: Math.round(g * 10) / 10, at: kids[i].id || kids[i].className });
     }
     return out;
