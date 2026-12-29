@@ -1649,7 +1649,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   // The whole of it — the pass, the record, and the two screens — lives in
   // library-ui.js since 7.2 (v7-2-plan §4). What is left here is the bag it
   // borrows from this file and the names the rest of this file calls it by.
-  const LibraryUI = createLibraryUI({
+  const LibraryUI = createLibraryUI({ opponentOf,
     doc: document, store, Persist, game, t, tf, toast, confirmNative, sync,
     SCAN_BUDGET, evalScalar, importPgnText: (text, label, prompt) => importPgnText(text, label, prompt), invalidateEngine, judgeColours,
     leaveTrainer, plyLosses, sansOf, saveGame, saveMines, saveProgress, savePuzzleState,

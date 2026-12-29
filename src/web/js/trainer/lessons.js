@@ -94,6 +94,16 @@ export function createLessonsRunner(d) {
     store.commit("game", "action");
     sync();
   }
+  /** A page's title, with what it is one of small over it (33.0; 42.0: 名局 too). */
+  function headed(title, lead, name) {
+    const small = document.createElement("span");
+    small.className = "lt-lead";
+    small.textContent = lead;
+    const dot = document.createElement("span"); // for whoever reads it in one line
+    dot.hidden = true;
+    dot.textContent = lead && " · ";
+    title.replaceChildren(small, dot, name);
+  }
   const studyDrawn = { sig: "", p: null };
   function syncStudyUI() {
     const st = store.session.study;
@@ -105,10 +115,10 @@ export function createLessonsRunner(d) {
     const body = document.getElementById("lesson-text");
     const task = document.getElementById("lesson-task");
     const prog = document.getElementById("learn-progress");
-    if (prog) prog.textContent = t("study.head");
+    if (prog) prog.textContent = ""; // 42.0: 读谱 beside it is lit already
     // 10.0 M0: the players are the line over the board; the card's title is
     // where the game was played
-    if (title) { title.textContent = tdot(tx.event, c.year); title.dataset.strip = tx.white + " – " + tx.black + " · " + c.year; }
+    if (title) { headed(title, String(c.year), tx.event); title.dataset.strip = tx.white + " – " + tx.black + " · " + c.year; }
     // 31.0 §4.3: a line being stepped is a pinned preview; anything that let
     // it go (Esc, a move, ← →) ends the line too
     const pv = store.ui.preview;
@@ -122,7 +132,7 @@ export function createLessonsRunner(d) {
       const p = document.createElement("p");
       studyDrawn.sig = sig;
       studyDrawn.p = p;
-      if (at === 0) p.textContent = tf("study.intro", [tx.event, c.year, c.eco, c.result]);
+      if (at === 0) p.textContent = tf("study.intro", [c.eco, c.result]);
       else {
         const note = tx.note(at);
         const all = tf(note ? "study.ofNote" : "study.ofNoNote", [at, sanHistory()[at - 1] || "", note]);
@@ -1075,13 +1085,7 @@ export function createLessonsRunner(d) {
       // says of what (the course's part) — or the game being guessed (app.js
       // stripPeople) — so neither says what the other does
       const course = !eg && !gs, lead = course ? tf("learn.lessonN", [store.session.learn.li + 1]) : loc.part;
-      const small = document.createElement("span");
-      small.className = "lt-lead";
-      small.textContent = lead;
-      const dot = document.createElement("span"); // for whoever reads it in one line
-      dot.hidden = true;
-      dot.textContent = lead && " · ";
-      title.replaceChildren(small, dot, loc.title.charAt(0).toUpperCase() + loc.title.slice(1));
+      headed(title, lead, loc.title.charAt(0).toUpperCase() + loc.title.slice(1));
       title.dataset.strip = L.game || loc.part || loc.title;
     }
     // 7.7 (v7-7-plan §4): the lesson's tasks as a row of dots — done filled,

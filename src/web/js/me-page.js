@@ -268,6 +268,7 @@ export function createMePage(d) {
    * reviews owed with tomorrow's share (6.0, v6-plan Q3.1 / Q3.3 — the 做题战绩
    * heading's line, before 19.0 S3 took the rows under it away).
    */
+  let pzCurve = null; // drawn once both columns stand: drawn first, it was drawn for the width of one
   function renderPzRating() {
     const head = byId("me-pz-head"), meta = byId("rating-meta"), rcv = byId("trend-rating");
     const st = store.session.puzzleState || {};
@@ -282,7 +283,7 @@ export function createMePage(d) {
     setBig(meta, tdot(...parts));
     meta.title = hist.length ? ratingTip() : "";
     rcv.hidden = hist.length < 2;
-    if (!rcv.hidden) drawRatingTrend(rcv, hist.map((h) => h.r));
+    pzCurve = rcv.hidden ? null : () => drawRatingTrend(rcv, hist.map((h) => h.r));
     return !head.hidden;
   }
 
@@ -300,14 +301,15 @@ export function createMePage(d) {
     const showRating = series.length >= 1;
     byId("me-rating-head").hidden = !showRating;
     byId("me-rating").hidden = series.length < 2;
-    // 38.0: whose scale this is — and, to someone who knew their number on the old one, that only the ruler changed
-    byId("me-scale").hidden = !showRating;
-    setTxt(byId("me-scale"), t(stats.games.some((g) => Metrics.ratingAfter(g) != null && !g.sc) ? "me.scaleNew" : "me.scale"));
+    // 38.0: whose scale this is
+    // 42.0: on the number itself — the line under it stood for good, and pushed this curve below its neighbour's
+    byId("me-rating-meta").title = t("me.scale");
     if (showRating) {
       setBig(byId("me-rating-meta"), levelText(stats.rating || series[series.length - 1], tf));
       if (series.length >= 2) drawRatingTrend(byId("me-rating"), series.map((p) => shown(p.r)));
     }
     rs.hidden = !pz && !showRating;
+    if (pzCurve) pzCurve();
     // the calendar and its streak
     const grid = Metrics.heatGrid(activity(stats), Date.now(), Metrics.HEAT_WEEKS);
     const cs = byId("sec-cal"), cal = byId("me-cal");

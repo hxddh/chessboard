@@ -188,7 +188,7 @@ export function createLibraryUI(d) {
       onSummary: (c) => { if (clearedEarly) return; libEarly = c; renderLibrary(); },
       Library, Dlg, reconcile, Chess, PgnParser: ChessPgnParser, Pgn: ChessPgn, Eco: ChessEco,
       idb: typeof indexedDB !== "undefined" ? indexedDB : null, withLock: Host.withStoreLock,
-      pause: () => new Promise((r) => setTimeout(r, 8)), LIB_DEEP_BUDGET, fillOpenings, libEcoName, libPickPly,
+      pause: () => new Promise((r) => setTimeout(r, 8)), LIB_DEEP_BUDGET, fillOpenings, libEcoName, opponentOf: d.opponentOf, libPickPly,
       libraryLabel, reclaimLibrary, renderLibrary, deepenLibraryGame, loadFromLibrary, fillLosses, renderDiagnosis,
     }))).then((c) => {
       // the clear first, then the first paint of the list: never the games it read before

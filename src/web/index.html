@@ -289,7 +289,10 @@
             <button type="button" data-side="b" title="执黑照谱应,白方谱着自动走出" data-i18n-title="tip.opSide.b" data-i18n="color.black">执黑</button>
           </div>
         </div>
+        <!-- 42.0: the course's heading — which one, small, over what it asks (trainer/puzzles.js goalHead) -->
+        <span class="lt-lead num" id="puzzle-eye" hidden></span>
         <div class="lesson-task pz-group" id="puzzle-task"></div>
+        <p class="lt-sub" id="puzzle-sub" hidden></p>
         <!-- 14.0 A3: 背开局's line — how far, and the moves made (trainer/puzzles.js paintDrill) -->
         <p class="hint num pz-drill" id="pz-drill" hidden></p>
         <div class="pz-fb" id="puzzle-feedback" role="status" aria-live="polite" hidden>
@@ -768,6 +771,7 @@
         <section class="today-block" id="today-focus-sec" aria-labelledby="today-focus-h" hidden>
           <h2 class="side-h" id="today-focus-h" data-i18n="focus.h">本周重点</h2>
           <ol class="daily-plan today-focus" id="today-focus"></ol>
+          <p class="hint today-focus-note" id="today-focus-note" hidden></p>
         </section>
         <section class="today-block" aria-labelledby="today-cont-h">
           <h2 class="side-h" id="today-cont-h" data-i18n="today.continue">继续</h2>
@@ -1040,7 +1044,6 @@
               <h2 class="side-h" data-i18n="me.gameRating">对局等级分</h2>
               <span class="side-h-meta num" id="me-rating-meta"></span>
             </div>
-            <p class="hint" id="me-scale" hidden></p>
             <canvas id="me-rating" hidden aria-label="对局等级分走势" data-i18n-aria="aria.gameRating"></canvas>
             </div>
             <div class="me-rate">

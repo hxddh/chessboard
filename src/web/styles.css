@@ -1063,7 +1063,7 @@
       .acts { left: calc(100% + 20px); bottom: 0; width: 44px; gap: 4px; }
       .acts .btn-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
       .acts .tool-btn { min-height: var(--ctl-h-lg); }
-      /* on the upper strip's line in either state: open it is at the column's right */
+      /* on the upper strip's line in either state: open it is at the column's right (42.0: the strokes are, not the box round them) */
       #toggle-panel { width: 44px; height: 44px; position: absolute; left: 0; bottom: calc(var(--bd) + var(--air) - 2px); }
       @media (min-width: 821px) {
         #app:is(.panel-open, .is-wide) .acts {
@@ -1071,7 +1071,7 @@
           grid-template-columns: repeat(4, 1fr); gap: 0;
         }
         #app.panel-open .acts .btn-label { position: static; width: auto; height: auto; clip: auto; }
-        #app:is(.panel-open, .is-wide) #toggle-panel { left: auto; right: 0; bottom: calc(var(--bd) + 2 * var(--ext) - var(--who) - 42px); }
+        #app:is(.panel-open, .is-wide) #toggle-panel { left: auto; right: -14px; bottom: calc(var(--bd) + 2 * var(--ext) - var(--who) - 42px); }
       }
     }
     @media (max-aspect-ratio: 1/1) {
@@ -1315,6 +1315,8 @@
       cursor: pointer; list-style: none;
       min-height: var(--row-h);
     }
+    /* 42.0: the words of a fold and its chevron are one line — the heading kept the 8px under a heading */
+    :is(.reading-index, .lib-filters) > summary > .side-h { margin: 0; height: auto; font-size: 0.875rem; font-weight: 400; color: var(--text); }
     .reading-index > summary::-webkit-details-marker { display: none; }
     .reading-index > summary::after {
       content: "›"; margin-left: auto; color: var(--muted);
@@ -1587,7 +1589,7 @@
 /* 33.0: a fold is a word and the app's own chevron, never the browser's triangle */
 .ng-custom-sum, .ach-all > summary, .lib-filters > summary { display: flex; align-items: center; gap: 8px; list-style: none; }
 :is(.ng-custom-sum, .ach-all > summary, .lib-filters > summary)::-webkit-details-marker { display: none; }
-:is(.ng-custom-sum, .ach-all > summary, .lib-filters > summary)::after { content: "›"; transition: transform var(--dur-quick) var(--ease); }
+:is(.ng-custom-sum, .ach-all > summary, .lib-filters > summary)::after { content: "›"; color: var(--muted); transition: transform var(--dur-quick) var(--ease); }
 details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::after { transform: rotate(90deg); }
     /* the custom clock's two numbers, beside their units */
     .clock-custom { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 8px; }
@@ -1943,7 +1945,7 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
     .daily-step.done .daily-what { color: var(--muted); }
     .daily-step.current .daily-what { font-weight: 600; }
     #more-row {
-      position: absolute; top: 36px; right: 0; z-index: 5;
+      position: absolute; top: 36px; right: 8px; z-index: 5;
       display: grid; grid-template-columns: 1fr; gap: 0; margin: 0; padding: 8px;
       border-radius: var(--radius-md); background: var(--surface-raised);
       box-shadow: var(--elev-2), 0 0 0 1px var(--line);
@@ -1990,7 +1992,16 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
     }
     /* the one thing asked of you: a line of the accent beside it */
     #lesson-task { padding-left: 16px; border-left: 2px solid var(--accent); }
-    #puzzle-task { margin-top: 24px; font-size: 1.625rem; line-height: var(--lh-tight); }
+    #puzzle-task { margin: 0 0 12px; font-size: 1.625rem; line-height: var(--lh-tight); }
+    #sec-puzzle > #puzzle-task.pz-group { margin: 0; }
+    #sec-puzzle > .lt-lead:not([hidden]) { margin-bottom: 4px; }
+    #sec-puzzle > .lt-lead[hidden] + #puzzle-task { padding-right: calc(2 * 48px); }
+    /* 我的开局书's side is chosen over the line it is a side of */
+    #row-op-side:not([hidden]) ~ .lt-lead:not([hidden]), #row-op-side:not([hidden]) ~ .lt-lead[hidden] + #puzzle-task.pz-group { margin-top: 20px; }
+    #row-op-side:not([hidden]) ~ .lt-lead[hidden] + #puzzle-task { padding-right: 0; }
+    .lt-sub { margin: 0; font-size: 0.875rem; line-height: var(--lh-body); color: var(--muted); }
+    #sec-puzzle > .lt-sub { margin-top: 8px; }
+    #sec-puzzle > .lt-sub:not([hidden]) ~ #pz-drill { margin-top: 4px; }
     .lesson-fb { margin: 0 0 12px; padding: 0 16px; font-size: 0.875rem; line-height: var(--lh-body); color: var(--judge-mid); }
     .lesson-controls {
       display: flex; gap: 12px;
@@ -3785,7 +3796,7 @@ span[data-icon] { display: inline-grid; place-items: center; }
 /* 33.0: the file's tools — 复盘, 开局, 复制, 导出, 更多 — small, at the heading's
    right corner. Names in their titles; ⋯ opens the rest as a menu. */
 .tool-row {
-  position: absolute; top: 0; right: 0; z-index: 2;
+  position: absolute; top: 0; right: -8px; z-index: 2; /* 42.0: the dots end where the column does */
   display: flex; align-items: center; gap: 0;
 }
 .tool-ic, .tool-txt {
@@ -4171,10 +4182,12 @@ span[data-icon] { display: inline-grid; place-items: center; }
   border: 1px solid var(--card-border); border-radius: var(--radius-md);
   background: var(--card); box-shadow: var(--elev-2);
 }
+/* 42.0: a menu is flat rows in a rounded box, wherever it opens */
+.an-more-menu > .act-btn { justify-content: flex-start; text-align: left; min-height: var(--ctl-h); border-color: transparent; border-radius: var(--radius-sm); background: none; }
+.an-more-menu > .act-btn:hover { background: var(--btn-hover); }
 /* 15.0 S2 — 今天's three side doors under one ⋯ by the greeting */
-.today-more { align-self: start; }
+.today-more { align-self: start; margin-right: -8px; }
 .today-more .an-more-menu { min-width: 160px; }
-.today-more .an-more-menu .act-btn { justify-content: flex-start; text-align: left; }
 /* 15.0 S2 — a game being played: copy, export and the explorer wait in ⋯
    (app.js renderGameActions sets .live); the 复盘 key stays, it is the
    review's way in */
@@ -4654,6 +4667,12 @@ span[data-icon] { display: inline-grid; place-items: center; }
   .ng-name { margin: 0; font-size: 1.625rem; }
   .ng-say { font-size: 0.875rem; line-height: var(--lh-body); }
 }
+/* 42.0: a page of a list — the list is as tall as the page, its rows ruled off, not boxed */
+:is(#theme-modal, #lib-list-modal) > .modal { display: flex; flex-direction: column; }
+:is(#theme-modal, #lib-list-modal) > .modal > * { flex: none; }
+:is(#theme-modal, #lib-list-modal) > .modal > .pick-list { flex: 1 1 0; min-height: calc(4 * var(--row-h-lg)); max-height: none; gap: 0; }
+#theme-list > .pick-item { flex: none; min-height: var(--row-h-lg); padding: 8px 0; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
+#theme-list > .pick-item:hover { background: var(--btn-ghost); }
 .modal-bg.page-sheet > .modal > .close-row:last-child { background: var(--bg); }
 
 /* 9.0 S5: 设置 — the categories on the left, the open one on the right
