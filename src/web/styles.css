@@ -1994,6 +1994,8 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
     #lesson-task { padding-left: 16px; border-left: 2px solid var(--accent); }
     #puzzle-task { margin: 0 0 12px; font-size: 1.625rem; line-height: var(--lh-tight); }
     #sec-puzzle > #puzzle-task.pz-group { margin: 0; }
+    /* a set that asks in a card of its own (看 N 步, 盲走) puts the title away: its two small lines go with it */
+    #sec-puzzle:has(> #puzzle-task[hidden]) > :is(#puzzle-eye, #puzzle-sub) { display: none; }
     #sec-puzzle > .lt-lead:not([hidden]) { margin-bottom: 4px; }
     #sec-puzzle > .lt-lead[hidden] + #puzzle-task { padding-right: calc(2 * 48px); }
     /* 我的开局书's side is chosen over the line it is a side of */
