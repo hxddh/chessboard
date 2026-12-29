@@ -1921,7 +1921,7 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
     }
     button.daily-row:hover { background: var(--btn-ghost); }
     .daily-txt { display: grid; gap: 2px; min-width: 0; }
-    .daily-what, .daily-why { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .daily-what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* (the reason takes a second line: 41.0) */
     .daily-what { font-size: 0.875rem; color: var(--text); }
     .daily-why { font-size: 0.75rem; color: var(--muted); }
     /* the state, before the words: numbered = to come, ringed = next, filled

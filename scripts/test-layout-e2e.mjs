@@ -5025,7 +5025,7 @@ async function todayChecks(tag, page) {
   assert(r.btnBad.length === 0, tag + ": 今天页的按钮一行、字在框里" + (r.btnBad.length ? " — " + r.btnBad.join(", ") : ""));
   assert(r.cards === 3 && r.cardH.length === 1, tag + ": 继续的三张卡都在、一样高 (" + r.cards + "; " + r.cardH.join(", ") + ")");
   assert(r.boards === 4 && r.square && r.drawn, tag + ": 主卡与三张卡的小棋盘方正、摆着棋子 (" + r.boards + ")");
-  assert(r.rows >= 2 && r.rows <= 4 && /^0\/\d/.test(r.tally.trim()) && r.games >= 1 && r.games <= 4 && r.ratings.every(Boolean),
+  assert((r.rows >= 2 && r.rows <= 3 && /^0\/\d/.test(r.tally.trim()) || r.rows === 0 && !r.tally /* one thing: the card says it, no list of one */) && r.games >= 1 && r.games <= 4 && r.ratings.every(Boolean),
     tag + ": 今天的几件事（41.0：" + r.rows + " 件，" + r.tally + "）、最近对局 " + r.games + " 局、两个等级分 (" + r.ratings.join(" / ") + ")");
   assert(r.hero && r.go, tag + ": 主卡说了接下来做什么,按钮有字 (「" + r.hero + "」·「" + r.go + "」)");
 }
