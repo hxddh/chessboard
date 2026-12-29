@@ -376,7 +376,7 @@ await scenario("将杀那一步写进终局的话", async () => {
 });
 
 await scenario("「我的」：四张终局棋盘和三个指标", async () => {
-  for (const [langId, vp] of [["zh-CN", { width: 1440, height: 900 }], ["en", { width: 600, height: 900 }], ["ja", { width: 600, height: 900 }]]) {
+  for (const [langId, vp] of [["zh-CN", { width: 1440, height: 900 }], ["en", { width: 1200, height: 900 }], ["en", { width: 600, height: 900 }], ["ja", { width: 600, height: 900 }]]) {
     const { ctx, page, errs } = await open({ view: "me", langId }, { keys: { "chess.stats": STATS }, vp });
     await until(() => page.evaluate(() => document.querySelectorAll("#hist-body .hc svg").length === 4));
     const r = await page.evaluate(() => {

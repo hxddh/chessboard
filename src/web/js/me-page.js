@@ -149,7 +149,7 @@ export function createMePage(d) {
     if (body.dataset.key === key) return; // not rebuilt under a press for a commit that changed nothing here
     body.dataset.key = key;
     body.replaceChildren(...recs.map((rec, i) => {
-      const { res, name, label, when } = of[i], e = endOf(rec);
+      const { res, name, label, when, day } = of[i], e = endOf(rec);
       const mk = (tag, cls, text) => { const n = document.createElement(tag); n.className = cls; if (text != null) n.textContent = text; return n; };
       const b = mk("button", "hc");
       b.type = "button"; b.dataset.hist = String(i);
@@ -158,7 +158,7 @@ export function createMePage(d) {
       const bd = mk("span", "mini-board"), pic = mk("span", "hc-pic"), txt = mk("span", "hc-txt");
       bd.setAttribute("aria-hidden", "true"); pic.setAttribute("aria-hidden", "true");
       setPortrait(pic, rec);
-      txt.append(mk("b", "", name), mk("span", "hc-sub", when));
+      txt.append(mk("b", "", name), mk("span", "hc-sub", day));
       const out = mk("span", "hc-res");
       out.append(mk("b", rec.result === "win" ? "r-win" : "", res), mk("span", "hc-sub", acc ? rec.acc + "%" : ""));
       if (acc) out.title = acc;

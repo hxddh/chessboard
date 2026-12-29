@@ -1629,6 +1629,14 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
     return I18n.fmtDate(d, { dateStyle: "short" });
   }
 
+  /** 42.0: the day alone, for a card two fingers wide: 「今天」, 「12/27」, and the year only when it is not this one */
+  function historyDay(ts) {
+    if (!ts) return "";
+    const d = new Date(ts), now = new Date();
+    if (d.toDateString() === now.toDateString()) return t("daily.when.today");
+    return I18n.fmtDate(d, d.getFullYear() === now.getFullYear() ? { month: "numeric", day: "numeric" } : { dateStyle: "short" });
+  }
+
   /** 24.0 W17: the opponent by name, its rung when it has none */
   const opponentOf = (rec) => { const who = OppUI.strip(rec.diff, rec.style).name; return who && who !== "Stockfish" ? who : diffName(rec.diff); };
   /** everything is localised at render time, so a language switch relabels it */
@@ -1920,7 +1928,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
       if (MePage.real) { if (show) MePage.real.onShow(); return; }
       const m = MePage.real = create({ Icons, evalAch, libPlayedAt, loadStats, store, t, tf, Library, LIB_MIN_GAMES, drawRatingTrend, libEcoName: (e, n) => LibraryUI.libEcoName(e, n), Endgames: LessonsUI.Endgames, Metrics: ChessProgressMetrics, tdot, chartTokens,
         owedNow, Srs, ratingLabel, ratingTip, diag: { view: () => LibraryUI.diagView(), charts: () => LibraryUI.charts(), prep: (redraw) => LibraryUI.prepDiag(redraw), count: () => LibraryUI.diagCount() },
-        exportText: (...a) => IO.exportText(...a), playNext: () => GameCtl.playNext(), histOf: (rec) => ({ res: t("hist." + rec.result), name: opponentOf(rec), label: historyLabel(rec), when: historyWhen(rec.t) }), setPortrait: (slot, rec) => setPortrait(slot, OppUI.strip(rec.diff, rec.style).portrait), Chess, paintMini, pieceSrc: (k, px) => BoardView.pieceSrc(k, px) }); // 30.0: the diagnosis's export
+        exportText: (...a) => IO.exportText(...a), playNext: () => GameCtl.playNext(), histOf: (rec) => ({ res: t("hist." + rec.result), name: opponentOf(rec), label: historyLabel(rec), when: historyWhen(rec.t), day: historyDay(rec.t) }), setPortrait: (slot, rec) => setPortrait(slot, OppUI.strip(rec.diff, rec.style).portrait), Chess, paintMini, pieceSrc: (k, px) => BoardView.pieceSrc(k, px) }); // 30.0: the diagnosis's export
       m.renderAchievements(); m.renderRecordEntry(); m.renderRecent(); if (show) m.onShow();
     }, () => {}),
     onShow: () => { if (MePage.real) MePage.real.onShow(); else MePage.warm(true); },
