@@ -16,6 +16,7 @@
  *   node scripts/test-fit-e2e.mjs [zh-CN|en|ja]      one language only
  */
 import fs from "fs";
+import { execFileSync } from "child_process";
 import http from "http";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -23,6 +24,11 @@ import { launchBrowser, ENGINE } from "./e2e-browser.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, "..", "src", "web");
+// the lesson after a game is the real engine's: generated when it is missing or a stub, as in test-engine-e2e
+{
+  const src = path.join(ROOT, "js", "engine-src.js");
+  if (!fs.existsSync(src) || fs.statSync(src).size <= 2000000) execFileSync(process.execPath, [path.join(HERE, "gen-engine-src.mjs")], { stdio: "inherit" });
+}
 const MIME = { ".html": "text/html", ".css": "text/css", ".js": "text/javascript" };
 const server = http.createServer((req, res) => {
   let p = req.url.split("?")[0];
@@ -184,13 +190,14 @@ const browser = await launchBrowser();
 console.log("引擎:", ENGINE);
 const LOOKS = new Map();
 
-async function open(lang, seed, settings) {
+async function open(lang, seed, settings, { engine = true } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: lang, reducedMotion: "reduce" });
   await ctx.addInitScript(({ lang, seed, settings, text }) => {
     localStorage.setItem("chess.settings", JSON.stringify({ mode: "ai", langId: lang, soundOn: false, humanColor: "w", diff: "beginner", autoReview: true, appearance: "dark", ...(text ? { textSize: text } : {}), ...settings }));
     localStorage.setItem("chess.panelOpen", "1");
     for (const k of Object.keys(seed)) localStorage.setItem(k, JSON.stringify(seed[k]));
   }, { lang, seed, settings, text: TEXT });
+  if (!engine) await ctx.route(/engine-src\.js/, (r) => r.fulfill({ status: 404, body: "" }));
   const page = await ctx.newPage();
   page.on("pageerror", (e) => assert(false, `[${lang}] 页面报错：${e.message}`));
   await page.goto(`http://127.0.0.1:${server.address().port}/`);
@@ -270,10 +277,19 @@ async function endings(lang) {
   await c.ctx.close();
 }
 
+/** The engine did not start: the notice that says so covers nothing that can be pressed. */
+async function noEngine(lang) {
+  const { ctx, page, at, press } = await open(lang, {}, { view: "train" }, { engine: false });
+  await press("[data-seg=\"puzzle\"]");
+  await page.waitForFunction(() => { const n = document.getElementById("engine-fault"); return n && !n.hidden; }, null, { timeout: 30000 });
+  await at("引擎没能启动 · 训练", [...SIZES, [820, 600], [700, 600]]);
+  await ctx.close();
+}
+
 for (TEXT of TEXTS) {
   LOOKS.clear();
   console.log("字号 " + TEXT);
-  await Promise.all(LANGS.flatMap((l) => [pages(l), endings(l)]).map((p) => p.catch((e) => assert(false, "走不下去：" + (e.stack || e)))));
+  await Promise.all(LANGS.flatMap((l) => [pages(l), endings(l), noEngine(l)]).map((p) => p.catch((e) => assert(false, "走不下去：" + (e.stack || e)))));
   for (const [k, ids] of LOOKS) console.log("  键：" + k + "  ← " + ids.slice(0, 8).join(" ") + (ids.length > 8 ? " …" : ""));
   assert(LOOKS.size <= LOOKS_MAX, `全站的键一共 ${LOOKS.size} 种画法（≤${LOOKS_MAX}）`);
 }

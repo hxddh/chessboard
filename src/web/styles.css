@@ -2234,6 +2234,11 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
       white-space: nowrap; overflow: hidden;
     }
     .app-fault { flex-wrap: nowrap; }
+    /* 42.0: where the panel is a drawer over the board, its tabs start at the same height: the notice ends before them */
+    @media (min-width: 601px) and (max-width: 820px) {
+      body:has(> #app.panel-open) > .storage-fault { max-width: calc(100% - 284px - 16px); }
+      :root[data-text="l"] body:has(> #app.panel-open) > .storage-fault { max-width: calc(100% - 19.5rem - 16px); }
+    }
     .app-fault > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
     .app-fault > button { flex: none; }
     /* 6.0: a second banner (the set-aside record) stacks under the first */
@@ -4934,6 +4939,7 @@ html[data-inactive] .acts {
 
 /* 30.0 心智减法: the last games played here, inside the library's block */
 .lib-recent {
+  container: recent / inline-size;
   order: -1; margin: 0 0 16px;
 }
 #lib-block { display: flex; flex-direction: column; }
@@ -4948,6 +4954,12 @@ html[data-inactive] .acts {
 .hc > .mini-board { grid-column: 1 / -1; width: 100%; border-radius: var(--radius-board); transition: transform var(--dur-base) var(--ease), box-shadow var(--dur-base) var(--ease); }
 .hc:hover > .mini-board { transform: translateY(-2px); box-shadow: var(--board-shadow); }
 .hc-pic { width: 32px; height: 32px; }
+/* four abreast in the narrower of 我的's two columns: the face and the gaps give, the name and the day stay whole */
+@container recent (max-width: 560px) {
+  .lib-recent > .hist-body { gap: 16px; }
+  .hc { grid-template-columns: 24px minmax(0, 1fr) auto; }
+  .hc-pic { width: 24px; height: 24px; }
+}
 .hc-txt { min-width: 0; }
 .hc-txt b, .hc-sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hc b { font-size: 0.875rem; }
