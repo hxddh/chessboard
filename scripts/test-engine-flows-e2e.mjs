@@ -1628,10 +1628,10 @@ await scenario("自动复盘", async () => {
       "27.0 §5.1：下完不按任何按钮，自动复盘把精准度和 mx（[半回合, 母题]，只记自己的 ? / ??）写进这局的记录", JSON.stringify(rec && { acc: rec.acc, mx: rec.mx }));
     await until(async () => !(await busy(page)), 10000);
     await page.waitForTimeout(300);
-    const bar = await page.evaluate(() => ({ reason: document.getElementById("go-reason").textContent, btn: !!document.getElementById("go-analyse").offsetParent,
+    const bar = await page.evaluate(() => ({ reason: document.getElementById("go-reason").textContent, btn: !!document.getElementById("go-analyse").offsetParent, label: document.getElementById("go-analyse").textContent.trim(),
       view: document.getElementById("eval-curve").getAttribute("aria-valuenow"), toasts: window.__toasts.slice() }));
-    assert(/复盘完成/.test(bar.reason) && bar.btn && bar.toasts.some((x) => /复盘完成/.test(x)),
-      "27.0 §5.1：结果出来时，终局条上写着复盘的结果，「复盘这局」还在（" + bar.reason + "）");
+    assert(/已复盘/.test(bar.reason) && bar.btn && bar.label === "看复盘" && bar.toasts.some((x) => /复盘完成/.test(x)),
+      "27.0 §5.1：结果出来时，终局条上写着「已复盘」，按钮成了「看复盘」（" + bar.reason + "）");
     const go0 = await page.evaluate(() => window.__go);
     await page.click("#go-analyse");
     await page.waitForTimeout(800);
@@ -1846,7 +1846,7 @@ await scenario("中途换档", async () => {
   await resign(page);
   const two = await filedOf(page);
   assert(two.n === one.n + 1 && two.last.r === "loss" && two.last.diff === "beginner" && two.last.unrated === "changed" &&
-    !Number.isFinite(two.last.ra) && !!two.rating && Math.round(two.rating.r) === Math.round(one.rating.r) && two.rate === "连战 2 盘，0 ： 2",
+    !Number.isFinite(two.last.ra) && !!two.rating && Math.round(two.rating.r) === Math.round(one.rating.r) && two.rate === "连战 2 盘，0–2",
     "中途换档：下到一半换成满强度再认输 —— 记下这盘，但不计分（等级分不动，卡上没有分数，只有连战的比分）", JSON.stringify(two));
   assert(/^皮普：/.test(two.say), "中途换档：终局那句仍是这盘的对手（皮普）说的", two.say);
   // three: the binding survives a restart — 新手's reply, restart, 满强度, resign
@@ -2480,7 +2480,7 @@ await scenario("导入的棋", async () => {
   await page.reload(); await page.waitForTimeout(1500);
   if ((await page.getAttribute("#app", "data-view")) !== "play") await page.click('#rail button[data-view="play"]');
   const back = await until(() => page.evaluate(() => { const d = document.getElementById("sec-moves").dataset; return d.lesson || d.card || null; }), 15000);
-  assert(back === "1", "导入的棋：答过「都不是」，重开应用不再问", back);
+  assert(back === "1" || back === "here", "导入的棋：答过「都不是」，重开应用不再问", back);
   assert(!errs.length, "导入的棋：页面没有报错", errs.join(" / "));
   await ctx.close();
 });

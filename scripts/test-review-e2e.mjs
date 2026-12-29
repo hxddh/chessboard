@@ -1465,7 +1465,7 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
     return { label: document.querySelector("#rv-full > summary").textContent.trim(), card: document.getElementById("report-card").checkVisibility(),
       nums: [...document.querySelectorAll("#acc-line .acc-num")].map((e) => e.textContent), rows };
   });
-  assert(top.label === "完整报告" && top.card, "M2：点「完整报告」展开，精准度与分级计数就在里面（" + top.label + "）");
+  assert(top.label === "全部数据" && top.card, "M2：点「全部数据」展开，精准度与分级计数就在里面（" + top.label + "）");
   // 27.0 (review-26.0 §5.5): one language — no centipawn 平均失分 row beside the accuracy
   assert(!top.rows.some((r) => /失分|厘兵/.test(r.k)) && !/失分|厘兵/.test(await pg.evaluate(() => document.getElementById("rv-full").textContent)),
     "27.0 §5.5：完整报告里没有「平均失分」（厘兵）这一行 —— " + top.rows.map((r) => r.k).join(" / "));
@@ -1849,7 +1849,10 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
   {
     await goto(10);
     const r = await pg.evaluate(() => {
-      const b = document.getElementById("retry-here");
+      // 42.0: a finished game of yours has it in the moves' ⋯ menu, open here
+      const own = document.getElementById("retry-here");
+      if (!own.offsetParent && document.getElementById("more-row").hidden) document.getElementById("more-tools").click();
+      const b = own.offsetParent ? own : document.getElementById("more-retry-here");
       const tries = [...document.querySelectorAll("button")].filter((x) => x.offsetParent && /再试一次/.test(x.textContent));
       const rb = b.getBoundingClientRect();
       const gap = Math.min(...tries.map((x) => Math.abs(x.getBoundingClientRect().top - rb.top)));
@@ -1956,7 +1959,7 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
   await analyseOpera(pg);
   await toReport(pg);
   const s = await pg.evaluate(() => { const e = document.getElementById("rv-summary"); return e && !e.hidden ? e.textContent : null; });
-  assert(!!s && /^莉娜 · 你认输时胜率还有 \d+% —— 这盘本来还能下下去。$/.test(s), "14.0 B：领先时认输的那局，总结说的是认输（「" + s + "」）");
+  assert(!!s && /^(莉娜[：·] ?)?你认输时胜率还有 \d+%，这盘还能接着下。$/.test(s), "14.0 B：领先时认输的那局，总结说的是认输（「" + s + "」）");
   // and the key moments lead with yours: you are White here
   const first = await pg.evaluate(() => { const c = document.querySelector("#rv-km .km-card .km-what"); return c ? c.textContent : ""; });
   assert(/^白方/.test(first), "14.0 B：关键时刻的第一张卡是你（白方）的", first);
@@ -2006,7 +2009,7 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
   await analyseOpera(pg);
   await toReport(pg);
   const s = await pg.evaluate(() => { const e = document.getElementById("rv-summary"); return e && !e.hidden ? e.textContent : null; });
-  assert(!!s && /^莉娜：这盘最要紧的是第 9 步——你的胜率从 \d+% 掉到 \d+%。$/.test(s),
+  assert(!!s && /^莉娜：这盘最要紧的是第 9 步，你的胜率从 \d+% 掉到 \d+%。$/.test(s),
     "M2：人机对局的总结是对手说的，讲你掉得最多的那一步（「" + s + "」）");
   // 19.0 T2: against the engine the key moments are yours only (you are Black)
   {
