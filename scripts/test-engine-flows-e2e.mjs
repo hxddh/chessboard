@@ -1630,8 +1630,8 @@ await scenario("自动复盘", async () => {
     await page.waitForTimeout(300);
     const bar = await page.evaluate(() => ({ reason: document.getElementById("go-reason").textContent, btn: !!document.getElementById("go-analyse").offsetParent, label: document.getElementById("go-analyse").textContent.trim(),
       view: document.getElementById("eval-curve").getAttribute("aria-valuenow"), toasts: window.__toasts.slice() }));
-    assert(/已复盘/.test(bar.reason) && bar.btn && bar.label === "看复盘" && bar.toasts.some((x) => /复盘完成/.test(x)),
-      "27.0 §5.1：结果出来时，终局条上写着「已复盘」，按钮成了「看复盘」（" + bar.reason + "）");
+    assert(/已复盘/.test(bar.reason) && bar.btn && bar.label === "完整报告" /* nothing to stop at in it; 「看复盘」 where there is */ && bar.toasts.some((x) => /复盘完成/.test(x)),
+      "27.0 §5.1：结果出来时，终局条上写着「已复盘」，按钮成了「完整报告」（" + bar.reason + "）", JSON.stringify(bar));
     const go0 = await page.evaluate(() => window.__go);
     await page.click("#go-analyse");
     await page.waitForTimeout(800);
