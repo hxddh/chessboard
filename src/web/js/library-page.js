@@ -163,10 +163,10 @@ async function bootLibrary(d) {
     if (g.eco) bits.push(g.eco + " " + d.libEcoName(g.eco, g.ecoName));
     return tdot(...bits);
   }
-  /** A 本机 game's headline: the history's own words (result · level · colour). */
+  /** A 本机 game's headline: the history's own words (result · who · colour; 42.0: by name, as 我的's own rows are). */
   function localLabel(g) {
     const res = t(g.outcome === "win" ? "hist.win" : g.outcome === "loss" ? "hist.loss" : "hist.draw");
-    return tdot(res, t("diff." + g.diff), t(g.side === "b" ? "hist.black" : "hist.white"));
+    return tdot(res, d.opponentOf(g), t(g.side === "b" ? "hist.black" : "hist.white"));
   }
   function rowOf(g) {
     const row = doc.createElement("div");
@@ -177,11 +177,7 @@ async function bootLibrary(d) {
     if (g.src === "local") {
       load.dataset.loc = g.ref;
       load.textContent = localLabel(g);
-      // v8-0-plan C1: 对局历史 is part of the library now, and says where it came from
-      const tag = doc.createElement("span");
-      tag.className = "pick-tag";
-      tag.textContent = t("lib.srcLocal");
-      load.appendChild(tag);
+      // 42.0: no 本机 on it — the ones that came from somewhere else say where
     } else {
       load.dataset.lib = g.id;
       load.textContent = d.libraryLabel(g);
@@ -224,7 +220,7 @@ async function bootLibrary(d) {
     const t0 = performance.now();
     const all = allGames();
     for (const g of all) {
-      if (g.src === "local" && (!g.opp || g.oppLang !== store.ui.langId)) { g.opp = t("diff." + g.diff); g.oppLang = store.ui.langId; }
+      if (g.src === "local" && (!g.opp || g.oppLang !== store.ui.langId)) { g.opp = tdot(d.opponentOf(g), t("diff." + g.diff)); g.oppLang = store.ui.langId; }
     }
     // v8-1-plan F3: "passes through this position" needs the index, which
     // comes with the entries — until then it finds nothing and says so

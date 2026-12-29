@@ -149,7 +149,7 @@ export function createMePage(d) {
     if (body.dataset.key === key) return; // not rebuilt under a press for a commit that changed nothing here
     body.dataset.key = key;
     body.replaceChildren(...recs.map((rec, i) => {
-      const { res, name, label, when } = of[i], e = endOf(rec);
+      const { res, name, label, when, day } = of[i], e = endOf(rec);
       const mk = (tag, cls, text) => { const n = document.createElement(tag); n.className = cls; if (text != null) n.textContent = text; return n; };
       const b = mk("button", "hc");
       b.type = "button"; b.dataset.hist = String(i);
@@ -158,7 +158,7 @@ export function createMePage(d) {
       const bd = mk("span", "mini-board"), pic = mk("span", "hc-pic"), txt = mk("span", "hc-txt");
       bd.setAttribute("aria-hidden", "true"); pic.setAttribute("aria-hidden", "true");
       setPortrait(pic, rec);
-      txt.append(mk("b", "", name), mk("span", "hc-sub", when));
+      txt.append(mk("b", "", name), mk("span", "hc-sub", day));
       const out = mk("span", "hc-res");
       out.append(mk("b", rec.result === "win" ? "r-win" : "", res), mk("span", "hc-sub", acc ? rec.acc + "%" : ""));
       if (acc) out.title = acc;
@@ -282,8 +282,8 @@ export function createMePage(d) {
     setBig(meta, tdot(...parts));
     meta.title = hist.length ? ratingTip() : "";
     rcv.hidden = hist.length < 2;
-    if (!rcv.hidden) drawRatingTrend(rcv, hist.map((h) => h.r));
-    return !head.hidden;
+    // drawn by the caller once both columns stand: drawn here, it was drawn for the width of one
+    return { shown: !head.hidden, curve: () => { if (!rcv.hidden) drawRatingTrend(rcv, hist.map((h) => h.r)); } };
   }
 
   function renderGrowth() {
@@ -300,14 +300,15 @@ export function createMePage(d) {
     const showRating = series.length >= 1;
     byId("me-rating-head").hidden = !showRating;
     byId("me-rating").hidden = series.length < 2;
-    // 38.0: whose scale this is — and, to someone who knew their number on the old one, that only the ruler changed
-    byId("me-scale").hidden = !showRating;
-    setTxt(byId("me-scale"), t(stats.games.some((g) => Metrics.ratingAfter(g) != null && !g.sc) ? "me.scaleNew" : "me.scale"));
+    // 38.0: whose scale this is
+    // 42.0: on the number itself — the line under it stood for good, and pushed this curve below its neighbour's
+    byId("me-rating-meta").title = t("me.scale");
     if (showRating) {
       setBig(byId("me-rating-meta"), levelText(stats.rating || series[series.length - 1], tf));
       if (series.length >= 2) drawRatingTrend(byId("me-rating"), series.map((p) => shown(p.r)));
     }
-    rs.hidden = !pz && !showRating;
+    rs.hidden = !pz.shown && !showRating;
+    pz.curve();
     // the calendar and its streak
     const grid = Metrics.heatGrid(activity(stats), Date.now(), Metrics.HEAT_WEEKS);
     const cs = byId("sec-cal"), cal = byId("me-cal");

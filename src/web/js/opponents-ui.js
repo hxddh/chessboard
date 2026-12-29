@@ -453,6 +453,8 @@ export function createOpponentsUI(d) {
       const who = store.game.opp || { diff: store.session.difficulty, style: store.session.personaId };
       line = bye(who.diff, who.style, { why: end.why, loser: end.loser, you: store.session.humanColor, last: hist[hist.length - 1], fen: d.fen() }) || "";
     }
+    // 42.0: a game reviewed with nothing to stop at says that first, once, in the app's own voice
+    if (end && d.clean && d.clean()) line = d.t("go.clean") + (line ? (store.ui.langId === "en" ? " " : "") + line.replace(/^[^：:]{1,24}[：:]\s*/, "") : "");
     // 24.0 (review-23.0 W3, owner 2026-11-18): a resignation is scored as a loss, and the card says so —
     // 25.0 (review-24.0 P1): yours; when the engine resigns the game is your win
     const rl = mine ? tdot(ratingLine(mine), store.game.resigned === store.session.humanColor && t("go.resignLoss"), adviceLine(mine, mine.level))

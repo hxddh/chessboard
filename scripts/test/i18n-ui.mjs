@@ -281,7 +281,7 @@ export async function run() {
     // and me.m.clockV with 统计 and 跨局指标.)
     {
       const PLURALS = [
-        ["msg.learning.imported", (n) => [n], "Merged — the personal book now holds 1 drill", "Merged — the personal book now holds 2 drills"],
+        ["msg.learning.imported", (n) => [n], "Merged — My mistakes now holds 1 drill", "Merged — My mistakes now holds 2 drills"],
         ["pz.goalOp", (n) => ["Italian", n], "Italian · play the book line as White for 1 move", "Italian · play the book line as White for 2 moves"],
         ["pz.goalOpB", (n) => ["Italian", n], "Italian · answer the book line as Black for 1 move", "Italian · answer the book line as Black for 2 moves"],
         ["pz.moveN", (n) => [n], "1 move", "2 moves"],
@@ -601,7 +601,9 @@ export async function run() {
         // the ja persona lines said 「全力の Stockfish」 before it was a name
         "diff.extreme",
         // 33.0: 最大 — one word in both
-        "size.max"]),
+        "size.max",
+        // 42.0: 名局 and 音量 are the Japanese words too (名勝負 and ボリューム were in for no other reason than this list)
+        "train.classic", "side.volume"]),
     };
     let untranslated = 0;
     for (const id of langs) {
@@ -889,7 +891,7 @@ export async function run() {
       assert(I.DICT["zh-CN"]["acc.label"] !== "准确率",
         "the metric is not called by the name that means something else");
       for (const lang of ["zh-CN", "en", "ja"]) {
-        assert(/胜率|win probability|勝率/.test(I.DICT[lang]["tip.accuracy"]),
+        assert(/胜率|win chance|勝率/.test(I.DICT[lang]["tip.accuracy"]),
           lang + " explains what the other number is");
       }
     }

@@ -120,7 +120,7 @@ export function createGameController(d) {
     stopEditor(t("msg.editor.exited"));
     const mode = store.session.mode;
     if (mode === "ai" || mode === "pvp") { openNewGame(opts); return; }
-    if (sanHistory().length && !appGameOver() &&
+    if (d.atStake(sanHistory().length && !appGameOver()) &&
         !(await confirmNative(t("dlg.newGame"), t("chrome.new"), { ok: t("chrome.new"), cancel: t("act.cancel") }))) {
       return;
     }
@@ -136,7 +136,10 @@ export function createGameController(d) {
    */
   function playNext() {
     const live = ["ai", "pvp"].includes(store.session.mode);
-    if (live && sanHistory().length && !appGameOver() && !store.game.imported) { Shell.toBoard(); openNewGame(); return; }
+    if (d.atStake(sanHistory().length && !appGameOver() && !store.game.imported)) {
+      if (!live) switchMode(store.ui.playMode === "pvp" ? "pvp" : "ai"); // 42.0: asked for from 训练, it threw the game behind it away unasked
+      Shell.toBoard(); openNewGame(); return;
+    }
     stopEditor(t("msg.editor.exited"));
     // the draft an untouched dialog would hold, started as 开始 starts it
     const pvp = store.session.mode === "pvp", own = store.session.ownOpp || store.session;
@@ -586,7 +589,7 @@ export function createGameController(d) {
    */
   async function playOnFrom(opts) {
     if (!opts || (!opts.fen && !opts.pgn && !opts.spar)) return;
-    if (sanHistory().length && !appGameOver() && !store.game.imported &&
+    if (d.atStake() &&
         !(await confirmNative(t("dlg.newGame"), t("act.playOn"), { ok: t("act.playOn"), cancel: t("act.cancel") }))) {
       return;
     }

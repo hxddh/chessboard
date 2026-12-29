@@ -18,6 +18,7 @@ import { launchBrowser, ENGINE } from "./e2e-browser.mjs";
 import { compileModuleSync } from "./bundle.mjs";
 import vm from "vm";
 import { seedLibrary } from "./lib/library-view.mjs";
+import { press } from "./lib/press.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, "..", "src", "web");
@@ -295,7 +296,7 @@ await scenario("复盘里选对手接着下，再来一盘换边，记连战", a
   await page.keyboard.press("ArrowLeft"); await page.keyboard.press("ArrowLeft");
   await until(() => page.isVisible("#play-from"));
   assert(await page.isVisible("#play-from"), "看着过去的一步时，有「选对手接着下」");
-  await page.click("#play-from");
+  await press(page, "play-from");
   await page.waitForSelector("#ng-start", { state: "visible" });
   const d = await dialog(page);
   assert(d && d.board && /第 3 回合/.test(d.h), "对话框写着从第 3 回合接着下", d);
@@ -375,7 +376,7 @@ await scenario("将杀那一步写进终局的话", async () => {
 });
 
 await scenario("「我的」：四张终局棋盘和三个指标", async () => {
-  for (const [langId, vp] of [["zh-CN", { width: 1440, height: 900 }], ["en", { width: 600, height: 900 }], ["ja", { width: 600, height: 900 }]]) {
+  for (const [langId, vp] of [["zh-CN", { width: 1440, height: 900 }], ["en", { width: 1200, height: 900 }], ["en", { width: 600, height: 900 }], ["ja", { width: 600, height: 900 }]]) {
     const { ctx, page, errs } = await open({ view: "me", langId }, { keys: { "chess.stats": STATS }, vp });
     await until(() => page.evaluate(() => document.querySelectorAll("#hist-body .hc svg").length === 4));
     const r = await page.evaluate(() => {

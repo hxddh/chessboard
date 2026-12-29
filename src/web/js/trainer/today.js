@@ -90,7 +90,7 @@ export function createTodayUI(d) {
     return COACH.real;
   }
   /** 25.4: the review toast's line on the first game and the fifth (trainer/coach.js). */
-  const earlyNote = () => (coach() ? COACH.real.earlyNote() : "");
+  const earlyNote = (leanOnly) => (coach() ? COACH.real.earlyNote(leanOnly) : "");
   /** This week's items with their progress, or none before the chunk. */
   const focusItems = () => (coach() ? COACH.real.focusNow().items : []);
 

@@ -32,6 +32,7 @@ import http from "http";
 import path from "path";
 import { fileURLToPath } from "url";
 import { launchBrowser, ENGINE } from "./e2e-browser.mjs";
+import { press } from "./lib/press.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, "..", "src", "web");
@@ -135,7 +136,7 @@ async function scholarVsEngine(page) {
 async function analysed(page) {
   await play(page, SCHOLAR);
   await stubEngine(page);
-  await page.click("#an-run");
+  await press(page, "an-run");
 }
 /** 9.0 S3: a segment of 训练, by its switch over the panel. */
 async function trainSeg(page, seg) {

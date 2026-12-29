@@ -79,12 +79,12 @@
              column is shut. They never move into each other's place: each has
              a column of its own (styles.css). -->
         <div class="acts" id="strip-tools" role="toolbar" aria-label="本局" data-i18n-aria="act.groupGame">
-          <button type="button" class="tool-btn" id="btn-hint" title="引擎提示 (H)" data-i18n-title="tip.hint" data-key="H"><span data-icon="lightbulb" aria-hidden="true"></span><span class="btn-label" id="btn-hint-label" data-i18n="chrome.hint">提示</span></button>
-          <button type="button" class="tool-btn" id="undo" title="悔棋 (Z)" data-i18n-title="tip.undo" data-key="Z"><span data-icon="undo-2" aria-hidden="true"></span><span class="btn-label" data-i18n="chrome.undo">悔棋</span></button>
+          <button type="button" class="tool-btn" id="btn-hint" title="引擎提示（H）" data-i18n-title="tip.hint" data-key="H"><span data-icon="lightbulb" aria-hidden="true"></span><span class="btn-label" id="btn-hint-label" data-i18n="chrome.hint">提示</span></button>
+          <button type="button" class="tool-btn" id="undo" title="悔棋（Z）" data-i18n-title="tip.undo" data-key="Z"><span data-icon="undo-2" aria-hidden="true"></span><span class="btn-label" data-i18n="chrome.undo">悔棋</span></button>
           <button type="button" class="tool-btn" id="btn-offerdraw" title="提议和棋(双人:双方确认;人机:引擎按局面判断)" data-i18n-title="tip.offerDraw"><span data-icon="handshake" aria-hidden="true"></span><span class="btn-label" data-i18n="act.offerDraw">提和</span></button>
           <button type="button" class="tool-btn" id="btn-claimdraw" title="三次重复或 50 回合无进展时可判和" data-i18n-title="tip.claimDraw"><span data-icon="scale" aria-hidden="true"></span><span class="btn-label" data-i18n="act.claimDraw">判和</span></button>
           <button type="button" class="tool-btn" id="btn-resign" title="认输并结束本局" data-i18n-title="tip.resign"><span data-icon="flag" aria-hidden="true"></span><span class="btn-label" data-i18n="act.resign">认输</span></button>
-          <button type="button" class="icon-btn" id="toggle-panel" title="侧栏 (P)" data-i18n-title="tip.panel.toggle" data-key="P" aria-label="侧栏" data-i18n-aria="aria.panel"><span data-icon="menu" aria-hidden="true"></span></button>
+          <button type="button" class="icon-btn" id="toggle-panel" title="侧栏（P）" data-i18n-title="tip.panel.toggle" data-key="P" aria-label="侧栏" data-i18n-aria="aria.panel"><span data-icon="menu" aria-hidden="true"></span></button>
         </div>
         <canvas id="board" width="900" height="900" aria-label="棋盘" data-i18n-aria="aria.board"></canvas>
         <!-- coordinates live on the frame, not on a1/h1 where they sat on top
@@ -123,7 +123,7 @@
           <span class="go-mark num" id="go-mark"></span>
           <div class="go-txt">
             <p class="go-result" id="go-result"></p>
-            <p class="go-sub"><span class="go-reason" id="go-reason"></span><span class="go-rating num" id="go-rating" hidden></span></p>
+            <p class="go-sub"><span class="go-reason" id="go-reason"></span></p>
             <!-- v8-0-plan B4: the persona's line (the wide column shows it;
                  the bar carries it as its tooltip) -->
             <p class="go-say" id="go-say" hidden></p>
@@ -203,7 +203,7 @@
         <div class="side-h-row">
           <!-- 9.0 S3: the switch over the panel names the segment; the
                heading is kept for a screen reader -->
-          <h2 class="side-h sr-only" data-i18n="side.learn">教学</h2>
+          <h2 class="side-h sr-only" data-i18n="side.learn">课程</h2>
           <span class="side-h-meta num" id="learn-progress" title="已完成的课数" data-i18n-title="learn.doneOf">0/0</span>
         </div>
         <!-- 9.0 S3: 名局 is one list of the forty, read or guessed — a switch,
@@ -232,9 +232,9 @@
           <div class="lesson-list" id="lesson-list" aria-label="课程列表" data-i18n-aria="aria.lessonList"></div>
         </details>
         <div class="lesson-controls fit-row fit-fill">
-          <button type="button" class="tool-btn" id="lesson-restart" title="重来本课任务 （R）" data-i18n-title="tip.lesson.restart" data-i18n="act.restart">重来</button>
+          <button type="button" class="tool-btn" id="lesson-restart" title="重来本课任务（R）" data-i18n-title="tip.lesson.restart" data-i18n="act.restart">重来</button>
           <button type="button" class="tool-btn" id="lesson-demo" title="看本任务的正解演示（看过的这一课先不打 ✓）" data-i18n-title="tip.lesson.demo" data-i18n="act.demo">演示</button>
-          <button type="button" class="tool-btn" id="lesson-practice" data-i18n="act.practice" title="用同一母题的题目接着练" data-i18n-title="tip.lesson.practice">接着练</button>
+          <button type="button" class="tool-btn" id="lesson-practice" data-i18n="act.practice" title="去做同一母题的谜题，课上只练了一次" data-i18n-title="tip.lesson.practice">接着练</button>
           <button type="button" class="tool-btn" id="lesson-next" data-i18n="act.next" title="进入下一课" data-i18n-title="tip.lesson.next">下一课</button>
         </div>
       </section>
@@ -289,7 +289,10 @@
             <button type="button" data-side="b" title="执黑照谱应,白方谱着自动走出" data-i18n-title="tip.opSide.b" data-i18n="color.black">执黑</button>
           </div>
         </div>
+        <!-- 42.0: the course's heading — which one, small, over what it asks (trainer/puzzles.js goalHead) -->
+        <span class="lt-lead num" id="puzzle-eye" hidden></span>
         <div class="lesson-task pz-group" id="puzzle-task"></div>
+        <p class="lt-sub" id="puzzle-sub" hidden></p>
         <!-- 14.0 A3: 背开局's line — how far, and the moves made (trainer/puzzles.js paintDrill) -->
         <p class="hint num pz-drill" id="pz-drill" hidden></p>
         <div class="pz-fb" id="puzzle-feedback" role="status" aria-live="polite" hidden>
@@ -392,13 +395,13 @@
             <button type="button" class="tool-txt" id="pz-themes-open" title="全部主题，各有多少题、你做过几道、你在这个主题上的谜题等级分" data-i18n-title="tip.theme.browse" data-i18n="theme.browse">按主题细分</button>
           </div>
           <details class="reading-index pz-group" id="pz-list-fold">
-            <summary class="setting-summary"><h2 class="side-h" data-i18n="side.puzzleList">题目列表</h2></summary>
-            <div class="lesson-list" id="puzzle-list" aria-label="题目列表" data-i18n-aria="aria.puzzleList"></div>
+            <summary class="setting-summary"><h2 class="side-h" data-i18n="side.puzzleList">谜题列表</h2></summary>
+            <div class="lesson-list" id="puzzle-list" aria-label="谜题列表" data-i18n-aria="aria.puzzleList"></div>
           </details>
         </details>
         <div class="lesson-controls fit-row fit-fill">
-          <button type="button" class="tool-btn" id="puzzle-retry" title="重新开始本题 (R)" data-i18n-title="tip.puzzle.retry" data-i18n="act.puzzleRetry">重来</button>
-          <button type="button" class="tool-btn" id="puzzle-next" title="下一道：先清欠的复习，再按你的水平出 (N)" data-i18n-title="tip.puzzle.next" data-i18n="act.puzzleNext">下一题</button>
+          <button type="button" class="tool-btn" id="puzzle-retry" title="重新开始本题（R）" data-i18n-title="tip.puzzle.retry" data-i18n="act.puzzleRetry">重来</button>
+          <button type="button" class="tool-btn" id="puzzle-next" title="下一道：先清欠的复习，再按你的水平出（N）" data-i18n-title="tip.puzzle.next" data-i18n="act.puzzleNext">下一题</button>
           <button type="button" class="tool-btn" id="puzzle-playon" hidden title="从这个局面接着下，对手自己选" data-i18n-title="tip.playOn" data-i18n="act.playOn">接实战</button>
           <button type="button" class="tool-btn" id="puzzle-source" hidden title="打开这道题挖出来的那一局，停在那一手" data-i18n-title="tip.drillSource" data-i18n="act.drillSource">看那局棋</button>
         </div>
@@ -491,6 +494,8 @@
             <summary data-i18n="rv.full">完整报告</summary>
             <!-- 7.7 §5: one card. The two accuracies are the headline, once —
                  they used to be a line above the report and a row inside it. -->
+            <!-- 42.0: your level after this game and the match so far; on the result page they stood between the result and the moves -->
+            <p class="rv-rate num" id="go-rating" hidden></p>
             <div class="report-card" id="report-card" hidden>
               <div class="acc-hero" id="acc-line" hidden title="按每一步的胜率变化换算，与在线平台的「准确率」同一口径" data-i18n-title="tip.accuracy"></div>
               <div class="review" id="review-body" hidden></div>
@@ -567,10 +572,10 @@
              the game reached the move being played. A key that leads nowhere
              is drawn disabled now, in its place. -->
         <div class="replay-bar" id="replay-seg">
-          <button type="button" id="rep-start" title="开局 (Home)" data-i18n-title="tip.replay.start" data-key="Home"><span data-icon="chevrons-left" aria-hidden="true"></span></button>
-          <button type="button" id="rep-prev" title="上一着 (←)" data-i18n-title="tip.replay.prev" data-key="←"><span data-icon="chevron-left" aria-hidden="true"></span></button>
-          <button type="button" id="rep-next" title="下一着 (→)" data-i18n-title="tip.replay.next" data-key="→"><span data-icon="chevron-right" aria-hidden="true"></span></button>
-          <button type="button" id="rep-end" title="终局 (End)" data-i18n-title="tip.replay.end" data-key="End"><span data-icon="chevrons-right" aria-hidden="true"></span></button>
+          <button type="button" id="rep-start" title="开局（Home）" data-i18n-title="tip.replay.start" data-key="Home"><span data-icon="chevrons-left" aria-hidden="true"></span></button>
+          <button type="button" id="rep-prev" title="上一着（←）" data-i18n-title="tip.replay.prev" data-key="←"><span data-icon="chevron-left" aria-hidden="true"></span></button>
+          <button type="button" id="rep-next" title="下一着（→）" data-i18n-title="tip.replay.next" data-key="→"><span data-icon="chevron-right" aria-hidden="true"></span></button>
+          <button type="button" id="rep-end" title="终局（End）" data-i18n-title="tip.replay.end" data-key="End"><span data-icon="chevrons-right" aria-hidden="true"></span></button>
         </div>
         <!-- 6.0: the line the notation is following is a variation. Shown
              only then — on the mainline there is nothing to go back to
@@ -664,7 +669,7 @@
                  the board — this UI's word for "the thing to press here" spent
                  on the one action you never want mid-game. It is a way for this
                  game to end, so it stands with the other three. -->
-            <button type="button" class="act-btn" id="btn-new" title="新对局 （N）" data-i18n-title="tip.newGame" data-key="N" data-i18n="chrome.new">新对局</button>
+            <button type="button" class="act-btn" id="btn-new" title="新对局（N）" data-i18n-title="tip.newGame" data-key="N" data-i18n="chrome.new">新对局</button>
           </div>
         </div>
         <!-- 7.9 §1d: each icon carries its name under it once the panel is
@@ -682,12 +687,21 @@
         <div class="link-row fit-row" id="more-row" hidden>
           <!-- 9.0 S2: five places on the row; the rest are here -->
           <!-- 15.0 S2: mid-game the file tools leave the tool row; here they are words -->
-          <button type="button" class="act-btn" id="more-pgn-copy" data-i18n="act.copyPgn" hidden>复制 PGN</button>
-          <button type="button" class="act-btn" id="more-pgn-download" data-i18n="pal.exportPgn" hidden>导出 PGN</button>
+          <!-- 42.0: after a game of yours, what the page no longer lays out (tool-menu.js) -->
+          <button type="button" class="act-btn" id="more-btn-new" data-i18n="chrome.new" hidden>新对局</button>
+          <button type="button" class="act-btn" id="more-retry-here" data-i18n="act.retryHere" hidden>从这里续下</button>
+          <button type="button" class="act-btn" id="more-play-from" data-i18n="act.playFrom" hidden>选对手接着下</button>
+          <button type="button" class="act-btn" id="more-an-run" hidden></button>
+          <button type="button" class="act-btn" id="more-an-deep" data-i18n="act.deep" hidden>精细复盘</button>
+          <button type="button" class="act-btn" id="more-opt-live" aria-pressed="false" data-i18n="act.live" hidden>实时引擎</button>
+          <button type="button" class="act-btn" id="more-opt-engine-arrows" aria-pressed="false" data-i18n="act.arrows" hidden>箭头</button>
+          <hr id="more-sep" hidden>
           <button type="button" class="act-btn" id="more-explorer-open" data-i18n="xp.title" hidden>开局浏览器</button>
+          <button type="button" class="act-btn" id="more-pgn-copy" data-i18n="act.copyPgn" hidden>复制棋谱</button>
+          <button type="button" class="act-btn" id="more-pgn-download" data-i18n="pal.exportPgn" hidden>导出 PGN</button>
           <button type="button" class="act-btn" id="editor-open" title="摆出任意局面再开始对局" data-i18n-title="tip.editor.open" data-i18n="act.editorLong">编辑局面</button>
           <button type="button" class="act-btn" id="report-export" title="把复盘结论存成一张图" data-i18n-title="tip.reportExport" data-i18n="act.reportExport">导出复盘图</button>
-          <button type="button" class="act-btn" id="report-md" title="把复盘存成 Markdown：结论、每步评分、错着原因与训练棋谱" data-i18n-title="tip.reportMd" data-i18n="act.reportMd">导出复盘文字</button>
+          <button type="button" class="act-btn" id="report-md" title="把复盘存成 Markdown：结论、每步评分、失着原因与训练棋谱" data-i18n-title="tip.reportMd" data-i18n="act.reportMd">导出复盘文字</button>
           <button type="button" class="act-btn" id="report-json" title="把复盘存成 JSON，供其他程序读取" data-i18n-title="tip.reportJson" data-i18n="act.reportJson">导出复盘数据</button>
           <button type="button" class="act-btn" id="pgn-paste" title="从剪贴板粘贴 PGN" data-i18n-title="tip.pgn.paste" data-i18n="act.paste">粘贴</button>
           <button type="button" class="act-btn" id="pgn-open" title="打开 PGN 文件到棋盘，不放进棋谱库(也可直接拖入窗口)" data-i18n-title="tip.pgn.open" data-i18n="act.openBoard">打开到棋盘</button>
@@ -757,6 +771,7 @@
         <section class="today-block" id="today-focus-sec" aria-labelledby="today-focus-h" hidden>
           <h2 class="side-h" id="today-focus-h" data-i18n="focus.h">本周重点</h2>
           <ol class="daily-plan today-focus" id="today-focus"></ol>
+          <p class="hint today-focus-note" id="today-focus-note" hidden></p>
         </section>
         <section class="today-block" aria-labelledby="today-cont-h">
           <h2 class="side-h" id="today-cont-h" data-i18n="today.continue">继续</h2>
@@ -972,14 +987,19 @@
                 <button type="button" class="act-btn" id="alldata-export" data-i18n="act.allExport" title="把本机全部数据（对局、存档槽、设置、战绩、学习数据）存成一个文件" data-i18n-title="tip.allData.export">导出全部数据</button>
                 <button type="button" class="act-btn" id="learning-export" data-i18n="act.learningExport" title="把错题本、复习队列、课程进度和战绩存成一个文件" data-i18n-title="tip.learning.export">只导出学习进度</button>
                 <button type="button" class="act-btn" id="backup-import" data-i18n="act.backupImport" title="选一个导出的文件：学习进度会合并进来，全部数据会整个替换本机数据（替换前先问你）" data-i18n-title="tip.backup.import">导入…</button>
-                <button type="button" class="act-btn" id="about-open" data-i18n="act.about" title="版本、许可与致谢" data-i18n-title="tip.about">关于</button>
               </div>
               <p class="hint" id="alldata-status" role="status" aria-live="polite"></p>
+            </section>
+            <!-- 42.0: it stood among the four keys of 备份与迁移; one key needs no heading -->
+            <section class="set-sec">
+              <div class="link-row fit-row">
+                <button type="button" class="act-btn" id="about-open" data-i18n="act.about" title="版本、许可与致谢" data-i18n-title="tip.about">关于</button>
+              </div>
             </section>
             <section class="set-sec">
               <h2 class="side-h" data-i18n="side.danger">清除数据</h2>
               <div class="link-row fit-row">
-                <button type="button" class="act-btn danger" id="learn-reset" data-i18n="act.clearLearn" title="清空教学进度,从第一课重新开始" data-i18n-title="tip.learn.reset">清除教学进度</button>
+                <button type="button" class="act-btn danger" id="learn-reset" data-i18n="act.clearLearn" title="清空课程进度，从第一课重新开始" data-i18n-title="tip.learn.reset">清除课程进度</button>
                 <button type="button" class="act-btn danger" id="stats-clear" data-i18n="act.clearStats">清除统计与历史</button>
                 <button type="button" class="act-btn danger" id="clear-save" data-i18n="act.clearSave">清除全部存档</button>
               </div>
@@ -1029,7 +1049,6 @@
               <h2 class="side-h" data-i18n="me.gameRating">对局等级分</h2>
               <span class="side-h-meta num" id="me-rating-meta"></span>
             </div>
-            <p class="hint" id="me-scale" hidden></p>
             <canvas id="me-rating" hidden aria-label="对局等级分走势" data-i18n-aria="aria.gameRating"></canvas>
             </div>
             <div class="me-rate">
@@ -1185,10 +1204,10 @@
       <div class="promo-modal" id="promo-box">
         <h3 id="promo-title" class="sr-only" data-i18n="promo.title">升变为</h3>
         <div class="promo-row">
-          <button type="button" data-p="q" title="升变为后 (Q)" data-i18n-title="tip.promote.q"><img class="promo-piece" alt=""><span class="sr-only" data-i18n="piece.q">后</span></button>
-          <button type="button" data-p="r" title="升变为车 (R)" data-i18n-title="tip.promote.r"><img class="promo-piece" alt=""><span class="sr-only" data-i18n="piece.r">车</span></button>
-          <button type="button" data-p="b" title="升变为象 (B)" data-i18n-title="tip.promote.b"><img class="promo-piece" alt=""><span class="sr-only" data-i18n="piece.b">象</span></button>
-          <button type="button" data-p="n" title="升变为马 (N)" data-i18n-title="tip.promote.n"><img class="promo-piece" alt=""><span class="sr-only" data-i18n="piece.n">马</span></button>
+          <button type="button" data-p="q" title="升变为后（Q）" data-i18n-title="tip.promote.q"><img class="promo-piece" alt=""><span class="sr-only" data-i18n="piece.q">后</span></button>
+          <button type="button" data-p="r" title="升变为车（R）" data-i18n-title="tip.promote.r"><img class="promo-piece" alt=""><span class="sr-only" data-i18n="piece.r">车</span></button>
+          <button type="button" data-p="b" title="升变为象（B）" data-i18n-title="tip.promote.b"><img class="promo-piece" alt=""><span class="sr-only" data-i18n="piece.b">象</span></button>
+          <button type="button" data-p="n" title="升变为马（N）" data-i18n-title="tip.promote.n"><img class="promo-piece" alt=""><span class="sr-only" data-i18n="piece.n">马</span></button>
         </div>
       </div>
     </div>
@@ -1215,7 +1234,7 @@
          starting a theme closes it onto the board. -->
     <div class="modal-bg page-sheet" id="theme-modal" role="dialog" aria-labelledby="theme-modal-title">
       <div class="modal wide">
-        <h3 id="theme-modal-title" data-i18n="theme.title">题目主题</h3>
+        <h3 id="theme-modal-title" data-i18n="theme.title">谜题主题</h3>
         <div class="hist-filters">
           <input type="search" id="theme-search" class="text-input" spellcheck="false" placeholder="搜索主题" data-i18n-placeholder="theme.search" aria-label="搜索主题" data-i18n-aria="theme.search" />
           <span class="setting-k" id="theme-prog-k" data-i18n="theme.byProgress">按进度筛选</span>
@@ -1299,7 +1318,7 @@
         <div class="pick-list" id="lib-list"></div>
         <button type="button" class="act-btn" id="lib-more" hidden></button>
         <p class="hint" id="lib-list-count" hidden></p>
-        <p class="hint" data-i18n="lib.listHint">点一局载入棋盘 —— 复盘结果一起带过去，引擎不会重跑一遍。</p>
+        <p class="hint" data-i18n="lib.listHint">点一局载入棋盘，复盘结果一起带过去，引擎不会重跑一遍。</p>
         <div class="close-row split">
           <span class="btn-pair">
             <button type="button" class="act-btn" id="lib-export" data-i18n="lib.exportPgn">导出 PGN</button>

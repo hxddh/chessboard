@@ -89,6 +89,7 @@ import { GAMES } from "./fixtures/corpus.mjs";
 import { read as readMeasured, record, RECORDING } from "./measurements.mjs";
 import { loadAppModules } from "./lib/app-module.mjs";
 import { makeScenarioGate } from "./e2e-shard.mjs";
+import { press } from "./lib/press.mjs";
 
 // 9.0 M2: the mistakes list is in the review's second layer, 「完整报告」,
 // which starts folded
@@ -302,7 +303,7 @@ async function setLive(page, on = true) {
   if (from !== "play") await page.click('#rail button[data-view="play"]');
   // during an engine game the review's group waits behind its 复盘 key (7.7 §3)
   if (!(await page.isVisible("#opt-live")) && (await page.isVisible("#review-open"))) await page.click("#review-open");
-  if ((await page.getAttribute("#opt-live", "aria-pressed")) !== String(on)) await page.click("#opt-live");
+  if ((await page.getAttribute("#opt-live", "aria-pressed")) !== String(on)) await press(page, "opt-live");
   const pressed = await page.getAttribute("#opt-live", "aria-pressed");
   if (from !== "play") await page.click(`#rail button[data-view="${from}"]`);
   await page.waitForTimeout(200);
@@ -311,7 +312,7 @@ async function setLive(page, on = true) {
 
 /** 9.0 S2: 精析 is in 分析's ⋯ menu (details#an-more): open it first. */
 async function showDeep(page) {
-  if (!(await page.evaluate(() => document.getElementById("an-more").open))) await page.click("#an-more > summary");
+  if ((await page.isVisible("#an-more")) && !(await page.evaluate(() => document.getElementById("an-more").open))) await page.click("#an-more > summary");
 }
 
 /** 分析 is running: its button has become the stop control. */
@@ -550,7 +551,7 @@ await scenario("报告卡晚到", async () => {
   await page.route(/chunk-reportcard\.js/, async (route) => { held.asked++; await new Promise((r) => { held.go = r; }); await route.continue(); });
   await openPgn(page, TRAP);
   assert(held.asked === 0, "报告卡晚到：没分析就不去取报告卡", held.asked);
-  await page.click("#an-run");
+  await press(page, "an-run");
   assert(await until(() => held.asked, 3000, 50) && await anBusy(page), "报告卡晚到：分析一开始就去取，不等它结束", held.asked);
   await until(async () => !(await anBusy(page)), 60000);
   const before = (await readAn(page)).acc;
@@ -788,7 +789,7 @@ await scenario("分析中锁棋谱", async () => {
   const { ctx, page, errs } = await openPage({ mode: "pvp" });
   await openPgn(page, TRAP);
   const busy = () => page.evaluate(() => /停/.test(document.getElementById("an-run").textContent || ""));
-  await page.click("#an-run");
+  await press(page, "an-run");
   await until(busy, 3000, 50);
   await until(async () => !(await busy()), 60000);
   await neither(page, 6000);
@@ -804,7 +805,7 @@ await scenario("分析中锁棋谱", async () => {
   const before = await state();
   const kDeep = await page.evaluate(() => window.__toasts.length);
   await showDeep(page);
-  await page.click("#an-deep");
+  await press(page, "an-deep");
   await until(busy, 3000, 50);
   // a couple of plies in, like the 7.5 walkthrough's 「停止 3/7」
   await until(() => page.evaluate(() => /停止 [3-9]/.test(document.getElementById("an-run").textContent || "")), 20000, 50);
@@ -1049,7 +1050,7 @@ await scenario("多主变", async () => {
   assert(live.length === 1, "多主变：持续分析时棋盘上有第一条线的引擎箭头", JSON.stringify(live));
   // 「显示引擎箭头」 off: no engine arrow at all
   // 30.0 心智减法: the toggle is the review toolbar's 箭头, beside 实时引擎
-  await page.click("#review-actions #opt-engine-arrows");
+  await press(page, "opt-engine-arrows");
   await page.waitForTimeout(300);
   const offArrows = await page.evaluate(() => window.__chess.shapes().arrows.filter((a) => a.color === "E" || a.color === "e"));
   assert(offArrows.length === 0, "多主变：关掉「显示引擎箭头」，棋盘上就没有引擎箭头", JSON.stringify(offArrows));
@@ -1618,6 +1619,16 @@ await scenario("自动复盘", async () => {
   const lastRec = (page) => page.evaluate(() => { const s = JSON.parse(localStorage.getItem("chess.stats") || "null"); return s && s.games.length ? s.games[s.games.length - 1] : null; });
   const busy = (page) => page.evaluate(() => /停/.test(document.getElementById("an-run").textContent || ""));
   {
+    // 42.0: nobody is at the board to read the bar: the toast says it
+    const { ctx, page, errs } = await openPage({ mode: "ai", difficulty: "beginner", humanColor: "w" }, { "chess.save": scholarSave() });
+    await page.waitForTimeout(800);
+    await clickMove(page, "h5", "f7");
+    await page.click('#rail button[data-view="home"]');
+    const said = await until(() => page.evaluate(() => window.__toasts.find((x) => /复盘完成/.test(x)) || null), 30000);
+    assert(!!said && !errs.length, "42.0：复盘跑完时人在别的页，提示照说「复盘完成」（" + said + "）", errs.join(" / "));
+    await ctx.close();
+  }
+  {
     const { ctx, page, errs } = await openPage({ mode: "ai", difficulty: "beginner", humanColor: "w" }, { "chess.save": scholarSave() });
     await page.waitForTimeout(800);
     await clickMove(page, "h5", "f7"); // Qxf7#
@@ -1627,10 +1638,10 @@ await scenario("自动复盘", async () => {
       "27.0 §5.1：下完不按任何按钮，自动复盘把精准度和 mx（[半回合, 母题]，只记自己的 ? / ??）写进这局的记录", JSON.stringify(rec && { acc: rec.acc, mx: rec.mx }));
     await until(async () => !(await busy(page)), 10000);
     await page.waitForTimeout(300);
-    const bar = await page.evaluate(() => ({ reason: document.getElementById("go-reason").textContent, btn: !!document.getElementById("go-analyse").offsetParent,
+    const bar = await page.evaluate(() => ({ reason: document.getElementById("go-reason").textContent, btn: !!document.getElementById("go-analyse").offsetParent, label: document.getElementById("go-analyse").textContent.trim(),
       view: document.getElementById("eval-curve").getAttribute("aria-valuenow"), toasts: window.__toasts.slice() }));
-    assert(/复盘完成/.test(bar.reason) && bar.btn && bar.toasts.some((x) => /复盘完成/.test(x)),
-      "27.0 §5.1：结果出来时，终局条上写着复盘的结果，「复盘这局」还在（" + bar.reason + "）");
+    assert(/已复盘/.test(bar.reason) && bar.btn && bar.label === "完整报告" /* nothing to stop at in it; 「看复盘」 where there is */ && !bar.toasts.some((x) => /复盘完成/.test(x)), // 42.0: the bar says it, so no toast over it; from another page it is said (next)
+      "27.0 §5.1：结果出来时，终局条上写着「已复盘」，按钮成了「完整报告」（" + bar.reason + "）", JSON.stringify(bar));
     const go0 = await page.evaluate(() => window.__go);
     await page.click("#go-analyse");
     await page.waitForTimeout(800);
@@ -1845,7 +1856,7 @@ await scenario("中途换档", async () => {
   await resign(page);
   const two = await filedOf(page);
   assert(two.n === one.n + 1 && two.last.r === "loss" && two.last.diff === "beginner" && two.last.unrated === "changed" &&
-    !Number.isFinite(two.last.ra) && !!two.rating && Math.round(two.rating.r) === Math.round(one.rating.r) && two.rate === "连战 2 盘，0 ： 2",
+    !Number.isFinite(two.last.ra) && !!two.rating && Math.round(two.rating.r) === Math.round(one.rating.r) && two.rate === "连战 2 盘，0–2",
     "中途换档：下到一半换成满强度再认输 —— 记下这盘，但不计分（等级分不动，卡上没有分数，只有连战的比分）", JSON.stringify(two));
   assert(/^皮普：/.test(two.say), "中途换档：终局那句仍是这盘的对手（皮普）说的", two.say);
   // three: the binding survives a restart — 新手's reply, restart, 满强度, resign
@@ -2423,7 +2434,7 @@ await scenario("一件事", async () => {
   assert(/^走到这里，你丢了 后/.test(told || ""), "一件事：「看对方怎么走」走完，说出丢了什么（" + told + "）");
   await page.keyboard.press("Escape");
   await page.waitForTimeout(300);
-  await page.evaluate(() => { const b = [...document.querySelectorAll("#rv-km button")].find((x) => x.textContent.trim() === "再试一次"); if (b) b.click(); });
+  await page.click('#rv-km [data-act="retry"]'); // (its word depends on whether it was asked before)
   await page.waitForTimeout(500);
   await clickMove(page, "g5", "f6");
   const later = await until(() => page.evaluate(() => /隔几天会再问你一次/.test(document.body.innerText)), 15000);
@@ -2479,7 +2490,7 @@ await scenario("导入的棋", async () => {
   await page.reload(); await page.waitForTimeout(1500);
   if ((await page.getAttribute("#app", "data-view")) !== "play") await page.click('#rail button[data-view="play"]');
   const back = await until(() => page.evaluate(() => { const d = document.getElementById("sec-moves").dataset; return d.lesson || d.card || null; }), 15000);
-  assert(back === "1", "导入的棋：答过「都不是」，重开应用不再问", back);
+  assert(back === "1" || back === "here", "导入的棋：答过「都不是」，重开应用不再问", back);
   assert(!errs.length, "导入的棋：页面没有报错", errs.join(" / "));
   await ctx.close();
 });

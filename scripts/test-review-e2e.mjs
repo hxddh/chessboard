@@ -30,6 +30,7 @@ import { settle } from "./lib/settle.mjs";
 import { OPERA, playOpera, analyseOpera, scriptOpera, neither } from "./lib/opera-fixture.mjs";
 import { Chess } from "../src/web/js/chess.js";
 import { ChessReview } from "../src/web/js/review.js";
+import { press } from "./lib/press.mjs";
 
 /** 34.0: a game you sat in opens on its short lesson; the whole report is behind 看完整报告. */
 async function toReport(pg) {
@@ -79,7 +80,7 @@ async function setLive(pg, on) {
   // during an engine game the review's group waits behind its 复盘 key (7.7 §3)
   if (!(await pg.isVisible("#opt-live")) && (await pg.isVisible("#review-open"))) { await pg.click("#review-open"); await settle(pg); }
   const now = await pg.getAttribute("#opt-live", "aria-pressed");
-  if ((now === "true") !== on) await pg.click("#review-actions #opt-live");
+  if ((now === "true") !== on) await press(pg, "opt-live");
   await settle(pg);
 }
 /**
@@ -103,8 +104,8 @@ async function toGuessList(pg) {
 }
 /** 9.0 S2: 精析 is in 分析's ⋯ menu (details#an-more). */
 async function clickDeep(pg) {
-  if (!(await pg.$eval("#an-more", (d) => d.open))) await pg.click("#an-more > summary");
-  await pg.click("#an-deep");
+  if ((await pg.isVisible("#an-more")) && !(await pg.$eval("#an-more", (d) => d.open))) await pg.click("#an-more > summary");
+  await press(pg, "an-deep");
 }
 const assert = (cond, msg) => {
   if (cond) console.log("ok:", msg);
@@ -171,7 +172,7 @@ await page.evaluate(() => {
     return { cp: turn === "w" ? cpWhite : -cpWhite, mate: null, turn, best: "d1h5", pv: ["d1h5"] };
   };
 });
-await page.click("#an-run");
+await press(page, "an-run");
 await page.waitForTimeout(2500);
 
 const end = await bar();
@@ -373,7 +374,7 @@ assert(start.text !== end.text, "the bar reads the position the board is standin
       return { cp: turn === "w" ? w : -w, mate: null, turn, best: "d1h5", pv: ["d1h5"] };
     };
   });
-  await page.click("#an-run");
+  await press(page, "an-run");
   await page.waitForTimeout(2500);
   // to the latest move: at ply 0 there is deliberately no current cell (the
   // list scrolls to the top instead), so "which move is boxed" is only a
@@ -714,7 +715,7 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
         lines: [line(60, "e2e4"), line(20, "d2d4"), line(-10, "g1f3")] };
     };
   });
-  await pg.click("#an-run");
+  await press(pg, "an-run");
   await pg.waitForTimeout(2500);
   assert((await pg.evaluate(() => window.__mpv.every((n) => n === 3) && window.__mpv.length > 0)),
     "设置里的 3 到了引擎手上,每一个局面都问了三条线 (" +
@@ -993,7 +994,7 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
       };
     });
     await neither(pgC, 1500); // the second page has the first one's review of this game
-    await pgC.click("#an-run");
+    await press(pgC, "an-run");
     await neither(pgC, 20000);
     await pgC.waitForTimeout(1000);
     await pgC.click("#rep-start");
@@ -1065,7 +1066,7 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
         return { cp: turn === "w" ? cp : -cp, mate: null, turn, best: "e2e4", pv: ["e2e4"] };
       };
     });
-    await pgC.click("#an-run");
+    await press(pgC, "an-run");
     await pgC.waitForTimeout(4000);
     await neither(pgC, 8000);
     const g = await pgC.evaluate(() => {
@@ -1250,7 +1251,7 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
         pv: start ? ["e2e4", "e7e5", "g1f3", "b8c6", "f1c4"] : [] };
     };
   });
-  await pgH.click("#an-run");
+  await press(pgH, "an-run");
   await pgH.waitForTimeout(1500);
   await pgH.click("#rep-start");
   await pgH.waitForTimeout(300);
@@ -1276,7 +1277,7 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
   // --- (c) 7.8 §2：持续分析的着法也是按钮了。引擎每 30ms 换一次主变，按住
   // 第 1 条线的第 2 步 600ms：那颗按钮不许被换掉、改写或挪动，松开钉住那条线
   if (await pgH.evaluate(() => /停止/.test(document.getElementById("an-run").textContent))) {
-    await pgH.click("#an-run");
+    await press(pgH, "an-run");
     await pgH.waitForTimeout(1500);
   }
   await pgH.evaluate(() => {
@@ -1464,7 +1465,7 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
     return { label: document.querySelector("#rv-full > summary").textContent.trim(), card: document.getElementById("report-card").checkVisibility(),
       nums: [...document.querySelectorAll("#acc-line .acc-num")].map((e) => e.textContent), rows };
   });
-  assert(top.label === "完整报告" && top.card, "M2：点「完整报告」展开，精准度与分级计数就在里面（" + top.label + "）");
+  assert(top.label === "全部数据" && top.card, "M2：点「全部数据」展开，精准度与分级计数就在里面（" + top.label + "）");
   // 27.0 (review-26.0 §5.5): one language — no centipawn 平均失分 row beside the accuracy
   assert(!top.rows.some((r) => /失分|厘兵/.test(r.k)) && !/失分|厘兵/.test(await pg.evaluate(() => document.getElementById("rv-full").textContent)),
     "27.0 §5.5：完整报告里没有「平均失分」（厘兵）这一行 —— " + top.rows.map((r) => r.k).join(" / "));
@@ -1848,7 +1849,10 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
   {
     await goto(10);
     const r = await pg.evaluate(() => {
-      const b = document.getElementById("retry-here");
+      // 42.0: a finished game of yours has it in the moves' ⋯ menu, open here
+      const own = document.getElementById("retry-here");
+      if (!own.offsetParent && document.getElementById("more-row").hidden) document.getElementById("more-tools").click();
+      const b = own.offsetParent ? own : document.getElementById("more-retry-here");
       const tries = [...document.querySelectorAll("button")].filter((x) => x.offsetParent && /再试一次/.test(x.textContent));
       const rb = b.getBoundingClientRect();
       const gap = Math.min(...tries.map((x) => Math.abs(x.getBoundingClientRect().top - rb.top)));
@@ -1955,7 +1959,7 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
   await analyseOpera(pg);
   await toReport(pg);
   const s = await pg.evaluate(() => { const e = document.getElementById("rv-summary"); return e && !e.hidden ? e.textContent : null; });
-  assert(!!s && /^莉娜 · 你认输时胜率还有 \d+% —— 这盘本来还能下下去。$/.test(s), "14.0 B：领先时认输的那局，总结说的是认输（「" + s + "」）");
+  assert(!!s && /^(莉娜[：·] ?)?你认输时胜率还有 \d+%，这盘还能接着下。$/.test(s), "14.0 B：领先时认输的那局，总结说的是认输（「" + s + "」）");
   // and the key moments lead with yours: you are White here
   const first = await pg.evaluate(() => { const c = document.querySelector("#rv-km .km-card .km-what"); return c ? c.textContent : ""; });
   assert(/^白方/.test(first), "14.0 B：关键时刻的第一张卡是你（白方）的", first);
@@ -2005,7 +2009,7 @@ assert(errs.length === 0, "no JS exception through analysis and replay — " + e
   await analyseOpera(pg);
   await toReport(pg);
   const s = await pg.evaluate(() => { const e = document.getElementById("rv-summary"); return e && !e.hidden ? e.textContent : null; });
-  assert(!!s && /^莉娜：这盘最要紧的是第 9 步——你的胜率从 \d+% 掉到 \d+%。$/.test(s),
+  assert(!!s && /^莉娜：这盘最要紧的是第 9 步，你的胜率从 \d+% 掉到 \d+%。$/.test(s),
     "M2：人机对局的总结是对手说的，讲你掉得最多的那一步（「" + s + "」）");
   // 19.0 T2: against the engine the key moments are yours only (you are Black)
   {

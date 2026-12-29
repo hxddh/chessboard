@@ -96,7 +96,6 @@ export function createCoach(d) {
   const earlyNow = () => Focus.early(analysedAll(), store.session.mines, LIB_MIN_GAMES);
   /** The early row's second line: how many of the drills are due today (W2). */
   function earlyWhy(e) {
-    if (!e.mines) return t("early.why.clean");
     const due = minesDue();
     return due >= e.mines ? t("early.why.mines") : due ? tf("early.why.due", [due]) : t("early.why.later");
   }
@@ -105,8 +104,9 @@ export function createCoach(d) {
    * the loop made visible on day one: the drills are queued for today, and
    * at five a first lean, said to be a thin sample.
    */
-  function earlyNote() {
+  function earlyNote(leanOnly) {
     const e = earlyNow();
+    if (e.games === 1 && leanOnly) return ""; // 42.0: the lesson on the board says when its own drill is due
     if (e.games === 1) return e.mines ? earlyWhy(e) : "";
     if (e.games === Focus.EARLY_LEAN && e.lean) return tf("early.lean", [t("motif." + e.lean), e.games, LIB_MIN_GAMES]);
     return "";
@@ -214,17 +214,18 @@ export function createCoach(d) {
     // the drills it banked, a first lean from the fifth, then what is still wanted
     const e = f.items.length ? null : earlyNow();
     const rows = f.items.length ? f.items : !e.games ? [] : [
-      { kind: "early", n: e.mines, why: earlyWhy(e) },
+      ...(e.mines ? [{ kind: "early", n: e.mines, why: earlyWhy(e) }] : []),
       ...(e.lean ? [{ kind: "lean", motif: e.lean, n: e.leanN }] : []),
-      ...(e.need ? [{ kind: "need", n: e.need, have: e.games }] : []),
     ];
-    sec.hidden = !rows.length;
-    // the outcome, a line under the list (made here)
-    let note = el("today-focus-note");
-    if (!note) { note = document.createElement("p"); note.id = "today-focus-note"; note.className = "hint today-focus-note"; ol.after(note); }
+    // 42.0: what is still wanted is one sentence, not a third step to press
+    const need = e && e.games && e.need ? tf("focus.need", [e.need, e.games + "/" + LIB_MIN_GAMES]) : "";
+    sec.hidden = !rows.length && !need;
+    ol.hidden = !rows.length;
+    // the outcome, a line under the list
+    const note = el("today-focus-note");
     const said = f.items.length ? outcome(f.items) : "";
     // 32.0: the week in one sentence, first, better or worse alike
-    const lines = weekLine().concat(said ? [said] : []).concat(f.items.length ? trendLines(f.items, said) : []);
+    const lines = weekLine().concat(said ? [said] : []).concat(f.items.length ? trendLines(f.items, said) : []).concat(need || []);
     note.hidden = !lines.length;
     const nsig = JSON.stringify(lines);
     if (note.dataset.sig !== nsig) {
@@ -236,15 +237,14 @@ export function createCoach(d) {
     ol.dataset.sig = sig;
     ol.replaceChildren(...rows.map((it, i) => {
       const li = document.createElement("li");
-      const soft = it.kind === "need" || it.kind === "early" || it.kind === "lean";
+      const soft = it.kind === "early" || it.kind === "lean";
       const done = !soft && it.at >= it.n;
       li.className = "daily-step" + (done ? " done" : "");
       const row = document.createElement("button");
       row.type = "button";
       row.className = "daily-row";
       row.dataset.focus = String(i);
-      row.onclick = () => (it.kind === "need" ? Shell.go("me")   // 19.0 S1: the library is on 我的
-        : it.kind === "early" ? (it.n ? dailyJump({ kind: "review" }) : Shell.go("me"))
+      row.onclick = () => (it.kind === "early" ? dailyJump({ kind: "review" })
         : it.kind === "lean" ? dailyJump({ kind: "motif", motif: it.motif }) : focusJump(it));
       const dot = document.createElement("span");
       dot.className = "daily-dot";
@@ -255,12 +255,11 @@ export function createCoach(d) {
       txt.className = "daily-txt";
       const what = document.createElement("span");
       what.className = "daily-what";
-      what.textContent = it.kind === "need" ? tf("focus.need", [it.n]) : it.kind === "early" ? tf(it.n ? "early.mines" : "early.clean", [it.n])
+      what.textContent = it.kind === "early" ? tf("early.mines", [it.n])
         : it.kind === "lean" ? tf("early.leanRow", [t("motif." + it.motif)]) : focusLabel(it);
       const why = document.createElement("span");
       why.className = "daily-why";
-      why.textContent = it.kind === "need" ? tdot(t("focus.why.need"), it.have + "/" + LIB_MIN_GAMES)
-        : it.kind === "early" ? it.why
+      why.textContent = it.kind === "early" ? it.why
         : it.kind === "lean" ? tf("early.why.lean", [it.n]) : tdot(focusWhy(it), done ? t("focus.done") : it.at + "/" + it.n);
       txt.append(what, why);
       const arrow = document.createElement("span");

@@ -536,7 +536,7 @@ assert(R.summarizeWinPct([], [], "w") === null, "empty → null");
     ctx.setTimeout = ctx.setTimeout || setTimeout;
     const store = { session: { learnState: {}, learn: null, study: null }, game: { selection: null } };
     const noop = () => {};
-    const H = ctx.createGuess({ store, Review: R, Grade: G, Chess, CLASSICS: CL, classicText: () => ({}), carryToken: () => 0,
+    const H = ctx.createGuess({ store, Held: { back() {} }, Review: R, Grade: G, Chess, CLASSICS: CL, classicText: () => ({}), carryToken: () => 0,
       saveLearnState: noop, sync: noop, BoardView: { cancelAnim: noop }, animateReply: noop, moveSound: noop, clearSelection: noop, selectSquare: noop,
       scanBudget: () => 1, evalScalar: (r) => r.s, Engine: { analyze: async (fen) => ({ s: fen.split(" ")[0].split("/")[5] === "5P2" ? -600 : 30, pv: ["e7e5"] }) } });
     const ms = new Chess(); ms.load_pgn(CL[0].pgn); const mv = ms.history({ verbose: true });

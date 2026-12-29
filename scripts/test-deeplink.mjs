@@ -111,7 +111,7 @@ assert(r.ok && r.fen === "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1" && L.linkPgn(r).inclu
     game: { header: () => {}, pgn: () => cur.pgn() },
     gameLoad: (fen) => { cur = new Chess(fen); store.game.tree = {}; },
     gameLoadPgn: (text) => { cur = new Chess(); cur.load_pgn(text, { sloppy: true }); store.game.tree = {}; return true; },
-    sanHistory: () => cur.history(), toast: (m) => toasts.push(m), appGameOver: () => true,
+    sanHistory: () => cur.history(), toast: (m) => toasts.push(m), appGameOver: () => true, atStake: () => false,
     invalidateEngine: () => {}, stopEditor: () => {}, clearEndingFlags: () => {}, adoptHeaderResult: () => {}, restoreAnalysis: () => {},
     resetClocks: () => {}, syncAutoFlip: () => {}, switchMode: () => {}, Shell: { toBoard: () => {} }, saveGame: () => {},
     moveCount: (n) => String(n), maybeEngineTurn: () => {},

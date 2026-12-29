@@ -247,6 +247,24 @@ export function createPuzzlesUI(d) {
     };
   }
 
+  /**
+   * 42.0: the goal line as the panel sets it, the course's way: which one,
+   * small, over what it asks; the terms under it where they are a sentence.
+   */
+  function goalHead(line) {
+    if (store.session.puzzle.run && store.session.puzzle.run.kind === "place") return { eye: "", title: line, sub: "" };
+    const at = line.indexOf(" · "), name = at < 0 ? line : line.slice(0, at), tail = at < 0 ? "" : line.slice(at + 3), rest = tail.charAt(0).toUpperCase() + tail.slice(1);
+    if (store.session.puzzle.p.cat === "mine") return { eye: name, title: rest, sub: "" };
+    if (isOpeningCat(store.session.puzzle.p.cat)) {
+      const eco = /^([A-E]\d\d) (.+)$/.exec(name); // 「C50 意大利开局」: the code is the small line
+      return { eye: eco ? eco[1] : "", title: eco ? eco[2] : name, sub: rest };
+    }
+    const no = / #(\w+)$/.exec(name), what = no ? name.slice(0, no.index) : name;
+    const nth = !no ? "" : /^\d/.test(no[1]) ? tf("pz.no", [no[1]]) : "#" + no[1]; // 「#F0037」: a name, not a count
+    const short = rest.length <= 14; // 「白先」, 「黑先，两步内将死」: part of the name
+    if (short) return { eye: nth, title: tail ? tdot(what, tail) : what, sub: "" };
+    return { eye: nth, title: what, sub: rest };
+  }
   function puzzleGoalText() {
     // an opening drill is titled by the line the board is on (7.6)
     const p = opCurrent(store.session.puzzle);
@@ -672,7 +690,7 @@ export function createPuzzlesUI(d) {
     // throw the training in progress away (Codex on #79). Stopping only drops
     // these references (stopLearn also bumps the lesson's token, which just
     // cancels a demo in flight), and a refused load changes nothing else.
-    const kept = { puzzle: store.session.puzzle, learn: store.session.learn, study: store.session.study };
+    const kept = { puzzle: store.session.puzzle, learn: store.session.learn, study: store.session.study, classic: d.Held.pause() };
     invalidateEngine();
     clearPreview();
     // a 冲刺 / 连胜 is parked, not ended: stopPuzzles would file its score
@@ -686,6 +704,7 @@ export function createPuzzlesUI(d) {
       } else if (kept.study || kept.learn) {
         store.session.learn = kept.learn;
         store.session.study = kept.study;
+        if (kept.classic) kept.classic();
       } else startLearn();
       sync();
     };
@@ -828,6 +847,7 @@ export function createPuzzlesUI(d) {
       if (emptyProg) emptyProg.textContent = tf("pz.solvedCount", solvedOf());
       const emptyTask = document.getElementById("puzzle-task");
       if (emptyTask) emptyTask.textContent = t("theme.loading");
+      for (const id of ["puzzle-eye", "puzzle-sub"]) el(id).hidden = true;
       const emptyList = document.getElementById("puzzle-list");
       if (emptyList) emptyList.replaceChildren();
       avail(el("puzzle-feedback"), false);
@@ -849,9 +869,9 @@ export function createPuzzlesUI(d) {
     if (task) {
       // the goal; the strip over the board has the rating (15.0 S3)
       task.dataset.goal = puzzleGoalText();
-      task.textContent = store.session.puzzle.done && !store.session.puzzle.run
-        ? t(store.session.puzzle.usedAnswer ? "pz.answeredNext" : "pz.solvedNext")
-        : puzzleGoalText();
+      const over = store.session.puzzle.done && !store.session.puzzle.run, h = goalHead(task.dataset.goal);
+      task.textContent = over ? t(store.session.puzzle.usedAnswer ? "pz.answeredNext" : "pz.solvedNext") : h.title;
+      for (const [id, said] of [["puzzle-eye", h.eye], ["puzzle-sub", over ? "" : h.sub]]) { const n = el(id); n.textContent = said; n.hidden = !said; }
     }
     renderPuzzleLine();
     renderPuzzleFeedback();

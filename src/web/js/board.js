@@ -54,7 +54,7 @@ import { easeFromCss } from "./motion.js";
     // kept the wood theme's values on every board. They are marks *on* the
     // squares, and a theme that repaints the squares under them but not them
     // is the same half-done job the squares were.
-    hint: ["--sq-hint", "rgba(5, 165, 255, 0.52)"],
+    hint: ["--sq-hint", "rgba(24, 84, 92, 0.76)"],
     star: ["--sq-star", "rgba(230, 170, 30, 0.95)"],
     starEdge: ["--sq-star-edge", "rgba(120, 80, 0, 0.5)"],
     flash: ["--sq-flash", "rgba(72, 190, 100, 0.45)"],
@@ -73,8 +73,8 @@ import { easeFromCss } from "./motion.js";
     shapeY: ["--shape-y", "rgba(232, 143, 0, 0.8)"],
     // 7.8 §2: the engine lines as arrows — line 1 in the hint's colour, the
     // other two the same hue a step lighter; letters E and e below
-    engine: ["--engine-arrow", "rgba(5, 165, 255, 0.52)"],
-    engineAlt: ["--engine-arrow-alt", "rgba(5, 165, 255, 0.28)"],
+    engine: ["--engine-arrow", "rgba(24, 84, 92, 0.76)"],
+    engineAlt: ["--engine-arrow-alt", "rgba(24, 84, 92, 0.4)"],
     // 7.7 §5: the analysis marks' badge, on the one scale the move list, the
     // report and the curve already read (--judge-*), and the two side inks
     // for the glyph inside it — whichever reads on that fill
@@ -624,7 +624,7 @@ import { easeFromCss } from "./motion.js";
     const bx = b.sc * step + step / 2, by = b.sr * step + step / 2;
     const dc = b.sc - a.sc, dr = b.sr - a.sr;
     const knight = (Math.abs(dc) === 1 && Math.abs(dr) === 2) || (Math.abs(dc) === 2 && Math.abs(dr) === 1);
-    const pull = sharedCount > 1 ? step * 0.14 : 0;
+    const pull = sharedCount > 1 ? step * 0.14 : step * 0.06;
     const head = step * 0.3;
     if (knight) {
       const mx = Math.abs(dc) === 2 ? bx : ax;
@@ -949,23 +949,25 @@ import { easeFromCss } from "./motion.js";
     // knight L-shaped with rounded corner, pulled back when sharing a target
     function paintArrow(from, to, colour, sharedCount = 1) {
       const g = arrowGeometry(from, to, m.flipped, step, sharedCount);
-      ctx.strokeStyle = colour;
+      // one outline — shaft and head are the same shape, so nothing overlaps
+      const h = step * MARK.arrow / 2, n = g.ang + Math.PI / 2, cx = Math.cos(g.ang), cy = Math.sin(g.ang), nx = Math.cos(n), ny = Math.sin(n);
+      const L = g.head * 0.92, W = g.head * 0.56, bx = g.tip[0] - cx * L, by = g.tip[1] - cy * L;
       ctx.fillStyle = colour;
-      ctx.lineWidth = step * MARK.arrow;
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
       ctx.beginPath();
-      ctx.moveTo(g.start[0], g.start[1]);
       if (g.knight) {
-        ctx.lineTo(g.c1[0], g.c1[1]);
-        ctx.quadraticCurveTo(g.corner[0], g.corner[1], g.c2[0], g.c2[1]);
+        const a1 = Math.atan2(g.corner[1] - g.start[1], g.corner[0] - g.start[0]), px = Math.cos(a1 + Math.PI / 2), py = Math.sin(a1 + Math.PI / 2);
+        const off = (p, k, vx, vy) => [p[0] + vx * h * k, p[1] + vy * h * k];
+        const cor = (k) => [g.corner[0] + (px + nx) * h * k, g.corner[1] + (py + ny) * h * k];
+        const q = (p) => ctx.lineTo(p[0], p[1]), c = (m0, p) => ctx.quadraticCurveTo(m0[0], m0[1], p[0], p[1]);
+        ctx.arc(g.start[0], g.start[1], h, a1 + Math.PI / 2, a1 - Math.PI / 2);
+        q(off(g.c1, -1, px, py)); c(cor(-1), off(g.c2, -1, nx, ny)); q([bx - nx * h, by - ny * h]);
+        q([bx - nx * W, by - ny * W]); q(g.tip); q([bx + nx * W, by + ny * W]);
+        q([bx + nx * h, by + ny * h]); q(off(g.c2, 1, nx, ny)); c(cor(1), off(g.c1, 1, px, py));
+      } else {
+        ctx.arc(g.start[0], g.start[1], h, n, n + Math.PI);
+        ctx.lineTo(bx - nx * h, by - ny * h); ctx.lineTo(bx - nx * W, by - ny * W); ctx.lineTo(g.tip[0], g.tip[1]);
+        ctx.lineTo(bx + nx * W, by + ny * W); ctx.lineTo(bx + nx * h, by + ny * h);
       }
-      ctx.lineTo(g.end[0], g.end[1]);
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(g.tip[0], g.tip[1]);
-      ctx.lineTo(g.tip[0] - Math.cos(g.ang - 0.45) * g.head, g.tip[1] - Math.sin(g.ang - 0.45) * g.head);
-      ctx.lineTo(g.tip[0] - Math.cos(g.ang + 0.45) * g.head, g.tip[1] - Math.sin(g.ang + 0.45) * g.head);
       ctx.closePath();
       ctx.fill();
     }

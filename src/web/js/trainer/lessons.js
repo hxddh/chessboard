@@ -66,15 +66,17 @@ export function createLessonsRunner(d) {
   function startClassic(i) {
     const c = CLASSICS[i];
     if (!c) return;
-    stopLearn();
+    // 42.0: the runs' tokens as stopLearn moves them, and the player's game stays put aside from one classic to the next
+    const held = store.session.held;
+    store.session.held = null; stopLearn(); store.session.held = held;
     invalidateEngine();
     clearPreview();
-    store.session.study = { ci: i };
     // 9.0 S3: 名局 picks up at the game last opened
     store.session.learnState.cl = i;
     saveLearnState();
     const text = '[Event "' + c.event.replace(/"/g, "'") + '"]\n[White "' + c.white.replace(/"/g, "'") + '"]\n[Black "' + c.black.replace(/"/g, "'") + '"]\n[Date "' + c.year + '.??.??"]\n[Result "' + c.result + '"]\n\n' + c.pgn + " " + c.result + "\n";
-    if (!gameLoadPgn(text, { sloppy: true })) { toast(t("msg.import.badPgn"), "fault"); return; }
+    if (!d.Held.during(() => gameLoadPgn(text, { sloppy: true }))) { toast(t("msg.import.badPgn"), "fault"); return; }
+    store.session.study = { ci: i };
     // the notes ride the tree as comments, so they show in the move list and
     // travel with an export (Q2.1)
     const tx = classicText(c);
@@ -92,6 +94,16 @@ export function createLessonsRunner(d) {
     store.commit("game", "action");
     sync();
   }
+  /** A page's title, with what it is one of small over it (33.0; 42.0: 名局 too). */
+  function headed(title, lead, name) {
+    const small = document.createElement("span");
+    small.className = "lt-lead";
+    small.textContent = lead;
+    const dot = document.createElement("span"); // for whoever reads it in one line
+    dot.hidden = true;
+    dot.textContent = lead && " · ";
+    title.replaceChildren(small, dot, name);
+  }
   const studyDrawn = { sig: "", p: null };
   function syncStudyUI() {
     const st = store.session.study;
@@ -103,10 +115,10 @@ export function createLessonsRunner(d) {
     const body = document.getElementById("lesson-text");
     const task = document.getElementById("lesson-task");
     const prog = document.getElementById("learn-progress");
-    if (prog) prog.textContent = t("study.head");
+    if (prog) prog.textContent = ""; // 42.0: 读谱 beside it is lit already
     // 10.0 M0: the players are the line over the board; the card's title is
     // where the game was played
-    if (title) { title.textContent = tdot(tx.event, c.year); title.dataset.strip = tx.white + " – " + tx.black + " · " + c.year; }
+    if (title) { headed(title, String(c.year), tx.event); title.dataset.strip = tx.white + " – " + tx.black + " · " + c.year; }
     // 31.0 §4.3: a line being stepped is a pinned preview; anything that let
     // it go (Esc, a move, ← →) ends the line too
     const pv = store.ui.preview;
@@ -120,7 +132,7 @@ export function createLessonsRunner(d) {
       const p = document.createElement("p");
       studyDrawn.sig = sig;
       studyDrawn.p = p;
-      if (at === 0) p.textContent = tf("study.intro", [tx.event, c.year, c.eco, c.result]);
+      if (at === 0) p.textContent = tf("study.intro", [c.eco, c.result]);
       else {
         const note = tx.note(at);
         const all = tf(note ? "study.ofNote" : "study.ofNoNote", [at, sanHistory()[at - 1] || "", note]);
@@ -289,7 +301,7 @@ export function createLessonsRunner(d) {
 
   function startLesson(i, stand) {
     if (!LESSONS[i]) return;
-    store.session.study = null;
+    store.session.study = null; d.Held.back();
     // (an advanced lesson still wanted is called off by the learnRuns token)
     if (!stand) { store.session.learnState.last = i; saveLearnState(); }
     // an advanced lesson before its chunk: opened when it arrives; meanwhile,
@@ -322,7 +334,7 @@ export function createLessonsRunner(d) {
     Endgames.state().last = id;
     saveLearnState();
     const li = store.session.learn ? store.session.learn.li : store.session.learnState.last || 0;
-    store.session.study = null;
+    store.session.study = null; d.Held.back();
     // the token carries on from the run being left: an engine reply still in
     // flight for it must not match the new run's first token
     store.session.learn = { li, eg: id, ti: 0, g: null, stars: new Set(), tapStep: 0, last: null, done: false, engineBusy: false, token: carryToken(), misses: 0, helpOn: false, helpArrow: null, helpPiece: null, flash: null, demoing: false, wantDemo: false };
@@ -1073,13 +1085,7 @@ export function createLessonsRunner(d) {
       // says of what (the course's part) — or the game being guessed (app.js
       // stripPeople) — so neither says what the other does
       const course = !eg && !gs, lead = course ? tf("learn.lessonN", [store.session.learn.li + 1]) : loc.part;
-      const small = document.createElement("span");
-      small.className = "lt-lead";
-      small.textContent = lead;
-      const dot = document.createElement("span"); // for whoever reads it in one line
-      dot.hidden = true;
-      dot.textContent = lead && " · ";
-      title.replaceChildren(small, dot, loc.title.charAt(0).toUpperCase() + loc.title.slice(1));
+      headed(title, lead, loc.title.charAt(0).toUpperCase() + loc.title.slice(1));
       title.dataset.strip = L.game || loc.part || loc.title;
     }
     // 7.7 (v7-7-plan §4): the lesson's tasks as a row of dots — done filled,

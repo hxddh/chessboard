@@ -103,6 +103,8 @@ export function initialState() {
       premove: null,
       /** 6.0 (v6-plan Q3.5): the classic game being read — {ci}, in learn mode with no lesson */
       study: null,
+      /** 42.0: the player's own game while a classic is on the board (held-game.js) */
+      held: null,
       /** 6.0 (v6-plan Q2.6): continuous analysis — on/off, and the running search */
       liveOn: false,
       live: null,
@@ -158,6 +160,8 @@ export function initialState() {
       drawOfferPending: false,
       /** 7.7 §4: the ending whose result card was put away with ✕ */
       goDismissed: null, goAch: null,
+      /** 42.0: the analysis whose full report is up in place of the result (review/lesson.js) */
+      reportOf: null,
       goAnnounced: null,
       /** 7.7 §4: puzzles solved clean in a row, this sitting */
       pzStreak: 0,
