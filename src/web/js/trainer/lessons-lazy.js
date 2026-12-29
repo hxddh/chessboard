@@ -73,7 +73,7 @@ export function createLessonsUI(d) {
   // v8-1-plan T2: the endgame camp — its content is a chunk, its runs are
   // one-task drills in the runner (`learn.eg` names the position)
   const Endgames = createEndgames({ store, t, tf: d.tf, saveLearnState, onReady: () => sync() });
-  function stopLearn() { store.session.learnRuns++; if (store.session.learn) store.session.lastLearnToken = ++store.session.learn.token; store.session.learn = null; store.session.study = null; }
+  function stopLearn() { store.session.learnRuns++; if (store.session.learn) store.session.lastLearnToken = ++store.session.learn.token; store.session.learn = null; store.session.study = null; d.Held.back(); }
   // 25.2: empty until the classics chunk arrives (trainer/classics-more.js),
   // which fills it in index order — the ten, then the thirty
   const CLASSICS = [];

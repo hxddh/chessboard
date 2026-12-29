@@ -131,7 +131,7 @@ export function createGuess(d) {
     const s = side === "w" || side === "b" ? side : c.result === "0-1" ? "b" : "w";
     const was = store.session.learn;
     const keys = keyMode() ? keyPlies(c, moves, s) : null;
-    store.session.study = null;
+    store.session.study = null; d.Held.back();
     store.session.learn = {
       li: was ? was.li : store.session.learnState.last || 0, ti: 0, g: new Chess(), stars: new Set(), tapStep: 0,
       last: null, done: false, engineBusy: false, token: carryToken(), misses: 0, helpOn: false, helpArrow: null,

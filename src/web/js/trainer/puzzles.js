@@ -672,7 +672,7 @@ export function createPuzzlesUI(d) {
     // throw the training in progress away (Codex on #79). Stopping only drops
     // these references (stopLearn also bumps the lesson's token, which just
     // cancels a demo in flight), and a refused load changes nothing else.
-    const kept = { puzzle: store.session.puzzle, learn: store.session.learn, study: store.session.study };
+    const kept = { puzzle: store.session.puzzle, learn: store.session.learn, study: store.session.study, classic: d.Held.pause() };
     invalidateEngine();
     clearPreview();
     // a 冲刺 / 连胜 is parked, not ended: stopPuzzles would file its score
@@ -686,6 +686,7 @@ export function createPuzzlesUI(d) {
       } else if (kept.study || kept.learn) {
         store.session.learn = kept.learn;
         store.session.study = kept.study;
+        if (kept.classic) kept.classic();
       } else startLearn();
       sync();
     };

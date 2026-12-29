@@ -66,15 +66,17 @@ export function createLessonsRunner(d) {
   function startClassic(i) {
     const c = CLASSICS[i];
     if (!c) return;
-    stopLearn();
+    // 42.0: the runs' tokens as stopLearn moves them, and the player's game stays put aside from one classic to the next
+    const held = store.session.held;
+    store.session.held = null; stopLearn(); store.session.held = held;
     invalidateEngine();
     clearPreview();
-    store.session.study = { ci: i };
     // 9.0 S3: 名局 picks up at the game last opened
     store.session.learnState.cl = i;
     saveLearnState();
     const text = '[Event "' + c.event.replace(/"/g, "'") + '"]\n[White "' + c.white.replace(/"/g, "'") + '"]\n[Black "' + c.black.replace(/"/g, "'") + '"]\n[Date "' + c.year + '.??.??"]\n[Result "' + c.result + '"]\n\n' + c.pgn + " " + c.result + "\n";
-    if (!gameLoadPgn(text, { sloppy: true })) { toast(t("msg.import.badPgn"), "fault"); return; }
+    if (!d.Held.during(() => gameLoadPgn(text, { sloppy: true }))) { toast(t("msg.import.badPgn"), "fault"); return; }
+    store.session.study = { ci: i };
     // the notes ride the tree as comments, so they show in the move list and
     // travel with an export (Q2.1)
     const tx = classicText(c);
@@ -289,7 +291,7 @@ export function createLessonsRunner(d) {
 
   function startLesson(i, stand) {
     if (!LESSONS[i]) return;
-    store.session.study = null;
+    store.session.study = null; d.Held.back();
     // (an advanced lesson still wanted is called off by the learnRuns token)
     if (!stand) { store.session.learnState.last = i; saveLearnState(); }
     // an advanced lesson before its chunk: opened when it arrives; meanwhile,
@@ -322,7 +324,7 @@ export function createLessonsRunner(d) {
     Endgames.state().last = id;
     saveLearnState();
     const li = store.session.learn ? store.session.learn.li : store.session.learnState.last || 0;
-    store.session.study = null;
+    store.session.study = null; d.Held.back();
     // the token carries on from the run being left: an engine reply still in
     // flight for it must not match the new run's first token
     store.session.learn = { li, eg: id, ti: 0, g: null, stars: new Set(), tapStep: 0, last: null, done: false, engineBusy: false, token: carryToken(), misses: 0, helpOn: false, helpArrow: null, helpPiece: null, flash: null, demoing: false, wantDemo: false };

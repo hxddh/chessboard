@@ -263,7 +263,7 @@ export function createIO(d) {
     const ask = prompt || { msg: t("dlg.importPgn"), title: t("dlg.importPgnTitle"), ok: t("dlg.import") };
     // 14.0 A3: only a game still being played has anything to lose — a
     // finished one is in 战绩, an imported one or an analysis board in its file
-    if (sanHistory().length && !appGameOver() && !store.game.imported && !store.session.analysisBoard &&
+    if (d.atStake() &&
         !(await confirmNative(ask.msg, ask.title, { ok: ask.ok, cancel: t("act.cancel") }))) {
       return false;
     }

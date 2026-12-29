@@ -1938,6 +1938,57 @@ const snapshot = (page) => page.evaluate((keys) => Object.fromEntries(keys.map((
   await ctx.close();
 }
 
+// --- 42.0: a look at 训练 costs no game -------------------------------------
+// Through 41.0 名局 loaded its classic where the game lives: back on 下棋 the
+// board stood on the classic, and the save had been written over.
+{
+  const ctx = await freshContext();
+  await ctx.addInitScript(seedLibrary, { names: [], games: [{ id: "g1", t: 1758000000000, white: "Ann", black: "Bob", date: "2026.09.01", result: "1-0", src: "file", sig: "keep-1", event: "", plies: 5, sans: "e4 e5 Nf3 Nc6 Bb5", fen: "", side: null, outcome: null, motifs: {}, an: null }] });
+  let { page, errs } = await open(ctx);
+  const at = (s) => page.evaluate((s) => { const r = document.getElementById("board").getBoundingClientRect(), f = s.charCodeAt(0) - 97, k = 8 - Number(s[1]), fl = window.__chess.flipped();
+    return { x: r.left + ((fl ? 7 - f : f) + 0.5) * r.width / 8, y: r.top + ((fl ? 7 - k : k) + 0.5) * r.height / 8 }; }, s);
+  const move = async (a, b) => { for (const s of [a, b]) { const p = await at(s); await page.mouse.click(p.x, p.y); await page.waitForTimeout(120); } await page.waitForTimeout(350); };
+  const go = async (v) => { await page.click(`#rail [data-view="${v}"]`); await page.waitForTimeout(400); };
+  const seg = async (s) => { await go("train"); await page.click(`#train-seg button[data-seg="${s}"]`); await page.waitForTimeout(700); };
+  const look = () => page.evaluate(() => ({ fen: window.__chess.game(), pgn: (JSON.parse(localStorage.getItem("chess.save") || "{}").pgn || "").replace(/\s+/g, " ").trim(),
+    list: [...document.querySelectorAll(".move-list .mlmove:not(.mlgap)")].map((e) => e.textContent.trim()).join(" ") }));
+  await move("d2", "d4"); await move("g8", "f6"); await move("c2", "c4");
+  const was = await look();
+  assert(/1\. d4 Nf6 2\. c4/.test(was.pgn), "42.0 先下三步，存档里是这三步 (" + was.pgn.slice(-30) + ")");
+  const same = (v) => v.fen === was.fen && v.pgn === was.pgn && v.list === was.list;
+  for (const s of ["course", "puzzle", "opening", "endgame", "classic"]) {
+    if (!(await page.locator(`#train-seg button[data-seg="${s}"]`).count())) { await go("train"); }
+    await seg(s);
+    if (s === "classic") {
+      const c = await look();
+      assert(c.fen !== was.fen, "42.0 名局：棋盘上确实换成了名局");
+      await page.evaluate(() => document.querySelector('#lesson-list button[data-c="2"]').click()); await page.waitForTimeout(500);
+    }
+    assert((await look()).pgn === was.pgn, "42.0 " + s + "：看着它的时候，存档还是你的棋");
+    await go("play");
+    assert(same(await look()), "42.0 " + s + "：回到下棋，局面、着法、存档都还在", JSON.stringify(await look()));
+    await seg(s); await page.reload(); await page.waitForTimeout(1200);
+    await go("play");
+    assert(same(await look()), "42.0 " + s + "：停在这里时关掉重开，棋还在", JSON.stringify(await look()));
+  }
+  // out of a classic into another game: the question is about YOUR game, and 取消 puts the classic back
+  await seg("classic");
+  await page.evaluate(() => document.querySelector('#lesson-list button[data-c="1"]').click()); await page.waitForTimeout(500);
+  const classic = await look();
+  for (const answer of ["cancel", "ok"]) {
+    await go("me"); await page.waitForSelector("#lib-open", { state: "visible" }); await page.click("#lib-open");
+    await page.click("#lib-list button[data-lib]");
+    await page.waitForSelector("#confirm-cancel", { state: "visible", timeout: 4000 });
+    assert(true, "42.0 名局里打开棋谱库的一局：先问要不要换掉没下完的棋");
+    await page.click("#confirm-" + answer); await page.waitForTimeout(700);
+    let v = await look();
+    if (answer === "cancel") { await go("train"); v = await look(); assert(v.fen === classic.fen && v.pgn === was.pgn, "42.0 ……取消：名局原样回来，存档还是你的棋", JSON.stringify([v, classic])); }
+    else assert(/3\. Bb5/.test(v.pgn), "42.0 ……换：棋盘和存档都是那一局 (" + v.pgn.slice(-40) + ")");
+  }
+  assert(errs.length === 0, "42.0 进出训练：没有页面异常 " + errs.join(" / "));
+  await ctx.close();
+}
+
 await browser.close();
 server.close();
 if (RECORD) {
