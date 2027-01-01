@@ -2211,8 +2211,10 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
       max-width: min(420px, calc(100% - 32px));
       border-radius: var(--radius-md);
       line-height: var(--lh-tight);
-      pointer-events: auto;
     }
+    /* 42.1: only while it is up — one put away stayed where it was, unseen, and
+       took the clicks of what lay under it (「完整报告」) till the next toast */
+    .toast.t-fault.show { pointer-events: auto; }
 
     /* A storage failure is not a toast.
        A toast says "done" and then leaves; this says "nothing you do from here

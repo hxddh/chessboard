@@ -4049,7 +4049,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   // the text-export fallbacks, the game picker, the learning file and the
   // whole profile — live in io.js
   const IO = createIOLazy({
-    doc: document, t, tf, sideName, Persist, game, store, gameLoad, gameLoadPgn, sanHistory, startFen, headerPairs, baseGame, toast,
+    doc: document, t, tf, sideName, Persist, game, store, gameLoad, gameLoadPgn, sanHistory, startFen, headerPairs, baseGame, toast, dismissToast,
     confirmNative, saveSettings, saveGame, OppUI, invalidateEngine, maybeEngineTurn, tcTag, resetClocks,
     loadLearnState, Mistakes, loadMines, Progress, loadPuzzleState, restoreAnalysis, History, renderStats,
     LibraryUI, RepUI, loadAchSeen, syncAutoFlip, gameResultToken, clearEndingFlags, adoptHeaderResult,

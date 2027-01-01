@@ -2473,6 +2473,7 @@ await scenario("导入的棋", async () => {
   await paste(pgn("Ann", "Bo"));
   const q = await until(() => seen("#ls"), 60000);
   assert(/你是哪一方/.test(q || "") && /Ann/.test(q) && /Bo/.test(q) && /黑方胜/.test(q), "导入的棋：先问你是哪一方，列出两个名字和结果（" + q + "）");
+  assert(!(await page.evaluate(() => { const t = document.getElementById("toast"); return t.classList.contains("show") || getComputedStyle(t).pointerEvents !== "none"; })), "42.1 导入的棋：导入成了，上一次「走不了」的提示就收掉，也不再挡着点击");
   assert(!/回合/.test(q || "") && !(await seen("#rv-km")), "导入的棋：还没答之前，不露出是哪一步", q);
   assert(await inView('.ls-side[data-side="b"]') && await inView("#ls-none"), "导入的棋：1024×612 里三个回答都看得见");
   await page.click('.ls-side[data-side="w"]');

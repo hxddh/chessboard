@@ -24,7 +24,7 @@ import { ChessDeepLink } from "./deeplink.js";
 export function createIO(d) {
   const {
     Chess, ChessDialog, ChessEditor, ChessTree, ChessHost, ChessPgnParser, ChessPgn, ChessLibrary, tdot, sideName,
-    doc, t, tf, Persist, game, store, gameLoad, gameLoadPgn, sanHistory, startFen, headerPairs, baseGame, toast,
+    doc, t, tf, Persist, game, store, gameLoad, gameLoadPgn, sanHistory, startFen, headerPairs, baseGame, toast, dismissToast,
     confirmNative, saveSettings, saveGame, OppUI, invalidateEngine, maybeEngineTurn, tcTag, resetClocks,
     loadLearnState, Mistakes, loadMines, Progress, loadPuzzleState, restoreAnalysis, History, renderStats,
     LibraryUI, RepUI, loadAchSeen, syncAutoFlip, gameResultToken, clearEndingFlags, adoptHeaderResult,
@@ -349,8 +349,11 @@ export function createIO(d) {
     const said = sanHistory().length ? tf("msg.import.doneN", [moveCount(Math.ceil(sanHistory().length / 2))]) : t("mm.positionLoaded");
     // 42.1: a game to review, or one reviewed before, is on the board with its
     // review beside it, and the toast lay over the curve: it is read out only
-    const live = document.getElementById("board-live");
-    if (live && sanHistory().length && (asAnalysis || store.session.analysis)) live.textContent = said;
+    const live = doc.getElementById("board-live");
+    if (live && sanHistory().length && (asAnalysis || store.session.analysis)) {
+      dismissToast(); // what the last try said (「这一步走不了」) is over, and does not go by itself
+      live.textContent = said;
+    }
     else toast(said);
     maybeEngineTurn();
     return true;
