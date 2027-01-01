@@ -346,9 +346,12 @@ export function createIO(d) {
     store.session.analysisBoard = !!asAnalysis;
     if (asAnalysis) invalidateEngine();
     Shell.toBoard(); store.commit("game", "action"); saveGame();
-    toast(sanHistory().length
-      ? tf("msg.import.doneN", [moveCount(Math.ceil(sanHistory().length / 2))])
-      : t("mm.positionLoaded"));
+    const said = sanHistory().length ? tf("msg.import.doneN", [moveCount(Math.ceil(sanHistory().length / 2))]) : t("mm.positionLoaded");
+    // 42.1: a game to review, or one reviewed before, is on the board with its
+    // review beside it, and the toast lay over the curve: it is read out only
+    const live = document.getElementById("board-live");
+    if (live && sanHistory().length && (asAnalysis || store.session.analysis)) live.textContent = said;
+    else toast(said);
     maybeEngineTurn();
     return true;
   }

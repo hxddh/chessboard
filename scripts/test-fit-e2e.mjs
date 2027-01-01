@@ -335,6 +335,13 @@ async function bars() {
     await page.waitForFunction(() => { const n = document.getElementById("ls-none"); return n && n.checkVisibility() && !n.disabled; }, null, { timeout: 40000 });
     await page.evaluate(() => document.getElementById("ls-none").click()); await page.waitForTimeout(900);
     const o = await page.evaluate(() => { const n = document.querySelector("#opening-line .ol-name"), t = document.getElementById("toast"); return { name: n.textContent, cut: n.scrollWidth - n.clientWidth, shown: n.checkVisibility(), moments: document.getElementById("rv-km").checkVisibility(), toast: t.classList.contains("show") ? t.textContent : "" }; });
+    // the same game again (the Mac's picture of it had the import's own word over the curve)
+    await page.evaluate(() => document.querySelector('#rail .rail-btn[data-view="home"]').click()); await page.waitForTimeout(300);
+    await page.evaluate(() => document.getElementById("today-analyse").click()); await page.waitForTimeout(500);
+    await page.evaluate(() => { document.getElementById("an-text").value = '[White "a"]\n[Black "b"]\n[Result "0-1"]\n\n1. f3 e5 2. g4 Qh4# 0-1'; window.__said = []; new MutationObserver(() => window.__said.push(document.getElementById("board-live").textContent)).observe(document.getElementById("board-live"), { childList: true, characterData: true, subtree: true }); document.getElementById("an-go").click(); });
+    await page.waitForFunction(() => { const n = document.getElementById("ls-none"); if (n && n.checkVisibility() && !n.disabled) n.click(); return document.getElementById("rv-km").checkVisibility(); }, null, { timeout: 40000 });
+    const again = await page.evaluate(() => { const t = document.getElementById("toast"); return { toast: t.classList.contains("show") ? t.textContent : "", said: window.__said }; });
+    assert(!again.toast && again.said.some((s) => /2/.test(s)), `42.1 ${lang} 同一盘再贴一次：没有提示条，读屏照念（${JSON.stringify(again)}）`);
     assert(o.shown && o.cut <= 0 && o.moments && !o.toast, `42.1 ${lang} 复盘：开局名写全，提示条不压在曲线上（${JSON.stringify(o)}）`);
     await ctx.close();
   }));

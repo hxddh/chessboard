@@ -608,6 +608,8 @@ const SCENARIOS = {
           if (!await until(() => { const n = document.getElementById("ls-none"); if (n && !n.disabled && boxOf(n)) { asked = true; n.click(); return false; } return asked && drawn(); }, 90000, 250)) {
             throw new Error("the review did not appear in 90 s (asked whose game it was: " + asked + ")");
           }
+          const over = document.getElementById("toast"); // 42.1: 「已导入 2 回合」 lay on the curve
+          if (over.classList.contains("show") && over.dataset.act !== "1") throw new Error("a toast over the review: " + over.textContent);
         }
         click("#rail .rail-btn[data-view=\"" + step.view + "\"]");
         if (step.fresh && !await until(() => {

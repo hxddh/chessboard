@@ -399,11 +399,7 @@ export function createAnalysis(d) {
     // card has the count, and the toast lay over the curve. Read out all the same.
     const pane = document.getElementById("sec-moves"), live = document.getElementById("board-live");
     const box = pane && pane.getBoundingClientRect(), b = document.getElementById("board").getBoundingClientRect();
-    if (!away && done === say && bad && box && box.width && box.left >= b.right) {
-      if (live) live.textContent = done;
-      const was = document.getElementById("toast"); // 「已导入 2 回合」, still up after a short game's review, lay there too
-      if (was.classList.contains("t-ok") && was.dataset.act !== "1") was.click(); // closes it (notices.js)
-    }
+    if (!away && done === say && bad && box && box.width && box.left >= b.right) { if (live) live.textContent = done; }
     else if (!auto || !ownSide(store) || away) toast(done);
     else if (early) toast(early);
     if (auto && !owing.on) resumeReview(1e3); // 41.0: and one the game before never got
