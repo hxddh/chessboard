@@ -4974,8 +4974,16 @@ html[data-inactive] .acts {
 /* four abreast in the narrower of 我的's two columns: the face and the gaps give, the name and the day stay whole */
 @container recent (max-width: 560px) {
   .lib-recent > .hist-body { gap: 16px; }
-  .hc { grid-template-columns: 24px minmax(0, 1fr) auto; }
-  .hc-pic { width: 24px; height: 24px; }
+  /* 42.1: the day and the accuracy share a line of their own — in a column as
+     narrow as 「Draw」 above left it, 12/31/26 was cut, every October to December */
+  .hc { grid-template-columns: 20px minmax(0, 1fr) auto; gap: 0 4px; }
+  .hc > .mini-board { margin-bottom: 12px; }
+  .hc-pic { width: 20px; height: 20px; grid-row: 2 / span 2; }
+  .hc-txt, .hc-res { display: contents; }
+  .hc-txt b { grid-area: 2 / 2; }
+  .hc-res b { grid-area: 2 / 3; }
+  .hc .hc-sub { grid-area: 3 / 2 / auto / -1; }
+  .hc-res .hc-sub { justify-self: end; }
 }
 .hc-txt { min-width: 0; }
 .hc-txt b, .hc-sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

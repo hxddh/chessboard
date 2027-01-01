@@ -980,7 +980,9 @@ if (scenario()) for (const tab of ["play", "settings"]) {
         if (!e.offsetParent || e.getBoundingClientRect().width <= 1) continue; // 15.0 S2: a screen reader's line is not drawn
         const r = e.getBoundingClientRect();
         if (r.width === 0) continue;
-        if (r.right > edge + 1) {
+        // 42.1: the pane's own box goes 14px further, into the margin where its
+        // scrollbar stands; what is in it still ends at the column's edge
+        if (r.right > (e.matches(".side-pane") ? Math.min(edge + 14, innerWidth) : edge) + 1) {
           res.push((e.id || e.className || e.tagName) + " right=" + Math.round(r.right) +
             " panel=" + Math.round(edge));
         }
