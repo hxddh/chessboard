@@ -630,6 +630,11 @@ const SCENARIOS = {
         const facts = judgePage(step, ua);
         facts.win = { w: window.innerWidth, h: window.innerHeight };
         if (step.view === "play" && !step.review && !startsNew()) throw new Error("下棋 is not a game to begin: " + window.__chess.game() + ", lesson " + document.getElementById("sec-moves").dataset.lesson);
+        if (step.view === "play" && !step.review) {
+          // the first rank under nothing: a column left open over a small window lay on it
+          const q = document.getElementById("board").getBoundingClientRect(), at = document.elementFromPoint(q.left + q.width / 2, q.bottom - q.height / 16);
+          if (!at || document.getElementById("side").contains(at)) throw new Error("the panel lies over your own men at " + window.innerWidth + "x" + window.innerHeight);
+        }
         if (/^zh-/.test(step.name)) {
           const label = (document.querySelector("#rail .rail-btn[data-view=\"home\"]") || {}).textContent || "";
           if (document.documentElement.lang !== "zh-CN" || !/[\u4e00-\u9fff]/.test(label)) throw new Error("not in Chinese: lang " + document.documentElement.lang + ", rail \"" + label.trim() + "\"");

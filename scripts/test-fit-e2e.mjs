@@ -340,6 +340,29 @@ async function bars() {
   }));
   await b.close();
 }
+/** 42.1: a wide window's open column must not become a sheet over your own men when the window is made small */
+async function shrink() {
+  for (const [view, stays] of [["play", false], ["home", false], ["train", true]]) {
+    const ctx = await browser.newContext({ viewport: { width: 1024, height: 720 }, locale: "zh-CN" });
+    await ctx.addInitScript((view) => { if (!localStorage.getItem("chess.settings")) { localStorage.setItem("chess.settings", JSON.stringify({ langId: "zh-CN", view, mode: "ai", soundOn: false })); localStorage.setItem("chess.panelOpen", "1"); } }, view);
+    const page = await ctx.newPage();
+    await page.goto(`http://127.0.0.1:${server.address().port}/`); await page.waitForTimeout(900);
+    await page.click("#pick-cancel", { timeout: 800 }).catch(() => {});
+    const look = () => page.evaluate(() => { const q = document.getElementById("board").getBoundingClientRect(), s = document.getElementById("side"), at = document.elementFromPoint(q.left + q.width / 2, q.bottom - q.height / 16);
+      return { open: document.getElementById("app").classList.contains("panel-open"), clear: !!at && !s.contains(at), inert: s.hasAttribute("inert"), saved: localStorage.getItem("chess.panelOpen") }; });
+    await page.evaluate((v) => document.querySelector(`#rail .rail-btn[data-view="${v}"]`).click(), view); await page.waitForTimeout(500); // a launch opens on 今天
+    await page.setViewportSize({ width: 520, height: 530 }); await page.waitForTimeout(700);
+    if (view === "home") { await page.evaluate(() => document.querySelector('#rail .rail-btn[data-view="play"]').click()); await page.waitForTimeout(500); }
+    const small = await look();
+    if (view === "home") { await page.evaluate(() => document.querySelector('#rail .rail-btn[data-view="home"]').click()); await page.waitForTimeout(300); }
+    await page.setViewportSize({ width: 1024, height: 720 }); await page.waitForTimeout(700);
+    const wide = await look();
+    assert(small.open === stays && (stays || small.clear) && small.saved === "1" && wide.open && wide.saved === "1" && wide.inert === (view === "home"),
+      `42.1 窗口缩小（${view}）：${stays ? "课文留着" : "抽屉收起，自己的子露着"}；放大又回来，选择没被改写（${JSON.stringify({ small, wide })}）`);
+    await ctx.close();
+  }
+}
+await shrink().catch((e) => assert(false, "走不下去：" + (e.stack || e)));
 await bars().catch((e) => assert(false, "走不下去：" + (e.stack || e)));
 
 for (TEXT of TEXTS) {
