@@ -5537,7 +5537,9 @@ if (scenario()) {
           railR: (() => { const x = document.getElementById("rail"); const q = x && x.offsetParent ? box(x) : null;
             return q && q.top < w.bottom && q.bottom > w.top ? q.right : 0; })(),
           on: others.filter((e) => hit(b, box(e))).map((e) => e.id || e.className),
-          scroll: side.scrollWidth - side.clientWidth, past,
+          // 42.1: of what scrolls — the pane, and the page. #side is clipped at the
+          // foot only: its pane goes 14px into the margin, where the scrollbar stands
+          scroll: Math.max(0, ...[...side.querySelectorAll(".side-pane"), document.documentElement].map((n) => n.scrollWidth - n.clientWidth)), past,
           km: !!document.getElementById("rv-km") && !document.getElementById("rv-km").hidden, report: !document.getElementById("report-card").hidden };
       });
       const tag = `${vp.width}×${vp.height} ${frame}`;
