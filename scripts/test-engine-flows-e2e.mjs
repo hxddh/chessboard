@@ -1528,10 +1528,12 @@ await scenario("对手角色", async () => {
 });
 
 await scenario("引擎认输", async () => {
-  // White's whole army against a king, a knight and two pawns: the engine's
-  // own search says lost from the first move, and after ten of its moves
-  // (opponents.js: sustained, not a first-move verdict) it resigns
-  const fen = "1n2k3/pp6/8/8/8/8/PPPPPPPP/RNBQKBNR w KQ - 0 1";
+  // White's whole army against a king: the engine's own search says lost from
+  // the first move, and after ten of its moves (opponents.js: sustained, not a
+  // first-move verdict) it resigns. 42.1: it had a knight and two pawns, and
+  // White here neither takes nor guards — in one run of many the knight ate
+  // the army, +65 to level in sixteen moves, and there was nothing to resign
+  const fen = "4k3/8/8/8/8/8/PPPPPPPP/RNBQKBNR w KQ - 0 1";
   const { ctx, page, errs } = await openPage({ mode: "ai", difficulty: "beginner", humanColor: "w" },
     { "chess.save": setupSave(fen) });
   const resigned = () => page.evaluate(() => (JSON.parse(localStorage.getItem("chess.save") || "{}").resigned) || null);
@@ -2502,7 +2504,7 @@ await scenario("对手模块补载", async () => {
   // no persona and no resignation, and its games were never rated (WebKit on main, 2026-12-26: no resignation)
   let asked = 0;
   const { ctx, page, errs } = await openPage({ mode: "ai", difficulty: "beginner", humanColor: "w" },
-    { "chess.save": setupSave("1n2k3/pp6/8/8/8/8/PPPPPPPP/RNBQKBNR w KQ - 0 1") }, null,
+    { "chess.save": setupSave("4k3/8/8/8/8/8/PPPPPPPP/RNBQKBNR w KQ - 0 1") }, null,
     (p) => p.route("**/chunk-opponents.js*", (r) => (++asked <= 2 ? r.abort() : r.continue())));
   const there = await until(() => page.evaluate(() => !!window.CHESS_OPPONENTS), 15000);
   assert(there && asked === 3, "对手模块补载：头两次没加载成，会再试", JSON.stringify({ asked }));
