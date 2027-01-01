@@ -683,6 +683,7 @@
       "lib.filters": "Filters",
       "keys.go": "Go to: Today, Play, Train, Me",
       "rv.sum.turn": "{0}: Up to move {1} you were ahead ({2}% to win); after that move the game came my way.",
+      "rv.sum.level": "{0}: Up to move {1} it was about even ({2}% to win); after that move the game came my way.",
       "rv.sum.turnBack": "{0}: Move {1} took your win chance from {2}% to {3}% and the game was mine for a while — then you turned it back.", "rv.sum.drop": "{0}: The move that mattered most was move {1} — your win chance went from {2}% to {3}%.",
       "rv.sum.clean": "{0}: None of your moves this game let your win chance slip by much.",
       "rv.sum.side": "The turning point was {0}: {1}'s win chance went from {2}% to {3}%.",

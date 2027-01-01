@@ -65,8 +65,9 @@ function chromiumPath() {
 /**
  * A launched browser for the engine this run is testing, or a clean exit when
  * there is none to launch.
+ * @param {object} [more] launch options of this one browser's own
  */
-export async function launchBrowser() {
+export async function launchBrowser(more) {
   if (!pw) skip("没有 playwright");
   // Whitelisted rather than "whatever Playwright has": these two are the two
   // engines the app actually ships on, and a typo'd E2E_BROWSER must not read
@@ -78,7 +79,7 @@ export async function launchBrowser() {
   if (!type) skip("playwright 装的这一份没有 " + ENGINE);
 
   const explicit = ENGINE === "chromium" ? chromiumPath() : (process.env.WEBKIT_PATH || null);
-  if (explicit) return type.launch({ executablePath: explicit });
+  if (explicit) return type.launch({ executablePath: explicit, ...more });
 
   // otherwise let Playwright use the build it manages itself — but check it is
   // actually on disk first, so "not installed" reads as a skip rather than as
@@ -86,5 +87,5 @@ export async function launchBrowser() {
   let managed = null;
   try { managed = type.executablePath(); } catch { /* not resolvable */ }
   if (!managed || !fs.existsSync(managed)) skip("找不到 " + ENGINE + " 可执行文件");
-  return type.launch();
+  return type.launch(more);
 }

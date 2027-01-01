@@ -12,8 +12,10 @@
 export function fitName(el) {
   const name = el.querySelector(".ol-name");
   if (!name) return;
-  const key = name.textContent + "|" + window.innerWidth;
-  if (el.dataset.fit === key) return;
+  // 42.1: under the report's card the name shares the keys' line, in another
+  // size — asked each time, as the card comes after the name does
+  const key = document.querySelector("#sec-moves[data-card]") ? "" : name.textContent + "|" + window.innerWidth;
+  if (key && el.dataset.fit === key) return;
   el.classList.remove("long");
   if (!name.clientWidth) return; // not laid out: ask again
   el.classList.toggle("long", name.scrollWidth > name.clientWidth);

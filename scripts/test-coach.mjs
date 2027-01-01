@@ -51,6 +51,14 @@ const { Chess, ChessReview: Review, ChessExplain: X, ChessI18n } = ctx;
 if (X.facts) X.facts.positional = ctx.positionalFact; // as review/retry.js does
 const tOf = (lang) => (k) => ChessI18n.DICT[lang][k] || k;
 
+// 42.1: the summary of a lost game says 「领先」 only of a side that was ahead
+{
+  const { turnKey } = loadAppModules(["src/web/js/review/moments.js"]);
+  const got = [50, 59.4, 59.5, 88].map(turnKey).join();
+  if (got !== "rv.sum.level,rv.sum.level,rv.sum.turn,rv.sum.turn") { console.error("FAIL: 42.1 turnKey: " + got); process.exit(1); }
+  console.log("ok: 42.1 胜率 50% 说「差不多」，60% 起才说「领先」");
+}
+
 // --- engine (lazy: a full cache never starts it) -----------------------------
 let engine = null;
 const listeners = [];

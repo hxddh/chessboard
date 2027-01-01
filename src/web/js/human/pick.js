@@ -125,6 +125,12 @@ export function slipMoves(pol) {
 /** win % of a score from its mover's side — review.js's curve, which a worker chunk does not carry */
 const winOf = (cp) => 100 / (1 + Math.exp(-0.00368208 * Math.max(-1500, Math.min(1500, cp))));
 
+/** Has the side not to move only its king, or its king and pawns? */
+function noPieces(fen) {
+  const [men, turn] = fen.split(" ");
+  return !(turn === "w" ? /[qrbn]/ : /[QRBN]/).test(men);
+}
+
 /**
  * 32.0: weaker the way people are weaker.
  *
@@ -139,8 +145,15 @@ const winOf = (cp) => 100 / (1 + Math.exp(-0.00368208 * Math.max(-1500, Math.min
  * @param {Array<{uci: string, p: number}>} pol
  * @param {Map<string, number|null>} scores uci → centipawns or mate score, from the side to move
  * @param {number} slip how strongly a loss is favoured, per win-% point
+ * @param {string} [fen] the position: 42.1, against a bare king (or a king and
+ *   pawns) the net's own odds stand. In a won ending the one way to give much
+ *   away is stalemate — 100% to 50% — and at 皮普's slip that made it 22 times
+ *   as likely: the lowest three rungs won queen against king 18–35% of the
+ *   time. People of 400–650 win it 63% and stalemate 31% (docs/v42-1-plan.md);
+ *   the net asked for that band, left alone, does the same.
  */
-export function slipPolicy(pol, scores, slip) {
+export function slipPolicy(pol, scores, slip, fen) {
+  if (fen && noPieces(fen)) return pol;
   const rows = pol.filter((r) => scores.get(r.uci) != null);
   if (!rows.length) return pol;
   const best = Math.max(...rows.map((r) => winOf(scores.get(r.uci))));

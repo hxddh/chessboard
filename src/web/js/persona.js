@@ -88,10 +88,13 @@
    * draws them; a style weighs only those within half the drawn move's
    * probability), so it shapes the opening without adding a weak move.
    * White's first move; Black's answer to 1.e4 and to 1.d4.
+   * 42.1: a style's equals keep the draw — at 35 to 25 every principled game
+   * opened 1.e4, since d4, whenever drawn, lost the comparison to it. 1.Nf3
+   * (55 as a developing move, 25 here) comes to the same 80 as a centre pawn.
    */
   const OPENING = {
     attacker: { w: { e2e4: 40 }, e4: { c7c5: 40 }, d4: { g8f6: 30, g7g6: 30 } },
-    principled: { w: { e2e4: 35, d2d4: 25 }, e4: { e7e5: 40 }, d4: { d7d5: 40 } },
+    principled: { w: { e2e4: 35, d2d4: 35, g1f3: 25 }, e4: { e7e5: 40 }, d4: { d7d5: 40 } },
     solid: { w: { d2d4: 40, c2c4: 25 }, e4: { c7c6: 40, e7e6: 35 }, d4: { d7d5: 30, e7e6: 25 } },
   };
   const FIRST = new Set(["rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR",
@@ -107,7 +110,16 @@
     return (row && row[mv.from + mv.to]) || 0;
   }
 
+  /**
+   * 42.1: with nothing left opposite but a king, or a king and pawns, there is
+   * a mate to find and no style to show: 凯, who likes a check, checked with
+   * his rook for fifty moves and won 39% of those endings, where people of his
+   * rating win about 64%.
+   */
+  const bare = (before, color) => !(color === "w" ? /[qrbn]/ : /[QRBN]/).test(before.fen().split(" ")[0]);
+
   function score(id, mv, after, before) {
+    if (before && bare(before, mv.color)) return 0;
     return styleScore(id, mv, after, before) + openingBonus(id, mv, before);
   }
 

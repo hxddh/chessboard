@@ -646,7 +646,7 @@ const global = typeof window !== "undefined" ? window : globalThis;
     let picked = parseUci(line.split(/\s+/)[1]);
     if (human) {
       const seen = only && new Map([...cands.values()].map((c) => [c.uci, c.score]));
-      const pol = !only ? human.pol : base.guard ? human.H.guardPolicy(human.pol, seen, base.guard) : human.H.slipPolicy(human.pol, seen, base.slip);
+      const pol = !only ? human.pol : base.guard ? human.H.guardPolicy(human.pol, seen, base.guard) : human.H.slipPolicy(human.pol, seen, base.slip, fen);
       // 25.4: and a queen or rook hung for nothing is taken on the low rungs (human/pick.js freeTakes; 27.0: a minor on `freeMinor` ones)
       picked = parseUci(got || net(pol)) || picked;
     } else if (tier.multipv && cands.size > 1 && tier.winT) {

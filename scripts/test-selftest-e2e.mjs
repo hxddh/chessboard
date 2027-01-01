@@ -238,6 +238,10 @@ const pages = await launch("pages", async (page) => {
   while (Date.now() < end) {
     const st = await page.evaluate(() => { const r = window.__reports[window.__reports.length - 1]; return r ? r.stage : null; });
     if (st === "done") return;
+    if (st && st.startsWith("size:")) {
+      await page.setViewportSize(st === "size:small" ? { width: 520, height: 530 } : { width: 1024, height: 690 });
+      await page.evaluate((n) => { window.__shotAck = n; }, "size-" + st.slice(5));
+    }
     if (st && st.startsWith("shot:") && !(st.slice(5) in shotsTaken)) {
       await page.screenshot({ path: path.join(shotDir, st.slice(5) + ".png") });
       const after = await page.evaluate(() => window.__reports[window.__reports.length - 1].stage);
@@ -248,14 +252,14 @@ const pages = await launch("pages", async (page) => {
   }
 });
 const pageChecks = Object.keys(pages.checks || {}).filter((k) => k.startsWith("page:"));
-assert(pageChecks.length === 17 && pageChecks.every((k) => pages.checks[k].pass),
-  "21.0 G1 / 22.0 G3′ pages: 17 pages judged drawn, four of them in Chinese (" + pageChecks.map((k) => k.slice(5) + (pages.checks[k].pass ? "" : " ✗ " + pages.checks[k].err)).join("，") + ")");
-assert(Object.keys(shotsTaken).length === 17 && Object.values(shotsTaken).every(Boolean),
+assert(pageChecks.length === 22 && pageChecks.every((k) => pages.checks[k].pass),
+  "21.0 G1 / 22.0 G3′ / 42.1 pages: 22 pages judged drawn, nine of them in Chinese (" + pageChecks.map((k) => k.slice(5) + (pages.checks[k].pass ? "" : " ✗ " + pages.checks[k].err)).join("，") + ")");
+assert(Object.keys(shotsTaken).length === 22 && Object.values(shotsTaken).every(Boolean),
   "21.0 G1 pages: each page held still for its screenshot (" + JSON.stringify(shotsTaken) + ")");
 {
   // 26.0 H: and moved on only once the driver said it had it
   const acks = Object.keys(pages.checks || {}).filter((k) => k.startsWith("ack:"));
-  assert(acks.length === 17 && acks.every((k) => pages.checks[k].pass),
+  assert(acks.length === 22 && acks.every((k) => pages.checks[k].pass),
     "26.0 H pages: every shot was acknowledged before the page moved on (" + acks.map((k) => k.slice(4) + " " + (pages.checks[k].pass ? pages.checks[k].ms + " ms" : "✗ " + pages.checks[k].err)).join("，") + ")");
 }
 {
@@ -264,9 +268,17 @@ assert(Object.keys(shotsTaken).length === 17 && Object.values(shotsTaken).every(
   const zh = ["zh-home", "zh-play", "zh-train-course", "zh-settings"].map((n) => pages.checks["page:" + n] || {});
   assert(zh.every((c) => c.pass && c.lang === "zh-CN"), "22.0 G3′ pages: 今天、下棋、课程、设置 are judged in Chinese too (" + zh.map((c) => c.lang || c.err).join("，") + ")");
 }
+{
+  // 42.1: a picture of 下棋 is of a game to begin, one of a review is of the review, and the small window was small
+  const win = (n) => ((pages.checks["page:" + n] || {}).win || {}).w;
+  assert(["play", "zh-play", "zh-large-play", "zh-small-play", "dark-play", "review", "zh-review"].every((n) => (pages.checks["page:" + n] || {}).pass) &&
+    win("zh-small-home") === 520 && win("zh-small-play") === 520 && win("dark-home") === 1024,
+    "42.1 pages: each picture is of what its name says, and two are of the smallest window (" + ["zh-large-play", "zh-small-home", "zh-small-play", "dark-home"].map((n) => n + " " + win(n)).join("，") + ")");
+}
 const play = pages.checks["page:play"] || {};
 assert(play.board && play.board.colours >= 2 && !play.board.tainted, "21.0 G1 pages: the board canvas was read as pixels (" + JSON.stringify(play.board) + ")");
 assert(pages.checks.errors && pages.checks.errors.pass, "21.0 G1 pages: no uncaught error (" + (pages.checks.errors && pages.checks.errors.err) + ")");
+if (process.env.KEEP_SHOTS) fs.cpSync(shotDir, process.env.KEEP_SHOTS, { recursive: true });
 fs.rmSync(shotDir, { recursive: true, force: true });
 
 // 21.0 G1: the judge is not a rubber stamp. judgePage, imported into a live

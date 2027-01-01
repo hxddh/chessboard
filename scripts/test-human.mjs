@@ -166,6 +166,13 @@ const play = (moves, fen, elo) => {
   assert(some.d1h5 > none.d1h5 * 2 && some.d1h5 > some.h2h4 * 15,
     "32.0: a mistake is likelier — the one people make, not the one they do not (Qh5 " + none.d1h5.toFixed(2) + " → " + some.d1h5.toFixed(2) + ", h4 " + some.h2h4.toFixed(2) + ")");
   assert(slipPolicy(pol, new Map(), 0.05) === pol, "…and with nothing scored the net's own odds stand");
+  {
+    // 42.1: against a bare king, or a king and pawns, the net's own odds: stalemate is the one way to give a won ending away
+    const won = [{ uci: "f7g6", p: 0.9 }, { uci: "f7f6", p: 0.1 }], s = new Map([["f7g6", 900], ["f7f6", 0]]);
+    const at = (fen) => slipPolicy(won, s, 0.062, fen).find((r) => r.uci === "f7f6").p;
+    assert(at("7k/5Q2/4K3/8/8/8/8/8 w - - 0 1") === 0.1 && at("8/8/8/8/8/4k3/5q2/K6P b - - 0 1") === 0.1, "42.1: a slip rung keeps the net's odds against a king with nothing but pawns, either colour");
+    assert(at("6nk/5Q2/4K3/8/8/8/8/8 w - - 0 1") > 0.5, "42.1: …and slips as before while a piece stands");
+  }
   const { freeTakes } = ctx;
   const free = freeTakes("4k3/8/8/3q4/8/8/8/3RK3 w - - 0 1", Chess);
   assert(pickHuman([{ uci: "e1e2", p: 0.9 }, { uci: "d1d5", p: 0.1 }], { slip: 0.1 }, () => 0, null, free) === "d1d5", "32.0: a slip rung takes a queen hung for nothing, as a hot one did");
