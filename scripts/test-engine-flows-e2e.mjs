@@ -827,13 +827,15 @@ await scenario("分析中锁棋谱", async () => {
   await until(async () => !(await busy()), 90000);
   const after = await state();
   const toasts = await page.evaluate((i) => window.__toasts.slice(i), kDeep);
+  // 42.1: the card beside the board has the result; it is read out, and no toast lies over the curve
+  const live = await page.evaluate(() => document.getElementById("board-live").textContent);
   assert(before.save === false, "分析中锁棋谱：分析完成后「存为变着」可点", JSON.stringify(before));
   assert(during.save === true && menu.open && menu.note && menu.del,
     "分析中锁棋谱：精析进行中「存为变着」「编辑注释」「删除分支」都不可点", JSON.stringify({ during, menu }));
   assert(!!refused && mid.plies === 13, "分析中锁棋谱：精析进行中在棋盘上走子被拒，并说明原因", JSON.stringify({ refused, mid }));
-  assert(after.save === false && after.plies === 13 && toasts.some((s) => /^复盘完成/.test(s)) &&
+  assert(after.save === false && after.plies === 13 && /^复盘完成/.test(live) && !toasts.some((s) => /^复盘完成/.test(s)) &&
     !toasts.some((s) => /已存为变着/.test(s)),
-    "分析中锁棋谱：精析照常跑完，之后「存为变着」又能点了", JSON.stringify({ after, toasts }));
+    "分析中锁棋谱：精析照常跑完，之后「存为变着」又能点了", JSON.stringify({ after, live, toasts }));
   assert(!errs.length, "分析中锁棋谱：页面没有报错", errs.join(" / "));
   await ctx.close();
 });
