@@ -173,7 +173,7 @@ async function engine() {
 /** A rung's chances of each move, past the opening: human/pick.js pickHuman's draw, written as shares. */
 function shares(pol, tier, look, fen) {
   const near = (xs) => new Map(xs.map((u) => [u, look.has(u) ? look.get(u) : null]));
-  let rows = tier.guard ? guardPolicy(pol, near(guardMoves(pol)), tier.guard) : tier.slip ? slipPolicy(pol, near(slipMoves(pol)), tier.slip) : pol;
+  let rows = tier.guard ? guardPolicy(pol, near(guardMoves(pol)), tier.guard) : tier.slip ? slipPolicy(pol, near(slipMoves(pol)), tier.slip, fen) : pol;
   rows = rows.filter((r) => r.p >= (tier.floor || 0.01));
   if (!rows.length) rows = pol.slice(0, 1);
   const w = rows.map((r) => Math.pow(r.p, 1 / (tier.temp || 1))), sum = w.reduce((a, b) => a + b, 0);

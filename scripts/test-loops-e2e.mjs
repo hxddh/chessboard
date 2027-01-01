@@ -382,6 +382,15 @@ await scenario("「我的」：四张终局棋盘和三个指标", async () => {
     const r = await page.evaluate(() => {
       const c = [...document.querySelectorAll("#hist-body .hc")];
       const cut = c.flatMap((n) => [...n.querySelectorAll("b, .hc-sub")]).filter((n) => n.scrollWidth > n.clientWidth + 1).map((n) => n.textContent);
+      // 42.1: the widest day there is, and the accuracy beside it, whatever today's date
+      for (const n of c) {
+        const day = n.querySelector(".hc-txt .hc-sub"), acc = n.querySelector(".hc-res .hc-sub"), was = [day.textContent, acc.textContent];
+        if (/^\d+\/\d+\/\d+$/.test(was[0])) day.textContent = "12/28/26";
+        acc.textContent = "100%";
+        const wide = (e) => { const g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); };
+        if (day.scrollWidth > day.clientWidth + 1 || wide(day).right > wide(acc).left) cut.push("最宽的日期 " + day.textContent);
+        day.textContent = was[0]; acc.textContent = was[1];
+      }
       return { n: c.length, faces: c.filter((x) => x.querySelector(".portrait svg")).length, cols: new Set(c.map((x) => Math.round(x.getBoundingClientRect().left))).size,
         men: c.every((x) => x.querySelectorAll(".mini-board img, .mini-board svg, .mini-board [style*=url]").length > 10 || x.querySelector(".mini-board canvas")), cut,
         metrics: [...document.querySelectorAll("#me-habits .me-mt-i")].length, wide: document.documentElement.scrollWidth > innerWidth };

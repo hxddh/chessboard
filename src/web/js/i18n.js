@@ -715,6 +715,7 @@ import { LANG_IDS, LANG_NAMES, FALLBACK_LANG, detectLang as detectFrom } from ".
       "lib.filters": "筛选",
       "keys.go": "前往：今天、下棋、训练、我的",
       "rv.sum.turn": "{0}：第 {1} 步之前你还领先（胜率 {2}%）；那一步之后，局面就到了我这边。",
+      "rv.sum.level": "{0}：第 {1} 步之前两边差不多（你的胜率 {2}%）；那一步之后，局面就到了我这边。",
       "rv.sum.turnBack": "{0}：第 {1} 步让你的胜率从 {2}% 掉到 {3}%，局面一度到了我这边；后来你又扳了回来。", "rv.sum.drop": "{0}：这盘最要紧的是第 {1} 步，你的胜率从 {2}% 掉到 {3}%。",
       "rv.sum.clean": "{0}：这盘你没有哪一步让胜率明显下滑。",
       "rv.sum.side": "全盘的转折是 {0}：{1}胜率从 {2}% 掉到 {3}%。",

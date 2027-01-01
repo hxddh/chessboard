@@ -980,7 +980,9 @@ if (scenario()) for (const tab of ["play", "settings"]) {
         if (!e.offsetParent || e.getBoundingClientRect().width <= 1) continue; // 15.0 S2: a screen reader's line is not drawn
         const r = e.getBoundingClientRect();
         if (r.width === 0) continue;
-        if (r.right > edge + 1) {
+        // 42.1: the pane's own box goes 14px further, into the margin where its
+        // scrollbar stands; what is in it still ends at the column's edge
+        if (r.right > (e.matches(".side-pane") ? Math.min(edge + 14, innerWidth) : edge) + 1) {
           res.push((e.id || e.className || e.tagName) + " right=" + Math.round(r.right) +
             " panel=" + Math.round(edge));
         }
@@ -5535,7 +5537,9 @@ if (scenario()) {
           railR: (() => { const x = document.getElementById("rail"); const q = x && x.offsetParent ? box(x) : null;
             return q && q.top < w.bottom && q.bottom > w.top ? q.right : 0; })(),
           on: others.filter((e) => hit(b, box(e))).map((e) => e.id || e.className),
-          scroll: side.scrollWidth - side.clientWidth, past,
+          // 42.1: of what scrolls — the pane, and the page. #side is clipped at the
+          // foot only: its pane goes 14px into the margin, where the scrollbar stands
+          scroll: Math.max(0, ...[...side.querySelectorAll(".side-pane"), document.documentElement].map((n) => n.scrollWidth - n.clientWidth)), past,
           km: !!document.getElementById("rv-km") && !document.getElementById("rv-km").hidden, report: !document.getElementById("report-card").hidden };
       });
       const tag = `${vp.width}×${vp.height} ${frame}`;

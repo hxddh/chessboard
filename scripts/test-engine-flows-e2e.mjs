@@ -827,13 +827,15 @@ await scenario("分析中锁棋谱", async () => {
   await until(async () => !(await busy()), 90000);
   const after = await state();
   const toasts = await page.evaluate((i) => window.__toasts.slice(i), kDeep);
+  // 42.1: the card beside the board has the result; it is read out, and no toast lies over the curve
+  const live = await page.evaluate(() => document.getElementById("board-live").textContent);
   assert(before.save === false, "分析中锁棋谱：分析完成后「存为变着」可点", JSON.stringify(before));
   assert(during.save === true && menu.open && menu.note && menu.del,
     "分析中锁棋谱：精析进行中「存为变着」「编辑注释」「删除分支」都不可点", JSON.stringify({ during, menu }));
   assert(!!refused && mid.plies === 13, "分析中锁棋谱：精析进行中在棋盘上走子被拒，并说明原因", JSON.stringify({ refused, mid }));
-  assert(after.save === false && after.plies === 13 && toasts.some((s) => /^复盘完成/.test(s)) &&
+  assert(after.save === false && after.plies === 13 && /^复盘完成/.test(live) && !toasts.some((s) => /^复盘完成/.test(s)) &&
     !toasts.some((s) => /已存为变着/.test(s)),
-    "分析中锁棋谱：精析照常跑完，之后「存为变着」又能点了", JSON.stringify({ after, toasts }));
+    "分析中锁棋谱：精析照常跑完，之后「存为变着」又能点了", JSON.stringify({ after, live, toasts }));
   assert(!errs.length, "分析中锁棋谱：页面没有报错", errs.join(" / "));
   await ctx.close();
 });
@@ -1526,10 +1528,12 @@ await scenario("对手角色", async () => {
 });
 
 await scenario("引擎认输", async () => {
-  // White's whole army against a king, a knight and two pawns: the engine's
-  // own search says lost from the first move, and after ten of its moves
-  // (opponents.js: sustained, not a first-move verdict) it resigns
-  const fen = "1n2k3/pp6/8/8/8/8/PPPPPPPP/RNBQKBNR w KQ - 0 1";
+  // White's whole army against a king: the engine's own search says lost from
+  // the first move, and after ten of its moves (opponents.js: sustained, not a
+  // first-move verdict) it resigns. 42.1: it had a knight and two pawns, and
+  // White here neither takes nor guards — in one run of many the knight ate
+  // the army, +65 to level in sixteen moves, and there was nothing to resign
+  const fen = "4k3/8/8/8/8/8/PPPPPPPP/RNBQKBNR w KQ - 0 1";
   const { ctx, page, errs } = await openPage({ mode: "ai", difficulty: "beginner", humanColor: "w" },
     { "chess.save": setupSave(fen) });
   const resigned = () => page.evaluate(() => (JSON.parse(localStorage.getItem("chess.save") || "{}").resigned) || null);
@@ -2469,6 +2473,7 @@ await scenario("导入的棋", async () => {
   await paste(pgn("Ann", "Bo"));
   const q = await until(() => seen("#ls"), 60000);
   assert(/你是哪一方/.test(q || "") && /Ann/.test(q) && /Bo/.test(q) && /黑方胜/.test(q), "导入的棋：先问你是哪一方，列出两个名字和结果（" + q + "）");
+  assert(!(await page.evaluate(() => { const t = document.getElementById("toast"); return t.classList.contains("show") || getComputedStyle(t).pointerEvents !== "none"; })), "42.1 导入的棋：导入成了，上一次「走不了」的提示就收掉，也不再挡着点击");
   assert(!/回合/.test(q || "") && !(await seen("#rv-km")), "导入的棋：还没答之前，不露出是哪一步", q);
   assert(await inView('.ls-side[data-side="b"]') && await inView("#ls-none"), "导入的棋：1024×612 里三个回答都看得见");
   await page.click('.ls-side[data-side="w"]');
@@ -2500,7 +2505,7 @@ await scenario("对手模块补载", async () => {
   // no persona and no resignation, and its games were never rated (WebKit on main, 2026-12-26: no resignation)
   let asked = 0;
   const { ctx, page, errs } = await openPage({ mode: "ai", difficulty: "beginner", humanColor: "w" },
-    { "chess.save": setupSave("1n2k3/pp6/8/8/8/8/PPPPPPPP/RNBQKBNR w KQ - 0 1") }, null,
+    { "chess.save": setupSave("4k3/8/8/8/8/8/PPPPPPPP/RNBQKBNR w KQ - 0 1") }, null,
     (p) => p.route("**/chunk-opponents.js*", (r) => (++asked <= 2 ? r.abort() : r.continue())));
   const there = await until(() => page.evaluate(() => !!window.CHESS_OPPONENTS), 15000);
   assert(there && asked === 3, "对手模块补载：头两次没加载成，会再试", JSON.stringify({ asked }));

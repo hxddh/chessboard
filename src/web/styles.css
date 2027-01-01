@@ -696,6 +696,9 @@
     /* 33.0: a view's title — a column's 26, a page's 34, a hero's 46 — is set
        tighter than the text (the one tracking in the sheet) */
     .ol-name, .lesson-title, #puzzle-task, .acc-num, .pz-hero-v, .page-h, .me-first-h, .today-hero-title, .ng-name, .cc-h, .idle-turn, .door h3, .door-num { font-weight: 600; letter-spacing: -0.02em; }
+    /* 42.1: Chinese and Japanese are drawn to the edges of their square; set
+       tighter, a bold title's strokes touch (YaHei, on Windows) */
+    :is(:lang(zh), :lang(ja)) :is(.ol-name, .lesson-title, #puzzle-task, .pz-hero-v, .page-h, .me-first-h, .today-hero-title, .ng-name, .cc-h, .idle-turn, .door h3) { letter-spacing: 0; }
     /* clip, not hidden: hidden is still a scroll container, and focus landing in
        a parked drawer scrolled the whole app up */
     #app { position: relative; height: 100%; width: 100%; overflow: hidden; overflow: clip; }
@@ -972,6 +975,7 @@
           height: calc(var(--bd) + 2 * var(--ext) - 2 * var(--who));
           --pane-bg: var(--bg);
           background: transparent; padding: 0;
+          overflow: visible clip; /* 42.1: the pane's scrollbar stands in the margin beside it */
           transform: none; opacity: 0; visibility: hidden;
           transition: opacity var(--dur-base) var(--ease);
         }
@@ -1228,9 +1232,15 @@
       flex: 1; min-height: 0;
       overflow-y: auto; overflow-x: hidden;
       scrollbar-width: thin;
+      /* 42.1: where a scrollbar takes room (Windows; a Mac with a mouse) it
+         stands in the column's margin, clear of the words, and the column is as
+         wide with it as without: its content is the column's width, whatever is
+         left of the margin */
+      scrollbar-gutter: stable; margin-right: -14px;
       /* what is scrolled or tabbed to stops above the row held at the foot */
       scroll-padding-bottom: calc(var(--ctl-h-lg) + 16px);
     }
+    .side-pane > * { max-width: 100cqw; }
     @media (max-aspect-ratio: 1/1) { .side-pane .lesson-controls { position: static; } }
     @media (min-width: 821px) {
       @media not all and (max-aspect-ratio: 1/1) {
@@ -2201,8 +2211,10 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
       max-width: min(420px, calc(100% - 32px));
       border-radius: var(--radius-md);
       line-height: var(--lh-tight);
-      pointer-events: auto;
     }
+    /* 42.1: only while it is up — one put away stayed where it was, unseen, and
+       took the clicks of what lay under it (「完整报告」) till the next toast */
+    .toast.t-fault.show { pointer-events: auto; }
 
     /* A storage failure is not a toast.
        A toast says "done" and then leaves; this says "nothing you do from here
@@ -2569,7 +2581,7 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
          labels; keep the sheet's contents at the density the panel was drawn for */
       .side-pane {
         width: 100%; max-width: 620px;
-        margin-left: auto; margin-right: auto;
+        margin-left: auto; margin-right: auto; scrollbar-gutter: auto;
       }
       /* the sheet is at most 430px tall no matter how tall the window is, so
          the viewport-relative move-list cap must not apply here */
@@ -2702,7 +2714,7 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
       /* up to 820px wide now: the same density cap as the desktop sheet */
       .side-pane {
         width: 100%; max-width: 620px;
-        margin-left: auto; margin-right: auto;
+        margin-left: auto; margin-right: auto; scrollbar-gutter: auto;
       }
     }
   
@@ -3151,6 +3163,10 @@ details[open] > summary:is(.ng-custom-sum, .ach-all > *, .lib-filters > *)::afte
     .side-pane:has([data-card]) #opening-line > .ol-eco { flex: none; height: auto; padding: 0; }
     .side-pane:has([data-card]) #opening-line > .ol-name { font-size: 1rem; }
     .side-pane:has([data-card]) #opening-line > .ol-var { display: none; }
+    /* 42.1: a name too long for the line beside the four keys has one of its own (fit-name.js) */
+    .side-pane:has([data-card]) #opening-line.long { flex-wrap: wrap; height: auto; padding-right: 0; row-gap: 0; }
+    .side-pane:has([data-card]) #opening-line.long > .ol-eco { display: flex; align-items: center; flex-basis: 100%; height: var(--ctl-h-sm); }
+    .side-pane:has([data-card]) #opening-line.long > .ol-name { flex: 1 0 100%; white-space: normal; }
     /* 39.0: 「你是哪一方」 */
     .ls-who { margin-top: 24px; border-top: 1px solid var(--line); }
     .ls-side { appearance: none; display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--ctl-h-lg); padding: 0 4px; border: 0; border-bottom: 1px solid var(--line); background: none; font: inherit; color: var(--text); text-align: start; cursor: pointer; }
@@ -4960,8 +4976,16 @@ html[data-inactive] .acts {
 /* four abreast in the narrower of 我的's two columns: the face and the gaps give, the name and the day stay whole */
 @container recent (max-width: 560px) {
   .lib-recent > .hist-body { gap: 16px; }
-  .hc { grid-template-columns: 24px minmax(0, 1fr) auto; }
-  .hc-pic { width: 24px; height: 24px; }
+  /* 42.1: the day and the accuracy share a line of their own — in a column as
+     narrow as 「Draw」 above left it, 12/31/26 was cut, every October to December */
+  .hc { grid-template-columns: 20px minmax(0, 1fr) auto; gap: 0 4px; }
+  .hc > .mini-board { margin-bottom: 12px; }
+  .hc-pic { width: 20px; height: 20px; grid-row: 2 / span 2; }
+  .hc-txt, .hc-res { display: contents; }
+  .hc-txt b { grid-area: 2 / 2; }
+  .hc-res b { grid-area: 2 / 3; }
+  .hc .hc-sub { grid-area: 3 / 2 / auto / -1; }
+  .hc-res .hc-sub { justify-self: end; }
 }
 .hc-txt { min-width: 0; }
 .hc-txt b, .hc-sub { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

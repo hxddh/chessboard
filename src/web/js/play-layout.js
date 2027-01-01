@@ -125,6 +125,23 @@ function keepCurrentInView(list) {
  */
 const PORTRAIT = "(max-aspect-ratio: 1/1)";
 
+/**
+ * 42.1: a window made small turns the column beside the board into a sheet over
+ * it. Left open, it lay on the player's own two ranks while it said 「走一步就
+ * 开始」. It goes as the window gets there and is back when the window is wide
+ * again; what the player chose is not rewritten. A lesson or a review is read
+ * in it, so there it stays.
+ */
+function watchSheet(app, sheet) {
+  if (typeof window.matchMedia !== "function") return;
+  let put = false;
+  window.matchMedia(sheet.query).addEventListener("change", (e) => {
+    const moves = document.getElementById("sec-moves");
+    const read = app.dataset.view === "train" || "card" in moves.dataset || "lesson" in moves.dataset;
+    if (e.matches ? sheet.isOpen() && !read : put && !sheet.isOpen()) { put = e.matches; sheet.set(!e.matches); } else put = false;
+  });
+}
+
 /** The portrait strip: `strip` mirrors the mainline rows of `list`. */
 function watchStrip(list, strip) {
   const mq = typeof window.matchMedia === "function" ? window.matchMedia(PORTRAIT) : null;
@@ -230,6 +247,7 @@ function wireSheet(app, grip, close) {
 }
 
 export function watchPlayLayout(d) {
+  watchSheet(d.app, d.sheet);
   if (d.app && d.grip && d.close) wireSheet(d.app, d.grip, d.close);
   if (d.app) watchShape(d.app, d.view || d.app);
   if (d.app) watchResult(d.app, document.getElementById("go-card"));

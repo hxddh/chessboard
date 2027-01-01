@@ -93,7 +93,7 @@ export const THRESHOLDS = {
   prefetchMs: 7000,
   /** a launch, from spawn to its scenario's last report */
   launchMs: 180000,
-  /** 21.0 G1: the pages launch — seventeen pages (22.0 G3′: four of them in Chinese), each held until its screenshot is acknowledged (26.0 H), and a review by the real engine */
+  /** 21.0 G1: the pages launch — 22 pages (22.0 G3′, 42.1: nine of them in Chinese), each held until its screenshot is acknowledged (26.0 H), and a review by the real engine */
   pagesLaunchMs: 480000,
 };
 /** What sync.zig sends as its User-Agent (SYNC_USER_AGENT). */
@@ -259,6 +259,36 @@ export function captureWindow(pid, file) {
     return { how: "none", err: errs.join(" | ") };
   }
   return { how: "none", err: "no screenshot tool on " + process.platform };
+}
+
+/**
+ * 42.1: the window to its smallest (app.zon min_width × min_height) or back to
+ * the size it opened at on a runner. Windows: SetWindowPos; macOS: System
+ * Events' accessibility access, which GitHub's runners grant. {how, err}.
+ */
+export function resizeWindow(pid, size) {
+  const [w, h] = size === "small" ? [520, 560] : [1024, 720];
+  const run = (cmd, argv) => execFileSync(cmd, argv, { encoding: "utf8", timeout: 30000, stdio: ["ignore", "pipe", "pipe"] });
+  try {
+    if (process.platform === "darwin") {
+      run("osascript", ["-e", "tell application \"System Events\" to tell (first process whose unix id is " + Number(pid) + ") to set size of window 1 to {" + w + ", " + h + "}"]);
+      return { how: "System Events " + w + "x" + h };
+    }
+    if (process.platform === "win32") {
+      const ps = [
+        "$ErrorActionPreference = 'Stop'",
+        "Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class ChessSizeW { [DllImport(\"user32.dll\")] public static extern bool SetProcessDPIAware(); [DllImport(\"user32.dll\")] public static extern bool ShowWindow(IntPtr h, int n); [DllImport(\"user32.dll\")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int w, int t, uint f); }'",
+        "[ChessSizeW]::SetProcessDPIAware() | Out-Null",
+        "$p = Get-Process -Id " + Number(pid),
+        "[ChessSizeW]::ShowWindow($p.MainWindowHandle, 9) | Out-Null",
+        // SWP_NOMOVE | SWP_NOZORDER
+        "if (-not [ChessSizeW]::SetWindowPos($p.MainWindowHandle, [IntPtr]::Zero, 0, 0, " + w + ", " + h + ", 6)) { throw 'SetWindowPos failed' }",
+      ].join("; ");
+      run("powershell", ["-NoProfile", "-NonInteractive", "-EncodedCommand", Buffer.from(ps, "utf16le").toString("base64")]);
+      return { how: "SetWindowPos " + w + "x" + h };
+    }
+    return { how: "none", err: "no way to resize on " + process.platform };
+  } catch (e) { return { how: "none", err: String((e && (e.stderr || e.message)) || e).trim().split("\n")[0] }; }
 }
 
 async function runLive() {
@@ -465,10 +495,18 @@ async function runLive() {
   }
   await scenario("pages", async (app, reportNow) => {
     let n = 0;
+    const sized = {};
     for (;;) {
       const r = reportNow();
       if (r && r.stage === "done") return;
       if (app.state.exited !== null) return;
+      const size = r && /^size:(small|back)$/.test(r.stage || "") ? r.stage.slice(5) : null;
+      if (size && !sized[size]) {
+        sized[size] = resizeWindow(app.child.pid, size);
+        console.log("note: 窗口 " + size + " —— " + JSON.stringify(sized[size]));
+        // the page looks at its own width too: an acknowledgement is not the size
+        await app.bridge({ id: "size-" + size, command: "chess.selftestAck", payload: { shot: "size-" + size } });
+      }
       const name = r && /^shot:[\w-]+$/.test(r.stage || "") ? r.stage.slice(5) : null;
       if (name && !shots[name]) {
         n += 1;

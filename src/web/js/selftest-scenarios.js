@@ -170,6 +170,10 @@ async function clearDialogs() {
  * 训练's segment, `board` that the board canvas must show pixels, `review`
  * that a short game is pasted into 分析一局 and reviewed first, `dark` that
  * the appearance is switched to dark first (and stays so for what follows).
+ * 42.1: `fresh` starts a new game first — 「中文下棋」 and 「深色下棋」 were
+ * pictures of the review the step before had left up; `text` sets 字号, and
+ * `size` has the driver resize the window ("small": the smallest it goes;
+ * "back"); both stay for what follows.
  */
 export const PAGE_STEPS = [
   { name: "home", view: "home" },
@@ -186,11 +190,16 @@ export const PAGE_STEPS = [
   // English systems, so through 21.0 not one Chinese page was ever judged or
   // photographed there — the CJK fallback faces and line breaks least of all.
   { name: "zh-home", view: "home", lang: "zh-CN" },
-  { name: "zh-play", view: "play", board: true },
+  { name: "zh-play", view: "play", fresh: true, board: true },
   { name: "zh-train-course", view: "train", seg: "course", board: true },
   { name: "zh-settings", view: "settings" },
-  { name: "dark-home", view: "home", dark: true, lang: "restore" },
-  { name: "dark-play", view: "play", board: true },
+  { name: "zh-review", view: "play", review: true, board: true },
+  { name: "zh-large-home", view: "home", text: "l" },
+  { name: "zh-large-play", view: "play", fresh: true, board: true },
+  { name: "zh-small-home", view: "home", text: "m", size: "small" },
+  { name: "zh-small-play", view: "play", board: true },
+  { name: "dark-home", view: "home", dark: true, lang: "restore", size: "back" },
+  { name: "dark-play", view: "play", fresh: true, board: true },
   { name: "dark-settings", view: "settings" },
 ];
 /**
@@ -541,6 +550,8 @@ const SCENARIOS = {
     };
     const lightBg = { v: null };
     const openGeneral = async () => { click("#rail .rail-btn[data-view=\"settings\"]"); await sleep(300); click("#cat-general"); await sleep(300); };
+    /** 下棋 as it waits for a first move: the men at home, and no review beside them */
+    const startsNew = () => /^rnbqkbnr\/pppppppp\/8\/8\/8\/8\/PPPPPPPP\/RNBQKBNR /.test(window.__chess.game()) && !document.getElementById("sec-moves").dataset.lesson && !boxOf(document.getElementById("rv-km"));
     const picked = (sel, key) => { const b = document.querySelector(sel); return b ? b.dataset[key] : null; };
     // 22.0 F6: what the profile had, to put back — it was set to 跟随系统
     // whatever it had been, and a profile already dark failed the dark step
@@ -556,6 +567,20 @@ const SCENARIOS = {
     for (const step of PAGE_STEPS) {
       await c("page:" + step.name, async () => {
         if (step.lang) await speak(step.lang === "restore" ? was.lang : step.lang);
+        if (step.text) {
+          await openGeneral();
+          click("#text-seg button[data-text=\"" + step.text + "\"]");
+          await sleep(300);
+        }
+        if (step.size) {
+          // the window is the system's: the driver sets it, and says so like a shot
+          await report("size:" + step.size);
+          const small = step.size === "small";
+          if (!await until(async () => (await d.Host.selftestAck()) === "size-" + step.size && (window.innerWidth < 640) === small, SHOT_ACK_MS, 100)) {
+            throw new Error("the window did not go " + step.size + ": " + window.innerWidth + "x" + window.innerHeight);
+          }
+          await sleep(500);
+        }
         if (step.dark) {
           click("#rail .rail-btn[data-view=\"settings\"]");
           await sleep(300);
@@ -575,12 +600,27 @@ const SCENARIOS = {
           document.getElementById("an-text").value = REVIEW_PGN;
           click("#an-go");
           // the real engine's pass over four plies (scripted in the browser check)
-          // 39.0: a game brought in is first asked about — neither player is you
-          if (!await until(() => { const r = document.getElementById("report-card"), n = document.getElementById("ls-none"); if (n && !n.disabled && boxOf(n)) n.click(); return r && !r.hidden && boxOf(r); }, 90000, 250)) {
-            throw new Error("the review's report card did not appear in 90 s");
+          // 39.0: a game brought in is first asked about — neither player is you.
+          // 42.1: answered, and the answer taken: on macOS the picture was of the
+          // question, the card having stood for a moment before it was asked
+          let asked = false;
+          const drawn = () => { const r = document.getElementById("report-card"); return !!r && !r.hidden && !!boxOf(r) && document.getElementById("sec-moves").dataset.lesson !== "who"; };
+          if (!await until(() => { const n = document.getElementById("ls-none"); if (n && !n.disabled && boxOf(n)) { asked = true; n.click(); return false; } return asked && drawn(); }, 90000, 250)) {
+            throw new Error("the review did not appear in 90 s (asked whose game it was: " + asked + ")");
           }
+          const over = document.getElementById("toast"); // 42.1: 「已导入 2 回合」 lay on the curve (a clean game's 「没有明显失着」 is said nowhere else)
+          if (over.classList.contains("show") && boxOf(document.getElementById("rv-km"))) throw new Error("a toast over the review: " + over.textContent);
         }
         click("#rail .rail-btn[data-view=\"" + step.view + "\"]");
+        if (step.fresh && !await until(() => {
+          if (startsNew()) return true;
+          const go = ["confirm-ok", "ng-start"].map((id) => document.getElementById(id)).find((b) => b && boxOf(b));
+          const ai = document.querySelector("#ng-host button[data-mode=\"ai\"]:not(.active)"); // the review left it at 双人
+          (go && go.id === "ng-start" && ai && boxOf(ai) ? ai : go || document.getElementById("btn-new")).click();
+          return false;
+        }, 10000, 600)) {
+          throw new Error("no new game: still at " + window.__chess.game());
+        }
         if (step.seg) {
           await sleep(300);
           click("#train-seg button[data-seg=\"" + step.seg + "\"]");
@@ -590,6 +630,13 @@ const SCENARIOS = {
         await sleep(800);
         await frame();
         const facts = judgePage(step, ua);
+        facts.win = { w: window.innerWidth, h: window.innerHeight };
+        if (step.view === "play" && !step.review && !startsNew()) throw new Error("下棋 is not a game to begin: " + window.__chess.game() + ", lesson " + document.getElementById("sec-moves").dataset.lesson);
+        if (step.view === "play" && !step.review) {
+          // the first rank under nothing: a column left open over a small window lay on it
+          const q = document.getElementById("board").getBoundingClientRect(), at = document.elementFromPoint(q.left + q.width / 2, q.bottom - q.height / 16);
+          if (!at || document.getElementById("side").contains(at)) throw new Error("the panel lies over your own men at " + window.innerWidth + "x" + window.innerHeight);
+        }
         if (/^zh-/.test(step.name)) {
           const label = (document.querySelector("#rail .rail-btn[data-view=\"home\"]") || {}).textContent || "";
           if (document.documentElement.lang !== "zh-CN" || !/[\u4e00-\u9fff]/.test(label)) throw new Error("not in Chinese: lang " + document.documentElement.lang + ", rail \"" + label.trim() + "\"");

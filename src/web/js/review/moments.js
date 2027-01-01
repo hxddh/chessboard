@@ -22,6 +22,9 @@
  * @module review/moments
  */
 import { createLesson } from "./lesson.js";
+import { fitName } from "../fit-name.js";
+/** 42.1: what you were before the turn. At 50% nobody is ahead (「你还领先（胜率 50%）」); from 60% on you are. */
+export const turnKey = (before) => (Math.round(before) >= 60 ? "rv.sum.turn" : "rv.sum.level");
 /**
  * @param {object} d everything this module borrows from app.js
  */
@@ -166,6 +169,8 @@ export function createMoments(d) {
     box.hidden = !list.length;
     const sec = document.getElementById("sec-moves"); // styles.css: the opening is one line over the card
     if (list.length) sec.dataset.card = here >= 0 || list[at].ply + 1 === store.game.viewIndex ? "here" : "1"; else delete sec.dataset.card;
+    const openingEl = document.getElementById("opening-line");
+    if (openingEl) fitName(openingEl); // 42.1: the card moves the name beside the keys
     if (!list.length) { box.dataset.key = ""; setKmShapes(null); return; }
     const m = list[at];
     // 14.0 B: 再试一次 is for your own moves — the opponent's are not yours to replay
@@ -356,7 +361,7 @@ export function createMoments(d) {
       const won = !!result && result() === (you === "w" ? "1-0" : "0-1");
       if (!lib && won && m.before >= 50 && m.after < 50) return tf("rv.sum.turnBack", [who, m.moveNo, pct(m.before), pct(m.after)]);
       return !lib && m.before >= 50 && m.after < 50
-        ? tf("rv.sum.turn", [who, m.moveNo, pct(m.before)])
+        ? tf(turnKey(m.before), [who, m.moveNo, pct(m.before)])
         : own(tf("rv.sum.drop", [who, m.moveNo, pct(m.before), pct(m.after)]));
     }
     if (!m) return t("rv.sum.calm");

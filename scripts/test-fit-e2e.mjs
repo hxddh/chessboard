@@ -305,6 +305,73 @@ async function noEngine(lang) {
   await ctx.close();
 }
 
+/**
+ * 42.1: where a scrollbar takes room — Windows, whose pictures showed it on the
+ * column's words. Playwright hides them, so this one browser is told not to.
+ * The column is as wide with the bar as without, and the bar is beside the words.
+ */
+async function bars() {
+  if (ENGINE !== "chromium") return console.log("skip: 滚动条占宽度的窗口只在 Chromium 里量");
+  const b = await launchBrowser({ ignoreDefaultArgs: ["--hide-scrollbars"] });
+  await Promise.all(LANGS.map(async (lang) => {
+    const ctx = await b.newContext({ viewport: { width: 1009, height: 661 }, locale: "zh-CN" });
+    await ctx.addInitScript((lang) => { localStorage.setItem("chess.settings", JSON.stringify({ langId: lang, view: "train", mode: "ai", soundOn: false })); localStorage.setItem("chess.panelOpen", "1"); }, lang);
+    const page = await ctx.newPage();
+    await page.goto(`http://127.0.0.1:${server.address().port}/`); await page.waitForTimeout(900);
+    await page.click("#pick-cancel", { timeout: 800 }).catch(() => {});
+    for (const seg of ["opening", "course"]) {
+      await page.evaluate((s) => document.querySelector(`[data-seg="${s}"]`).click(), seg); await page.waitForTimeout(600);
+      const m = await page.evaluate(() => {
+        const p = [...document.querySelectorAll(".side-pane")].find((n) => n.checkVisibility()), r = p.getBoundingClientRect(), bar = p.offsetWidth - p.clientWidth;
+        const words = [...p.querySelectorAll("*")].filter((n) => n.checkVisibility() && [...n.childNodes].some((c) => c.nodeType === 3 && c.data.trim())).map((n) => n.getBoundingClientRect().right);
+        return { bar, scrolls: p.scrollHeight > p.clientHeight, gap: r.right - bar - Math.max(...words), over: r.right - innerWidth, side: document.getElementById("side").getBoundingClientRect().right - Math.max(...words) };
+      });
+      assert(m.bar > 0 && m.scrolls && m.gap >= 3 && m.over <= 0 && m.side >= -0.5, `42.1 ${lang} 训练 · ${seg}：滚动条在侧栏外沿，不压字（${JSON.stringify(m)}）`);
+    }
+    // a game of neither side's: the opening's name whole, no toast over the curve
+    await page.evaluate(() => document.querySelector('#rail .rail-btn[data-view="home"]').click()); await page.waitForTimeout(300);
+    await page.evaluate(() => document.getElementById("today-analyse").click()); await page.waitForTimeout(500);
+    await page.evaluate(() => { document.getElementById("an-text").value = '[White "a"]\n[Black "b"]\n[Result "0-1"]\n\n1. f3 e5 2. g4 Qh4# 0-1'; document.getElementById("an-go").click(); });
+    await page.waitForFunction(() => { const n = document.getElementById("ls-none"); return n && n.checkVisibility() && !n.disabled; }, null, { timeout: 40000 });
+    await page.evaluate(() => document.getElementById("ls-none").click()); await page.waitForTimeout(900);
+    const o = await page.evaluate(() => { const n = document.querySelector("#opening-line .ol-name"), t = document.getElementById("toast"); return { name: n.textContent, cut: n.scrollWidth - n.clientWidth, shown: n.checkVisibility(), moments: document.getElementById("rv-km").checkVisibility(), toast: t.classList.contains("show") ? t.textContent : "" }; });
+    // the same game again (the Mac's picture of it had the import's own word over the curve)
+    await page.evaluate(() => document.querySelector('#rail .rail-btn[data-view="home"]').click()); await page.waitForTimeout(300);
+    await page.evaluate(() => document.getElementById("today-analyse").click()); await page.waitForTimeout(500);
+    await page.evaluate(() => { document.getElementById("an-text").value = '[White "a"]\n[Black "b"]\n[Result "0-1"]\n\n1. f3 e5 2. g4 Qh4# 0-1'; window.__said = []; new MutationObserver(() => window.__said.push(document.getElementById("board-live").textContent)).observe(document.getElementById("board-live"), { childList: true, characterData: true, subtree: true }); document.getElementById("an-go").click(); });
+    await page.waitForFunction(() => { const n = document.getElementById("ls-none"); if (n && n.checkVisibility() && !n.disabled) n.click(); return document.getElementById("rv-km").checkVisibility(); }, null, { timeout: 40000 });
+    const again = await page.evaluate(() => { const t = document.getElementById("toast"); return { toast: t.classList.contains("show") ? t.textContent : "", said: window.__said }; });
+    assert(!again.toast && again.said.some((s) => /2/.test(s)), `42.1 ${lang} 同一盘再贴一次：没有提示条，读屏照念（${JSON.stringify(again)}）`);
+    assert(o.shown && o.cut <= 0 && o.moments && !o.toast, `42.1 ${lang} 复盘：开局名写全，提示条不压在曲线上（${JSON.stringify(o)}）`);
+    await ctx.close();
+  }));
+  await b.close();
+}
+/** 42.1: a wide window's open column must not become a sheet over your own men when the window is made small */
+async function shrink() {
+  for (const [view, stays] of [["play", false], ["home", false], ["train", true]]) {
+    const ctx = await browser.newContext({ viewport: { width: 1024, height: 720 }, locale: "zh-CN" });
+    await ctx.addInitScript((view) => { if (!localStorage.getItem("chess.settings")) { localStorage.setItem("chess.settings", JSON.stringify({ langId: "zh-CN", view, mode: "ai", soundOn: false })); localStorage.setItem("chess.panelOpen", "1"); } }, view);
+    const page = await ctx.newPage();
+    await page.goto(`http://127.0.0.1:${server.address().port}/`); await page.waitForTimeout(900);
+    await page.click("#pick-cancel", { timeout: 800 }).catch(() => {});
+    const look = () => page.evaluate(() => { const q = document.getElementById("board").getBoundingClientRect(), s = document.getElementById("side"), at = document.elementFromPoint(q.left + q.width / 2, q.bottom - q.height / 16);
+      return { open: document.getElementById("app").classList.contains("panel-open"), clear: !!at && !s.contains(at), inert: s.hasAttribute("inert"), saved: localStorage.getItem("chess.panelOpen") }; });
+    await page.evaluate((v) => document.querySelector(`#rail .rail-btn[data-view="${v}"]`).click(), view); await page.waitForTimeout(500); // a launch opens on 今天
+    await page.setViewportSize({ width: 520, height: 530 }); await page.waitForTimeout(700);
+    if (view === "home") { await page.evaluate(() => document.querySelector('#rail .rail-btn[data-view="play"]').click()); await page.waitForTimeout(500); }
+    const small = await look();
+    if (view === "home") { await page.evaluate(() => document.querySelector('#rail .rail-btn[data-view="home"]').click()); await page.waitForTimeout(300); }
+    await page.setViewportSize({ width: 1024, height: 720 }); await page.waitForTimeout(700);
+    const wide = await look();
+    assert(small.open === stays && (stays || small.clear) && small.saved === "1" && wide.open && wide.saved === "1" && wide.inert === (view === "home"),
+      `42.1 窗口缩小（${view}）：${stays ? "课文留着" : "抽屉收起，自己的子露着"}；放大又回来，选择没被改写（${JSON.stringify({ small, wide })}）`);
+    await ctx.close();
+  }
+}
+await shrink().catch((e) => assert(false, "走不下去：" + (e.stack || e)));
+await bars().catch((e) => assert(false, "走不下去：" + (e.stack || e)));
+
 for (TEXT of TEXTS) {
   LOOKS.clear();
   console.log("字号 " + TEXT);

@@ -3279,16 +3279,16 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   function panelCoversBoard() {
     return typeof window.matchMedia === "function" && window.matchMedia(SHEET_QUERY).matches;
   }
-  function setPanelOpen(open) {
+  function setPanelOpen(open, passing) {
     const want = !!open;
     // the panel holds every preview owner; closing it releases the board
     if (!want && store.ui.preview) clearPreview();
     appEl.classList.toggle("panel-open", want);
     appEl.classList.toggle("scrim-on", want && window.innerWidth < 900);
-    Persist.set("panelOpen", want ? "1" : "0");
+    if (!passing) Persist.set("panelOpen", want ? "1" : "0"); // 42.1: the window's doing, not the player's (play-layout.js watchSheet)
     const side = document.getElementById("side");
     if (side) {
-      if (want) { side.removeAttribute("inert"); side.setAttribute("aria-hidden", "false"); }
+      if (want) { side.toggleAttribute("inert", appEl.classList.contains("page-on")); side.setAttribute("aria-hidden", "false"); }
       else {
         side.setAttribute("inert", "");
         side.setAttribute("aria-hidden", "true");
@@ -3414,7 +3414,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   document.getElementById("btn-new").onclick = () => { requestNewGame(); };
   document.getElementById("toggle-panel").onclick = togglePanel;
   // 7.9 §1b equal action cells; v8-0-plan A2 the play view stretches with its window
-  watchPlayLayout({ app: appEl, view: appEl.querySelector(".stage"), side: el("side"), grip: el("sheet-grip"), close: () => setPanelOpen(false), list: el("move-list"), strip: el("move-strip") });
+  watchPlayLayout({ app: appEl, view: appEl.querySelector(".stage"), side: el("side"), grip: el("sheet-grip"), close: () => setPanelOpen(false), sheet: { query: SHEET_QUERY, isOpen: isPanelOpen, set: (on) => setPanelOpen(on, true) }, list: el("move-list"), strip: el("move-strip") });
   TrainBar.wire();
   ToolMenu.wire();
   document.getElementById("scrim").onclick = () => setPanelOpen(false);
@@ -4049,7 +4049,7 @@ import { ChessProgressMetrics } from "./progress-metrics.js";
   // the text-export fallbacks, the game picker, the learning file and the
   // whole profile — live in io.js
   const IO = createIOLazy({
-    doc: document, t, tf, sideName, Persist, game, store, gameLoad, gameLoadPgn, sanHistory, startFen, headerPairs, baseGame, toast,
+    doc: document, t, tf, sideName, Persist, game, store, gameLoad, gameLoadPgn, sanHistory, startFen, headerPairs, baseGame, toast, dismissToast,
     confirmNative, saveSettings, saveGame, OppUI, invalidateEngine, maybeEngineTurn, tcTag, resetClocks,
     loadLearnState, Mistakes, loadMines, Progress, loadPuzzleState, restoreAnalysis, History, renderStats,
     LibraryUI, RepUI, loadAchSeen, syncAutoFlip, gameResultToken, clearEndingFlags, adoptHeaderResult,

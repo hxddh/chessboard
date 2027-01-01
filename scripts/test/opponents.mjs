@@ -51,6 +51,19 @@ export async function run() {
       assert(["b1c3", "f1c4"].includes(P.pick(fen, own, "principled", Chess, 10)), "B4: …and still has a say among moves as good as it");
     }
 
+    // 42.1: a principled player opens with either centre pawn: the two are equal
+    // to the style, so the net's draw between them stands (it was always 1.e4)
+    {
+      const start = new Chess(), like = (uci) => { const a = new Chess(); const mv = a.move({ from: uci.slice(0, 2), to: uci.slice(2) }); return P.score("principled", mv, a, start); };
+      assert(like("e2e4") === like("d2d4") && like("d2d4") === like("g1f3") && like("g1f3") > like("b1c3") && like("g1f3") > like("h2h4"), "42.1: 1.e4, 1.d4 and 1.Nf3 please a principled player alike, and more than the rest");
+    }
+
+    // 42.1: …and no style has a taste in an ending against a bare king
+    {
+      const of = (fen) => { const before = new Chess(fen), a = new Chess(fen), mv = a.move({ from: "a1", to: "a8" }); return P.score("attacker", mv, a, before); };
+      assert(of("4k3/8/4K3/8/8/8/8/R7 w - - 0 1") === 0 && of("4k1n1/8/4K3/8/8/8/8/R7 w - - 0 1") > 0, "42.1: an attacker's check is worth nothing against a lone king, and something while a piece stands");
+    }
+
     // 19.0 S5: a style is chosen by choosing the opponent who plays it — the
     // 陪练风格 row is gone, so no button names a style on its own, and every
     // style a persona plays is one persona.js knows

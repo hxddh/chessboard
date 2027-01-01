@@ -104,6 +104,7 @@ assert(r.ok && r.fen === "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1" && L.linkPgn(r).inclu
   const store = { game: {}, session: {}, ui: {}, commit: () => {} };
   let cur = new Chess();
   const views = [], toasts = [], analysed = [];
+  let cleared = 0;
   const passes = [];
   const io = ctx.createIO({
     Chess, ChessPgnParser, ChessPgn: ctx.ChessPgn, ChessLibrary: { sideOf: () => null }, ChessTree, ChessEditor: null, ChessHost: {}, ChessDialog: {}, tdot: (...a) => a.join(" "),
@@ -111,7 +112,7 @@ assert(r.ok && r.fen === "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1" && L.linkPgn(r).inclu
     game: { header: () => {}, pgn: () => cur.pgn() },
     gameLoad: (fen) => { cur = new Chess(fen); store.game.tree = {}; },
     gameLoadPgn: (text) => { cur = new Chess(); cur.load_pgn(text, { sloppy: true }); store.game.tree = {}; return true; },
-    sanHistory: () => cur.history(), toast: (m) => toasts.push(m), appGameOver: () => true, atStake: () => false,
+    sanHistory: () => cur.history(), toast: (m) => toasts.push(m), dismissToast: () => { cleared++; }, appGameOver: () => true, atStake: () => false,
     invalidateEngine: () => {}, stopEditor: () => {}, clearEndingFlags: () => {}, adoptHeaderResult: () => {}, restoreAnalysis: () => {},
     resetClocks: () => {}, syncAutoFlip: () => {}, switchMode: () => {}, Shell: { toBoard: () => {} }, saveGame: () => {},
     moveCount: (n) => String(n), maybeEngineTurn: () => {},
@@ -131,6 +132,7 @@ assert(r.ok && r.fen === "4k3/8/8/8/8/8/4P3/4K3 w - - 0 1" && L.linkPgn(r).inclu
   passes[1].res();
   await second;
   assert(store.ui.reviewOpen === true && views[views.length - 1] === 1, "31.0 …the newer link's review opens, on its own ply (" + views.join(",") + ")");
+  assert(!toasts.length && cleared === 2, "42.1 a link's game goes to its review with no toast over it, and what the last one said is put away (" + toasts.join() + "; " + cleared + ")");
   // a failed pass is caught, not thrown out of openLinks
   store.ui.reviewOpen = false;
   const third = io.openLinks(["chessboard://open?moves=c4&view=review"]);
